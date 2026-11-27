@@ -9,11 +9,11 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Species** | One of the 125 element × body type × class combinations | `species` |
 | **Element** | Ember, Stone, Frost, Tide, Grove | `element`, `ELEMENTS`, `ELEMENT_CYCLE` |
 | **Body type** | Beast, Wyrm, Avian, Crawler, Construct (the art body base) | `type`, `TYPES`, `TYPE_KEYS`. Legacy: `archetype` (pre-v5 saves only) |
-| **Class** | Brute, Guardian, Tender, Seer, Trickster: gear plus a tycoon role | `class`, `CLASSES`, `CLASS_KEYS` |
-| **Rarity** | Common up to legendary and above | `rarity` |
-| **Trait** | A boon or a burden on epic+ creatures | `trait` (`traits.js`) |
+| **Class** | Brute, Guardian, Tender, Seer, Trickster: gear plus a tycoon role | `cls` (the creature field; `class` is a JS reserved word), `CLASSES`, `CLASS_KEYS` |
+| **Rarity** | Common, uncommon, rare, epic, legendary, mythic ("legendary+" = legendary and mythic) | `rarity`, `CONFIG.rarity.order` |
+| **Trait** | A boon or a burden. Counts per rarity are in `CONFIG.traits.countsByRarity` (uncommon/rare roll one boon; burdens start at epic) | `traits`, `TRAITS`, `rollTraits()` (`traits.js`) |
 | **Boon / Burden** | A helpful / harmful trait. Legendary+ always has at least one burden | `boon`, `burden` |
-| **Gen** | Generation: 1 + the higher parent's Gen; wild-born is Gen 1 | `gen` |
+| **Gen** | Generation: 1 + the higher parent's Gen; wild-born is Gen 1 | `generationOf()` (derived from the lineage, never stored) |
 
 ## Fusion
 | Term | Meaning | In code |
@@ -22,8 +22,8 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Breeding Den** | The screen where fusion happens | `ui_den.js` |
 | **Feeds** | Neighbouring elements on the cycle: the child takes the fed element plus a stat bonus | `feedsTarget()` |
 | **Overcomes** | Elements two apart: a volatile roll with a mutation chance | `overcomesTarget()` |
-| **Volatile** | An overcomes pairing (⚡) | `volatile` |
-| **Mutation** | The child's element becomes a third element | `mutation` |
+| **Volatile** | An overcomes pairing (⚡) | `bond === 'volatile'` (`elementBond()`) |
+| **Mutation** | The child's element becomes one neither parent has | `mutated`, `mutationChance` |
 | **Class recipe** | The 5×5 table giving the child's class | `CLASS_RECIPES` |
 | **Fusion odds** | The single source of truth for preview and roll | `fusionOdds()` |
 | **Child seed** | The seed that seals the outcome when Fuse is pressed | `childSeed` |
@@ -36,14 +36,14 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Habitat** | A biome enclosure creatures live and earn in | `habitat` |
 | **Biome** | A habitat's type; Meadow plus the elemental biomes | `biome` |
 | **Sanctuary** | A Meadow habitat: zero upkeep, exotic rare+ earn 50% | `isSanctuary()` |
-| **Exotic** | A creature whose element doesn't match its habitat | `isExotic()` |
-| **Upkeep** | Ongoing cost per second ("maintenance" in some UI text) | `upkeep` |
+| **Exotic** | A rare-or-better creature (the ones with real upkeep). Not about biome match | `isExotic()` |
+| **Upkeep** | Ongoing cost per second ("maintenance" in config and some UI text) | `upkeepPerSec()`, `maintenancePerSec()`, `rarityMaintenancePerSec` |
 | **Revenue** | Earnings per second | `revenuePerSec()` |
-| **Happiness** | Scales revenue; boosted by biome match, Guardians, decorations | `happiness` |
+| **Happiness** | Scales revenue; boosted by biome match, Guardians, decorations | `happinessOf()`, `happinessBreakdown()` |
 | **Keeper's Advisor** | UI that names every money-loser and why | `moneyIssueOf()` |
 | **Coins / Essence / Relics** | Soft currency / fusion currency / premium material (earned only from milestones) | `coins`, `essence`, `relics` |
-| **Egg / Radiant egg** | Shop hatch, common/uncommon only / guaranteed rare+, locked until enough fusions | `egg`, `radiant` |
-| **Mercy rule** | Eggs are free when the player has fewer than 2 creatures | |
+| **Egg / Radiant egg** | Shop hatch, common/uncommon only / guaranteed rare+, locked until enough fusions | `buyEgg()`, `buyRadiantEgg()`, `radiantEggUnlocked()` |
+| **Mercy rule** | Eggs are free when the player has fewer than 2 creatures | `eggPrice()` |
 
 ## Records
 | Term | Meaning | In code |
