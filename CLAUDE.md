@@ -9,16 +9,16 @@ Rules and workflow for any AI agent working in this folder. **README.md is the r
 - **Purpose in the studio:** prove that a large network of art parts can combine coherently (15 layered parts → 125 species).
 
 ## Scope
-- Work only inside `monster-fusion-tycoon/`. **Never touch the Godot project at the repo root** (Solar Surfer), or any other branch.
-- Working branch: `claude/monster-fusion-tycoon-eeqkj1`. Never push to `main`.
+- This repo (`LUCID217/Monster-Fusion-Tycoon`) is the game; it moved out of the Solar Surfer repo on 28 Nov 2026 with its history.
+- Agents work on a branch. Never push to `main`; Eugene merges.
 
-## Commands (run from `monster-fusion-tycoon/`)
+## Commands (run from the repo root)
 | Task | Command |
 |---|---|
 | Dev server | `python3 -m http.server 8000` |
 | Build the shipped bundle | `node tools/build-single.mjs` → `dist/monster-fusion-tycoon.html` |
 | Tests (needs the `playwright` package + Chromium) | `node tests/run.mjs` |
-| Full check (bundle + tests; must pass before any commit) | `bash tools/check.sh` |
+| Full check (bundle + tests; must pass before any commit) | `bash tools/check.sh` (if Playwright is installed globally, set `NODE_PATH` to that `node_modules`) |
 
 The dist bundle is what players load (Eugene deploys it to Netlify). **Rebuild it after every source change and commit it with that change**, so the source and the bundle never drift apart.
 

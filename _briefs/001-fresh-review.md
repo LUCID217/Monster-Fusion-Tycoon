@@ -8,4 +8,4 @@
 
 **Done when:** a report is in `_reports/` in the format of `_reports/README.md`, covering `REVIEW.md` sections 1–4, and `tools/check.sh` passes. Fix only what you rate two-way and small. Everything else goes under "Needs Eugene", each with a proposed automated check or rule.
 
-**Out of scope:** new features, balance retuning, art, the 5/5/5 design itself (ADR 0002), anything outside `monster-fusion-tycoon/`.
+**Out of scope:** new features, balance retuning, art, the 5/5/5 design itself (ADR 0002), anything outside this repo.
