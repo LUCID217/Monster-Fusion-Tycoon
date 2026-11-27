@@ -67,7 +67,7 @@ export const CONFIG = {
 
     // Happiness drivers (recomputed continuously, 0..100):
     happinessBase: 55,
-    happinessElementMatch: 25,  // habitat biome matches one of creature's elements
+    happinessElementMatch: 25,  // habitat biome matches the creature's element
     happinessCrowdPenalty: 14,  // full habitat: up to -14 scaled by fill (a squeeze, not a death trap)
     happinessCharmFactor: 0.2,  // + charm * this
     happinessDecorPer: 4,       // + per decoration in the habitat (see habitats.maxDecorations)

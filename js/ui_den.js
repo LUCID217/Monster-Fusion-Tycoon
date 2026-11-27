@@ -22,7 +22,7 @@ let lastRevealId = null; // creature id to show a one-time reveal animation for
 let sortBy = 'newest';   // roster sort: newest | tier | rarity | power
 let filterEl = '';       // roster element filter ('' = all)
 
-const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+const RARITY_ORDER = CONFIG.rarity.order;
 
 function sortedRoster() {
   let list = Object.values(S.creatures);

@@ -41,8 +41,8 @@ export function showHelp() {
       <b>Collect</b> often (it also trickles 💠 essence).</p>
       <p><b>🕊️ Meadows are sanctuaries</b> — creatures housed there bill
       <i>no upkeep, ever</i>. Buy eggs, fuse, experiment: your meadow can't
-      bankrupt you. The trade-off: exotic (rare+) creatures only earn half in
-      a sanctuary. Serious income means building <b>elemental habitats</b> —
+      bankrupt you. The trade-off: exotic (rare+) creatures only earn
+      ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary. Serious income means building <b>elemental habitats</b> —
       bigger earnings from biome-matched, happy creatures, but rare+ residents
       bill upkeep there <i>whether or not they earn</i>. That's the tycoon
       game: when coins leak, the 🩺 advisor names the culprit and why.</p>

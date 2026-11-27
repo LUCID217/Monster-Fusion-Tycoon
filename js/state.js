@@ -6,7 +6,7 @@
 
 import { CONFIG } from './config.js';
 
-/** Build a brand-new game state (fresh save). Shape == save schema v1. */
+/** Build a brand-new game state (fresh save). Shape == CONFIG.save.schemaVersion. */
 export function freshState() {
   return {
     version: CONFIG.save.schemaVersion,
@@ -18,7 +18,7 @@ export function freshState() {
     creatures: {},        // id -> creature (see creature.js)
     habitats: {},         // id -> { id, biome, level, decorations, name }
     habitatOrder: [],     // display order of habitat ids
-    pendingFusion: null,  // { parentAId, parentBId, resolveAt, childSeed } | null
+    pendingFusion: null,  // { parentSnapshotA, parentSnapshotB, startedAt, resolveAt, childSeed } | null
     collectPool: 0,       // uncollected coins (manual-collect grind loop)
     discovered: {},       // speciesSignature ('element|type|cls') -> { name, element, type, cls, rarity, tier, seed, firstAt, count }
     lineage: {},          // childId -> { at, a: parentSnap, b: parentSnap } — ancestry ledger (v4+)

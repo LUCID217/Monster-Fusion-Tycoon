@@ -61,7 +61,8 @@ function boot() {
 
   // Top-bar buttons.
   document.getElementById('btn-save').addEventListener('click', () => {
-    toast(saveGame() ? '💾 Saved.' : '⚠️ Save unavailable in this browser.', saveGame() ? '' : 'bad');
+    const ok = saveGame(); // once: calling it twice wrote the save twice per click
+    toast(ok ? '💾 Saved.' : '⚠️ Save unavailable in this browser.', ok ? '' : 'bad');
   });
   document.getElementById('btn-wipe').addEventListener('click', () => {
     confirmModal('Wipe your save and start over? This cannot be undone.', () => {

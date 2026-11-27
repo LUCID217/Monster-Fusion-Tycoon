@@ -4,7 +4,8 @@
 // Boons make a creature (or its habitat-mates) stronger; burdens make it
 // expensive or antisocial. Legendary+ creatures ALWAYS carry a burden next to
 // their boon, so the strongest monsters are net-NEGATIVE unless placed and
-// supported deliberately. All numbers live in CONFIG.traits.
+// supported deliberately. Counts per rarity live in CONFIG.traits; effect
+// sizes live in the TRAITS definitions below (see README CONFIG table).
 //
 // Effect hooks (consumed by economy.js and fusion.js):
 //   ownRevenueMult / ownMaintMult          — self multipliers

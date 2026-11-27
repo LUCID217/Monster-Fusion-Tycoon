@@ -9,8 +9,8 @@
 //
 // Snapshots hold only what the tree view needs to name, badge, and redraw an
 // ancestor (art regenerates deterministically from seed via art.js) — NOT the
-// full creature object. Measured cost: ~0.3 KB of JSON per fusion record, so
-// even a 1000-fusion save spends ~300 KB of its ~5 MB localStorage budget.
+// full creature object. Measured cost: ~0.4 KB of JSON per fusion record, so
+// even a 1000-fusion save spends ~400 KB of its ~5 MB localStorage budget.
 //
 // v5: snapshots carry element/type/cls. The v4→v5 migration remapped older
 // snapshots in place (keeping their old display name as `legacyName`).

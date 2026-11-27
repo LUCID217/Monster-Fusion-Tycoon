@@ -20,7 +20,7 @@ import { hashStr } from './rng.js';
 import { nextCreatureId, speciesName } from './creature.js';
 import { registerDiscovery } from './fusion.js';
 import { rollTraits } from './traits.js';
-import { ELEMENTS, TYPES, CLASSES } from './config.js';
+import { CONFIG, ELEMENTS, TYPES, CLASSES } from './config.js';
 import { remapCreatureShape } from './legacy.js';
 
 const FORMAT_TAG = 'MFT2';
@@ -107,15 +107,15 @@ export function decodeShareString(raw) {
     || typeof data.rarity !== 'string' || typeof data.stats !== 'object' || data.stats === null) {
     return { ok: false, why: 'Share string is missing creature fields.' };
   }
-  const clampStat = v => Math.max(1, Math.min(999, Math.round(Number(v) || 1)));
+  const clampStat = v => Math.max(1, Math.min(CONFIG.fusion.statCap, Math.round(Number(v) || 1)));
   const creature = {
     id: null, // assigned on adopt
     seed: data.seed >>> 0,
     element: data.element,
     type: data.type,
     cls: data.cls,
-    tier: Math.max(1, Math.min(12, Math.round(data.tier))),
-    rarity: ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'].includes(data.rarity) ? data.rarity : 'common',
+    tier: Math.max(1, Math.min(CONFIG.fusion.maxTier, Math.round(data.tier))),
+    rarity: CONFIG.rarity.order.includes(data.rarity) ? data.rarity : CONFIG.rarity.order[0],
     stats: {
       power: clampStat(data.stats.power),
       charm: clampStat(data.stats.charm),
@@ -133,7 +133,7 @@ export function decodeShareString(raw) {
 
 /** Essence cost to adopt an imported creature (scales with tier + rarity). */
 export function adoptCost(c) {
-  const rIdx = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'].indexOf(c.rarity);
+  const rIdx = CONFIG.rarity.order.indexOf(c.rarity);
   return 10 + c.tier * 5 + rIdx * rIdx * 15;
 }
 
