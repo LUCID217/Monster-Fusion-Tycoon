@@ -1,0 +1,30 @@
+# Review checklist
+
+Run by a **fresh** agent that did not write the code (start a new session). Its job is to find problems, not to approve. Write the report in `_reports/`, then fix only what it's asked to fix.
+
+## 1. Spec review: did it build the right thing?
+- [ ] Every rule in `README.md` ("The game", save schema, share format) matches what the code does. Where they disagree, list both and don't guess which is right.
+- [ ] Nothing was built that the README or a brief didn't ask for.
+- [ ] Every interpretation of an unclear rule is written down in `NOTES.md`.
+
+## 2. Standards review: did it build it right?
+- [ ] Follows every rule in `CODING_STANDARDS.md` and every hard rule in `CLAUDE.md`.
+- [ ] Names match `GLOSSARY.md`.
+- [ ] No tuning numbers hard-coded outside `CONFIG` (logic and UI text both).
+- [ ] No `Math.random()` in game logic; the den preview and the roll both use `fusionOdds()`.
+- [ ] Tests test behaviour, not internals; every hard rule and balance guard is covered.
+- [ ] `tools/check.sh` passes, and the dist bundle matches the source.
+
+## 3. Merge danger
+Rate the change before it's accepted:
+- **Door:** two-way (easy to undo) or one-way (hard to undo: save schema, share-string format, lineage ledger, deleted data, anything deployed or public).
+- **Blast radius:** small (one creature rule, one screen) or big (fusion, economy, save data, every module).
+
+Two-way and small: fine to accept after a quick play. One-way or big: Eugene reviews before it's accepted.
+
+## 4. Retro: make next time better
+For every problem found, propose one of these, in order of preference:
+1. An automated check (a test in `tests/run.mjs`, a check in `tools/check.sh`). Deterministic beats instructions.
+2. A new rule in `CODING_STANDARDS.md`.
+3. A new term in `GLOSSARY.md`.
+4. A new decision record in `docs/adr/`.

@@ -18,6 +18,7 @@ Rules and workflow for any AI agent working in this folder. **README.md is the r
 | Dev server | `python3 -m http.server 8000` |
 | Build the shipped bundle | `node tools/build-single.mjs` → `dist/monster-fusion-tycoon.html` |
 | Tests (needs the `playwright` package + Chromium) | `node tests/run.mjs` |
+| Full check (bundle + tests; must pass before any commit) | `bash tools/check.sh` |
 
 The dist bundle is what players load (Eugene deploys it to Netlify). **Rebuild it after every source change and commit it with that change**, so the source and the bundle never drift apart.
 
@@ -30,6 +31,15 @@ The dist bundle is what players load (Eugene deploys it to Netlify). **Rebuild i
 6. **No secrets in the client.** Real image APIs go through a server proxy only (see the TODO in `art.js`). `generateCreatureArt()` stays the single async art boundary, and the game must stay playable if art never loads.
 7. **Robustness:** never `window.confirm()` (use the in-game dialog in `ui.js`), use `location.href` and not `location.origin`, guard storage with `storageOk()`, no external fetches or CDNs, zero console errors, no overflow at a 390px width.
 8. **Balance guards that have already been fixed and must stay fixed:** no early-game coin bleed (Meadow sanctuaries charge zero upkeep), eggs never hatch rare or above (Seers included), radiant eggs stay locked until 15 fusions, and legendary and above always carry at least one burden. Tests cover all of these, so don't weaken a test to make it pass.
+
+## Agent kit: read first, every session
+1. `GLOSSARY.md`: the shared language. Use these exact terms.
+2. `CODING_STANDARDS.md`: how code must be written.
+3. `docs/adr/`: decisions already made and why. Don't reopen them.
+4. `NOTES.md`: what the last run did and what's outstanding.
+5. The task: the brief you were given in `_briefs/` (lowest-numbered open brief if none was named).
+
+At the end of every run: `tools/check.sh` passes (rebuilds the bundle and runs the tests), write a report in `_reports/` (done, blocked, needs Eugene), mark the brief done, update `NOTES.md`. One task per session; a different, fresh agent reviews the work using `REVIEW.md`. If something fails twice, stop, commit what works and write the blocker down.
 
 ## Workflow: plan, build, test, explain
 1. **Understand.** Read README.md and the files you will touch. Say what is there before proposing changes.
