@@ -8,12 +8,14 @@
 // Covers: smoke (every tab, zero console errors, no 390px overflow), the
 // 5/5/5 fusion rules, determinism, v4→v5 save migration (lineage preserved),
 // share strings (MFT2 round-trip, MFT1 legacy import, garbage rejected),
-// balance guards (no early coin bleed, radiant egg gate, eggs never rare+),
+// balance guards (no early coin bleed, radiant egg gate, eggs never rare+,
+// legendary+ always burdened), a static hard-rule source scan, sealed fusion
+// across a reload,
 // a 60-fusion playtest, and the single-file dist bundle over file://.
 // ============================================================================
 
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, extname } from 'node:path';
@@ -168,7 +170,11 @@ const V4_SAVE = {
     p1: { at: 50, a: { id: 'g1', name: 'Ember Imp', tier: 1, rarity: 'common', elements: ['fire'], archetype: 'Imp', seed: 8, traits: [], mutated: false },
                   b: { id: 'g2', name: 'Clay Golem', tier: 1, rarity: 'common', elements: ['earth'], archetype: 'Golem', seed: 9, traits: [], mutated: false } },
   },
-  pendingFusion: null,
+  pendingFusion: { // legacy-shaped parents mid-ritual; resolveAt far ahead so it stays pending
+    parentSnapshotA: { id: 'pA', seed: 444, elements: ['water'], archetype: 'Serpent', tier: 1, rarity: 'common', stats: { power: 30, charm: 30, vitality: 30 }, parents: null, habitatId: null, bornAt: 4, fusedCount: 0, traits: [], name: 'Aqua Serpent' },
+    parentSnapshotB: { id: 'pB', seed: 555, elements: ['air'], archetype: 'Sprite', tier: 1, rarity: 'common', stats: { power: 30, charm: 30, vitality: 30 }, parents: null, habitatId: null, bornAt: 5, fusedCount: 0, traits: [], name: 'Zephyr Sprite' },
+    startedAt: Date.now(), resolveAt: Date.now() + 1e9, childSeed: 777,
+  },
   counters: { fusions: 2, eggsBought: 1, coinsEarned: 5000, creatureId: 10, collects: 3, habitatsBuilt: 1, discoveries: 3, habitatUpgrades: 1 },
   upgrades: { autoCollector: false, groundskeeper: false, fusionRitualist: false },
   objectives: { dailyDate: null, daily: [], milestonesClaimed: { fusion_1: true } },
@@ -205,6 +211,12 @@ await test('migration: v4 save → v5, creatures carry over, lineage preserved',
     for (const k of Object.keys(S.discovered)) if (k.split('|').length !== 3) fails.push('bad dex key ' + k);
     if (S.habitats.h2.biome !== 'ember') fails.push('biome remap ' + S.habitats.h2.biome);
     if (S.resources.coins < 1000) fails.push('coins lost');
+    const pf = S.pendingFusion;
+    if (!pf) fails.push('pending fusion lost');
+    else for (const [s, el, ty, cl] of [[pf.parentSnapshotA, 'tide', 'wyrm', 'trickster'], [pf.parentSnapshotB, 'frost', 'avian', 'tender']]) {
+      if (s.element !== el || s.type !== ty || s.cls !== cl || 'elements' in s || 'archetype' in s) fails.push('pending parent remap ' + JSON.stringify(s));
+    }
+    if (pf && pf.childSeed !== 777) fails.push('pending childSeed changed');
     return fails;
   });
   assert(out.length === 0, out.join('\n'));
@@ -282,6 +294,15 @@ await test('balance: no early coin bleed, radiant egg gate, eggs never rare+', a
     const w = shop.eggWeights().weights;
     if (w.rare || w.epic || w.legendary || w.mythic) fails.push('seer luck enabled rare+ eggs');
     if (w.uncommon - CONFIG.rarity.eggWeights.uncommon > CONFIG.classes.seer.eggUncommonWeightCap) fails.push('seer luck uncapped');
+    // Legendary+ always carries at least one burden (CLAUDE.md balance guard).
+    const { rollTraits, TRAITS } = await import('/js/traits.js');
+    for (const rarity of ['legendary', 'mythic']) {
+      const need = CONFIG.traits.countsByRarity[rarity];
+      if (!need || need[1] < 1) fails.push(`${rarity} burden count ${JSON.stringify(need)}`);
+      for (let s = 0; s < 2000; s++) {
+        if (!rollTraits({ seed: s, rarity }).some(k => TRAITS[k] && !TRAITS[k].boon)) { fails.push(`${rarity} seed ${s} rolled no burden`); break; }
+      }
+    }
     S.resources.coins = 1e15;
     for (let i = 0; i < 150; i++) {
       const r = shop.buyEgg();
@@ -291,6 +312,61 @@ await test('balance: no early coin bleed, radiant egg gate, eggs never rare+', a
     return fails;
   });
   assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('hard rules: static source scan (CLAUDE.md rules 1, 6, 7)', async () => {
+  // Deterministic stand-in for "grep the source": comments are stripped so
+  // the explanatory notes in ui.js / share.js don't trip it.
+  const strip = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1');
+  const fails = [];
+  for (const f of (await readdir(join(ROOT, 'js'))).filter(f => f.endsWith('.js'))) {
+    const raw = await readFile(join(ROOT, 'js', f), 'utf8');
+    const src = strip(raw);
+    // Math.random: only rng.js freshSeed() (seeds brand-new creatures).
+    if (f !== 'rng.js' && /Math\.random/.test(src)) fails.push(`${f}: Math.random outside rng.js`);
+    if (/\b(window\.)?(confirm|alert|prompt)\s*\(/.test(src.replace(/confirmModal\s*\(/g, ''))) fails.push(`${f}: native dialog (use confirmModal)`);
+    if (/location\.origin/.test(src)) fails.push(`${f}: location.origin (use location.href)`);
+    if (/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(src)) fails.push(`${f}: network call`);
+    for (const u of raw.match(/https?:\/\/[^\s'"`)]+/g) || []) if (!u.startsWith('http://www.w3.org/')) fails.push(`${f}: external URL ${u}`);
+    if (f !== 'save.js' && /localStorage|sessionStorage/.test(src)) fails.push(`${f}: storage outside save.js (guard with storageOk())`);
+    if (/(api[_-]?key|secret|bearer)\s*[:=]/i.test(src)) fails.push(`${f}: looks like a secret`);
+  }
+  for (const f of ['index.html', 'css/style.css']) {
+    const raw = await readFile(join(ROOT, f), 'utf8');
+    for (const u of raw.match(/https?:\/\/[^\s'"`)]+/g) || []) if (!u.startsWith('http://www.w3.org/')) fails.push(`${f}: external URL ${u}`);
+  }
+  assert(fails.length === 0, fails.join('\n'));
+});
+
+await test('sealed fusion: outcome fixed at Fuse, identical after a reload', async () => {
+  const { page, ctx, errors } = await openPage();
+  const expected = await page.evaluate(async () => {
+    const { S, spend } = await import('/js/state.js');
+    const { startFusion, computeChild } = await import('/js/fusion.js');
+    const { saveGame } = await import('/js/save.js');
+    S.resources.coins = 1e6; S.resources.essence = 1e4;
+    const [a, b] = Object.keys(S.creatures);
+    if (!startFusion(a, b, spend).ok) return null;
+    S.pendingFusion.resolveAt = Date.now() + 60000; // keep it pending across the reload
+    saveGame();
+    const p = S.pendingFusion;
+    const c = computeChild(p.parentSnapshotA, p.parentSnapshotB, p.childSeed);
+    return JSON.stringify({ ...c, id: 0, bornAt: 0 });
+  });
+  assert(expected, 'could not start a fusion on a fresh game');
+  await page.reload();
+  await page.waitForSelector('#tabs .tab');
+  const got = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { tryResolveFusion } = await import('/js/fusion.js');
+    if (!S.pendingFusion) return 'pending fusion lost on reload';
+    S.pendingFusion.resolveAt = 0;
+    const c = tryResolveFusion();
+    return c ? JSON.stringify({ ...c, id: 0, bornAt: 0 }) : 'did not resolve';
+  });
+  assert(got === expected, `child changed across reload:\n  before ${expected}\n  after  ${got}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
