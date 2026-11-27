@@ -4,17 +4,23 @@ The living state of the project. `README.md` is the design reference; this file 
 
 ## State (2026-11-27)
 - 5/5/5 restructure done, save schema v5 with v4→v5 migration, lineage ledger, shop, objectives, share strings (MFT2, MFT1 legacy import).
-- `node tests/run.mjs`: 7 groups green (smoke, fusion rules, migration, share strings, balance guards, 60-fusion playtest, dist over file://).
+- `node tests/run.mjs`: 9 groups green (smoke, fusion rules, migration, share strings, balance guards, static hard-rule scan, sealed fusion across reload, 60-fusion playtest, dist over file://).
 - Agent kit added: `GLOSSARY.md`, `CODING_STANDARDS.md`, `REVIEW.md`, `docs/adr/`, `_briefs/`, `_reports/`, `tools/check.sh`, `.claude/settings.json`.
 
 ## Open questions
 - Moving the game out of the Solar Surfer repo into its own repo (Eugene raised it 27 Nov). `.claude/settings.json` only takes effect when Claude Code is opened with this folder as the project.
 
 ## Review
-(The fresh review in brief 001 writes its findings to `_reports/`; summarise accepted changes here.)
+- 2026-11-28, brief 001 (`_reports/2026-11-28-001-fresh-review.md`). Fixed: glossary identifiers (`cls`, Exotic = rare+, `generationOf()`), double save on the Save button, share.js/ui_den.js/ui_help.js now read CONFIG, stale comments. Added tests for legendary+ burdens, a static hard-rule scan and a sealed fusion across a reload. check.sh now fails on a stale committed bundle.
+- Waiting on Eugene: N1 mercy-rule coin/relic farm (free egg → sell loop), N2 den preview hides the 10% rarity downgrade (rarity odds not in `fusionOdds()`), N3 tuning numbers outside CONFIG, N4 README vs code (trait counts, mutation on same-element pairs, unspecced element eggs), N5 share-string forging/cloning, N6 load robustness, N7 interpretations below, N8 test gaps.
 
 ## Interpretations
-(Rules the README left unclear, and how the code reads them.)
+(Rules the README left unclear, and how the code reads them. Recorded by review 001; Eugene to confirm.)
+- New creatures (eggs, radiant eggs, starters) are seeded by `freshSeed()` (Date.now ^ Math.random), so only fusion is sealed. The UI saves straight after each purchase.
+- `baseMutationChance` (and the Trickster bonus) applies to every pairing, including same-element pairs. README only mentions mutation for overcomes pairs.
+- Body type with rarity and tier fully tied: 50/50 coin flip.
+- Seer egg luck counts only Seers placed in a habitat (not the reserve pen).
+- Uncommon and rare creatures roll one boon (`CONFIG.traits.countsByRarity`); README says traits are epic+.
 
 ## Known bugs
 

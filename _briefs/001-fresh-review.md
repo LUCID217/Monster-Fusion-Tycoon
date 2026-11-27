@@ -1,6 +1,6 @@
 # 001: Fresh review
 
-**Status:** open
+**Status:** done (2026-11-28, commits 3128bb6, cf6f21c, c0dfecc; report `_reports/2026-11-28-001-fresh-review.md`)
 
 **Goal:** review the whole game as it stands (5/5/5 restructure, v5 save schema, lineage ledger, shop, objectives, sharing, the dist bundle) using `REVIEW.md`. You did not write this code: your job is to find problems, not to approve.
 
