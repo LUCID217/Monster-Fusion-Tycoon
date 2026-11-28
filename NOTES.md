@@ -2,6 +2,9 @@
 
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
+## State (2026-11-28, branch `ui/reveal-flash`, PR open)
+- Fusion reveal card no longer flashes every tick; pops 3 times then stays still (`CONFIG.ui`). Report 006.
+
 ## State (2026-11-28, branch `art/class-traits`, PR open)
 - Worn head gear replaced by grown class traits (horns, crest, sprout, third eye, antennae) + greyscale props, all recoloured per element; Trickster has no prop. Report 004. Rebased on the bright theme. Waiting on Eugene's merge.
 
