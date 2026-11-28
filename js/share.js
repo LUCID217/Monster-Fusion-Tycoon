@@ -53,6 +53,7 @@ export function exportCreature(c) {
     rarity: c.rarity,
     stats: c.stats,
     parents: c.parents,   // ancestor names — pure flavor, fine to share
+    ...(c.accentElement ? { accentElement: c.accentElement } : {}), // two-tone (optional; MFT2 readers ignore it)
   }));
   return `${FORMAT_TAG}.${payload}.${hashStr(payload).toString(36)}`;
 }
@@ -124,6 +125,9 @@ export function decodeShareString(raw) {
     bornAt: Date.now(),
     fusedCount: 0,
   };
+  // Two-tone accent travels only where the game could have made it (forged strings can't paint commons).
+  if (ELEMENTS[data.accentElement] && data.accentElement !== creature.element
+    && CONFIG.fusion.twoToneRarities.includes(creature.rarity)) creature.accentElement = data.accentElement;
   creature.traits = rollTraits(creature); // deterministic from seed — travels for free
   creature.name = speciesName(creature);
   return { ok: true, creature };

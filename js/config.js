@@ -11,6 +11,9 @@ export const CONFIG = {
   // FUSION — costs, timing, inheritance variance, mutation
   // --------------------------------------------------------------------------
   fusion: {
+    // Two-tone (brief 005): children of these rarities from different-element parents carry
+    // the other parent's element as an accent colour (markings layer in art.js).
+    twoToneRarities: ['legendary', 'mythic'],
     baseCostCoins: 50,          // coin cost of a tier-1 fusion...
     costCoinsPerTier: 60,       // ...+ this per (combined parent tier)
     baseCostEssence: 5,         // essence cost of a tier-1 fusion...
@@ -218,12 +221,13 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 6,           // bump + add a migration in save.js when shape changes
+    schemaVersion: 7,           // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
                                 // v5: 5/5/5 restructure — elements[]+archetype → element/type/cls
                                 // v6: `tutorial` progress (Cinder's guided first run)
+                                // v7: optional creature `accentElement` (two-tone, brief 005)
     autosaveSeconds: 20,
   },
 

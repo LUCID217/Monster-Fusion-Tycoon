@@ -91,6 +91,8 @@ natively with layout and accessibility for free. Creature art is procedural
 **inline SVG**: deterministic geometry derived from each creature's own data
 (element, type, class, rarity, seed), composed in layers: body (5, by type) →
 element palette (5) → class gear (5) — 15 parts that cover all 125 species.
+(This procedural SVG is now the fallback only; the shipped art is 25 body ×
+class designs × 5 element palettes, see Art below.)
 The layers are independent functions in `art.js` (`BODIES`, `paletteFor`,
 `GEAR`), so a final style (vinyl toy or papercut/sticker) can replace them
 part by part. SVG scales crisply at any size, costs
@@ -182,17 +184,24 @@ generateCreatureArt(creature) -> Promise<{ kind: 'svg', svg } | { kind: 'url', u
 ```
 
 It composes the **vinyl-toy art** (assets/, generated in Grok) as one SVG:
-element FX behind, the greyscale body recoloured by an SVG gradient-map filter
-to the element palette, then the class gear placed on the body's anchors
-(`BODY_ANCHORS` / `GEAR_LAYOUT` in art.js). The images are inline WebP data
+element FX behind, then the creature's **body × class design** (25 hand-designed
+greyscale creatures, `assets/designs/`, the class grown into the anatomy — no
+worn gear or props), recoloured by an SVG gradient-map filter to the element
+palette. **Two-tone:** a creature with an `accentElement` (legendary/mythic
+fusions of different-element parents, see Save schema) also draws its
+markings layer (`assets/markings/`, cut from the same render so it lines up)
+through a second gradient map built from the accent element. Class-less Cinder
+uses the plain Beast body. The images are inline WebP data
 URIs in `js/art_assets.js`, so there is still no network and the single-file
 bundle works over file://. If any layer is missing, the old procedural SVG is
 drawn instead. Callers always render a silhouette first and swap in the art
 when the promise resolves; the game is fully playable if art never loads.
 
 **Changing the art:** replace files in `assets/`, run
-`python3 tools/art/build_game_art.py`, then rebuild the bundle. If a body
-image changes, re-measure its anchors in `BODY_ANCHORS`.
+`python3 tools/art/build_game_art.py`, then rebuild the bundle. A body × class
+sheet from Grok (5 designs side by side, markings in flat magenta #FF00FF) is
+cut with `python3 tools/art/process_class_sheet.py <sheet.jpg> <body>`; the
+source sheets are kept in `assets/_reference/`.
 
 **To wire a real image API (e.g. xAI Grok Imagine) later:**
 1. Stand up a *server-side proxy* that holds the API key and exposes an
@@ -209,7 +218,7 @@ image changes, re-measure its anchors in `BODY_ANCHORS`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 6**.
+- Key: `mft_save`; current **schemaVersion: 7**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -218,7 +227,14 @@ image changes, re-measure its anchors in `BODY_ANCHORS`.
   so existing creatures read as Gen-1 roots); v4→v5 is the 5/5/5 restructure
   (below); v5→v6 added `tutorial` (Cinder's first run). Existing saves are
   marked done with every new-player reward already used, so nothing about an
-  old save changes. Unknown/newer versions fall back to a fresh game instead of crashing.
+  old save changes. v6→v7 (brief 005) allows an optional creature
+  `accentElement`; existing creatures get none. Unknown/newer versions fall back to a fresh game instead of crashing.
+- **Two-tone accent** (`accentElementFor()` in fusion.js): set at fusion only,
+  for `CONFIG.fusion.twoToneRarities` (legendary, mythic) when the parents'
+  elements differ. The result's element leads; the accent is the other
+  parent's element. If the element mutated away from both parents, parent A
+  (the den's first slot) supplies the accent. Pure, no dice, so it is sealed
+  with the rest of the fusion.
 - **v4→v5 remap** (`legacy.js`, maps in `config.js`). Elements: fire/light →
   Ember, earth/shadow → Stone, air/storm → Frost, water → Tide, nature → Grove;
   a multi-element creature takes its most common remapped element (ties broken
@@ -240,7 +256,9 @@ MFT2.<payload>.<checksum>
 
 - `MFT2` — format tag + version (v5 creatures).
 - `<payload>` — base64url-encoded JSON of the creature's identity fields:
-  `seed, element, type, cls, tier, rarity, stats, parents`.
+  `seed, element, type, cls, tier, rarity, stats, parents`, plus optional
+  `accentElement` (still MFT2: older readers ignore it; on import it is kept
+  only for legendary/mythic and when it differs from the element).
 - Old `MFT1` strings (`elements, archetype`) still import: they are remapped
   by the same `legacy.js` code as old saves. Malformed strings of either
   version fail with a readable reason, never an exception.
@@ -263,7 +281,7 @@ node tests/run.mjs
 A self-contained Playwright suite (starts its own static server; needs only
 the `playwright` package): smoke across every tab at 390px with zero console
 errors, the 5/5/5 fusion rules (every feeds/overcomes pair, every recipe cell,
-determinism, 125 unique names), the v4→v5→v6 migration with lineage, Cinder's
+determinism, 125 unique names), the v4→v5→v6→v7 migration with lineage, two-tone accents (legendary/mythic only, sealed, survives save + share), Cinder's
 tutorial played through by tapping (and skipped), share
 strings (MFT2, MFT1, garbage), balance guards (no early coin bleed, radiant
 egg gate untouched, eggs never rare+ even with Seers), a 60-fusion playtest,
