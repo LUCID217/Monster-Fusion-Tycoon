@@ -371,6 +371,28 @@ await test('sealed fusion: outcome fixed at Fuse, identical after a reload', asy
   await ctx.close();
 });
 
+await test('reveal: the newborn card pops CONFIG.ui.revealPops times, then stops (no replay every tick)', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => {
+    const { S, spend } = await import('/js/state.js');
+    const { startFusion } = await import('/js/fusion.js');
+    S.resources.coins = 1e6; S.resources.essence = 1e4;
+    const [a, b] = Object.keys(S.creatures);
+    startFusion(a, b, spend);
+    S.pendingFusion.resolveAt = 0; // the main loop resolves it on its next tick
+  });
+  await page.click('#tabs .tab[data-tab="den"]');
+  await page.waitForSelector('#reveal-art', { timeout: 5000 });
+  const ui = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.ui);
+  const early = await page.$eval('#reveal-art', el => el.parentElement.className);
+  assert(early.includes('reveal'), 'reveal should animate at first: ' + early);
+  await page.waitForTimeout(ui.revealPops * ui.revealPopMs + 2500); // past the pops plus a couple of re-render ticks
+  const late = await page.$eval('#reveal-art', el => el.parentElement.className);
+  assert(!late.includes('reveal'), 'reveal kept animating after its pops: ' + late);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('playtest: 60 fusions through the real pipeline, art + share + save on every child', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {

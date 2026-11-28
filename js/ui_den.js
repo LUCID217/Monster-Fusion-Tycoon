@@ -19,6 +19,7 @@ registerTab('den', render);
 // Den-local selection state (not saved — it's just UI).
 let pickA = null, pickB = null;
 let lastRevealId = null; // creature id to show a one-time reveal animation for
+let revealStartedAt = 0;  // when that reveal began (the den re-renders every tick)
 let sortBy = 'newest';   // roster sort: newest | tier | rarity | power
 let filterEl = '';       // roster element filter ('' = all)
 
@@ -184,8 +185,15 @@ function renderPending(panel) {
 
 /** First render after a fusion resolves shows the newborn full-width. */
 function revealHtml(c) {
+  // The den re-renders every tick, which would restart a CSS animation each time.
+  // Resume it at the elapsed offset instead, and stop after CONFIG.ui.revealPops pops.
+  const { revealPops, revealPopMs } = CONFIG.ui;
+  const elapsed = Date.now() - revealStartedAt;
+  const popping = elapsed < revealPops * revealPopMs;
+  const animStyle = popping
+    ? `animation-duration:${revealPopMs}ms;animation-iteration-count:${revealPops};animation-delay:-${elapsed}ms;` : '';
   return `
-    <div class="section reveal" style="text-align:center;border-color:${rarityColor(c)}">
+    <div class="section${popping ? ' reveal' : ''}" style="${animStyle}text-align:center;border-color:${rarityColor(c)}">
       <div class="dim">A new creature emerges!</div>
       <div class="art-big" id="reveal-art" style="width:120px;height:120px;margin:6px auto"></div>
       <h2 style="color:${rarityColor(c)}">${esc(c.name)}</h2>
@@ -197,6 +205,7 @@ function revealHtml(c) {
 /** Called from the main loop when a fusion resolves, so any tab can toast it. */
 export function onFusionResolved(child, isNewSpecies) {
   lastRevealId = child.id;
+  revealStartedAt = Date.now();
   toast(`🧬 <b style="color:${rarityColor(child)}">${esc(child.name)}</b> is born!` +
     (isNewSpecies ? ' <span class="gold">✦ New species discovered!</span>' : ''), 'gold');
 }

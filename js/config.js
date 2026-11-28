@@ -225,6 +225,14 @@ export const CONFIG = {
                                 // v5: 5/5/5 restructure — elements[]+archetype → element/type/cls
     autosaveSeconds: 20,
   },
+
+  // --------------------------------------------------------------------------
+  // UI — presentation timings (not balance)
+  // --------------------------------------------------------------------------
+  ui: {
+    revealPops: 3,              // times the newborn reveal card pops in, then it sits still
+    revealPopMs: 500,           // length of one pop
+  },
 };
 
 // ----------------------------------------------------------------------------
