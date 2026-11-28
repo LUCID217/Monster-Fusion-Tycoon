@@ -20,10 +20,10 @@ function render(panel) {
       <div class="dim" style="font-size:.8rem;margin-bottom:10px">Hatch instantly into a new creature in your reserve pen.</div>
       <button id="buy-egg" class="primary" style="width:100%;padding:12px;font-size:1rem;border-radius:12px">
         🥚 Mystery egg · ${eggPrice() === 0 ? 'FREE' : fmt(eggPrice()) + ' 🪙'}</button>
-      <div class="dim" style="font-size:.78rem;margin:8px 0 4px">Or pick its element (same price):</div>
+      <div class="dim" style="font-size:.78rem;margin:8px 0 4px">Or pick its element: ${eggPrice('ember') === 0 ? 'FREE' : fmt(eggPrice('ember')) + ' 🪙'} (+${Math.round(SH.elementEggSurcharge * 100)}%)</div>
       <div class="biome-pick" style="grid-template-columns:repeat(5,1fr);margin-top:0" id="element-eggs">
         ${Object.entries(ELEMENTS).map(([k, e]) =>
-          `<button data-el="${k}" title="Guaranteed ${e.label} egg">${e.icon}</button>`).join('')}
+          `<button data-el="${k}" title="Guaranteed ${e.label} egg: ${fmt(eggPrice(k))} coins">${e.icon}</button>`).join('')}
       </div>
       <div class="dim" style="font-size:.78rem;margin-top:8px">${(() => {
         const { weights, seers } = eggWeights();
@@ -100,12 +100,6 @@ function render(panel) {
 }
 
 function doEgg(element) {
-  // Element-guaranteed eggs cost +50% — spend the difference up front.
-  if (element) {
-    const surcharge = Math.round(eggPrice() * 0.5);
-    if (S.resources.coins < eggPrice() + surcharge) return toast('Not enough coins.', 'bad');
-    S.resources.coins -= surcharge;
-  }
   const res = buyEgg(element);
   if (!res.ok) return toast(res.why, 'bad');
   const c = res.creature;

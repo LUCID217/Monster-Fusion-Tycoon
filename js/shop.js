@@ -14,9 +14,15 @@ const SH = CONFIG.shop;
 /** Current egg price — creeps up with every egg ever bought (soft cap).
  *  MERCY RULE: with fewer than 2 creatures the menagerie can't fuse or grow,
  *  so eggs are free — a hard-softlock (no creatures, no coins) is impossible. */
-export function eggPrice() {
-  if (Object.keys(S.creatures).length < 2) return 0;
-  return Math.round(SH.eggCostCoins * Math.pow(SH.eggCostGrowth, S.counters.eggsBought));
+export function eggPrice(element = null) {
+  if (ownedCreatureCount() < SH.mercyMinCreatures) return 0;
+  const base = Math.round(SH.eggCostCoins * Math.pow(SH.eggCostGrowth, S.counters.eggsBought));
+  return element ? Math.round(base * (1 + SH.elementEggSurcharge)) : base;
+}
+
+/** Creatures the keeper owns, counting a pending fusion's child as one. */
+export function ownedCreatureCount() {
+  return Object.keys(S.creatures).length + (S.pendingFusion ? 1 : 0);
 }
 
 /**
@@ -36,7 +42,7 @@ export function eggWeights() {
 
 /** Buy a base egg → hatches instantly into a random tier-1 creature (reserve). */
 export function buyEgg(element = null) {
-  if (!spend({ coins: eggPrice() })) return { ok: false, why: 'Not enough coins.' };
+  if (!spend({ coins: eggPrice(element) })) return { ok: false, why: 'Not enough coins.' };
   S.counters.eggsBought++;
   const c = makeBaseCreature({ element, rarityWeights: eggWeights().weights });
   S.creatures[c.id] = c;
