@@ -11,7 +11,7 @@ import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, economyTick, placeCreature, totalPerSec } from './economy.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
-  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal,
+  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons,
 } from './ui.js';
 
 // Tab modules self-register with the ui.js registry on import.
@@ -104,6 +104,7 @@ function boot() {
       'but download the file and open it in a browser to keep your menagerie.', 'bad');
   }
 
+  mountCurrencyIcons();
   renderResources();
   switchTab('menagerie');
   startLoop();

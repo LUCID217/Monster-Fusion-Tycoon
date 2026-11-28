@@ -384,3 +384,14 @@ h3 { font-size: 1rem; }
   .shop-item { padding: 10px; }
   .den-slot { min-height: 130px; }
 }
+
+/* --- real art: habitat backgrounds, currency icons ------------------------ */
+.habitat.has-art {
+  background:
+    linear-gradient(180deg, rgba(20,22,29,.78) 0%, rgba(20,22,29,.25) 34%, rgba(20,22,29,.1) 70%, rgba(20,22,29,.45) 100%),
+    var(--habitat-art) center / cover no-repeat;
+}
+.habitat.has-art .creature-card { background: rgba(28,31,41,.82); backdrop-filter: blur(2px); }
+.habitat.has-art .slot-empty { background: rgba(28,31,41,.55); color: var(--text); }
+.habitat.has-art .htag { background: rgba(20,22,29,.75); }
+.res-ico { width: 18px; height: 18px; vertical-align: -4px; object-fit: contain; }

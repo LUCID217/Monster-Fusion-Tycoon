@@ -17,6 +17,7 @@ import {
   showCreatureModal, closeModal, confirmModal, renderResources,
 } from './ui.js';
 import { saveGame } from './save.js';
+import { artImage } from './art.js';
 import { showShareModal } from './ui_share.js';
 
 registerTab('menagerie', render);
@@ -164,7 +165,7 @@ function habitatHtml(h) {
   const biomeCol = ELEMENTS[h.biome]?.color || '#7a8a5a';
   const themed = themedExhibitElement(h.id);
   return `
-    <div class="habitat" style="--biome:${biomeCol}" data-habitat="${h.id}">
+    <div class="habitat${artImage('habitat', h.biome) ? ' has-art' : ''}" style="--biome:${biomeCol}${artImage('habitat', h.biome) ? `;--habitat-art:url('${artImage('habitat', h.biome)}')` : ''}" data-habitat="${h.id}">
       <div class="habitat-head">
         <span class="hname">${ELEMENTS[h.biome]?.icon || '🌾'} ${esc(h.name)}</span>
         <span class="htag num">${residents.length}/${cap}</span>
