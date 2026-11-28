@@ -139,12 +139,10 @@ function render(panel) {
  * fusionOdds(), the same numbers computeChild rolls against. Shows what CAN
  * happen without spoiling what WILL (the sealed seed decides that).
  */
-function previewHtml(a, b) {
+export function previewHtml(a, b) {
   const R = CONFIG.rarity;
   const o = fusionOdds(a, b);
   const tier = Math.min(CONFIG.fusion.maxTier, Math.max(a.tier, b.tier) + 1);
-  const floorIdx = Math.max(R.order.indexOf(a.rarity), R.order.indexOf(b.rarity));
-  const spikePct = Math.round(100 * Math.min(1, R.doubleUpgradeChance + R.upgradeChance + o.upgradeBonus));
   const pct = p => `${Math.round(p * 100)}%`;
   const el = k => `${ELEMENTS[k]?.icon || '❓'} ${ELEMENTS[k]?.label || k}`;
   const ty = k => `${TYPES[k]?.icon || ''} ${TYPES[k]?.label || k}`;
@@ -163,7 +161,8 @@ function previewHtml(a, b) {
     <div><b>Element</b> · ${elLine} <span class="dim">(${pct(o.mutationChance)} mutation)</span></div>
     <div><b>Body</b> · ${typeLine}</div>
     <div><b>Class</b> · ${k.icon} ${k.label} <span class="dim">(${k.role})</span></div>
-    <div><b>Tier</b> ${tier} · rarity ≥ <b style="color:${R.colors[R.order[floorIdx]]}">${R.order[floorIdx]}</b>, ~${spikePct}% chance to spike</div>
+    <div><b>Tier</b> ${tier} · <b>Rarity</b> ${R.order.filter(r => o.rarityOdds[r] > 0.0005)
+      .map(r => `<span style="color:${R.colors[r]}">${r} ${pct(o.rarityOdds[r])}</span>`).join(' / ')}</div>
   </div>`;
 }
 
