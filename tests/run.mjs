@@ -535,6 +535,28 @@ for (const [label, raw] of [
   });
 }
 
+await test('art: vinyl layers for all 125 species, procedural fallback if a part is missing', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { generateCreatureArt } = await import('/js/art.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const fails = [];
+    let seed = 1;
+    for (const element of C.ELEMENT_CYCLE) for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) {
+      const r = await generateCreatureArt({ ...makeBaseCreature({ element, seed: seed++ }), type, cls });
+      const imgs = (r.svg.match(/<image /g) || []).length;
+      if (r.kind !== 'svg' || imgs < 4) fails.push(`${element}/${type}/${cls}: ${imgs} image layers`);
+    }
+    const odd = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 9 }), type: 'nosuchbody', cls: 'brute' });
+    if (!odd.svg.includes('<svg') || odd.svg.includes('<image ')) fails.push('fallback did not use procedural art');
+    return fails.slice(0, 8);
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('dist bundle loads over file:// with zero console errors', async () => {
   const dist = join(ROOT, 'dist', 'monster-fusion-tycoon.html');
   assert(existsSync(dist), 'dist bundle missing — run node tools/build-single.mjs');
