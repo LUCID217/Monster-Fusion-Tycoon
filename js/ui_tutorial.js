@@ -31,6 +31,7 @@ const SPECIES = 125;
 // tab:    the tab this step lives on (restored when resuming).
 // base:   counter snapshot taken when the step starts; done(base) checks it.
 // next:   a button label: the step advances when it's pressed.
+// go:     a tab Cinder walks the keeper to ("Follow me →"); tapping the tab works too.
 // tour:   false = skip this step in a replay (needs first-run state).
 
 const STEPS = [
@@ -54,8 +55,8 @@ const STEPS = [
     base: () => S.counters.collects, done: b => S.counters.collects > b,
   },
   {
-    id: 'den-tab', target: () => tabBtn('den'),
-    say: 'Next stop: the <b>Den</b>. Tap it down there. 👇',
+    id: 'den-tab', target: () => tabBtn('den'), go: 'den',
+    say: 'Next stop: the <b>Den</b>. Follow me!',
     done: () => onTab('den'),
   },
   {
@@ -65,8 +66,8 @@ const STEPS = [
     next: 'OK!',
   },
   {
-    id: 'shop-tab', target: () => tabBtn('shop'),
-    say: 'Tap the <b>Shop</b>. 👇',
+    id: 'shop-tab', target: () => tabBtn('shop'), go: 'shop',
+    say: 'This way to the <b>Shop</b>!',
     done: () => onTab('shop'),
   },
   {
@@ -85,9 +86,9 @@ const STEPS = [
     done: () => !isHatchOpen(),
   },
   {
-    id: 'menagerie-tab', target: () => tabBtn('menagerie'),
+    id: 'menagerie-tab', target: () => tabBtn('menagerie'), go: 'menagerie',
     say: `New monsters wait in the <b>Reserve pen</b>, where they earn nothing.
-      Let's give yours a home. Tap <b>Menagerie</b>.`,
+      Let's go give yours a home in the <b>Menagerie</b>.`,
     done: () => onTab('menagerie'),
   },
   {
@@ -97,8 +98,8 @@ const STEPS = [
     base: () => reserveCreatures().length, done: b => reserveCreatures().length < b,
   },
   {
-    id: 'den-tab-2', target: () => tabBtn('den'),
-    say: 'Now for the fun part. Head back to the <b>Den</b>.',
+    id: 'den-tab-2', target: () => tabBtn('den'), go: 'den',
+    say: 'Now for the fun part. Back to the <b>Den</b> we go!',
     done: () => onTab('den'),
   },
   {
@@ -139,7 +140,7 @@ const STEPS = [
     next: 'Good to know!',
   },
   {
-    id: 'menagerie-tab-2', target: () => tabBtn('menagerie'),
+    id: 'menagerie-tab-2', target: () => tabBtn('menagerie'), go: 'menagerie',
     say: 'Back to the <b>Menagerie</b> we go!',
     done: () => onTab('menagerie'),
   },
@@ -246,6 +247,8 @@ function poll() {
   const st = STEPS[T().step];
   if (!st) return finish();
   if (st.done && st.done(T().base)) return advance(); // progress wins over a rewind
+  // Follow Cinder: if the keeper ends up on another screen, bring them back to him.
+  if (interactive && st.tab && !onTab(st.tab) && !isHatchOpen()) switchTab(st.tab);
   const back = st.rewind?.();
   if (back) return enterStep(stepIndex(back));
   // Lines that depend on live state (hatch progress, affordability) refresh in place.
@@ -303,6 +306,7 @@ function ensureLayer() {
   el.querySelector('#tut-skip').addEventListener('click', () => finish({ skipped: true }));
   el.querySelector('#tut-next-slot').addEventListener('click', e => {
     if (e.target.id === 'tut-next') advance();
+    if (e.target.id === 'tut-go') { const st = STEPS[T().step]; if (st?.go) { window.scrollTo(0, 0); switchTab(st.go); } }
   });
   // First run: taps outside the spotlight (and Cinder) do nothing.
   document.addEventListener('click', guardClick, true);
@@ -326,8 +330,10 @@ function renderBubble(i) {
   text.innerHTML = html; text.dataset.html = html;
   document.getElementById('tut-count').textContent = `· ${STEPS.slice(0, i + 1).filter(s => interactive || s.tour !== false).length}/${STEPS.filter(s => interactive || s.tour !== false).length}`;
   // A replay always offers Next; the first run only where the step needs no action.
-  const label = val(st.next) || (!interactive ? 'Next' : '');
-  document.getElementById('tut-next-slot').innerHTML = label ? `<button id="tut-next" class="primary">${label}</button>` : '';
+  const label = val(st.next) || (!interactive && !st.go ? 'Next' : '');
+  document.getElementById('tut-next-slot').innerHTML = st.go
+    ? `<button id="tut-go" class="primary">Follow me →</button>`
+    : label ? `<button id="tut-next" class="primary">${label}</button>` : '';
   const bubble = document.getElementById('tut-bubble');
   bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
   loadCinder();

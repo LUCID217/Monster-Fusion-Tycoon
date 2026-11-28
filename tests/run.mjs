@@ -391,8 +391,14 @@ await test('tutorial: a new keeper is walked through every core action by doing 
   assert(await page.$eval('#tabs .tab.active', b => b.dataset.tab) === 'menagerie', 'a tap outside the spotlight got through');
   await page.waitForFunction(() => !document.querySelector('#btn-collect')?.disabled, null, { timeout: 5000 });
   await page.click('#btn-collect');
-  await page.waitForTimeout(300); await tab('den');
-  await page.waitForTimeout(300); await next();
+  await page.waitForTimeout(300); await page.click('#tut-go');           // "Follow me →" takes the keeper to the Den
+  await page.waitForTimeout(300);
+  assert(await page.$eval('#tabs .tab.active', b => b.dataset.tab) === 'den', 'Follow me did not go to the Den');
+  // Wandering off is undone: Cinder brings the keeper back to his screen.
+  await page.evaluate(async () => (await import('/js/ui.js')).switchTab('objectives'));
+  await page.waitForTimeout(500);
+  assert(await page.$eval('#tabs .tab.active', b => b.dataset.tab) === 'den', 'keeper was not brought back to Cinder');
+  await next();
   await tab('shop'); await page.waitForTimeout(300);
   const eggs0 = await page.evaluate(async () => (await import('/js/state.js')).S.counters.eggsBought);
   const coinsBeforeEgg = (await st()).coins;
@@ -434,7 +440,11 @@ await test('tutorial: a new keeper is walked through every core action by doing 
   assert(!(await page.$('#tut')), 'tutorial reappeared after finishing');
   const c1 = (await st()).coins;
   await page.click('#btn-menu'); await page.click('#btn-tutorial'); await page.waitForTimeout(300);
-  for (let i = 0; i < 30 && await page.$('#tut-next'); i++) { await page.click('#tut-next'); await page.waitForTimeout(80); }
+  for (let i = 0; i < 40 && await page.$('#tut'); i++) {
+    const b = await page.$('#tut-next') || await page.$('#tut-go');
+    if (!b) break;
+    await b.click(); await page.waitForTimeout(250);
+  }
   assert(!(await page.$('#tut')), 'replay tour did not finish with Next alone');
   assert((await st()).coins - c1 < C.gift, 'replay paid the gift again');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
