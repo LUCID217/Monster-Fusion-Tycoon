@@ -132,32 +132,55 @@ export function loadGame() {
     return 0;
   }
   if (!raw) return 0;
-  let save;
   try {
-    save = JSON.parse(raw);
+    return adoptSave(JSON.parse(raw), raw);
   } catch (e) {
-    console.warn('MFT: corrupt save, starting fresh', e);
-    return 0;
+    return startFreshKeepingBackup(raw, `unreadable save (${e && e.message})`);
+  }
+}
+
+const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * A save we can't use must never blank the screen. Keep a copy under a
+ * backup key (so nothing is destroyed) and start a fresh game instead.
+ */
+function startFreshKeepingBackup(raw, why) {
+  console.warn(`MFT: ${why}; starting fresh (old save kept under ${CONFIG.save.key}.backup)`);
+  try { localStorage.setItem(CONFIG.save.key + '.backup', raw); } catch { /* ignore */ }
+  setState(freshState());
+  return 0;
+}
+
+function adoptSave(save, raw) {
+  if (!isPlainObject(save)) return startFreshKeepingBackup(raw, 'save is not an object');
+  // Saves from before versioning carried no version stamp: treat them as v1
+  // so every migration runs, instead of adopting them unmigrated.
+  if (!Number.isInteger(save.version)) save.version = 1;
+  if (save.version > CONFIG.save.schemaVersion) {
+    return startFreshKeepingBackup(raw, 'save from a newer version');
   }
   // Run migrations forward one version at a time.
   while (save.version < CONFIG.save.schemaVersion) {
     const step = MIGRATIONS[save.version];
-    if (!step) {
-      console.warn(`MFT: no migration from v${save.version}, starting fresh`);
-      return 0;
-    }
+    if (!step) return startFreshKeepingBackup(raw, `no migration from v${save.version}`);
     save = step(save);
   }
-  if (save.version > CONFIG.save.schemaVersion) {
-    console.warn('MFT: save from a newer version, starting fresh');
-    return 0;
-  }
-  // Backfill any fields a hand-edited/old save might lack, then adopt it.
+  // Backfill: top-level fields, and one level down for nested objects
+  // (resources, counters, objectives…) so a partial save can't leave holes.
+  const fresh = freshState();
   const merged = Object.assign(freshState(), save);
+  for (const [k, v] of Object.entries(fresh)) {
+    if (isPlainObject(v) && !isPlainObject(merged[k])) merged[k] = v;
+    else if (isPlainObject(v) && isPlainObject(merged[k]) && !['creatures', 'habitats', 'discovered', 'lineage'].includes(k)) {
+      merged[k] = { ...v, ...merged[k] };
+    }
+  }
+  if (!Array.isArray(merged.habitatOrder)) merged.habitatOrder = [];
+  merged.habitatOrder = merged.habitatOrder.filter(id => merged.habitats[id]);
   setState(merged);
   syncIdCounter(merged.counters.creatureId ?? 1);
-  const elapsed = Math.max(0, (Date.now() - (merged.lastSeen || Date.now())) / 1000);
-  return elapsed;
+  return Math.max(0, (Date.now() - (merged.lastSeen || Date.now())) / 1000);
 }
 
 export function wipeSave() {
