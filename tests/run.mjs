@@ -411,6 +411,9 @@ await test('tutorial: a new keeper is walked through every core action by doing 
   await page.click('#btn-fuse'); await page.waitForTimeout(300);
   assert((await st()).coins === coinsBeforeFuse, 'tutorial fusion was not free');
   await page.waitForSelector('#tut-next', { timeout: 15000 }); await next();  // fusing (~5 s), then the reveal
+  const rarityLine = await ids();
+  assert(/earn way more/i.test(rarityLine) && /upkeep/.test(rarityLine), 'Cinder must explain rarer = more coins + upkeep: ' + rarityLine);
+  await next();
   await tab('menagerie'); await page.waitForTimeout(400);
   if ((await ids()).includes('Auto-place')) { await page.click('#btn-autoplace'); await page.waitForTimeout(300); }
   await page.click('#expand-box > summary'); await page.waitForTimeout(400);

@@ -129,6 +129,16 @@ const STEPS = [
     next: 'Awesome!',
   },
   {
+    id: 'rarity', tab: 'den',
+    say: () => {
+      const R = CONFIG.economy.rarityRevenuePerSec, pct = Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100);
+      return `Here's a big tip! <b>Rarer monsters earn way more</b> (a Rare makes about
+        ${Math.round(R.rare / R.common)}× a Common). But from <b>Uncommon</b> up they also <b>cost upkeep</b>,
+        even waiting in the Reserve pen. 🌾 Meadows charge no upkeep, but Rare and better only earn ${pct}% there.`;
+    },
+    next: 'Good to know!',
+  },
+  {
     id: 'menagerie-tab-2', target: () => tabBtn('menagerie'),
     say: 'Back to the <b>Menagerie</b> we go!',
     done: () => onTab('menagerie'),
@@ -136,14 +146,15 @@ const STEPS = [
   {
     id: 'place-2', tab: 'menagerie', target: '#btn-autoplace', tour: false,
     skip: () => !reserveCreatures().length || !hasOpenSlot(),
-    say: `Your new monster is in the Reserve pen too. Rarer monsters <b>cost upkeep</b> wherever they are,
-      but in a 🌾 Meadow they're free! Tap <b>Auto-place</b>.`,
+    say: `Your new monster is waiting in the Reserve pen, earning nothing. Tap <b>Auto-place</b>
+      to put it to work. The rarest go in first, since they cost upkeep.`,
     base: () => reserveCreatures().length, done: b => reserveCreatures().length < b,
   },
   {
     id: 'build', tab: 'menagerie', target: '#expand-box',
     say: `When your pens fill up, build a <b>new habitat</b>. Meadows are free to run.
-      Element habitats (like my 🔥 Ember Ridge!) earn more from matching monsters but charge upkeep.
+      Element habitats (like my 🔥 Ember Ridge!) pay more for matching monsters, but charge upkeep.
+      If you ever start losing coins, the <b>Keeper's Advisor</b> will tell you who and why.
       Tap <b>Build a new habitat</b>.`,
     done: () => !!$('#expand-box')?.open,
   },
