@@ -20,6 +20,7 @@
 
 import { ELEMENTS } from './config.js';
 import { mulberry32 } from './rng.js';
+import { ART } from './art_assets.js';
 
 const artCache = new Map(); // identity key -> resolved ArtResult (art is deterministic, cache freely)
 
@@ -39,7 +40,11 @@ export function generateCreatureArt(creature) {
   return new Promise(resolve => {
     // Small artificial latency keeps the async path honest in the UI.
     setTimeout(() => {
-      const result = { kind: 'svg', svg: drawCreatureSVG(creature) };
+      // Real vinyl-toy art when every layer is available; the procedural
+      // stub stays as the fallback so a missing part never breaks play.
+      let svg;
+      try { svg = drawVinylSVG(creature); } catch { svg = null; }
+      const result = { kind: 'svg', svg: svg || drawCreatureSVG(creature) };
       artCache.set(key, result);
       resolve(result);
     }, 60);
@@ -268,3 +273,112 @@ function variantRoll(seed) {
   const r = mulberry32((seed >>> 0) ^ 0x7a71)();
   return r < 0.70 ? 0 : r < 0.92 ? 1 : 2;
 }
+
+// ---------------------------------------------------------------------------
+// VINYL-TOY ART (real assets from assets/, packed into art_assets.js).
+// Same 15 parts → 125 species, now as images:
+//   body (greyscale, gradient-mapped to the element palette)
+//   + element FX behind it + class gear on the body's anchors.
+// Anchors are in the 0-100 space of the square body canvas (measured once
+// from the art; re-measure if a body image changes).
+// ---------------------------------------------------------------------------
+
+// head: top-centre of the head and its width; face: between the eyes; hand: where a prop is held.
+export const BODY_ANCHORS = {
+  beast:     { head: { x: 60, y: 9,  w: 52 }, face: { x: 68, y: 33, w: 30 }, hand: { x: 79, y: 62 } },
+  avian:     { head: { x: 54, y: 22, w: 36 }, face: { x: 59, y: 37, w: 22 }, hand: { x: 82, y: 54 } },
+  crawler:   { head: { x: 65, y: 45, w: 30 }, face: { x: 68, y: 64, w: 24 }, hand: { x: 88, y: 80 } },
+  construct: { head: { x: 48, y: 7,  w: 22 }, face: { x: 50, y: 24, w: 18 }, hand: { x: 75, y: 66 } },
+  wyrm:      { head: { x: 72, y: 17, w: 30 }, face: { x: 73, y: 32, w: 16 }, hand: { x: 71, y: 74 } },
+};
+
+// Where each gear piece goes: slot, size (relative to head width, or fixed for hand props) and offset.
+const GEAR_LAYOUT = {
+  brute:     [['brute_axe', 'hand', 34], ['brute_headband', 'band', 0.8]],
+  guardian:  [['guardian_shield', 'hand', 30], ['guardian_helm', 'cap', 0.8]],
+  tender:    [['tender_basket', 'hand', 30], ['tender_sprout', 'top', 0.55]],
+  seer:      [['seer_orb', 'hand', 24], ['seer_gem', 'brow', 0.24]],
+  trickster: [['trickster_mask', 'face', 1.4], ['trickster_hat', 'cap', 0.95]],
+};
+
+const PLUM = '#2A2238';
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+
+/** SVG gradient-map filter: greyscale body → plum outline, element dark/mid/light, white gloss. */
+function elementFilter(id, el) {
+  const pal = ELEMENT_PALETTES[el];
+  if (!pal) return null;
+  // Luminance positions of each colour: outline → plum, shadow → dark,
+  // body grey → mid, light grey → light, gloss → white.
+  const stops = [[0, PLUM], [0.35, pal[2]], [0.62, pal[1]], [0.86, pal[0]], [1, '#FFFFFF']].map(([t, c]) => [t, hex(c)]);
+  const N = 17, table = [];
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1);
+    let j = 0; while (j < stops.length - 2 && t > stops[j + 1][0]) j++;
+    const [t0, c0] = stops[j], [t1, c1] = stops[j + 1], f = (t - t0) / (t1 - t0);
+    table.push(c0.map((v, k) => v + (c1[k] - v) * f));
+  }
+  const ch = i => table.map(c => c[i].toFixed(3)).join(' ');
+  return `<filter id="${id}" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/>
+    <feComponentTransfer><feFuncR type="table" tableValues="${ch(0)}"/><feFuncG type="table" tableValues="${ch(1)}"/><feFuncB type="table" tableValues="${ch(2)}"/></feComponentTransfer>
+  </filter>`;
+}
+
+// Light / mid / dark per element (the locked FX palette, also in assets/README.md).
+export const ELEMENT_PALETTES = {
+  ember: ['#FFB36B', '#F2673A', '#A8322A'],
+  stone: ['#D9C7A7', '#A88B62', '#6B5640'],
+  frost: ['#E6F6FF', '#9FD4F2', '#4E8FC7'],
+  tide:  ['#7FE0D8', '#2BA6B5', '#19607A'],
+  grove: ['#B8E07A', '#6BB34A', '#2F6E3A'],
+};
+
+function gearImage(key, slot, size, A) {
+  const href = ART.gear?.[key];
+  if (!href) return '';
+  const box = (cx, cy, w) => `<image href="${href}" x="${(cx - w / 2).toFixed(1)}" y="${(cy - w / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
+  const h = A.head;
+  switch (slot) {
+    case 'hand': return box(A.hand.x, A.hand.y, size);
+    case 'band': return box(h.x, h.y + h.w * 0.16, h.w * size);
+    case 'cap':  return box(h.x, h.y - h.w * 0.04, h.w * size);
+    case 'top':  return box(h.x, h.y - h.w * size * 0.3, h.w * size);
+    case 'brow': return box(A.face.x, A.face.y - h.w * 0.3, h.w * size);
+    case 'face': return box(A.face.x, A.face.y, A.face.w * size);
+    default: return '';
+  }
+}
+
+/** Compose the vinyl creature, or return null if a required layer is missing. */
+function drawVinylSVG(c) {
+  const body = ART.body?.[c.type], A = BODY_ANCHORS[c.type];
+  const filter = elementFilter(`mf-${c.element}`, c.element);
+  if (!body || !A || !filter) return null;
+  const pal = ELEMENT_PALETTES[c.element];
+  const rng = mulberry32((c.seed >>> 0) ^ 0xa47);
+  const parts = [`<defs>${filter}</defs>`];
+
+  const aura = { common: 0, uncommon: 0.14, rare: 0.22, epic: 0.32, legendary: 0.44, mythic: 0.56 }[c.rarity] ?? 0;
+  if (aura > 0) parts.push(`<circle cx="50" cy="55" r="46" fill="${pal[0]}" opacity="${aura}"/>`);
+  if (ART.fx?.[c.element]) parts.push(`<image href="${ART.fx[c.element]}" x="2" y="2" width="96" height="96" opacity="0.5"/>`);
+
+  parts.push(`<image href="${body}" x="0" y="0" width="100" height="100" filter="url(#mf-${c.element})"/>`);
+  for (const [key, slot, size] of GEAR_LAYOUT[c.cls] || []) parts.push(gearImage(key, slot, size, A));
+
+  if (c.rarity === 'legendary' || c.rarity === 'mythic') {
+    const n = c.rarity === 'mythic' ? 6 : 4;
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + rng();
+      const sx = 50 + Math.cos(ang) * 44, sy = 52 + Math.sin(ang) * 42;
+      parts.push(`<path d="M${sx.toFixed(1)} ${(sy - 3).toFixed(1)} l1.8 3 -1.8 3 -1.8 -3 Z" fill="#FFF6C8" stroke="${PLUM}" stroke-width="0.8"/>`);
+    }
+  }
+  for (let i = 0; i < Math.min(c.tier || 1, 12); i++) {
+    parts.push(`<rect x="${(20 + i * 5.2).toFixed(1)}" y="96" width="3.4" height="3.4" rx="1" fill="${pal[1]}" stroke="${PLUM}" stroke-width="0.6"/>`);
+  }
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
+}
+
+/** Image data URI for non-creature art (eggs, icons, habitats); null if absent. */
+export function artImage(group, key) { return ART[group]?.[key] || null; }
