@@ -5,10 +5,10 @@
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
 import { eggPrice, eggWeights, buyEgg, buyRadiantEgg, radiantEggUnlocked, sellEssence, buyEssence, breakRelic, forgeRelic, STAFF, hireStaff, staffUnlocked } from './shop.js';
-import { registerTab, fmt, esc, toast, renderResources, renderActiveTab } from './ui.js';
-import { rarityColor } from './creature.js';
+import { registerTab, fmt, toast, renderResources, renderActiveTab } from './ui.js';
 import { saveGame } from './save.js';
 import { artImage } from './art.js';
+import { showHatch } from './ui_hatch.js';
 
 registerTab('shop', render);
 
@@ -73,10 +73,8 @@ function render(panel) {
   panel.querySelector('#buy-radiant')?.addEventListener('click', () => {
     const res = buyRadiantEgg();
     if (!res.ok) return toast(res.why, 'bad');
-    const c = res.creature;
-    toast(`✨ Radiant hatch: <b style="color:${rarityColor(c)}">${esc(c.name)}</b> (${c.rarity})!` +
-      (res.isNew ? ' <span class="gold">✦ New species!</span>' : ''), 'gold');
     saveGame(); renderResources(); renderActiveTab();
+    showHatch(res.creature, { eggKey: 'radiant', isNew: res.isNew });
   });
   panel.querySelector('#element-eggs').querySelectorAll('button[data-el]').forEach(b =>
     b.addEventListener('click', () => doEgg(b.dataset.el)));
@@ -103,10 +101,8 @@ function render(panel) {
 function doEgg(element) {
   const res = buyEgg(element);
   if (!res.ok) return toast(res.why, 'bad');
-  const c = res.creature;
-  toast(`🥚 Hatched <b style="color:${rarityColor(c)}">${esc(c.name)}</b>!` +
-    (res.isNew ? ' <span class="gold">✦ New species!</span>' : ''), 'gold');
   saveGame(); renderResources(); renderActiveTab();
+  showHatch(res.creature, { eggKey: element || 'mystery', isNew: res.isNew });
 }
 
 function xchg(id, arrow, desc, enabled) {
