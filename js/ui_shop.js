@@ -16,41 +16,32 @@ const SH = CONFIG.shop;
 function render(panel) {
   panel.innerHTML = `
     <div class="section">
-      <h2>🥚 Eggs <span class="dim">— hatch instantly into a tier-1 creature (reserve pen)</span></h2>
-      <div class="row">
-        <button id="buy-egg" class="primary">Mystery egg — ${eggPrice() === 0 ? 'FREE (mercy of the merchant)' : fmt(eggPrice()) + ' 🪙'}</button>
-        ${radiantEggUnlocked()
-          ? `<button id="buy-radiant" title="Guaranteed rare or better — rare+ creatures bill real upkeep!">✨ Radiant egg — ${CONFIG.shop.radiantEggRelics} 🏺</button>`
-          : `<button disabled title="Rare+ creatures bill serious upkeep — master fusion first">🔒 Radiant egg — after ${CONFIG.shop.radiantEggUnlockFusions} fusions (${S.counters.fusions}/${CONFIG.shop.radiantEggUnlockFusions})</button>`}
-        <span class="dim">Mystery price rises with every egg bought (${S.counters.eggsBought} so far). Eggs hatch common/uncommon — fusion is how rarity climbs.</span>
+      <h2 style="margin-bottom:2px">🥚 Eggs</h2>
+      <div class="dim" style="font-size:.8rem;margin-bottom:10px">Hatch instantly into a new creature in your reserve pen.</div>
+      <button id="buy-egg" class="primary" style="width:100%;padding:12px;font-size:1rem;border-radius:12px">
+        🥚 Mystery egg · ${eggPrice() === 0 ? 'FREE' : fmt(eggPrice()) + ' 🪙'}</button>
+      <div class="dim" style="font-size:.78rem;margin:8px 0 4px">Or pick its element (same price):</div>
+      <div class="biome-pick" style="grid-template-columns:repeat(5,1fr);margin-top:0" id="element-eggs">
+        ${Object.entries(ELEMENTS).map(([k, e]) =>
+          `<button data-el="${k}" title="Guaranteed ${e.label} egg">${e.icon}</button>`).join('')}
       </div>
-      <div class="dim" style="margin-top:6px">${(() => {
+      <div class="dim" style="font-size:.78rem;margin-top:8px">${(() => {
         const { weights, seers } = eggWeights();
         const tot = weights.common + weights.uncommon;
-        return `🔮 Egg odds: ${Math.round(100 * weights.common / tot)}% common / ${Math.round(100 * weights.uncommon / tot)}% uncommon`
-          + (seers ? ` — ${seers} Seer${seers > 1 ? 's' : ''} on exhibit improving your luck` : ' — Seers on exhibit improve these odds');
-      })()}
-      </div>
-      <div class="row" style="margin-top:8px" id="element-eggs">
-        ${Object.entries(ELEMENTS).map(([k, e]) =>
-          `<button data-el="${k}" title="Guaranteed ${e.label} egg (+50% price)">${e.icon}</button>`).join('')}
-        <span class="dim">Element-guaranteed eggs cost +50%.</span>
+        return `Odds: ${Math.round(100 * weights.common / tot)}% common, ${Math.round(100 * weights.uncommon / tot)}% uncommon.`
+          + (seers ? ` Your ${seers} Seer${seers > 1 ? 's' : ''} on exhibit are improving this.` : ' 🔮 Seers on exhibit improve it.')
+          + ' The price goes up a little with each egg. To get rarer creatures, fuse.';
+      })()}</div>
+      <div style="margin-top:10px">
+        ${radiantEggUnlocked()
+          ? `<button id="buy-radiant" style="width:100%" title="Guaranteed rare or better. Rare+ creatures cost real upkeep!">✨ Radiant egg (rare or better) · ${CONFIG.shop.radiantEggRelics} 🏺</button>`
+          : `<button disabled style="width:100%">🔒 Radiant egg unlocks after ${CONFIG.shop.radiantEggUnlockFusions} fusions (${S.counters.fusions}/${CONFIG.shop.radiantEggUnlockFusions})</button>`}
       </div>
     </div>
 
     <div class="section">
-      <h2>♻️ Exchange <span class="dim">— all conversions are lossy; trade with intent</span></h2>
-      <div class="shop-grid">
-        ${xchg('sell-essence', '💠 → 🪙', `Sell 1 essence for ${SH.coinsPerEssence} coins`, S.resources.essence >= 1)}
-        ${xchg('buy-essence', '🪙 → 💠', `Buy 1 essence for ${SH.essenceCostCoins} coins`, S.resources.coins >= SH.essenceCostCoins)}
-        ${xchg('break-relic', '🏺 → 💠', `Break 1 relic into ${SH.essencePerRelic} essence`, S.resources.relics >= 1)}
-        ${xchg('forge-relic', '💠 → 🏺', `Forge 1 relic from ${SH.relicCostEssence} essence`, S.resources.essence >= SH.relicCostEssence)}
-      </div>
-      <div class="dim" style="margin-top:6px">Relics come from milestones — forging them is a late-game essence sink.</div>
-    </div>
-
-    <div class="section">
-      <h2>🧑‍🤝‍🧑 Staff & automation <span class="dim">— one-time hires, permanent effects</span></h2>
+      <h2 style="margin-bottom:2px">🧑‍🤝‍🧑 Staff</h2>
+      <div class="dim" style="font-size:.8rem;margin-bottom:10px">Hire once and they work for you forever.</div>
       <div class="shop-grid">
         ${STAFF.map(s => {
           const locked = !staffUnlocked(s);
@@ -66,7 +57,16 @@ function render(panel) {
           </div>`;
         }).join('')}
       </div>
-    </div>`;
+    </div>
+    <details class="section">
+      <summary style="cursor:pointer;font-weight:600">♻️ Exchange currencies <span class="dim">(you lose some value)</span></summary>
+      <div class="shop-grid" style="margin-top:10px">
+        ${xchg('sell-essence', '💠 → 🪙', `Sell 1 essence for ${SH.coinsPerEssence} coins`, S.resources.essence >= 1)}
+        ${xchg('buy-essence', '🪙 → 💠', `Buy 1 essence for ${SH.essenceCostCoins} coins`, S.resources.coins >= SH.essenceCostCoins)}
+        ${xchg('break-relic', '🏺 → 💠', `Break 1 relic into ${SH.essencePerRelic} essence`, S.resources.relics >= 1)}
+        ${xchg('forge-relic', '💠 → 🏺', `Forge 1 relic from ${SH.relicCostEssence} essence`, S.resources.essence >= SH.relicCostEssence)}
+      </div>
+    </details>`;
 
   panel.querySelector('#buy-egg').addEventListener('click', () => doEgg(null));
   panel.querySelector('#buy-radiant')?.addEventListener('click', () => {

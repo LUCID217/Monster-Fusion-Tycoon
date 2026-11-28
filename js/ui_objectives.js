@@ -31,7 +31,18 @@ function render(panel) {
       </div>`;
   }).join('');
 
-  const ms = milestoneList().map(m => `
+  // Milestones: per track, show anything ready to claim plus the next one to
+  // chase. The full ladder is one tap away instead of a 25-row wall.
+  const all = milestoneList();
+  const track = m => m.id.split('_')[0];
+  const shown = [];
+  for (const t of [...new Set(all.map(track))]) {
+    const steps = all.filter(m => track(m) === t);
+    shown.push(...steps.filter(m => m.done && !m.claimed));
+    const next = steps.find(m => !m.done);
+    if (next) shown.push(next);
+  }
+  const msRow = m => `
     <div class="objective ${m.done ? 'done' : ''}">
       <span>${m.label}</span>
       <div class="obar"><div style="width:${(100 * m.value / m.target).toFixed(0)}%"></div></div>
@@ -39,20 +50,26 @@ function render(panel) {
       ${m.claimed
         ? '<span class="good">✅</span>'
         : m.done ? `<button class="primary" data-milestone="${m.id}">🏺 Claim</button>` : ''}
-    </div>`).join('');
+    </div>`;
+  const ms = shown.map(msRow).join('');
+  const claimedCount = all.filter(m => m.claimed).length;
+  const allMs = `<details style="margin-top:6px"><summary class="dim" style="cursor:pointer">
+    All milestones (${claimedCount}/${all.length} claimed)</summary>${all.map(msRow).join('')}</details>`;
 
   panel.innerHTML = `
     <div class="section">
-      <h2>📅 Today's objectives
-        <span class="dim">— reward: ${O.dailyRewardCoins} 🪙 + ${O.dailyRewardEssence} 💠 each · reset daily</span></h2>
+      <h2 style="margin-bottom:2px">📅 Today</h2>
+      <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.dailyRewardCoins} 🪙 + ${O.dailyRewardEssence} 💠. New ones every day.</div>
       ${dailies}
     </div>
     <div class="section">
-      <h2>🏆 Milestones <span class="dim">— each pays ${O.milestoneRelics} 🏺 relic (the only source besides forging)</span></h2>
+      <h2 style="margin-bottom:2px">🏆 Milestones</h2>
+      <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.milestoneRelics} 🏺 relic. Spend relics on staff in the Shop.</div>
       ${ms}
+      ${allMs}
     </div>
     <div class="section">
-      <h2>📜 Keeper's ledger <span class="dim">— lifetime</span></h2>
+      <h2>📜 Keeper's ledger <span class="dim">(lifetime)</span></h2>
       <div class="row" style="gap:22px">
         ${[
           ['🧬 Fusions', S.counters.fusions],

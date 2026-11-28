@@ -11,6 +11,7 @@ The living state of the project. `README.md` is the design reference; this file 
 - Moved out of the Solar Surfer repo into `LUCID217/Monster-Fusion-Tycoon` on 28 Nov 2026, history kept. Open this repo's folder in Claude Code so `.claude/settings.json` applies.
 
 ## Review
+- 2026-11-28, report 002 (`_reports/2026-11-28-002-ui-revamp.md`): mobile UI revamp on branch `ui-revamp` (bottom nav, welcome, creatures-first habitats, A+B den, per-element 5×5 dex). UI only. Open: element-egg +50% text vs code (now says same price), README UI text refresh.
 - 2026-11-28, brief 001 (`_reports/2026-11-28-001-fresh-review.md`). Fixed: glossary identifiers (`cls`, Exotic = rare+, `generationOf()`), double save on the Save button, share.js/ui_den.js/ui_help.js now read CONFIG, stale comments. Added tests for legendary+ burdens, a static hard-rule scan and a sealed fusion across a reload. check.sh now fails on a stale committed bundle.
 - Waiting on Eugene: N1 mercy-rule coin/relic farm (free egg → sell loop), N2 den preview hides the 10% rarity downgrade (rarity odds not in `fusionOdds()`), N3 tuning numbers outside CONFIG, N4 README vs code (trait counts, mutation on same-element pairs, unspecced element eggs), N5 share-string forging/cloning, N6 load robustness, N7 interpretations below, N8 test gaps.
 

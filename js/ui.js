@@ -42,7 +42,11 @@ export function renderActiveTab() {
   const ae = document.activeElement;
   if (ae && panel.contains(ae) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
   const fn = tabRenderers[activeTab];
+  // The 1s tick re-renders the tab; keep any <details> the player opened open.
+  const openIdx = [...panel.querySelectorAll('details')].map((d, i) => d.open ? i : -1).filter(i => i >= 0);
   if (fn) fn(panel);
+  const after = panel.querySelectorAll('details');
+  for (const i of openIdx) if (after[i]) after[i].open = true;
   else panel.innerHTML = `<div class="section dim">🚧 Under construction.</div>`;
 }
 
