@@ -2,6 +2,9 @@
 
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
+## State (2026-11-28, branch `feature/cinder-tutorial`, PR open)
+- Cinder's first-run tutorial, tap-to-hatch eggs, 500 starting coins + 800 farewell gift, save schema v6. Report 008.
+
 ## State (2026-11-28, branch `ui/build-habitat-visible`, PR open)
 - Bottom of every tab was hidden behind the tab bar on phones (hid "Build a new habitat"). Fixed + build box moved above the reserve pen. Report 007.
 

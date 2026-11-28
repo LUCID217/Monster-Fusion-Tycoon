@@ -373,10 +373,6 @@ h3 { font-size: 1rem; }
 .dex-progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--gold)); }
 
 /* Onboarding */
-.welcome-steps { display: grid; gap: 10px; margin: 14px 0; }
-.wstep { display: flex; gap: 12px; align-items: flex-start; background: var(--bg-card); border-radius: 12px; padding: 10px 12px; }
-.wstep .wn { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
-.wstep b { display: block; }
 .guide-sec { border-top: 1px solid var(--border); padding: 8px 0; }
 .guide-sec summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .guide-sec p { margin: 6px 0; font-size: .9rem; line-height: 1.5; }
@@ -400,3 +396,68 @@ h3 { font-size: 1rem; }
 .habitat.has-art .slot-empty { background: rgba(255,255,255,.5); color: var(--text-dim); border-color: rgba(42,34,56,.25); }
 .habitat.has-art .htag { background: rgba(255,255,255,.85); }
 .res-ico { width: 18px; height: 18px; vertical-align: -4px; object-fit: contain; }
+
+/* ---------- Tap-to-hatch ---------- */
+#hatch {
+  position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center;
+  background: rgba(42,34,56,.42); padding: 20px;
+}
+#hatch.hidden, #hatch .hidden { display: none; }
+.hatch-card {
+  background: var(--bg-panel); border-radius: 20px; padding: 22px 18px; width: min(360px, 100%);
+  text-align: center; box-shadow: 0 10px 30px rgba(42,34,56,.2);
+}
+.hatch-title { font-weight: 700; font-size: 1.1rem; margin-bottom: 10px; }
+.hatch-egg {
+  position: relative; width: 170px; height: 170px; margin: 0 auto; display: block;
+  background: transparent; border: none; padding: 0; animation: eggidle 1.6s ease-in-out infinite;
+}
+.hatch-egg:hover:not(:disabled) { background: transparent; }
+.hatch-egg img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.hatch-cracks { position: absolute; inset: 14% 22%; width: 56%; height: 72%; pointer-events: none; }
+.hatch-cracks path { fill: none; stroke: #2a2238; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .15s; }
+.hatch-cracks path.on { opacity: .85; }
+.hatch-egg.wobble { animation: eggwobble .4s ease; }
+.hatch-egg.burst { animation: eggburst .3s ease forwards; }
+.hatch-dots { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.hatch-dots span { width: 12px; height: 12px; border-radius: 50%; background: var(--border); }
+.hatch-dots span.on { background: var(--accent); }
+.hatch-result { animation: reveal .45s ease; }
+.hatch-result .art-big { width: 150px; height: 150px; margin: 0 auto; }
+.hatch-result .art-big svg { width: 100%; height: 100%; }
+@keyframes eggidle { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-3deg); } }
+@keyframes eggwobble { 0% { transform: rotate(0) scale(1); } 25% { transform: rotate(-12deg) scale(1.04); } 55% { transform: rotate(10deg); } 80% { transform: rotate(-5deg); } 100% { transform: rotate(0); } }
+@keyframes eggburst { to { transform: scale(1.35); opacity: 0; } }
+
+/* ---------- Cinder's tutorial ---------- */
+#tut-dim { position: fixed; inset: 0; z-index: 88; background: rgba(42,34,56,.42); }
+#tut-dim.hidden, #tut-spot.hidden { display: none; }
+#tut-spot {
+  position: fixed; z-index: 89; pointer-events: none; border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgba(42,34,56,.42), 0 0 0 3px #ffb36b;
+  transition: left .2s, top .2s, width .2s, height .2s;
+  animation: spotpulse 1.4s ease-in-out infinite;
+}
+@keyframes spotpulse {
+  0%, 100% { box-shadow: 0 0 0 9999px rgba(42,34,56,.42), 0 0 0 3px #ffb36b; }
+  50% { box-shadow: 0 0 0 9999px rgba(42,34,56,.42), 0 0 0 7px rgba(255,179,107,.55); }
+}
+#tut-bubble {
+  position: fixed; left: 10px; right: 10px; z-index: 90; max-width: 520px; margin: 0 auto;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  display: flex; gap: 10px; align-items: flex-start;
+  background: #fff; border: 2px solid #ffb36b; border-radius: 18px; padding: 10px 12px;
+  box-shadow: 0 8px 24px rgba(42,34,56,.22);
+}
+#tut-bubble.top { bottom: auto; top: 58px; }
+#tut-bubble.pop { animation: reveal .3s ease; }
+#tut-bubble.nudge { animation: nudge .35s ease; }
+@keyframes nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.tut-cinder { flex: none; width: 68px; height: 68px; animation: eggidle 2s ease-in-out infinite; }
+.tut-cinder svg { width: 100%; height: 100%; }
+.tut-body { flex: 1; min-width: 0; }
+.tut-name { font-weight: 800; color: #c2410c; font-size: .85rem; }
+.tut-text { font-size: .92rem; line-height: 1.35; margin: 2px 0 8px; }
+.tut-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#tut-skip { font-size: .78rem; color: var(--text-dim); padding: 4px 6px; }
+#tut-next { padding: 7px 16px; }

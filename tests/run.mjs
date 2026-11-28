@@ -48,7 +48,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390 } = {}) {
+async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
   const page = await ctx.newPage();
   const errors = [];
@@ -61,6 +61,9 @@ async function openPage(url = BASE, { init = null, width = 390 } = {}) {
   // Close first-visit help if it is open.
   const close = await page.$('#help-close');
   if (close) await close.click();
+  // A fresh game opens Cinder's tutorial; most tests skip it (keepTutorial to drive it).
+  const skip = !keepTutorial && await page.$('#tut-skip');
+  if (skip) { await skip.click(); await page.waitForTimeout(100); }
   return { page, ctx, errors };
 }
 
@@ -181,7 +184,7 @@ const V4_SAVE = {
   lastSeen: Date.now(),
 };
 
-await test('migration: v4 save → v5, creatures carry over, lineage preserved', async () => {
+await test('migration: v4 save → v5 → v6, creatures carry over, lineage preserved, no tutorial for old keepers', async () => {
   const { page, ctx, errors } = await openPage(BASE, {
     init: { fn: save => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, arg: V4_SAVE },
   });
@@ -189,7 +192,10 @@ await test('migration: v4 save → v5, creatures carry over, lineage preserved',
     const { S } = await import('/js/state.js');
     const C = await import('/js/config.js');
     const fails = [];
-    if (S.version !== 5) fails.push('version ' + S.version);
+    if (S.version !== C.CONFIG.save.schemaVersion) fails.push('version ' + S.version);
+    const t = S.tutorial;
+    if (!t || !t.done || !t.giftGiven || !t.freeEggUsed || !t.freeFusionUsed) fails.push('v6 tutorial flags ' + JSON.stringify(t));
+    if (document.getElementById('tut')) fails.push('tutorial shown to an existing keeper');
     for (const c of Object.values(S.creatures)) {
       if (!C.ELEMENTS[c.element] || !C.TYPES[c.type] || !C.CLASSES[c.cls]) fails.push('bad creature ' + JSON.stringify(c));
       if ('elements' in c || 'archetype' in c) fails.push('legacy fields left on ' + c.id);
@@ -367,6 +373,81 @@ await test('sealed fusion: outcome fixed at Fuse, identical after a reload', asy
     return c ? JSON.stringify({ ...c, id: 0, bornAt: 0 }) : 'did not resolve';
   });
   assert(got === expected, `child changed across reload:\n  before ${expected}\n  after  ${got}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('tutorial: a new keeper is walked through every core action by doing it', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
+  const st = () => page.evaluate(async () => { const { S } = await import('/js/state.js'); return { ...S.tutorial, coins: S.resources.coins }; });
+  const ids = async () => page.evaluate(() => document.getElementById('tut-text')?.innerText || '');
+  const C = await page.evaluate(async () => { const m = await import('/js/config.js'); return { start: m.CONFIG.economy.startingCoins, gift: m.CONFIG.tutorial.farewellGiftCoins, taps: m.CONFIG.tutorial.hatchTaps }; });
+  assert(await page.$('#tut-bubble'), 'Cinder did not greet a new keeper');
+  assert((await st()).coins === C.start, 'starting coins should be ' + C.start);
+  const next = () => page.click('#tut-next');
+  const tab = t => page.click(`#tabs .tab[data-tab="${t}"]`);
+  await next(); await next();                                   // hello, what to expect
+  await tab('shop');                                            // blocked: must collect first
+  assert(await page.$eval('#tabs .tab.active', b => b.dataset.tab) === 'menagerie', 'a tap outside the spotlight got through');
+  await page.waitForFunction(() => !document.querySelector('#btn-collect')?.disabled, null, { timeout: 5000 });
+  await page.click('#btn-collect');
+  await page.waitForTimeout(300); await tab('den');
+  await page.waitForTimeout(300); await next();
+  await tab('shop'); await page.waitForTimeout(300);
+  const eggs0 = await page.evaluate(async () => (await import('/js/state.js')).S.counters.eggsBought);
+  const coinsBeforeEgg = (await st()).coins;
+  await page.click('#buy-egg'); await page.waitForTimeout(300);
+  assert((await st()).coins === coinsBeforeEgg, 'tutorial egg was not free');
+  assert(await page.$('#hatch:not(.hidden)'), 'egg did not open the hatch screen');
+  for (let i = 0; i < C.taps; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(120); }
+  await page.waitForSelector('#hatch-done', { state: 'visible' });
+  await page.click('#hatch-done'); await page.waitForTimeout(300);
+  await tab('menagerie'); await page.waitForTimeout(300);
+  if (await page.$('#btn-autoplace')) { await page.click('#btn-autoplace'); await page.waitForTimeout(300); }
+  await tab('den'); await page.waitForTimeout(300);
+  for (const i of [0, 1]) { await (await page.$$('#den-roster .creature-card'))[i].click(); await page.waitForTimeout(250); }
+  const fusions0 = await page.evaluate(async () => (await import('/js/state.js')).S.counters.fusions);
+  const coinsBeforeFuse = (await st()).coins;
+  await page.click('#btn-fuse'); await page.waitForTimeout(300);
+  assert((await st()).coins === coinsBeforeFuse, 'tutorial fusion was not free');
+  await page.waitForSelector('#tut-next', { timeout: 15000 }); await next();  // fusing (~5 s), then the reveal
+  await tab('menagerie'); await page.waitForTimeout(400);
+  if ((await ids()).includes('Auto-place')) { await page.click('#btn-autoplace'); await page.waitForTimeout(300); }
+  await page.click('#expand-box > summary'); await page.waitForTimeout(400);
+  await page.click('#biome-buttons button[data-biome="meadow"]'); await page.waitForTimeout(400);
+  await next(); await next();                                   // gear, goodbye
+  const beforeGift = await st();
+  assert(!beforeGift.done && beforeGift.giftGiven, 'farewell gift should arrive on the "almost forgot" step');
+  await next();
+  const end = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const e = await import('/js/economy.js');
+    return { t: S.tutorial, eggs: S.counters.eggsBought, fusions: S.counters.fusions, habitats: S.habitatOrder.length, net: e.totalPerSec().net, overlay: !!document.getElementById('tut') };
+  });
+  assert(end.t.done && end.t.giftGiven && !end.overlay, 'tutorial did not finish cleanly ' + JSON.stringify(end));
+  assert(end.eggs === eggs0 + 1 && end.fusions === fusions0 + 1 && end.habitats === 2, 'actions not done ' + JSON.stringify(end));
+  assert(end.net >= 0, 'tour ends losing coins: ' + end.net);
+  // Reload: no tutorial again, and the gift is never paid twice (even on a replay).
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(400);
+  assert(!(await page.$('#tut')), 'tutorial reappeared after finishing');
+  const c1 = (await st()).coins;
+  await page.click('#btn-menu'); await page.click('#btn-tutorial'); await page.waitForTimeout(300);
+  for (let i = 0; i < 30 && await page.$('#tut-next'); i++) { await page.click('#tut-next'); await page.waitForTimeout(80); }
+  assert(!(await page.$('#tut')), 'replay tour did not finish with Next alone');
+  assert((await st()).coins - c1 < C.gift, 'replay paid the gift again');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('tutorial: skipping still finishes cleanly and pays the farewell gift once', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
+  const C = await page.evaluate(async () => { const m = await import('/js/config.js'); return m.CONFIG; });
+  await page.click('#tut-skip'); await page.waitForTimeout(200);
+  const s = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { t: S.tutorial, coins: S.resources.coins }; });
+  assert(s.t.done && s.t.giftGiven, 'skip did not close the tutorial');
+  assert(s.coins === C.economy.startingCoins + C.tutorial.farewellGiftCoins, 'skip coins ' + s.coins);
+  assert(!(await page.$('#tut')), 'overlay left behind');
+  await page.click('#tabs .tab[data-tab="shop"]');
+  assert(await page.$eval('#tabs .tab.active', b => b.dataset.tab) === 'shop', 'taps still blocked after skipping');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

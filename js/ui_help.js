@@ -1,10 +1,10 @@
 // ============================================================================
-// ui_help.js — the "how to play" modal. Shown on first boot and from the ❓
-// topbar button. Pure UI, no state.
+// ui_help.js — the "how to play" guide, opened from ⚙️. (First-run teaching
+// is Cinder's tour in ui_tutorial.js.) Pure UI, no state.
 // ============================================================================
 
 import {
-  CONFIG, ELEMENTS, ELEMENT_CYCLE, CLASSES, CLASS_KEYS, CLASS_RECIPES, TYPES,
+  CONFIG, ELEMENTS, ELEMENT_CYCLE, CLASSES, CLASS_KEYS, CLASS_RECIPES,
   overcomesTarget,
 } from './config.js';
 import { openModal, closeModal } from './ui.js';
@@ -31,34 +31,6 @@ export function classRecipeTableHtml() {
     ${CLASS_KEYS.map(r => `<tr><th>${ic(r)}</th>${CLASS_KEYS.map(c => `<td>${ic(CLASS_RECIPES[r][c])}</td>`).join('')}</tr>`).join('')}
   </table>
   <div class="dim" style="font-size:.75rem">${CLASS_KEYS.map(k => `${CLASSES[k].icon} ${CLASSES[k].label} — ${CLASSES[k].role}`).join(' · ')}</div>`;
-}
-
-/**
- * First-visit welcome: three steps, not a rulebook. Everything else is
- * taught in context (the Menagerie's "next step" strip) or in the guide.
- * Keeps the #help-close id so tests and first-run tooling can dismiss it.
- */
-export function showWelcome() {
-  const species = Object.keys(ELEMENTS).length * Object.keys(TYPES).length * CLASS_KEYS.length;
-  const m = openModal(`
-    <div style="text-align:center">
-      <div style="font-size:2.6rem">🧬</div>
-      <h2 style="margin:4px 0">Welcome, keeper!</h2>
-      <div class="dim">Run a menagerie of monsters. Fuse them into new ones.</div>
-    </div>
-    <div class="welcome-steps">
-      <div class="wstep"><span class="wn">1</span><div><b>🏞️ Collect coins</b>
-        <span class="dim">Creatures in your menagerie earn coins. Tap Collect.</span></div></div>
-      <div class="wstep"><span class="wn">2</span><div><b>🥚 Hatch eggs</b>
-        <span class="dim">Buy eggs in the Shop for more creatures.</span></div></div>
-      <div class="wstep"><span class="wn">3</span><div><b>🧬 Fuse two into one</b>
-        <span class="dim">Fusing makes new species. There are ${species} to find.</span></div></div>
-    </div>
-    <div class="row" style="justify-content:center">
-      <button id="help-close" class="primary" style="padding:10px 34px">Let's go</button>
-    </div>
-    <div class="dim" style="text-align:center;margin-top:8px;font-size:.78rem">The full guide is under ⚙️ → How to play.</div>`);
-  m.querySelector('#help-close').addEventListener('click', closeModal);
 }
 
 /** The full guide: short, plain sections, each collapsible. */

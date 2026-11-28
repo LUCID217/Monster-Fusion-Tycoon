@@ -88,6 +88,17 @@ const MIGRATIONS = {
     save.version = 5;
     return save;
   },
+  // v5 -> v6: Cinder's first-run tutorial. Existing keepers already know the
+  // ropes: mark it done (it can be replayed from ⚙️) and pay no new-player
+  // rewards, so nothing about an existing save changes.
+  5: (save) => {
+    save.tutorial = {
+      done: true, step: 0, base: null,
+      giftGiven: true, freeEggUsed: true, freeFusionUsed: true,
+    };
+    save.version = 6;
+    return save;
+  },
 };
 
 /** True if localStorage is actually usable (private mode / quota can kill it). */

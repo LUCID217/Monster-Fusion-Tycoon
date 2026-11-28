@@ -42,6 +42,14 @@ export function freshState() {
       daily: [],          // [{ id, kind, target, progress, done, claimed }]
       milestonesClaimed: {}, // e.g. { 'fusion_5': true }
     },
+    tutorial: {           // Cinder's guided first run (v6+)
+      done: false,        // finished or skipped
+      step: 0,            // index into the step list in ui_tutorial.js
+      base: null,         // counter snapshot when the current step began (survives reloads)
+      giftGiven: false,   // farewell coins paid (once per save, even if replayed)
+      freeEggUsed: false, // first tutorial egg is free (once per save)
+      freeFusionUsed: false, // first tutorial fusion is free and quick (once per save)
+    },
     lastSeen: Date.now(), // for offline progress on load
   };
 }
@@ -84,4 +92,14 @@ export function spend(cost) {
 export function earnCoins(n) {
   S.resources.coins += n;
   S.counters.coinsEarned += n;
+}
+
+/** True while the first-run tutorial's free egg is still on offer. */
+export function tutorialFreeEgg() {
+  return !!S.tutorial && !S.tutorial.done && !S.tutorial.freeEggUsed;
+}
+
+/** True while the first-run tutorial's free, quick fusion is still on offer. */
+export function tutorialFreeFusion() {
+  return !!S.tutorial && !S.tutorial.done && !S.tutorial.freeFusionUsed;
 }

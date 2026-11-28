@@ -74,7 +74,7 @@ export const CONFIG = {
 
     collectCapSeconds: 3600,    // uncollected revenue pool caps at 1 hour of income
     offlineCapSeconds: 7200,    // offline progress simulated up to 2 hours
-    startingCoins: 250,
+    startingCoins: 500,         // Cinder greets new keepers with this (was 250)
     startingEssence: 20,
     startingRelics: 0,
     essenceTricklePerCollect: 1, // small essence gain each manual collect (grind loop beyond fusion)
@@ -218,17 +218,27 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 5,           // bump + add a migration in save.js when shape changes
+    schemaVersion: 6,           // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
                                 // v5: 5/5/5 restructure — elements[]+archetype → element/type/cls
+                                // v6: `tutorial` progress (Cinder's guided first run)
     autosaveSeconds: 20,
   },
 
   // --------------------------------------------------------------------------
   // UI — presentation timings (not balance)
   // --------------------------------------------------------------------------
+  // --------------------------------------------------------------------------
+  // TUTORIAL — Cinder's guided first run (new keepers only)
+  // --------------------------------------------------------------------------
+  tutorial: {
+    farewellGiftCoins: 800,     // Cinder's "almost forgot!" parting gift (once per save)
+    freeFusionSec: 5,           // the tutorial fusion is free and this quick
+    hatchTaps: 3,               // taps to crack an egg open (every egg, not just the tutorial)
+  },
+
   ui: {
     revealPops: 3,              // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
