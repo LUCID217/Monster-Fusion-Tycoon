@@ -1,0 +1,10 @@
+# Netlify: publish the single-file bundle. dist/ holds only the built game,
+# so linking this repo to the Netlify site deploys every merge to main.
+[build]
+  publish = "dist"
+  command = ""
+
+[[redirects]]
+  from = "/"
+  to = "/monster-fusion-tycoon.html"
+  status = 200
