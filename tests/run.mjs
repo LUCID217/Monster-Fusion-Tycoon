@@ -414,6 +414,127 @@ await test('playtest: 60 fusions through the real pipeline, art + share + save o
   await ctx.close();
 });
 
+await test('N1: mercy rule cannot be farmed; element eggs cost the surcharge', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const C = await import('/js/config.js');
+    const { buyEgg, eggPrice } = await import('/js/shop.js');
+    const { sellCreature } = await import('/js/economy.js');
+    const fails = [];
+    // Start broke with a single creature: the softlock case the mercy rule exists for.
+    for (const id of Object.keys(S.creatures).slice(1)) delete S.creatures[id];
+    S.resources.coins = 0;
+    const eggs0 = S.counters.eggsBought, relics0 = S.resources.relics, earned0 = S.counters.coinsEarned;
+    let sold = 0;
+    for (let i = 0; i < 50; i++) {
+      const r = buyEgg();
+      if (r.ok && sellCreature(r.creature).ok) sold++;
+    }
+    if (sold > 0) fails.push(`sold ${sold} mercy eggs`);
+    if (S.resources.coins > 0) fails.push(`coins went up to ${S.resources.coins}`);
+    if (S.resources.relics !== relics0) fails.push('relics changed');
+    if (S.counters.coinsEarned !== earned0) fails.push('coinsEarned changed');
+    if (S.counters.eggsBought - eggs0 > C.CONFIG.shop.mercyMinCreatures) fails.push(`eggsBought rose by ${S.counters.eggsBought - eggs0}`);
+    // Surcharge: with enough creatures, an element egg costs base × (1 + surcharge).
+    while (Object.keys(S.creatures).length < 3) { S.resources.coins = 1e6; buyEgg(); }
+    const base = eggPrice(), el = eggPrice('ember');
+    if (el !== Math.round(base * (1 + C.CONFIG.shop.elementEggSurcharge))) fails.push(`element egg ${el} vs base ${base}`);
+    S.resources.coins = 1e6; const before = S.resources.coins; buyEgg('ember');
+    if (before - S.resources.coins !== el) fails.push(`charged ${before - S.resources.coins}, expected ${el}`);
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('N2: den rarity odds come from fusionOdds() and match the roll', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { computeChild, fusionOdds } = await import('/js/fusion.js');
+    const { previewHtml } = await import('/js/ui_den.js');
+    const fails = [];
+    const mk = (element, cls, rarity, seed) => ({ ...makeBaseCreature({ element, rarity, seed }), type: 'beast', cls, traits: [] });
+    const pairs = [
+      [mk('ember', 'brute', 'common', 1), mk('ember', 'brute', 'common', 2)],
+      [mk('ember', 'seer', 'rare', 3), mk('frost', 'seer', 'uncommon', 4)],   // volatile + seers
+      [mk('tide', 'tender', 'mythic', 5), mk('tide', 'tender', 'epic', 6)],    // top of ladder
+    ];
+    for (const [a, b] of pairs) {
+      const o = fusionOdds(a, b);
+      const sum = Object.values(o.rarityOdds).reduce((x, y) => x + y, 0);
+      if (Math.abs(sum - 1) > 1e-9) fails.push(`rarity odds sum ${sum}`);
+      const N = 6000, seen = {};
+      for (let s = 0; s < N; s++) { const r = computeChild(a, b, s * 7919 + 13).rarity; seen[r] = (seen[r] || 0) + 1; }
+      for (const r of C.CONFIG.rarity.order) {
+        const exp = o.rarityOdds[r] || 0, got = (seen[r] || 0) / N;
+        if (Math.abs(exp - got) > 0.03) fails.push(`${a.rarity}+${b.rarity} ${r}: odds ${exp.toFixed(3)} vs rolled ${got.toFixed(3)}`);
+      }
+      // The preview prints exactly these numbers, including any downgrade.
+      const html = previewHtml(a, b);
+      for (const [r, p] of Object.entries(o.rarityOdds)) {
+        if (p > 0.0005 && !html.includes(`${r} ${Math.round(p * 100)}%`)) fails.push(`preview missing "${r} ${Math.round(p * 100)}%"`);
+      }
+    }
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('N5: imports are view-only (no adopt, no discovery, no milestones)', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const share = await import('/js/share.js');
+    const { tryImportString } = await import('/js/ui_share.js');
+    const fails = [];
+    if ('adoptCreature' in share || 'adoptCost' in share) fails.push('adopt API still exported');
+    const c = Object.values(S.creatures)[0];
+    const str = share.exportCreature({ ...c, tier: 12, rarity: 'mythic', stats: { power: 999, charm: 999, vitality: 999 } });
+    const n0 = Object.keys(S.creatures).length, d0 = Object.keys(S.discovered).length, e0 = S.resources.essence;
+    tryImportString(str);
+    if (document.querySelector('#btn-adopt')) fails.push('adopt button shown');
+    if (Object.keys(S.creatures).length !== n0) fails.push('import added a creature');
+    if (Object.keys(S.discovered).length !== d0) fails.push('import counted as a discovery');
+    if (S.resources.essence !== e0) fails.push('import changed essence');
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+for (const [label, raw] of [
+  ['null', 'null'], ['a number', '42'], ['an array', '[1,2]'], ['broken JSON', '{"version":5,'],
+  ['no version', JSON.stringify({ resources: { coins: 777 } })],
+  ['a newer version', JSON.stringify({ version: 999, resources: { coins: 5 } })],
+  ['missing nested fields', JSON.stringify({ version: 5, resources: {}, counters: {}, creatures: {}, habitats: {}, habitatOrder: ['nope'] })],
+]) {
+  await test(`N6: a save that is ${label} loads into a playable game`, async () => {
+    const { page, ctx, errors } = await openPage(BASE, {
+      init: { fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); } }, arg: raw },
+    });
+    for (const t of ['menagerie', 'den', 'shop', 'collection', 'objectives']) {
+      await page.click(`#tabs .tab[data-tab="${t}"]`);
+      await page.waitForTimeout(120);
+    }
+    const st = await page.evaluate(async () => {
+      const { S } = await import('/js/state.js');
+      return { creatures: Object.keys(S.creatures).length, habitats: S.habitatOrder.length,
+        coins: S.resources.coins, counters: typeof S.counters.fusions, text: document.querySelector('#main').innerText.length };
+    });
+    assert(st.habitats >= 1 && st.text > 50, `not playable: ${JSON.stringify(st)}`);
+    assert(st.counters === 'number', 'counters not backfilled');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  });
+}
+
 await test('dist bundle loads over file:// with zero console errors', async () => {
   const dist = join(ROOT, 'dist', 'monster-fusion-tycoon.html');
   assert(existsSync(dist), 'dist bundle missing — run node tools/build-single.mjs');
