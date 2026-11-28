@@ -24,6 +24,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Rapid taps (hatching an egg, the tutorial) must never trigger double-tap zoom. */
+button, .creature-card, .tab, summary, #hatch, #tut { touch-action: manipulation; }
 html, body { margin: 0; padding: 0; }
 body {
   background: linear-gradient(180deg, #fff4e8 0%, #fdeef7 55%, #eef4ff 100%) fixed;
