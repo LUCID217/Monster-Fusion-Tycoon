@@ -546,7 +546,10 @@ await test('art: vinyl layers for all 125 species, procedural fallback if a part
     for (const element of C.ELEMENT_CYCLE) for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) {
       const r = await generateCreatureArt({ ...makeBaseCreature({ element, seed: seed++ }), type, cls });
       const imgs = (r.svg.match(/<image /g) || []).length;
-      if (r.kind !== 'svg' || imgs < 4) fails.push(`${element}/${type}/${cls}: ${imgs} image layers`);
+      // fx + body + trait + prop (Trickster has no prop by design); every layer is element-recoloured
+      const want = cls === 'trickster' ? 3 : 4;
+      const tinted = (r.svg.match(/<image [^>]*filter="url\(#mf-/g) || []).length;
+      if (r.kind !== 'svg' || imgs !== want || tinted !== want - 1) fails.push(`${element}/${type}/${cls}: ${imgs} image layers, ${tinted} recoloured`);
     }
     const odd = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 9 }), type: 'nosuchbody', cls: 'brute' });
     if (!odd.svg.includes('<svg') || odd.svg.includes('<image ')) fails.push('fallback did not use procedural art');
