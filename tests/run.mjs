@@ -451,6 +451,42 @@ await test('tutorial: a new keeper is walked through every core action by doing 
   await ctx.close();
 });
 
+await test('tutorial replay: buying an egg mid-tour can always be hatched (Cinder steps aside)', async () => {
+  const { page, ctx, errors } = await openPage();          // tutorial skipped → an existing keeper
+  await page.evaluate(async () => { (await import('/js/state.js')).S.resources.coins = 1e6; });
+  await page.click('#btn-menu'); await page.click('#btn-tutorial'); await page.waitForTimeout(300);
+  // Walk the replay with Cinder's buttons until the Shop, then buy an egg.
+  for (let i = 0; i < 12 && !(await page.$('#tab-shop.active')); i++) {
+    const b = await page.$('#tut-go') || await page.$('#tut-next'); await b.click(); await page.waitForTimeout(250);
+  }
+  assert(await page.$('#tab-shop.active'), 'replay never reached the Shop');
+  await page.click('#buy-egg'); await page.waitForTimeout(300);
+  assert(await page.$('#hatch:not(.hidden)'), 'hatch screen did not open');
+  // While the egg waits, Cinder must be about the egg or out of the way, never talking over it.
+  for (let i = 0; i < 4; i++) {
+    const ok = await page.evaluate(() => document.getElementById('tut')?.classList.contains('aside')
+      || /egg/i.test(document.getElementById('tut-text')?.innerText || ''));
+    assert(ok, 'Cinder talks over an unhatched egg: ' + await page.evaluate(() => document.getElementById('tut-text')?.innerText));
+    const b = await page.$('#tut-next:visible') || await page.$('#tut-go:visible');
+    if (b) { await b.click(); await page.waitForTimeout(250); }
+  }
+  const reachable = await page.evaluate(() => {           // nothing (Cinder's dim, spotlight) covers the egg
+    const egg = document.getElementById('hatch-egg'), r = egg.getBoundingClientRect();
+    return egg.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  });
+  assert(reachable, 'the egg is covered and cannot be tapped');
+  for (let i = 0; i < 3; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(150); }
+  await page.waitForSelector('#hatch-done', { state: 'visible', timeout: 3000 });
+  await page.click('#hatch-done'); await page.waitForTimeout(300);
+  for (let i = 0; i < 40 && await page.$('#tut'); i++) {
+    const b = await page.$('#tut-next') || await page.$('#tut-go'); if (!b) break;
+    await b.click(); await page.waitForTimeout(250);
+  }
+  assert(!(await page.$('#tut')), 'replay did not finish after hatching');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('tutorial: skipping still finishes cleanly and pays the farewell gift once', async () => {
   const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
   const C = await page.evaluate(async () => { const m = await import('/js/config.js'); return m.CONFIG; });

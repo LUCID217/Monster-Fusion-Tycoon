@@ -432,6 +432,7 @@ h3 { font-size: 1rem; }
 @keyframes eggburst { to { transform: scale(1.35); opacity: 0; } }
 
 /* ---------- Cinder's tutorial ---------- */
+#tut.aside { display: none; }
 #tut-dim { position: fixed; inset: 0; z-index: 88; background: rgba(42,34,56,.42); }
 #tut-dim.hidden, #tut-spot.hidden { display: none; }
 #tut-spot {

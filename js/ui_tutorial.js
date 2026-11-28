@@ -78,7 +78,7 @@ const STEPS = [
     base: () => S.counters.eggsBought, done: b => S.counters.eggsBought > b,
   },
   {
-    id: 'hatch', tour: false,
+    id: 'hatch', skip: () => !isHatchOpen(), // shown whenever an egg is waiting (first run or replay)
     target: () => $('#hatch-result:not(.hidden) #hatch-done') || $('#hatch-egg'),
     say: () => $('#hatch-result:not(.hidden)')
       ? 'Look who it is! Tap <b>Yay!</b> to welcome them.'
@@ -352,11 +352,17 @@ function placeSpotlight() {
   const dim = document.getElementById('tut-dim');
   const bubble = document.getElementById('tut-bubble');
   if (!st || !spot) return;
+  // An egg waiting to hatch always comes first: Cinder steps aside until it's open.
+  const layer = document.getElementById('tut');
+  const aside = isHatchOpen() && st.id !== 'hatch';
+  layer.classList.toggle('aside', aside);
+  if (aside) return;
   const { main } = targetsOf(st);
   const r = main?.getBoundingClientRect();
   if (!main || !r || (r.width === 0 && r.height === 0)) {
     spot.classList.add('hidden');
-    dim.classList.toggle('hidden', !interactive && !!st.target);
+    // First run with a missing target: dim and wait. A replay never blocks taps.
+    dim.classList.toggle('hidden', !interactive);
     bubble.classList.remove('top');
     return;
   }
@@ -379,6 +385,7 @@ function placeSpotlight() {
 function guardClick(e) {
   if (!running || !interactive) return;
   const t = e.target;
+  if (isHatchOpen() && t.closest('#hatch')) return; // hatching is never blocked
   if (t.closest('#tut-bubble') || t.closest('#toasts')) return;
   const st = STEPS[T().step];
   if (st && !st.next || (st && st.id === 'build-pick')) {
