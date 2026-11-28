@@ -26,7 +26,7 @@ const artCache = new Map(); // identity key -> resolved ArtResult (art is determ
 
 /** Cache key = everything the art depends on. */
 function artKey(c) {
-  return `${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}`;
+  return `${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}|${c.accentElement || ""}`;
 }
 
 /**
@@ -353,21 +353,35 @@ function gearImage(key, slot, size, A, filter) {
   }
 }
 
+/** Accent element for two-tone legendaries/mythics (brief 005), or null.
+ *  Only drawn when it differs from the main element. */
+function accentOf(c) {
+  const a = c.accentElement;
+  return a && a !== c.element && ELEMENT_PALETTES[a] ? a : null;
+}
+
 /** Compose the vinyl creature, or return null if a required layer is missing. */
 function drawVinylSVG(c) {
-  const body = ART.body?.[c.type], A = BODY_ANCHORS[c.type];
+  // Brief 005: a hand-designed body x class creature replaces body + trait/prop layers when it exists.
+  const design = ART.design?.[`${c.type}_${c.cls}`];
+  const body = design || ART.body?.[c.type], A = BODY_ANCHORS[c.type];
   const filter = elementFilter(`mf-${c.element}`, c.element);
-  if (!body || !A || !filter) return null;
+  if (!body || (!design && !A) || !filter) return null;
   const pal = ELEMENT_PALETTES[c.element];
   const rng = mulberry32((c.seed >>> 0) ^ 0xa47);
-  const parts = [`<defs>${filter}</defs>`];
+  const accent = design ? accentOf(c) : null;
+  const marks = accent ? ART.marks?.[`${c.type}_${c.cls}`] : null;
+  const defs = [filter];
+  if (marks) defs.push(elementFilter(`mf-acc-${accent}`, accent));
+  const parts = [`<defs>${defs.join('')}</defs>`];
 
   const aura = { common: 0, uncommon: 0.14, rare: 0.22, epic: 0.32, legendary: 0.44, mythic: 0.56 }[c.rarity] ?? 0;
   if (aura > 0) parts.push(`<circle cx="50" cy="55" r="46" fill="${pal[0]}" opacity="${aura}"/>`);
   if (ART.fx?.[c.element]) parts.push(`<image href="${ART.fx[c.element]}" x="2" y="2" width="96" height="96" opacity="0.5"/>`);
 
-  parts.push(`<image href="${body}" x="0" y="0" width="100" height="100" filter="url(#mf-${c.element})"/>`);
-  for (const [key, slot, size] of GEAR_LAYOUT[c.cls] || []) parts.push(gearImage(key, slot, size, A, `mf-${c.element}`));
+  parts.push(`<image href="${body}"${design ? ' data-design' : ''} x="0" y="0" width="100" height="100" filter="url(#mf-${c.element})"/>`);
+  if (marks) parts.push(`<image href="${marks}" data-accent="${accent}" x="0" y="0" width="100" height="100" filter="url(#mf-acc-${accent})"/>`);
+  if (!design) for (const [key, slot, size] of GEAR_LAYOUT[c.cls] || []) parts.push(gearImage(key, slot, size, A, `mf-${c.element}`));
 
   if (c.rarity === 'legendary' || c.rarity === 'mythic') {
     const n = c.rarity === 'mythic' ? 6 : 4;

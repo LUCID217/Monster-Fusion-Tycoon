@@ -723,14 +723,40 @@ await test('art: vinyl layers for all 125 species, procedural fallback if a part
     for (const element of C.ELEMENT_CYCLE) for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) {
       const r = await generateCreatureArt({ ...makeBaseCreature({ element, seed: seed++ }), type, cls });
       const imgs = (r.svg.match(/<image /g) || []).length;
-      // fx + body + trait + prop (Trickster has no prop by design); every layer is element-recoloured
-      const want = cls === 'trickster' ? 3 : 4;
+      // Brief 005 designs: fx + one designed creature. Older bodies: fx + body + trait + prop
+      // (Trickster has no prop). Every creature layer is element-recoloured.
+      const designed = r.svg.includes('data-design');
+      const want = designed ? 2 : cls === 'trickster' ? 3 : 4;
       const tinted = (r.svg.match(/<image [^>]*filter="url\(#mf-/g) || []).length;
       if (r.kind !== 'svg' || imgs !== want || tinted !== want - 1) fails.push(`${element}/${type}/${cls}: ${imgs} image layers, ${tinted} recoloured`);
     }
     const odd = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 9 }), type: 'nosuchbody', cls: 'brute' });
     if (!odd.svg.includes('<svg') || odd.svg.includes('<image ')) fails.push('fallback did not use procedural art');
     return fails.slice(0, 8);
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('art: designed body x class creatures and two-tone accent markings (brief 005)', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { generateCreatureArt } = await import('/js/art.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const fails = [];
+    const art = async (o) => (await generateCreatureArt({ ...makeBaseCreature({ element: 'frost', seed: 5 }), type: 'beast', ...o })).svg;
+    for (const cls of C.CLASS_KEYS) {
+      const plain = await art({ cls, rarity: 'legendary' });
+      if (!plain.includes('data-design')) fails.push(`beast/${cls}: no designed creature`);
+      if (plain.includes('data-accent')) fails.push(`beast/${cls}: accent drawn without accentElement`);
+      const two = await art({ cls, rarity: 'legendary', accentElement: 'ember' });
+      if (!two.includes('data-accent="ember"') || !two.includes('id="mf-acc-ember"')) fails.push(`beast/${cls}: accent markings missing`);
+      const same = await art({ cls, rarity: 'mythic', accentElement: 'frost' });
+      if (same.includes('data-accent')) fails.push(`beast/${cls}: accent drawn for same element`);
+    }
+    return fails;
   });
   assert(out.length === 0, out.join('\n'));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));

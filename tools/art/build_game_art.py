@@ -16,9 +16,22 @@ def square_body(path, S=256):
     sq = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     sq.paste(im, ((S - im.width) // 2, S - im.height - int(S * .03)), im); return sq
 
-out = {'body': {}, 'gear': {}, 'fx': {}, 'egg': {}, 'icon': {}, 'habitat': {}}
+def has_alpha(im): return im.getchannel('A').getbbox() is not None
+
+out = {'body': {}, 'design': {}, 'marks': {}, 'gear': {}, 'fx': {}, 'egg': {}, 'icon': {}, 'habitat': {}}
 for k in ['beast', 'avian', 'crawler', 'construct', 'wyrm']:
     out['body'][k] = uri(square_body(f'assets/bodies/body_{k}.png'))
+# Brief 005: hand-designed body x class creatures (class grown into the anatomy) + the accent
+# markings layer cut from the same render. Both use square_body on same-size sources, so they stay
+# registered. Bodies without designs yet keep the old body + trait/prop layers in art.js.
+import os
+for t in ['beast', 'avian', 'crawler', 'construct', 'wyrm']:
+    for c in ['brute', 'guardian', 'tender', 'seer', 'trickster']:
+        d, m = f'assets/designs/design_{t}_{c}.png', f'assets/markings/marks_{t}_{c}.png'
+        if not os.path.exists(d): continue
+        out['design'][f'{t}_{c}'] = uri(square_body(d))
+        if os.path.exists(m) and has_alpha(Image.open(m).convert('RGBA')):
+            out['marks'][f'{t}_{c}'] = uri(square_body(m), 70)
 GEAR = ['trait_brute_horns', 'prop_brute_axe', 'trait_guardian_crest', 'prop_guardian_shield',
         'trait_tender_sprout', 'prop_tender_basket', 'trait_seer_eye', 'prop_seer_orb', 'trait_trickster_antennae']
 for k in GEAR: out['gear'][k] = uri(fit(f'assets/gear/gear_{k}.png', 112))
