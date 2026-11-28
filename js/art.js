@@ -292,13 +292,16 @@ export const BODY_ANCHORS = {
   wyrm:      { head: { x: 72, y: 17, w: 30 }, face: { x: 73, y: 32, w: 16 }, hand: { x: 71, y: 74 } },
 };
 
-// Where each gear piece goes: slot, size (relative to head width, or fixed for hand props) and offset.
+// Class pieces: one grown TRAIT (head slots) + at most one held PROP. Both are greyscale and
+// gradient-mapped with the body's element filter so they read as part of the creature.
+// Traits never sit inside the face box (eyes stay visible). Sizes are relative to the
+// head width (traits) or the body's head width x factor (props), so they scale per body.
 const GEAR_LAYOUT = {
-  brute:     [['brute_axe', 'hand', 34], ['brute_headband', 'band', 0.8]],
-  guardian:  [['guardian_shield', 'hand', 30], ['guardian_helm', 'cap', 0.8]],
-  tender:    [['tender_basket', 'hand', 30], ['tender_sprout', 'top', 0.55]],
-  seer:      [['seer_orb', 'hand', 24], ['seer_gem', 'brow', 0.24]],
-  trickster: [['trickster_mask', 'face', 1.4], ['trickster_hat', 'cap', 0.95]],
+  brute:     [['trait_brute_horns', 'cap', 1.05], ['prop_brute_axe', 'hand', 0.7]],
+  guardian:  [['trait_guardian_crest', 'cap', 0.68], ['prop_guardian_shield', 'hand', 0.62]],
+  tender:    [['trait_tender_sprout', 'top', 0.55], ['prop_tender_basket', 'hand', 0.6]],
+  seer:      [['trait_seer_eye', 'brow', 0.32], ['prop_seer_orb', 'hand', 0.5]],
+  trickster: [['trait_trickster_antennae', 'top', 0.8]],
 };
 
 const PLUM = '#2A2238';
@@ -334,13 +337,13 @@ export const ELEMENT_PALETTES = {
   grove: ['#B8E07A', '#6BB34A', '#2F6E3A'],
 };
 
-function gearImage(key, slot, size, A) {
+function gearImage(key, slot, size, A, filter) {
   const href = ART.gear?.[key];
   if (!href) return '';
-  const box = (cx, cy, w) => `<image href="${href}" x="${(cx - w / 2).toFixed(1)}" y="${(cy - w / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
+  const box = (cx, cy, w) => `<image href="${href}" x="${(cx - w / 2).toFixed(1)}" y="${(cy - w / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" preserveAspectRatio="xMidYMid meet" filter="url(#${filter})"/>`;
   const h = A.head;
   switch (slot) {
-    case 'hand': return box(A.hand.x, A.hand.y, size);
+    case 'hand': return box(A.hand.x, A.hand.y, Math.min(36, Math.max(22, h.w * size)));
     case 'band': return box(h.x, h.y + h.w * 0.16, h.w * size);
     case 'cap':  return box(h.x, h.y - h.w * 0.04, h.w * size);
     case 'top':  return box(h.x, h.y - h.w * size * 0.3, h.w * size);
@@ -364,7 +367,7 @@ function drawVinylSVG(c) {
   if (ART.fx?.[c.element]) parts.push(`<image href="${ART.fx[c.element]}" x="2" y="2" width="96" height="96" opacity="0.5"/>`);
 
   parts.push(`<image href="${body}" x="0" y="0" width="100" height="100" filter="url(#mf-${c.element})"/>`);
-  for (const [key, slot, size] of GEAR_LAYOUT[c.cls] || []) parts.push(gearImage(key, slot, size, A));
+  for (const [key, slot, size] of GEAR_LAYOUT[c.cls] || []) parts.push(gearImage(key, slot, size, A, `mf-${c.element}`));
 
   if (c.rarity === 'legendary' || c.rarity === 'mythic') {
     const n = c.rarity === 'mythic' ? 6 : 4;
@@ -377,7 +380,7 @@ function drawVinylSVG(c) {
   for (let i = 0; i < Math.min(c.tier || 1, 12); i++) {
     parts.push(`<rect x="${(20 + i * 5.2).toFixed(1)}" y="96" width="3.4" height="3.4" rx="1" fill="${pal[1]}" stroke="${PLUM}" stroke-width="0.6"/>`);
   }
-  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
+  return `<svg viewBox="-7 -14 114 114" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`; // headroom for horns/antennae
 }
 
 /** Image data URI for non-creature art (eggs, icons, habitats); null if absent. */
