@@ -582,6 +582,50 @@ await test('art: vinyl layers for all 125 species, procedural fallback if a part
   await ctx.close();
 });
 
+await test('N6: a newer-version save is never overwritten; corrupt saves keep a backup', async () => {
+  const newer = JSON.stringify({ version: 999, resources: { coins: 123456 } });
+  {
+    const { page, ctx, errors } = await openPage(BASE, {
+      init: { fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); } }, arg: newer },
+    });
+    const kept = await page.evaluate(async () => {
+      const { saveGame } = await import('/js/save.js');
+      saveGame();
+      return localStorage.getItem('mft_save');
+    });
+    assert(kept === newer, 'newer-version save was overwritten');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  }
+  {
+    const { page, ctx, errors } = await openPage(BASE, {
+      init: { fn: () => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', '{broken'); sessionStorage.setItem('seeded', '1'); } } },
+    });
+    const backups = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup.')).map(k => localStorage.getItem(k)));
+    assert(backups.includes('{broken'), 'corrupt save was not backed up');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  }
+});
+
+await test('N1 UI: Sell is disabled with the reason when only 2 creatures are owned', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    for (const id of Object.keys(S.creatures).slice(2)) delete S.creatures[id];
+    const { switchTab } = await import('/js/ui.js');
+    switchTab('menagerie');
+    return Object.keys(S.creatures).length;
+  });
+  assert(out === 2, 'setup failed');
+  await page.locator('#tab-menagerie .creature-card').first().click();
+  await page.waitForTimeout(200);
+  const btn = await page.$('#btn-release');
+  assert(btn && await btn.isDisabled(), 'Sell button should be disabled at 2 creatures');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('dist bundle loads over file:// with zero console errors', async () => {
   const dist = join(ROOT, 'dist', 'monster-fusion-tycoon.html');
   assert(existsSync(dist), 'dist bundle missing — run node tools/build-single.mjs');

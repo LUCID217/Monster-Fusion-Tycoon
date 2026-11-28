@@ -350,14 +350,28 @@ function gearImage(key, slot, size, A) {
   }
 }
 
+/**
+ * The element gradient-map filters live once in a tiny always-rendered SVG
+ * at the end of <body>, so every creature references the same ids and no
+ * reference points into a hidden tab or a closed modal. Returns false when
+ * there is no DOM (the caller then falls back to procedural art).
+ */
+function ensureFilterDefs() {
+  if (typeof document === 'undefined' || !document.body) return false;
+  if (document.getElementById('mf-art-defs')) return true;
+  const defs = Object.keys(ELEMENT_PALETTES).map(el => elementFilter(`mf-${el}`, el)).join('');
+  document.body.insertAdjacentHTML('beforeend',
+    `<svg id="mf-art-defs" width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"><defs>${defs}</defs></svg>`);
+  return true;
+}
+
 /** Compose the vinyl creature, or return null if a required layer is missing. */
 function drawVinylSVG(c) {
   const body = ART.body?.[c.type], A = BODY_ANCHORS[c.type];
-  const filter = elementFilter(`mf-${c.element}`, c.element);
-  if (!body || !A || !filter) return null;
+  if (!body || !A || !ELEMENT_PALETTES[c.element] || !ensureFilterDefs()) return null;
   const pal = ELEMENT_PALETTES[c.element];
   const rng = mulberry32((c.seed >>> 0) ^ 0xa47);
-  const parts = [`<defs>${filter}</defs>`];
+  const parts = [];
 
   const aura = { common: 0, uncommon: 0.14, rare: 0.22, epic: 0.32, legendary: 0.44, mythic: 0.56 }[c.rarity] ?? 0;
   if (aura > 0) parts.push(`<circle cx="50" cy="55" r="46" fill="${pal[0]}" opacity="${aura}"/>`);

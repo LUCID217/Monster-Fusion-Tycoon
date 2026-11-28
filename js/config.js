@@ -79,8 +79,8 @@ export const CONFIG = {
     startingRelics: 0,
     essenceTricklePerCollect: 1, // small essence gain each manual collect (grind loop beyond fusion)
 
-    // Selling/retiring creatures (also the anti-softlock valve — you can
-    // always liquidate a money-losing monster):
+    // Selling/retiring creatures (the anti-softlock valve for a money-losing
+    // monster; refused at or below CONFIG.shop.mercyMinCreatures owned):
     sellValueByRarity: {
       common: 30, uncommon: 90, rare: 300, epic: 1000, legendary: 3200, mythic: 10000,
     },
@@ -218,6 +218,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
+    maxBackups: 3,              // unreadable saves kept as <key>.backup.<time>, newest few
     schemaVersion: 5,           // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades

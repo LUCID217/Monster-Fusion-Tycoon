@@ -160,14 +160,21 @@ export function sellValue(c) {
   return E.sellValueByRarity[c.rarity] + E.sellValuePerTier * (c.tier - 1);
 }
 
+/**
+ * Mercy-rule guard: selling down to the free-egg threshold would let a keeper
+ * farm free eggs for coins, so the last creatures can't be sold.
+ */
+export function canSell() {
+  const owned = Object.keys(S.creatures).length + (S.pendingFusion ? 1 : 0);
+  return owned > CONFIG.shop.mercyMinCreatures
+    ? { ok: true }
+    : { ok: false, why: `You need at least ${CONFIG.shop.mercyMinCreatures + 1} creatures to sell one.` };
+}
+
 export function sellCreature(c) {
   if (!S.creatures[c.id]) return { ok: false, why: 'Already gone.' };
-  // Mercy-rule guard: selling down to the free-egg threshold would let a
-  // keeper farm free eggs for coins, so the last creatures can't be sold.
-  const owned = Object.keys(S.creatures).length + (S.pendingFusion ? 1 : 0);
-  if (owned <= CONFIG.shop.mercyMinCreatures) {
-    return { ok: false, why: `You need at least ${CONFIG.shop.mercyMinCreatures + 1} creatures to sell one.` };
-  }
+  const allowed = canSell();
+  if (!allowed.ok) return allowed;
   const value = sellValue(c);
   delete S.creatures[c.id];
   earnCoins(value);
@@ -268,7 +275,7 @@ export function moneyIssueOf(c) {
   const { revenue, maintenance, net } = incomeBreakdown(c);
   if (c.habitatId === null) {
     return maintenance > 0
-      ? `sits in the reserve pen paying ${maintenance.toFixed(1)}/s upkeep and earning nothing — move it to a meadow (no upkeep there) or sell it`
+      ? `sits in the reserve pen paying ${maintenance.toFixed(1)}/s upkeep and earning nothing — move it to a meadow (no upkeep there)${canSell().ok ? ' or sell it' : ''}`
       : null; // free-to-keep commons can idle in reserve harmlessly
   }
   const hb = happinessBreakdown(c);
@@ -279,7 +286,7 @@ export function moneyIssueOf(c) {
     return `is sulking (happiness ${hb.total} < ${E.unhappyThreshold}): earns NOTHING but still bills upkeep — main cause: ${cause}`;
   }
   if (net < 0) {
-    return `runs at a loss (${revenue.toFixed(1)}/s earned vs ${maintenance.toFixed(1)}/s upkeep) — try a matching biome, decorations, a meadow (upkeep-free), or sell it`;
+    return `runs at a loss (${revenue.toFixed(1)}/s earned vs ${maintenance.toFixed(1)}/s upkeep) — try a matching biome, decorations, a meadow (upkeep-free)${canSell().ok ? ', or sell it' : ''}`;
   }
   return null;
 }

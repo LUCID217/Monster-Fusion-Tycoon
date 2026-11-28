@@ -6,7 +6,7 @@
 
 import { CONFIG } from './config.js';
 import { S } from './state.js';
-import { loadGame, saveGame, wipeSave, storageOk } from './save.js';
+import { loadGame, saveGame, wipeSave, storageOk, saveBlockedReason } from './save.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, economyTick, placeCreature, totalPerSec } from './economy.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
@@ -97,6 +97,7 @@ function boot() {
 
   // Sandboxed viewers / private mode can't persist — play works, saving won't.
   // Say so loudly instead of losing progress silently.
+  if (saveBlockedReason()) toast('⚠️ ' + saveBlockedReason(), 'bad');
   if (!storageOk()) {
     document.getElementById('btn-save').textContent = '⚠️ Saving unavailable';
     document.getElementById('btn-save').title = 'Saving unavailable here';

@@ -107,8 +107,13 @@ const HAS_STORAGE = storageAvailable();
  *  viewers / private mode give the game an opaque origin with no storage). */
 export function storageOk() { return HAS_STORAGE; }
 
+// Set when the stored save came from a NEWER game version: this (older)
+// build must never overwrite it, so saving is switched off for the session.
+let saveBlocked = null;
+export function saveBlockedReason() { return saveBlocked; }
+
 export function saveGame() {
-  if (!HAS_STORAGE) return false;
+  if (!HAS_STORAGE || saveBlocked) return false;
   try {
     S.lastSeen = Date.now();
     localStorage.setItem(CONFIG.save.key, JSON.stringify(S));
@@ -146,8 +151,14 @@ const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray
  * backup key (so nothing is destroyed) and start a fresh game instead.
  */
 function startFreshKeepingBackup(raw, why) {
-  console.warn(`MFT: ${why}; starting fresh (old save kept under ${CONFIG.save.key}.backup)`);
-  try { localStorage.setItem(CONFIG.save.key + '.backup', raw); } catch { /* ignore */ }
+  const key = `${CONFIG.save.key}.backup.${Date.now()}`;
+  console.warn(`MFT: ${why}; starting fresh (old save kept under ${key})`);
+  try {
+    localStorage.setItem(key, raw);
+    // Keep the newest few backups; a second bad load never replaces the first.
+    const all = Object.keys(localStorage).filter(k => k.startsWith(CONFIG.save.key + '.backup.')).sort();
+    for (const k of all.slice(0, Math.max(0, all.length - CONFIG.save.maxBackups))) localStorage.removeItem(k);
+  } catch { /* ignore */ }
   setState(freshState());
   return 0;
 }
@@ -158,7 +169,10 @@ function adoptSave(save, raw) {
   // so every migration runs, instead of adopting them unmigrated.
   if (!Number.isInteger(save.version)) save.version = 1;
   if (save.version > CONFIG.save.schemaVersion) {
-    return startFreshKeepingBackup(raw, 'save from a newer version');
+    saveBlocked = 'This save is from a newer version of the game. Reload to update; nothing will be saved until then.';
+    console.warn('MFT: save from a newer version; playing without saving so it is not overwritten');
+    setState(freshState());
+    return 0;
   }
   // Run migrations forward one version at a time.
   while (save.version < CONFIG.save.schemaVersion) {

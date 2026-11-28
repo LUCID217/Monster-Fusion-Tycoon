@@ -107,7 +107,7 @@ export function decodeShareString(raw) {
   }
   const clampStat = v => Math.max(1, Math.min(CONFIG.fusion.statCap, Math.round(Number(v) || 1)));
   const creature = {
-    id: null, // assigned on adopt
+    id: null, // imports are view-only, so a decoded creature never gets an id
     seed: data.seed >>> 0,
     element: data.element,
     type: data.type,

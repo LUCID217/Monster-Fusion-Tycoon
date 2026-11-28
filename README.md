@@ -56,11 +56,13 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   only fire in their matching habitat), tying the trait roll to placement.
   Full list in `traits.js` and the in-game ❓ help.
 - **Shop** — eggs hatch common/uncommon only (fusion is the rarity engine;
-  price creeps up; free when you're down to <2 creatures — the anti-softlock
-  mercy rule), radiant eggs (guaranteed rare+, locked until 15 fusions), lossy
+  price creeps up; free when you're down to <2 creatures, counting a pending
+  fusion's child as one — the anti-softlock mercy rule; picking the egg's
+  element costs +50%), radiant eggs (guaranteed rare+, locked until 15 fusions), lossy
   resource exchange (coins ⇄ essence ⇄ relics), and permanent staff hires
   gated behind progression. Habitats can be upgraded, decorated, re-biomed,
-  and expanded; creatures can be sold/retired for coins.
+  and expanded; creatures can be sold/retired for coins, but only while you
+  own more than 2 (otherwise free eggs could be sold forever).
 - **Collection** — a 125-slot species dex in canonical order, with per-element
   completion. Undiscovered slots show as ??? with their element and body as a
   hint. (Hidden secret recipes are a planned later pass.)

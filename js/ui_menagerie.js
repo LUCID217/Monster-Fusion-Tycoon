@@ -10,7 +10,7 @@ import {
   totalPerSec, collectRevenue, upgradeCost, upgradeHabitat, addDecoration,
   habitatQualityMult, placeCreature, buyHabitat, nextHabitatCost,
   themedExhibitElement, sellValue, sellCreature, rebiomeCost, rebiomeHabitat,
-  moneyIssueOf, isSanctuary,
+  moneyIssueOf, isSanctuary, canSell,
 } from './economy.js';
 import {
   registerTab, creatureCard, fmt, fmtSigned, esc, toast, switchTab, openModal,
@@ -259,8 +259,9 @@ function openCreature(c) {
         ${options}
       </select>
       <button id="btn-share" class="ghost" title="Export as a share string">📤 Share</button>
-      <button id="btn-release" class="ghost bad" title="Retire this creature for coins">💰 Sell ${fmt(sellValue(c))}</button>
+      <button id="btn-release" class="ghost bad" title="${canSell().ok ? 'Retire this creature for coins' : esc(canSell().why)}" ${canSell().ok ? '' : 'disabled'}>💰 Sell ${fmt(sellValue(c))}</button>
     </div>
+    ${canSell().ok ? '' : `<div class="dim" style="margin-top:4px;font-size:.78rem">${esc(canSell().why)}</div>`}
     <div class="dim" style="margin-top:6px">Tip: creatures are happiest in habitats matching their element.</div>`;
   showCreatureModal(c, extra, m => {
     m.querySelector('#move-select').addEventListener('change', e => {
