@@ -3,7 +3,7 @@
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
 ## Next up
-- Brief 006 (`_briefs/006-sparring-ring.md`): Sparring Ring battle mode (4 moves from element + class, energy bar, auto-battle with special taps). Parked by Eugene for another day; open questions need his answers first. Barcode-scanner monsters still wanted, needs its own brief.
+- Brief 006 (`_briefs/006-sparring-ring.md`): Sparring Ring battle mode (1v1 auto-battle with special taps, 4 moves from element + class, energy bar; battlers stop earning; moves show on cards). Parked by Eugene for another day; rewards still to decide. Barcode-scanner monsters still wanted, needs its own brief.
 - Hybrid classes (parked with the secret recipes). Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
 
 ## State (2026-11-28, branch `art/beast-class-designs`, PR open)
