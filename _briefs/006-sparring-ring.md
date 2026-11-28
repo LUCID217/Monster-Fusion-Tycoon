@@ -34,7 +34,7 @@ Give keepers something to *do* with what they breed. Add a light battle mode whe
 README.md (5/5/5, element cycle, stats, traits, economy), `js/config.js`, `js/creature.js`, `js/traits.js`, `js/fusion.js` (for seeded-roll style), `js/ui.js` (dialogs, tabs), `CODING_STANDARDS.md`, `docs/adr/`.
 
 ## Likely shape (agent to confirm in the plan)
-- `js/battle.js`: pure simulation (team in, seed, tap inputs → event log + result). No DOM.
+- `js/battle.js`: pure simulation (two creatures in, seed, tap inputs → event log + result). No DOM.
 - `js/ui_battle.js`: the ring screen. It renders the event log with the existing creature art (`generateCreatureArt()`), HP and energy bars, and a special button per creature.
 - `CONFIG.battle`: moves, energy costs and gains, damage multipliers, matchup bonus, rewards, cooldowns.
 - **Save:** probably a schema v8 for battle stats (wins, streak, daily limit) with a migration and test. Needs Eugene's sign-off (CLAUDE.md).
