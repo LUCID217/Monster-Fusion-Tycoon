@@ -2,6 +2,9 @@
 
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
+## State (2026-11-28, branch `ui/build-habitat-visible`, PR open)
+- Bottom of every tab was hidden behind the tab bar on phones (hid "Build a new habitat"). Fixed + build box moved above the reserve pen. Report 007.
+
 ## State (2026-11-28, branch `ui/reveal-flash`, PR open)
 - Fusion reveal card no longer flashes every tick; pops 3 times then stays still (`CONFIG.ui`). Report 006.
 

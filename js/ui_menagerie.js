@@ -62,7 +62,19 @@ function render(panel) {
   // 4. Habitats: creatures first, settings behind "Manage".
   for (const hid of S.habitatOrder) html += habitatHtml(S.habitats[hid]);
 
-  // 5. Reserve pen (only when it has someone in it).
+  // 5. Expansion: right under the habitats so it's easy to find.
+  html += `
+    <details class="section" id="expand-box">
+      <summary style="cursor:pointer;font-weight:600">🏗️ Build a new habitat
+        ${canExpand ? `<span class="dim">— <b class="gold num">${fmt(nextHabitatCost())}</b> 🪙</span>` : '<span class="dim">— maximum reached</span>'}</summary>
+      ${canExpand ? `<div class="dim" style="font-size:.8rem;margin-top:6px">Meadows are free to run. Element habitats earn more from matching creatures but charge upkeep.</div>
+      <div class="biome-pick" id="biome-buttons">
+        ${CONFIG.habitats.biomes.map(b =>
+          `<button data-biome="${b}">${ELEMENTS[b]?.icon || '🌾'} ${biomeLabel(b)}</button>`).join('')}
+      </div>` : ''}
+    </details>`;
+
+  // 6. Reserve pen (only when it has someone in it).
   if (reserve.length) {
     html += `
     <div class="section">
@@ -74,18 +86,6 @@ function render(panel) {
       <div class="card-grid" id="reserve-grid"></div>
     </div>`;
   }
-
-  // 6. Expansion, tucked away until it's wanted.
-  html += `
-    <details class="section" id="expand-box">
-      <summary style="cursor:pointer;font-weight:600">🏗️ Build a new habitat
-        ${canExpand ? `<span class="dim">— <b class="gold num">${fmt(nextHabitatCost())}</b> 🪙</span>` : '<span class="dim">— maximum reached</span>'}</summary>
-      ${canExpand ? `<div class="dim" style="font-size:.8rem;margin-top:6px">Meadows are free to run. Element habitats earn more from matching creatures but charge upkeep.</div>
-      <div class="biome-pick" id="biome-buttons">
-        ${CONFIG.habitats.biomes.map(b =>
-          `<button data-biome="${b}">${ELEMENTS[b]?.icon || '🌾'} ${biomeLabel(b)}</button>`).join('')}
-      </div>` : ''}
-    </details>`;
 
   panel.innerHTML = html; // open <details> survive the tick via renderActiveTab()
 

@@ -371,6 +371,31 @@ await test('sealed fusion: outcome fixed at Fuse, identical after a reload', asy
   await ctx.close();
 });
 
+await test('layout: the last thing on every tab can scroll clear of the bottom tab bar (390px)', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { buyEgg } = await import('/js/shop.js');
+    S.resources.coins = 1e6; for (let i = 0; i < 12; i++) buyEgg(); // a long reserve pen
+  });
+  const hidden = [];
+  for (const t of ['menagerie', 'den', 'shop', 'collection', 'objectives']) {
+    await page.click(`#tabs .tab[data-tab="${t}"]`);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(200);
+    const r = await page.evaluate(() => {
+      const kids = [...document.querySelectorAll('#main > *')].filter(e => e.offsetParent && e.getBoundingClientRect().height > 0);
+      const last = kids.at(-1).getBoundingClientRect().bottom;
+      return { last, nav: document.querySelector('#tabs').getBoundingClientRect().top };
+    });
+    if (r.last > r.nav + 1) hidden.push(`${t}: content ends at ${r.last.toFixed(0)}, tab bar starts at ${r.nav.toFixed(0)}`);
+  }
+  assert(hidden.length === 0, hidden.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('reveal: the newborn card pops CONFIG.ui.revealPops times, then stops (no replay every tick)', async () => {
   const { page, ctx, errors } = await openPage();
   await page.evaluate(async () => {
