@@ -127,8 +127,8 @@ export const CONFIG = {
     // (v5: the old per-element diversity bonus is gone — creatures carry one
     //  element now. See fusion.volatileUpgradeBonus + classes.seer instead.)
     colors: {                   // UI accent per rarity (borders, glows, log entries)
-      common: '#9aa5b1', uncommon: '#4caf7d', rare: '#4a90d9',
-      epic: '#a45de2', legendary: '#e8a33d', mythic: '#e84d6f',
+      common: '#8a94a3', uncommon: '#2fa86a', rare: '#2f7fd6',
+      epic: '#9a4fe0', legendary: '#e3920f', mythic: '#e83e68',
     },
     eggWeights: {               // rarity odds when buying a base egg from the shop.
       // Commons/uncommons ONLY: eggs are raw material — FUSION is the rarity

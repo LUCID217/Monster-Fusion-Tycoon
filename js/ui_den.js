@@ -56,7 +56,7 @@ function render(panel) {
     if (check.ok) {
       const cost = fusionCost(a, b);
       costHtml = `<div class="cost">Cost <b class="gold num">${fmt(cost.coins)}</b> 🪙 +
-        <b class="num" style="color:#7cc7e8">${fmt(cost.essence)}</b> 💠 · ⏱️ ${Math.round(fusionTimeSec(a, b))}s</div>
+        <b class="num" style="color:var(--essence)">${fmt(cost.essence)}</b> 💠 · ⏱️ ${Math.round(fusionTimeSec(a, b))}s</div>
         ${previewHtml(a, b)}
         <div class="bad" style="margin-top:6px;font-size:.8rem">⚠️ Both parents are used up.</div>`;
       fuseBtn = `<button id="btn-fuse" class="primary">🧬 Fuse!</button>`;

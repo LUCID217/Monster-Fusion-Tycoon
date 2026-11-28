@@ -1,27 +1,32 @@
 /* ============================================================================
    Monster Fusion Tycoon — all styling.
-   Dark fantasy menagerie theme. CSS custom properties up top for quick retheme.
+   Bright candy-pastel menagerie theme (plum text matches the art outline). CSS custom properties up top for quick retheme.
    ========================================================================== */
 
 :root {
-  --bg: #14161d;
-  --bg-panel: #1c1f29;
-  --bg-card: #232734;
-  --bg-card-hover: #2a2f40;
-  --border: #333a4d;
-  --text: #d8dce6;
-  --text-dim: #8b93a5;
-  --accent: #7c6ce8;
-  --good: #4caf7d;
-  --bad: #e05b5b;
-  --gold: #e8c05c;
-  --radius: 10px;
+  color-scheme: light;
+  --bg: #fff4e8;
+  --bg-panel: #ffffff;
+  --bg-card: #fffaf4;
+  --bg-card-hover: #fff0e2;
+  --border: #f0dcc8;
+  --text: #2a2238;
+  --text-dim: #7d7190;
+  --accent: #8b5cf6;
+  --accent-hover: #7a48ee;
+  --good: #1f9d68;
+  --bad: #e0475f;
+  --gold: #d48f00;
+  --essence: #1a9cc4;
+  --relic: #d4509a;
+  --shadow: 0 2px 8px rgba(122, 84, 60, .10);
+  --radius: 12px;
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  background: var(--bg);
+  background: linear-gradient(180deg, #fff4e8 0%, #fdeef7 55%, #eef4ff 100%) fixed;
   color: var(--text);
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   font-size: 15px;
@@ -41,7 +46,7 @@ button:hover:not(:disabled) { background: var(--bg-card-hover); border-color: va
 button:active:not(:disabled) { transform: scale(.97); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-button.primary:hover:not(:disabled) { background: #8d7ef0; }
+button.primary:hover:not(:disabled) { background: var(--accent-hover); }
 button.ghost { background: transparent; border-color: transparent; }
 button.ghost:hover:not(:disabled) { border-color: var(--border); }
 select, input[type=text], textarea {
@@ -69,15 +74,15 @@ h3 { font-size: 1rem; }
   border-radius: 20px; padding: 3px 10px; white-space: nowrap; font-size: .85rem;
 }
 .res b { color: var(--gold); font-variant-numeric: tabular-nums; }
-#res-essence b { color: #7cc7e8; }
-#res-relics b { color: #e88fc7; }
+#res-essence b { color: var(--essence); }
+#res-relics b { color: var(--relic); }
 #topbar-actions { position: relative; }
 #btn-menu { padding: 4px 8px; font-size: 1.1rem; }
 #menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
   display: flex; flex-direction: column; gap: 4px; min-width: 170px;
   background: var(--bg-panel); border: 1px solid var(--border);
-  border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(42,34,56,.18);
 }
 #menu.hidden { display: none; }
 #menu button { text-align: left; background: transparent; border-color: transparent; padding: 9px 12px; }
@@ -113,7 +118,7 @@ h3 { font-size: 1rem; }
 
 .section {
   background: var(--bg-panel); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px;
+  border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; box-shadow: var(--shadow);
 }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .spread { justify-content: space-between; }
@@ -145,15 +150,15 @@ h3 { font-size: 1rem; }
 .rarity-tag {
   display: inline-block; font-size: .68rem; text-transform: uppercase;
   letter-spacing: .5px; font-weight: 700; padding: 1px 7px; border-radius: 8px;
-  background: color-mix(in srgb, var(--rarity) 22%, transparent);
-  color: var(--rarity);
+  background: color-mix(in srgb, var(--rarity) 18%, white);
+  color: color-mix(in srgb, var(--rarity) 72%, #2a2238);
 }
 
 /* ---------- Habitats ---------- */
 .habitat {
   border: 1px solid var(--border); border-radius: var(--radius);
   padding: 12px 14px; margin-bottom: 14px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--biome, #444) 12%, var(--bg-panel)), var(--bg-panel));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--biome, #c8b) 22%, var(--bg-panel)), var(--bg-panel));
 }
 .habitat-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .habitat-head h3 { margin: 0; }
@@ -183,7 +188,7 @@ h3 { font-size: 1rem; }
   overflow: hidden; margin: 8px auto; max-width: 380px;
 }
 .fusion-bar > div {
-  height: 100%; background: linear-gradient(90deg, var(--accent), #e88fc7);
+  height: 100%; background: linear-gradient(90deg, var(--accent), var(--relic));
   transition: width .3s linear;
 }
 .reveal { animation: reveal .5s ease; }
@@ -222,7 +227,7 @@ h3 { font-size: 1rem; }
 
 /* ---------- Modal ---------- */
 #modal-backdrop {
-  position: fixed; inset: 0; background: rgba(0,0,0,.6);
+  position: fixed; inset: 0; background: rgba(42,34,56,.42);
   display: flex; align-items: center; justify-content: center; z-index: 50;
 }
 #modal-backdrop.hidden { display: none; }
@@ -273,7 +278,7 @@ h3 { font-size: 1rem; }
 .toast {
   background: var(--bg-card); border: 1px solid var(--accent);
   border-radius: 10px; padding: 10px 16px; max-width: 320px;
-  animation: toastin .25s ease; box-shadow: 0 4px 18px rgba(0,0,0,.4);
+  animation: toastin .25s ease; box-shadow: 0 4px 18px rgba(42,34,56,.18);
 }
 .toast.gold { border-color: var(--gold); }
 .toast.bad { border-color: var(--bad); }
@@ -388,10 +393,10 @@ h3 { font-size: 1rem; }
 /* --- real art: habitat backgrounds, currency icons ------------------------ */
 .habitat.has-art {
   background:
-    linear-gradient(180deg, rgba(20,22,29,.78) 0%, rgba(20,22,29,.25) 34%, rgba(20,22,29,.1) 70%, rgba(20,22,29,.45) 100%),
+    linear-gradient(180deg, rgba(255,250,244,.72) 0%, rgba(255,250,244,.12) 34%, rgba(255,250,244,0) 70%, rgba(255,250,244,.3) 100%),
     var(--habitat-art) center / cover no-repeat;
 }
-.habitat.has-art .creature-card { background: rgba(28,31,41,.82); backdrop-filter: blur(2px); }
-.habitat.has-art .slot-empty { background: rgba(28,31,41,.55); color: var(--text); }
-.habitat.has-art .htag { background: rgba(20,22,29,.75); }
+.habitat.has-art .creature-card { background: rgba(255,255,255,.86); backdrop-filter: blur(2px); }
+.habitat.has-art .slot-empty { background: rgba(255,255,255,.5); color: var(--text-dim); border-color: rgba(42,34,56,.25); }
+.habitat.has-art .htag { background: rgba(255,255,255,.85); }
 .res-ico { width: 18px; height: 18px; vertical-align: -4px; object-fit: contain; }
