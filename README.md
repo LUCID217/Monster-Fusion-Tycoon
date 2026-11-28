@@ -78,7 +78,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   Gen number (1 + max parent gen) shows in its modal and the tree header.
   Lineage is local history — it does not travel in share strings.
 - **Sharing** — export any creature as an offline share string / URL; import
-  and adopt someone else's for essence.
+  and view someone else's (view-only: imports never join your game).
 
 ## Rendering choice: DOM + inline SVG
 
@@ -111,7 +111,7 @@ monster-fusion-tycoon/
     objectives.js    — dailies + milestones logic
     save.js          — schema-versioned localStorage + migrations
     legacy.js        — pre-v5 → 5/5/5 remap (shared by save migration + MFT1 import)
-    share.js         — share-string encode/decode/adopt
+    share.js         — share-string encode/decode (view-only imports)
     state.js         — single owner of mutable state (S) + shared helpers
     ui.js            — UI core: tab registry, cards, modal, toasts, formatting
     ui_menagerie.js  — Menagerie tab
