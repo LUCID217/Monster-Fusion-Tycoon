@@ -2,6 +2,9 @@
 
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
+## State (2026-11-28, branch `fix/tour-hatch`, PR open)
+- Replay tour no longer strands an unhatched egg: hatch step shows whenever an egg waits; Cinder steps aside otherwise. Report 010.
+
 ## State (2026-11-28, branch `fix/tutorial-follow`, PR open)
 - Tutorial: "Follow me →" on screen changes, auto-return to Cinder's screen, no double-tap zoom. Report 009.
 
