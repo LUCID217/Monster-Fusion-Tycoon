@@ -509,6 +509,31 @@ await test('N5: imports are view-only (no adopt, no discovery, no milestones)', 
   await ctx.close();
 });
 
+await test('share link: a first-time visitor sees the shared creature, not the welcome', async () => {
+  const first = await openPage();
+  const str = await first.page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { exportCreature } = await import('/js/share.js');
+    return exportCreature(Object.values(S.creatures)[0]);
+  });
+  await first.ctx.close();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(BASE + '#c=' + str);
+  await page.waitForSelector('#tabs .tab');
+  await page.waitForTimeout(400);
+  const modal = await page.evaluate(() => ({
+    open: !document.getElementById('modal-backdrop').classList.contains('hidden'),
+    text: document.getElementById('modal').innerText,
+  }));
+  assert(modal.open, 'no modal open after opening a share link');
+  assert(modal.text.includes("friend's creature"), 'share link showed something else: ' + modal.text.slice(0, 80));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 for (const [label, raw] of [
   ['null', 'null'], ['a number', '42'], ['an array', '[1,2]'], ['broken JSON', '{"version":5,'],
   ['no version', JSON.stringify({ resources: { coins: 777 } })],

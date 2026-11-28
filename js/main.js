@@ -109,8 +109,11 @@ function boot() {
   switchTab('menagerie');
   startLoop();
   saveGame();
+  // Read the hash BEFORE handleShareHash clears it, or a first-time visitor
+  // arriving on a share link gets the welcome painted over the import viewer.
+  const openedShareLink = location.hash.startsWith('#c=');
   handleShareHash(); // a #c=… share URL opens the import viewer
-  if (isFresh && !location.hash) showWelcome(); // first visit: 3-step welcome, not the rulebook
+  if (isFresh && !openedShareLink) showWelcome(); // first visit: 3-step welcome, not the rulebook
 }
 
 // --- The loop ----------------------------------------------------------------
