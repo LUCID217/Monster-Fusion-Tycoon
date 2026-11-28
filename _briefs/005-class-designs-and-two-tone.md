@@ -1,6 +1,6 @@
 # 005: Class built into the monster + two-tone legendaries/mythics
 
-**Status:** open. Decided with Eugene in chat, 28 Nov 2026.
+**Status:** done (2026-11-28, commits 6bacec6, 68acf45, 00f95e3, 7bb6f3a, 44ff7dd; report `_reports/2026-11-28-011-class-designs.md`). Decided with Eugene in chat, 28 Nov 2026.
 
 **Goal:** replace the class trait/prop overlays with 25 hand-designed body × class monsters, and give legendary and mythic fusions a second accent colour.
 

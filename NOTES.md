@@ -3,7 +3,10 @@
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
 ## Next up
-- Brief 005 (`_briefs/005-class-designs-and-two-tone.md`): 25 body × class designs replace the trait/prop overlays; two-tone legendaries/mythics. Pilot the Beast line first. Hybrid classes parked with secret recipes. Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
+- Hybrid classes (parked with the secret recipes). Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
+
+## State (2026-11-28, branch `art/beast-class-designs`, PR open)
+- Brief 005 done: 25 body × class designs replace the class gear; two-tone legendary/mythic fusions (accent = other parent's element, markings layer); save schema v7. Report 011.
 
 ## State (2026-11-28, branch `fix/tour-hatch`, PR open)
 - Replay tour no longer strands an unhatched egg: hatch step shows whenever an egg waits; Cinder steps aside otherwise. Report 010.
@@ -54,6 +57,7 @@ The living state of the project. `README.md` is the design reference; this file 
 - Uncommon and rare creatures roll one boon (`CONFIG.traits.countsByRarity`); README says traits are epic+.
 - Element-guaranteed eggs cost +50% (`CONFIG.shop.elementEggSurcharge`), confirmed by Eugene 28 Nov.
 - Imports are view-only (no adopt), decided by Eugene 28 Nov.
+- Two-tone: when the child's element mutated away from both parents, parent A's element is the accent (brief 005 only covered the matching case).
 
 ## Known bugs
 
