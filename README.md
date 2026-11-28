@@ -78,7 +78,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   Gen number (1 + max parent gen) shows in its modal and the tree header.
   Lineage is local history — it does not travel in share strings.
 - **Sharing** — export any creature as an offline share string / URL; import
-  and adopt someone else's for essence.
+  and view someone else's (view-only: imports never join your game).
 
 ## Rendering choice: DOM + inline SVG
 
@@ -104,14 +104,15 @@ monster-fusion-tycoon/
     rng.js           — seeded deterministic RNG (mulberry32, FNV-1a hashing)
     creature.js      — creature model, species naming, base revenue/upkeep
     traits.js        — passive boons/burdens + aggregated effect queries
-    art.js           — generateCreatureArt() async boundary (procedural SVG stub)
+    art.js           — generateCreatureArt() async boundary (vinyl-toy art; procedural SVG fallback)
+    art_assets.js    — GENERATED: the art in assets/ as inline WebP (tools/art/build_game_art.py)
     fusion.js        — deterministic fusion + discovery log registration
     economy.js       — habitats, happiness, revenue/maintenance tick, offline
     shop.js          — eggs, resource exchange, staff logic
     objectives.js    — dailies + milestones logic
     save.js          — schema-versioned localStorage + migrations
     legacy.js        — pre-v5 → 5/5/5 remap (shared by save migration + MFT1 import)
-    share.js         — share-string encode/decode/adopt
+    share.js         — share-string encode/decode (view-only imports)
     state.js         — single owner of mutable state (S) + shared helpers
     ui.js            — UI core: tab registry, cards, modal, toasts, formatting
     ui_menagerie.js  — Menagerie tab
@@ -157,10 +158,18 @@ All creature visuals come from **one** async function:
 generateCreatureArt(creature) -> Promise<{ kind: 'svg', svg } | { kind: 'url', url }>
 ```
 
-Today it draws deterministic placeholder SVG from the creature's data (no
-network, no bundled assets). Callers always render a silhouette first and swap
-in the art when the promise resolves — the game is fully playable if art never
-loads.
+It composes the **vinyl-toy art** (assets/, generated in Grok) as one SVG:
+element FX behind, the greyscale body recoloured by an SVG gradient-map filter
+to the element palette, then the class gear placed on the body's anchors
+(`BODY_ANCHORS` / `GEAR_LAYOUT` in art.js). The images are inline WebP data
+URIs in `js/art_assets.js`, so there is still no network and the single-file
+bundle works over file://. If any layer is missing, the old procedural SVG is
+drawn instead. Callers always render a silhouette first and swap in the art
+when the promise resolves; the game is fully playable if art never loads.
+
+**Changing the art:** replace files in `assets/`, run
+`python3 tools/art/build_game_art.py`, then rebuild the bundle. If a body
+image changes, re-measure its anchors in `BODY_ANCHORS`.
 
 **To wire a real image API (e.g. xAI Grok Imagine) later:**
 1. Stand up a *server-side proxy* that holds the API key and exposes an

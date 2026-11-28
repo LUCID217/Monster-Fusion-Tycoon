@@ -1,12 +1,11 @@
 // ============================================================================
 // ui_share.js — share/import UI: export modal (string + URL + copy),
-// import viewer with adopt action, and #c= URL-hash handling on boot.
+// view-only import viewer, and #c= URL-hash handling on boot.
 // ============================================================================
 
-import { exportCreature, exportURL, decodeShareString, adoptCost, adoptCreature } from './share.js';
-import { openModal, closeModal, mountArt, esc, toast, renderResources, elementIcons } from './ui.js';
+import { exportCreature, exportURL, decodeShareString } from './share.js';
+import { openModal, closeModal, mountArt, esc, toast, elementIcons } from './ui.js';
 import { rarityColor } from './creature.js';
-import { saveGame } from './save.js';
 
 /** Export modal: the encoded string and a shareable URL, with copy buttons. */
 export function showShareModal(c) {
@@ -14,7 +13,7 @@ export function showShareModal(c) {
   const url = exportURL(c);
   const m = openModal(`
     <h2>📤 Share ${esc(c.name)}</h2>
-    <div class="dim" style="margin-bottom:8px">Anyone can paste this into their own menagerie — no server involved.</div>
+    <div class="dim" style="margin-bottom:8px">Friends can paste this into their game to see your creature. No server involved.</div>
     <label class="dim">Share string</label>
     <textarea id="share-str" readonly rows="3" style="width:100%;font-size:.75rem;word-break:break-all">${str}</textarea>
     <div class="row" style="margin:6px 0 12px"><button id="copy-str">📋 Copy string</button></div>
@@ -41,13 +40,12 @@ export function showShareModal(c) {
   m.querySelector('#modal-close2').addEventListener('click', closeModal);
 }
 
-/** Import viewer: show the decoded creature; adopting costs essence. */
+/** Import viewer: show a friend's creature. View-only; nothing joins the game. */
 export function showImportModal(decoded) {
   const c = decoded;
-  const cost = adoptCost(c);
   const m = openModal(`
     <div style="text-align:center">
-      <div class="dim">A traveling creature arrives…</div>
+      <div class="dim">A friend's creature</div>
       <div class="art-big"></div>
       <h2 style="color:${rarityColor(c)}">${esc(c.name)}</h2>
       <div class="dim">${elementIcons(c)} Tier ${c.tier} ·
@@ -56,18 +54,11 @@ export function showImportModal(decoded) {
         ⚔️ ${c.stats.power} · 💖 ${c.stats.charm} · 🛡️ ${c.stats.vitality}</div>
       ${c.parents ? `<div class="dim" style="margin-top:4px">Lineage: ${esc(c.parents[0])} × ${esc(c.parents[1])}</div>` : ''}
     </div>
-    <div class="row" style="justify-content:center;margin-top:14px;gap:10px">
-      <button id="btn-adopt" class="primary">🏡 Adopt — ${cost} 💠</button>
-      <button id="btn-decline">Just admiring</button>
+    <div class="dim" style="text-align:center;margin-top:10px;font-size:.8rem">Shared creatures are for admiring. Fuse your own to collect this species.</div>
+    <div class="row" style="justify-content:center;margin-top:12px">
+      <button id="btn-decline" class="primary">Nice!</button>
     </div>`);
   mountArt(m.querySelector('.art-big'), c);
-  m.querySelector('#btn-adopt').addEventListener('click', () => {
-    const res = adoptCreature(c);
-    if (!res.ok) return toast(res.why, 'bad');
-    toast(`🏡 <b>${esc(res.creature.name)}</b> adopted into the reserve pen!` +
-      (res.isNew ? ' <span class="gold">✦ New species!</span>' : ''), 'gold');
-    saveGame(); renderResources(); closeModal();
-  });
   m.querySelector('#btn-decline').addEventListener('click', closeModal);
 }
 

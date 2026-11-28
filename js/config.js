@@ -173,6 +173,11 @@ export const CONFIG = {
   shop: {
     eggCostCoins: 100,          // a base (tier-1, random element) creature egg
     eggCostGrowth: 1.15,        // egg price ×1.15 per egg ever bought (soft cap on egg spam)
+    elementEggSurcharge: 0.5,   // choosing the egg's element costs +50% on top of the egg price
+    // Mercy rule: below this many creatures (a pending fusion's child counts
+    // as one) eggs are free so the game can't softlock. Selling is refused
+    // at or below the same count, which closes the free-egg → sell farm.
+    mercyMinCreatures: 2,
     // Exchange rates (all conversions are lossy — relics are precious):
     coinsPerEssence: 15,        // sell 1 essence for this many coins
     essenceCostCoins: 25,       // buy 1 essence for this many coins (worse than selling — intended)

@@ -7,7 +7,7 @@
 //                 they are remapped by legacy.js exactly like old saves.
 //   - <payload> : base64url( JSON of the minimal creature fields )
 //   - <checksum>: FNV-1a hash (base36) of the payload — catches paste mangling.
-// The full creature is encoded; no server is needed to view or adopt one.
+// The full creature is encoded; no server is needed to view one.
 // A shareable URL is just the game URL with `#c=<string>` appended.
 //
 // FUTURE ONLINE GALLERY: this module is the seam. A gallery would POST the
@@ -15,10 +15,8 @@
 // here assumes a backend exists.
 // ============================================================================
 
-import { S } from './state.js';
 import { hashStr } from './rng.js';
-import { nextCreatureId, speciesName } from './creature.js';
-import { registerDiscovery } from './fusion.js';
+import { speciesName } from './creature.js';
 import { rollTraits } from './traits.js';
 import { CONFIG, ELEMENTS, TYPES, CLASSES } from './config.js';
 import { remapCreatureShape } from './legacy.js';
@@ -71,7 +69,7 @@ export function exportURL(c) {
 
 /**
  * Decode a share string. Returns { ok, creature? , why? }.
- * The decoded creature is NOT added to the game — callers decide (view/adopt).
+ * The decoded creature is NEVER added to the game: imports are view-only.
  */
 export function decodeShareString(raw) {
   const str = (raw || '').trim();
@@ -131,19 +129,6 @@ export function decodeShareString(raw) {
   return { ok: true, creature };
 }
 
-/** Essence cost to adopt an imported creature (scales with tier + rarity). */
-export function adoptCost(c) {
-  const rIdx = CONFIG.rarity.order.indexOf(c.rarity);
-  return 10 + c.tier * 5 + rIdx * rIdx * 15;
-}
-
-/** Adopt a decoded creature into the reserve pen (pays essence). */
-export function adoptCreature(c) {
-  const cost = adoptCost(c);
-  if (S.resources.essence < cost) return { ok: false, why: `Adoption needs ${cost} 💠 essence.` };
-  S.resources.essence -= cost;
-  const adopted = { ...c, id: nextCreatureId(), bornAt: Date.now() };
-  S.creatures[adopted.id] = adopted;
-  const isNew = registerDiscovery(adopted);
-  return { ok: true, creature: adopted, isNew };
-}
+// Imports are VIEW-ONLY (decided 28 Nov 2026): a share string is public
+// data anyone can forge, so it never adds a creature, pays a discovery
+// bounty or counts toward milestones. Friends' creatures are admired, not adopted.

@@ -9,28 +9,31 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- ============ TOP BAR: resources + save controls ============ -->
+  <!-- ============ TOP BAR: slim resource strip + settings ============ -->
   <header id="topbar">
-    <h1 class="logo">🧬 Monster Fusion Tycoon</h1>
+    <h1 class="logo" title="Monster Fusion Tycoon">🧬<span class="logo-text"> Monster Fusion</span></h1>
     <div id="resource-bar">
-      <span class="res" id="res-coins" title="Coins — soft currency from zoo revenue">🪙 <b>0</b></span>
-      <span class="res" id="res-essence" title="Essence — breeding resource">💠 <b>0</b></span>
-      <span class="res" id="res-relics" title="Relics — rare material from achievements">🏺 <b>0</b></span>
+      <span class="res" id="res-coins" title="Coins: earned by your creatures, spent on eggs, fusing and habitats">🪙 <b>0</b></span>
+      <span class="res" id="res-essence" title="Essence: needed to fuse; trickles in when you collect">💠 <b>0</b></span>
+      <span class="res" id="res-relics" title="Relics: rare rewards from milestones">🏺 <b>0</b></span>
     </div>
     <div id="topbar-actions">
-      <button id="btn-help" class="ghost" title="How to play">❓</button>
-      <button id="btn-save" class="ghost" title="Save now (auto-saves too)">💾</button>
-      <button id="btn-wipe" class="ghost" title="Wipe save and restart">🗑️</button>
+      <button id="btn-menu" class="ghost" title="Menu" aria-haspopup="true" aria-expanded="false">⚙️</button>
+      <div id="menu" class="hidden" role="menu">
+        <button id="btn-help" role="menuitem">❓ How to play</button>
+        <button id="btn-save" role="menuitem">💾 Save now</button>
+        <button id="btn-wipe" role="menuitem" class="bad">🗑️ Start over</button>
+      </div>
     </div>
   </header>
 
-  <!-- ============ TAB NAVIGATION ============ -->
+  <!-- ============ TAB NAVIGATION (bottom bar on phones) ============ -->
   <nav id="tabs">
-    <button class="tab active" data-tab="menagerie">🏞️ Menagerie</button>
-    <button class="tab" data-tab="den">🥚 Breeding Den</button>
-    <button class="tab" data-tab="shop">🛒 Shop</button>
-    <button class="tab" data-tab="collection">📖 Collection</button>
-    <button class="tab" data-tab="objectives">🎯 Objectives</button>
+    <button class="tab active" data-tab="menagerie"><span class="ti">🏞️</span><span class="tl">Menagerie</span></button>
+    <button class="tab" data-tab="den"><span class="ti">🧬</span><span class="tl">Den</span></button>
+    <button class="tab" data-tab="shop"><span class="ti">🛒</span><span class="tl">Shop</span></button>
+    <button class="tab" data-tab="collection"><span class="ti">📖</span><span class="tl">Dex</span></button>
+    <button class="tab" data-tab="objectives"><span class="ti">🎯</span><span class="tl">Objectives</span></button>
   </nav>
 
   <!-- ============ TAB PANELS (populated by ui.js) ============ -->

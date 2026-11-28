@@ -13,10 +13,11 @@ import {
   moneyIssueOf, isSanctuary,
 } from './economy.js';
 import {
-  registerTab, creatureCard, fmt, fmtSigned, esc, toast,
+  registerTab, creatureCard, fmt, fmtSigned, esc, toast, switchTab, openModal,
   showCreatureModal, closeModal, confirmModal, renderResources,
 } from './ui.js';
 import { saveGame } from './save.js';
+import { artImage } from './art.js';
 import { showShareModal } from './ui_share.js';
 
 registerTab('menagerie', render);
@@ -25,72 +26,82 @@ function render(panel) {
   const { revenue, maintenance, net } = totalPerSec();
   const H = CONFIG.habitats;
   const canExpand = S.habitatOrder.length < H.maxHabitats;
+  const reserve = reserveCreatures();
 
+  // 1. Earnings first: the one button a player taps most.
   let html = `
-    <div class="section row spread">
-      <div>
-        <div class="dim">Menagerie balance</div>
-        <div class="num" style="font-size:1.05rem">
-          <span class="good">+${fmt(revenue)}/s</span> ·
-          <span class="bad">−${fmt(maintenance)}/s</span> ·
-          net <b class="${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</b>
-        </div>
+    <div class="section earn-hero">
+      <div class="earn-rate">
+        <div class="dim">Earning</div>
+        <div class="big num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}<span class="dim" style="font-size:.85rem"> 🪙/s</span></div>
+        ${maintenance > 0 ? `<div class="dim num" style="font-size:.76rem">+${fmt(revenue)} earned · −${fmt(maintenance)} upkeep</div>` : ''}
       </div>
       <button id="btn-collect" class="primary" ${S.collectPool < 1 ? 'disabled' : ''}>
         🪙 Collect ${fmt(S.collectPool)}
       </button>
     </div>`;
 
-  // Advisor: name every creature that's costing money, and say why.
-  // This is the new player's window into how cost centres work.
+  // 2. Next step coaching: teaches the loop in context instead of a rulebook.
+  html += guideHtml(reserve);
+
+  // 3. Keeper's Advisor: name every creature that's costing money, and why.
   const issues = Object.values(S.creatures)
     .map(c => ({ c, why: moneyIssueOf(c) }))
     .filter(x => x.why);
   if (issues.length) {
     html += `
-    <div class="section" style="border-color:var(--bad)">
-      <h3 style="margin-bottom:6px">🩺 Keeper's advisor <span class="dim">— where your coins are leaking</span></h3>
-      ${issues.slice(0, 4).map(({ c, why }) =>
-        `<div style="margin:3px 0;font-size:.88rem"><b>${esc(c.name)}</b> ${why} <span class="dim">(click its card for the full breakdown)</span></div>`).join('')}
-      ${issues.length > 4 ? `<div class="dim" style="font-size:.8rem">…and ${issues.length - 4} more.</div>` : ''}
+    <div class="section warn-box">
+      <h3 style="margin-bottom:4px">🩺 Keeper's Advisor: you're losing coins</h3>
+      ${issues.slice(0, 3).map(({ c, why }) =>
+        `<div class="wline"><b>${esc(c.name)}</b> ${why}</div>`).join('')}
+      ${issues.length > 3 ? `<div class="dim" style="font-size:.8rem">…and ${issues.length - 3} more.</div>` : ''}
+      <div class="dim" style="font-size:.76rem;margin-top:4px">Tap a creature for its full breakdown.</div>
     </div>`;
   }
 
+  // 4. Habitats: creatures first, settings behind "Manage".
   for (const hid of S.habitatOrder) html += habitatHtml(S.habitats[hid]);
 
-  html += `
+  // 5. Reserve pen (only when it has someone in it).
+  if (reserve.length) {
+    html += `
     <div class="section">
       <div class="row spread">
-        <h2 style="margin:0">🏗️ Expand</h2>
-        ${canExpand
-          ? `<span class="dim">New habitat: <b class="gold num">${fmt(nextHabitatCost())}</b> 🪙</span>`
-          : '<span class="dim">Maximum size reached</span>'}
+        <h3 style="margin:0">🎒 Reserve pen <span class="dim">(${reserve.length})</span></h3>
+        <button id="btn-autoplace" class="primary" title="Fill open habitat slots, matching elements first">🪄 Auto-place</button>
       </div>
-      ${canExpand ? `<div class="row" style="margin-top:8px" id="biome-buttons">
+      <div class="dim" style="font-size:.8rem;margin:4px 0 8px">Creatures here earn nothing. Uncommon and better still cost upkeep.</div>
+      <div class="card-grid" id="reserve-grid"></div>
+    </div>`;
+  }
+
+  // 6. Expansion, tucked away until it's wanted.
+  html += `
+    <details class="section" id="expand-box">
+      <summary style="cursor:pointer;font-weight:600">🏗️ Build a new habitat
+        ${canExpand ? `<span class="dim">— <b class="gold num">${fmt(nextHabitatCost())}</b> 🪙</span>` : '<span class="dim">— maximum reached</span>'}</summary>
+      ${canExpand ? `<div class="dim" style="font-size:.8rem;margin-top:6px">Meadows are free to run. Element habitats earn more from matching creatures but charge upkeep.</div>
+      <div class="biome-pick" id="biome-buttons">
         ${CONFIG.habitats.biomes.map(b =>
-          `<button data-biome="${b}">${ELEMENTS[b]?.icon || '🌾'} ${b}</button>`).join('')}
+          `<button data-biome="${b}">${ELEMENTS[b]?.icon || '🌾'} ${biomeLabel(b)}</button>`).join('')}
       </div>` : ''}
-    </div>`;
+    </details>`;
 
-  const reserve = reserveCreatures();
-  html += `
-    <div class="section">
-      <div class="row spread">
-        <h2 style="margin:0">🎒 Reserve pen <span class="dim">(${reserve.length}) — earns nothing here; uncommon+ still bill upkeep</span></h2>
-        ${reserve.length ? '<button id="btn-autoplace" title="Fill habitat slots, preferring element matches">🪄 Auto-place</button>' : ''}
-      </div>
-      <div class="card-grid" id="reserve-grid">
-        ${reserve.length === 0 ? '<div class="dim">Empty. Hatch eggs in the Shop or fuse in the Breeding Den.</div>' : ''}
-      </div>
-    </div>`;
-
-  panel.innerHTML = html;
+  panel.innerHTML = html; // open <details> survive the tick via renderActiveTab()
 
   // -- wire: collect
   panel.querySelector('#btn-collect')?.addEventListener('click', () => {
     const got = collectRevenue();
     if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> 🪙 (+${CONFIG.economy.essenceTricklePerCollect} 💠)`, 'gold');
     renderResources(); render(panel);
+  });
+
+  // -- wire: guide strip
+  panel.querySelector('#guide-go')?.addEventListener('click', e => {
+    const to = e.currentTarget.dataset.go;
+    if (to === 'autoplace') return autoPlace(panel);
+    if (to === 'expand') { panel.querySelector('#expand-box').open = true; panel.querySelector('#expand-box').scrollIntoView({ behavior: 'smooth' }); return; }
+    switchTab(to);
   });
 
   // -- wire: habitats
@@ -105,52 +116,65 @@ function render(panel) {
       saveGame(); renderResources(); render(panel);
     }));
 
-  // -- wire: auto-place (element-matching habitats first, then any open slot)
-  panel.querySelector('#btn-autoplace')?.addEventListener('click', () => {
-    let moved = 0;
-    for (const c of reserveCreatures()) {
-      const open = S.habitatOrder
-        .map(hid => S.habitats[hid])
-        .filter(h => creaturesInHabitat(h.id).length < habitatCapacity(h));
-      const match = open.find(h => c.element === h.biome);
-      const target = match || open[0];
-      if (target && placeCreature(c, target.id).ok) moved++;
-    }
-    toast(moved ? `🪄 Placed ${moved} creature${moved > 1 ? 's' : ''}.` : 'No open habitat slots.', moved ? '' : 'bad');
-    if (moved) { saveGame(); render(panel); }
-  });
+  panel.querySelector('#btn-autoplace')?.addEventListener('click', () => autoPlace(panel));
 
   // -- wire: reserve creatures
   const grid = panel.querySelector('#reserve-grid');
-  for (const c of reserve) grid.appendChild(creatureCard(c, { showNet: true, onClick: openCreature }));
+  if (grid) for (const c of reserve) grid.appendChild(creatureCard(c, { showNet: true, onClick: openCreature }));
+}
+
+const biomeLabel = b => ELEMENTS[b]?.label || (b.charAt(0).toUpperCase() + b.slice(1));
+
+/** Auto-place: element-matching habitats first, then any open slot. */
+function autoPlace(panel) {
+  let moved = 0;
+  for (const c of reserveCreatures()) {
+    const open = S.habitatOrder
+      .map(hid => S.habitats[hid])
+      .filter(h => creaturesInHabitat(h.id).length < habitatCapacity(h));
+    const match = open.find(h => c.element === h.biome);
+    const target = match || open[0];
+    if (target && placeCreature(c, target.id).ok) moved++;
+  }
+  toast(moved ? `🪄 Placed ${moved} creature${moved > 1 ? 's' : ''}.` : 'No open habitat slots.', moved ? '' : 'bad');
+  if (moved) { saveGame(); render(panel); }
+}
+
+/**
+ * The single "what should I do next?" hint. Reads lifetime counters only
+ * (UI, no state of its own) and disappears once the core loop is learned.
+ */
+function guideHtml(reserve) {
+  const n = S.counters;
+  const openSlots = S.habitatOrder.some(hid => creaturesInHabitat(hid).length < habitatCapacity(S.habitats[hid]));
+  let step = null;
+  if (!n.collects) step = ['👆', 'Your creatures have been earning. Tap <b>Collect</b> to bank the coins.', null, null];
+  else if (reserve.length && openSlots) step = ['🎒', 'A creature is waiting in the reserve pen, where it earns nothing. Move it into a habitat.', 'autoplace', '🪄 Place it'];
+  else if (!n.eggsBought) step = ['🥚', 'Hatch your first egg in the Shop to grow your menagerie.', 'shop', 'Go to Shop'];
+  else if (!n.fusions) step = ['🧬', 'Fuse two creatures in the Den to discover a new species.', 'den', 'Go to Den'];
+  else if ((n.habitatsBuilt || 0) <= 1 && S.resources.coins >= nextHabitatCost()) step = ['🏗️', 'You can afford a new habitat. Element habitats earn more from matching creatures.', 'expand', 'Build one'];
+  if (!step) return '';
+  const [icon, text, go, label] = step;
+  return `<div class="guide"><span class="gstep">${icon}</span><span class="gtext">${text}</span>
+    ${go ? `<button id="guide-go" class="primary" data-go="${go}">${label}</button>` : ''}</div>`;
 }
 
 function habitatHtml(h) {
   const residents = creaturesInHabitat(h.id);
   const cap = habitatCapacity(h);
   const biomeCol = ELEMENTS[h.biome]?.color || '#7a8a5a';
-  const up = h.level < CONFIG.habitats.maxLevel
-    ? `<button class="hb-upgrade" data-h="${h.id}">⬆️ Lv.${h.level + 1} — ${fmt(upgradeCost(h))} 🪙</button>` : '<span class="dim">Max level</span>';
-  const dec = h.decorations < CONFIG.habitats.maxDecorations
-    ? `<button class="hb-decor" data-h="${h.id}">🌸 Decorate — ${fmt(CONFIG.habitats.decorationCost)} 🪙</button>` : '';
-  const rebiome = `<select class="hb-rebiome" data-h="${h.id}" title="Convert biome — ${fmt(rebiomeCost(h))} 🪙 (keeps upgrades)">
-    <option value="">🔁 biome…</option>
-    ${CONFIG.habitats.biomes.filter(b => b !== h.biome).map(b =>
-      `<option value="${b}">${ELEMENTS[b]?.icon || '🌾'} ${b} — ${fmt(rebiomeCost(h))} 🪙</option>`).join('')}
-  </select>`;
+  const themed = themedExhibitElement(h.id);
   return `
-    <div class="habitat" style="--biome:${biomeCol}" data-habitat="${h.id}">
+    <div class="habitat${artImage('habitat', h.biome) ? ' has-art' : ''}" style="--biome:${biomeCol}${artImage('habitat', h.biome) ? `;--habitat-art:url('${artImage('habitat', h.biome)}')` : ''}" data-habitat="${h.id}">
       <div class="habitat-head">
-        <h3>${ELEMENTS[h.biome]?.icon || '🌾'} ${esc(h.name)}</h3>
-        <span class="dim">Lv.${h.level} · ×${habitatQualityMult(h).toFixed(2)} quality ·
-          ${residents.length}/${cap} slots${h.decorations ? ' · ' + '🌸'.repeat(h.decorations) : ''}</span>
+        <span class="hname">${ELEMENTS[h.biome]?.icon || '🌾'} ${esc(h.name)}</span>
+        <span class="htag num">${residents.length}/${cap}</span>
+        <span class="htag">Lv.${h.level}${h.decorations ? ' · ' + '🌸'.repeat(h.decorations) : ''}</span>
         ${isSanctuary(h)
-          ? `<span class="good" title="Sanctuary: residents bill NO upkeep. Exotic (rare+) creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% here.">🕊️ sanctuary — no upkeep</span>` : ''}
-        ${themedExhibitElement(h.id)
-          ? `<span class="gold" title="All residents share an element: +${Math.round(CONFIG.habitats.themedExhibitBonus * 100)}% habitat revenue">
-              ${ELEMENTS[themedExhibitElement(h.id)]?.icon || ''} themed exhibit!</span>` : ''}
-        <span style="flex:1"></span>
-        ${up} ${dec} ${rebiome}
+          ? `<span class="htag good" title="Sanctuary: residents cost no upkeep. Rare+ creatures earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% here.">🕊️ no upkeep</span>` : ''}
+        ${themed
+          ? `<span class="htag gold" title="All residents share an element: +${Math.round(CONFIG.habitats.themedExhibitBonus * 100)}% revenue">${ELEMENTS[themed]?.icon || ''} themed +${Math.round(CONFIG.habitats.themedExhibitBonus * 100)}%</span>` : ''}
+        <button class="hb-manage ghost" data-h="${h.id}" title="Upgrade, decorate or change biome">⋯ Manage</button>
       </div>
       <div class="habitat-slots"></div>
     </div>`;
@@ -166,30 +190,57 @@ function wireHabitat(panel, h) {
   for (let i = residents.length; i < cap; i++) {
     const empty = document.createElement('div');
     empty.className = 'slot-empty';
-    empty.textContent = 'empty slot';
+    empty.textContent = 'Empty';
     slots.appendChild(empty);
   }
-  root.querySelector('.hb-upgrade')?.addEventListener('click', () => {
+  root.querySelector('.hb-manage').addEventListener('click', () => openManage(h));
+}
+
+/** Habitat settings: upgrade, decorate, change biome. One modal, plain words. */
+function openManage(h) {
+  const H = CONFIG.habitats;
+  const coins = S.resources.coins;
+  const upCost = h.level < H.maxLevel ? upgradeCost(h) : null;
+  const rbCost = rebiomeCost(h);
+  const m = openModal(`
+    <h3 style="margin-top:0">${ELEMENTS[h.biome]?.icon || '🌾'} ${esc(h.name)}</h3>
+    <div class="dim" style="font-size:.82rem">Level ${h.level} · earnings ×${habitatQualityMult(h).toFixed(2)} · ${habitatCapacity(h)} slots</div>
+    <div class="manage-list">
+      <div class="manage-row">
+        <div class="mtext"><b>⬆️ Upgrade</b>${upCost === null ? 'Maximum level reached.' : 'More slots and higher earnings.'}</div>
+        ${upCost === null ? '' : `<button id="mg-up" class="primary" ${coins < upCost ? 'disabled' : ''}>${fmt(upCost)} 🪙</button>`}
+      </div>
+      <div class="manage-row">
+        <div class="mtext"><b>🌸 Decorate</b>${h.decorations < H.maxDecorations
+          ? `Makes residents happier (${h.decorations}/${H.maxDecorations}).` : 'Fully decorated.'}</div>
+        ${h.decorations < H.maxDecorations ? `<button id="mg-dec" class="primary" ${coins < H.decorationCost ? 'disabled' : ''}>${fmt(H.decorationCost)} 🪙</button>` : ''}
+      </div>
+      <div class="manage-row" style="display:block">
+        <div class="mtext"><b>🔁 Change biome</b>Keeps upgrades and decorations. Costs ${fmt(rbCost)} 🪙.</div>
+        <div class="biome-pick">
+          ${H.biomes.filter(b => b !== h.biome).map(b =>
+            `<button data-rb="${b}" ${coins < rbCost ? 'disabled' : ''}>${ELEMENTS[b]?.icon || '🌾'} ${biomeLabel(b)}</button>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end"><button id="mg-close">Close</button></div>`);
+  const done = msg => { toast(msg); saveGame(); renderResources(); openManage(h); };
+  m.querySelector('#mg-close').addEventListener('click', closeModal);
+  m.querySelector('#mg-up')?.addEventListener('click', () => {
     const res = upgradeHabitat(h);
     if (!res.ok) return toast(res.why, 'bad');
-    toast(`${esc(h.name)} upgraded to Lv.${h.level}!`);
-    saveGame(); renderResources();
+    done(`${esc(h.name)} upgraded to Lv.${h.level}!`);
   });
-  root.querySelector('.hb-decor')?.addEventListener('click', () => {
+  m.querySelector('#mg-dec')?.addEventListener('click', () => {
     const res = addDecoration(h);
     if (!res.ok) return toast(res.why, 'bad');
-    toast(`Decoration added to ${esc(h.name)} 🌸`);
-    saveGame(); renderResources();
+    done(`Decoration added to ${esc(h.name)} 🌸`);
   });
-  root.querySelector('.hb-rebiome')?.addEventListener('change', e => {
-    const biome = e.target.value;
-    if (!biome) return;
-    e.target.value = '';
-    const res = rebiomeHabitat(h, biome);
+  m.querySelectorAll('[data-rb]').forEach(btn => btn.addEventListener('click', () => {
+    const res = rebiomeHabitat(h, btn.dataset.rb);
     if (!res.ok) return toast(res.why, 'bad');
-    toast(`Converted to ${esc(h.name)} ${ELEMENTS[biome]?.icon || ''}`);
-    saveGame(); renderResources();
-  });
+    done(`Converted to ${esc(h.name)} ${ELEMENTS[btn.dataset.rb]?.icon || ''}`);
+  }));
 }
 
 /** Creature modal with a "move to habitat" action row. */
@@ -202,7 +253,7 @@ function openCreature(c) {
   }).join('');
   const extra = `
     <div class="row">
-      <label class="dim">Home:</label>
+      <label class="dim">Lives in:</label>
       <select id="move-select">
         <option value="" ${c.habitatId === null ? 'selected' : ''}>🎒 Reserve pen</option>
         ${options}

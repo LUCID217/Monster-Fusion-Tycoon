@@ -6,7 +6,7 @@
 
 import { CONFIG, ELEMENTS, TYPES, CLASSES } from './config.js';
 import { S } from './state.js';
-import { generateCreatureArt, silhouetteSVG } from './art.js';
+import { generateCreatureArt, silhouetteSVG, artImage as artImageFn } from './art.js';
 import { rarityColor } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
@@ -42,7 +42,11 @@ export function renderActiveTab() {
   const ae = document.activeElement;
   if (ae && panel.contains(ae) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
   const fn = tabRenderers[activeTab];
+  // The 1s tick re-renders the tab; keep any <details> the player opened open.
+  const openIdx = [...panel.querySelectorAll('details')].map((d, i) => d.open ? i : -1).filter(i => i >= 0);
   if (fn) fn(panel);
+  const after = panel.querySelectorAll('details');
+  for (const i of openIdx) if (after[i]) after[i].open = true;
   else panel.innerHTML = `<div class="section dim">🚧 Under construction.</div>`;
 }
 
@@ -83,6 +87,17 @@ export function esc(s) {
 }
 
 // --- Resource bar ------------------------------------------------------------
+
+/** Swap the top-bar emoji for currency art once at boot (emoji stays if art is missing). */
+export function mountCurrencyIcons() {
+  for (const [id, key] of [['res-coins', 'coin'], ['res-essence', 'essence'], ['res-relics', 'relic']]) {
+    const el = document.getElementById(id), src = artImageFn?.('icon', key);
+    if (!el || !src || el.querySelector('img')) continue;
+    const first = el.firstChild;
+    if (first && first.nodeType === 3) first.textContent = ' ';
+    el.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" class="res-ico">`);
+  }
+}
 
 export function renderResources() {
   document.querySelector('#res-coins b').textContent = fmt(S.resources.coins);

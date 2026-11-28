@@ -162,6 +162,12 @@ export function sellValue(c) {
 
 export function sellCreature(c) {
   if (!S.creatures[c.id]) return { ok: false, why: 'Already gone.' };
+  // Mercy-rule guard: selling down to the free-egg threshold would let a
+  // keeper farm free eggs for coins, so the last creatures can't be sold.
+  const owned = Object.keys(S.creatures).length + (S.pendingFusion ? 1 : 0);
+  if (owned <= CONFIG.shop.mercyMinCreatures) {
+    return { ok: false, why: `You need at least ${CONFIG.shop.mercyMinCreatures + 1} creatures to sell one.` };
+  }
   const value = sellValue(c);
   delete S.creatures[c.id];
   earnCoins(value);

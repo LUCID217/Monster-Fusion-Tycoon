@@ -11,7 +11,7 @@ import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, economyTick, placeCreature, totalPerSec } from './economy.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
-  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal,
+  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons,
 } from './ui.js';
 
 // Tab modules self-register with the ui.js registry on import.
@@ -21,7 +21,7 @@ import './ui_shop.js';
 import './ui_collection.js';
 import { updateBadge } from './ui_objectives.js';
 import { handleShareHash } from './ui_share.js';
-import { showHelp, wireHelpButton } from './ui_help.js';
+import { showWelcome, wireHelpButton } from './ui_help.js';
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
 
 // --- New-game setup ----------------------------------------------------------
@@ -59,7 +59,15 @@ function boot() {
   wireTabs();
   wireModal();
 
-  // Top-bar buttons.
+  // Settings menu (⚙️): How to play, Save, Start over.
+  const menu = document.getElementById('menu');
+  const menuBtn = document.getElementById('btn-menu');
+  const setMenu = open => { menu.classList.toggle('hidden', !open); menuBtn.setAttribute('aria-expanded', String(open)); };
+  menuBtn.addEventListener('click', e => { e.stopPropagation(); setMenu(menu.classList.contains('hidden')); });
+  menu.addEventListener('click', () => setMenu(false));
+  document.addEventListener('click', e => { if (!menu.contains(e.target) && e.target !== menuBtn) setMenu(false); });
+
+  // Menu actions.
   document.getElementById('btn-save').addEventListener('click', () => {
     const ok = saveGame(); // once: calling it twice wrote the save twice per click
     toast(ok ? '💾 Saved.' : '⚠️ Save unavailable in this browser.', ok ? '' : 'bad');
@@ -90,18 +98,19 @@ function boot() {
   // Sandboxed viewers / private mode can't persist — play works, saving won't.
   // Say so loudly instead of losing progress silently.
   if (!storageOk()) {
-    document.getElementById('btn-save').textContent = '⚠️';
+    document.getElementById('btn-save').textContent = '⚠️ Saving unavailable';
     document.getElementById('btn-save').title = 'Saving unavailable here';
     toast('⚠️ This viewer can\'t save progress. The game is fully playable, ' +
       'but download the file and open it in a browser to keep your menagerie.', 'bad');
   }
 
+  mountCurrencyIcons();
   renderResources();
   switchTab('menagerie');
   startLoop();
   saveGame();
   handleShareHash(); // a #c=… share URL opens the import viewer
-  if (isFresh && !location.hash) showHelp(); // first visit: quick orientation
+  if (isFresh && !location.hash) showWelcome(); // first visit: 3-step welcome, not the rulebook
 }
 
 // --- The loop ----------------------------------------------------------------

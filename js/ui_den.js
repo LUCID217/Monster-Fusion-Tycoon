@@ -48,17 +48,17 @@ function render(panel) {
   const a = pickA ? S.creatures[pickA] : null;
   const b = pickB ? S.creatures[pickB] : null;
 
-  let costHtml = '<span class="dim">Select two parents below…</span>';
+  let costHtml = `<span class="dim">${!a && !b ? 'Tap two creatures below to pick the parents.'
+    : 'Now pick a second creature.'} Tap a parent again to remove it.</span>`;
   let fuseBtn = '';
   if (a && b) {
     const check = canFuse(a, b);
     if (check.ok) {
       const cost = fusionCost(a, b);
-      costHtml = `Cost: <b class="gold num">${fmt(cost.coins)}</b> 🪙 +
-        <b class="num" style="color:#7cc7e8">${fmt(cost.essence)}</b> 💠 ·
-        ⏱️ ${Math.round(fusionTimeSec(a, b))}s
+      costHtml = `<div class="cost">Cost <b class="gold num">${fmt(cost.coins)}</b> 🪙 +
+        <b class="num" style="color:#7cc7e8">${fmt(cost.essence)}</b> 💠 · ⏱️ ${Math.round(fusionTimeSec(a, b))}s</div>
         ${previewHtml(a, b)}
-        <div class="dim" style="margin-top:4px">⚠️ Both parents are consumed by the ritual.</div>`;
+        <div class="bad" style="margin-top:6px;font-size:.8rem">⚠️ Both parents are used up.</div>`;
       fuseBtn = `<button id="btn-fuse" class="primary">🧬 Fuse!</button>`;
     } else {
       costHtml = `<span class="bad">${check.why}</span>`;
@@ -68,22 +68,22 @@ function render(panel) {
   panel.innerHTML = `
     ${lastRevealId && S.creatures[lastRevealId] ? revealHtml(S.creatures[lastRevealId]) : ''}
     <div class="section">
-      <h2>🥚 Breeding Den</h2>
+      <h2>🧬 Breeding Den</h2>
       <div class="den-stage">
-        <div class="den-slot ${a ? 'filled' : ''}" id="den-a">${a ? '' : 'Parent A<br><span style="font-size:.72rem">pick below</span>'}</div>
-        <div class="den-x">✕</div>
-        <div class="den-slot ${b ? 'filled' : ''}" id="den-b">${b ? '' : 'Parent B<br><span style="font-size:.72rem">pick below</span>'}</div>
+        <div class="den-slot ${a ? 'filled' : ''}" id="den-a">${a ? '' : '<span style="font-size:1.6rem">🥚</span>Parent 1'}</div>
+        <div class="den-x">+</div>
+        <div class="den-slot ${b ? 'filled' : ''}" id="den-b">${b ? '' : '<span style="font-size:1.6rem">🥚</span>Parent 2'}</div>
       </div>
-      <div style="text-align:center">${costHtml}<div style="margin-top:10px">${fuseBtn}</div></div>
+      <div class="den-result">${costHtml}${fuseBtn ? `<div style="margin-top:10px">${fuseBtn}</div>` : ''}</div>
       <details class="den-rules" style="margin-top:10px">
-        <summary class="dim" style="cursor:pointer">📜 Fusion rules: element cycle &amp; class recipes</summary>
+        <summary class="dim" style="cursor:pointer">📜 How fusion decides element, body and class</summary>
         ${elementCycleHtml()}
         ${classRecipeTableHtml()}
       </details>
     </div>
     <div class="section">
       <div class="row spread">
-        <h3 style="margin:0">Choose parents <span class="dim">(${roster.length} creatures)</span></h3>
+        <h3 style="margin:0">Your creatures <span class="dim">(${roster.length})</span></h3>
         <div class="row">
           <select id="den-sort" title="Sort roster">
             ${['newest', 'tier', 'rarity', 'power'].map(k =>
@@ -97,7 +97,7 @@ function render(panel) {
         </div>
       </div>
       <div class="card-grid" id="den-roster" style="margin-top:10px">
-        ${roster.length < 2 ? '<div class="dim">You need at least two creatures — hatch eggs in the Shop.</div>' : ''}
+        ${roster.length < 2 ? '<div class="dim">You need at least two creatures. Hatch eggs in the Shop.</div>' : ''}
       </div>
     </div>`;
 
@@ -139,31 +139,30 @@ function render(panel) {
  * fusionOdds(), the same numbers computeChild rolls against. Shows what CAN
  * happen without spoiling what WILL (the sealed seed decides that).
  */
-function previewHtml(a, b) {
+export function previewHtml(a, b) {
   const R = CONFIG.rarity;
   const o = fusionOdds(a, b);
   const tier = Math.min(CONFIG.fusion.maxTier, Math.max(a.tier, b.tier) + 1);
-  const floorIdx = Math.max(R.order.indexOf(a.rarity), R.order.indexOf(b.rarity));
-  const spikePct = Math.round(100 * Math.min(1, R.doubleUpgradeChance + R.upgradeChance + o.upgradeBonus));
   const pct = p => `${Math.round(p * 100)}%`;
   const el = k => `${ELEMENTS[k]?.icon || '❓'} ${ELEMENTS[k]?.label || k}`;
   const ty = k => `${TYPES[k]?.icon || ''} ${TYPES[k]?.label || k}`;
   const elOdds = Object.entries(o.elementOdds).map(([k, p]) => `${el(k)} ${pct(p)}`).join(' / ');
   const elLine = {
-    same: `Same element — ${el(a.element)} is kept`,
+    same: `Same element: stays ${el(a.element)}`,
     feeds: `${el(feedsTarget(a.element) === b.element ? a.element : b.element)} feeds ${el(Object.keys(o.elementOdds)[0])} → child is ${el(Object.keys(o.elementOdds)[0])}, stats ×${o.statMult.toFixed(2)}`,
     volatile: `<span class="gold">⚡ Volatile!</span> ${elOdds} · stats ×${o.statMult.toFixed(2)}`,
     other: `Weighted dice: ${elOdds}`,
   }[o.bond];
   const typeLine = Object.keys(o.typeOdds).length === 1
-    ? `Same body — ${ty(a.type)} is kept`
+    ? `Same body: stays ${ty(a.type)}`
     : Object.entries(o.typeOdds).map(([k, p]) => `${ty(k)} ${pct(p)}`).join(' / ') + ' <span class="dim">(rarer parent favoured)</span>';
   const k = CLASSES[o.cls];
   return `<div class="den-preview">
     <div><b>Element</b> · ${elLine} <span class="dim">(${pct(o.mutationChance)} mutation)</span></div>
     <div><b>Body</b> · ${typeLine}</div>
-    <div><b>Class</b> · ${k.icon} ${k.label} <span class="dim">— ${k.role} (recipe)</span></div>
-    <div><b>Tier</b> ${tier} · rarity ≥ <b style="color:${R.colors[R.order[floorIdx]]}">${R.order[floorIdx]}</b>, ~${spikePct}% chance to spike</div>
+    <div><b>Class</b> · ${k.icon} ${k.label} <span class="dim">(${k.role})</span></div>
+    <div><b>Tier</b> ${tier} · <b>Rarity</b> ${R.order.filter(r => o.rarityOdds[r] > 0.0005)
+      .map(r => `<span style="color:${R.colors[r]}">${r} ${pct(o.rarityOdds[r])}</span>`).join(' / ')}</div>
   </div>`;
 }
 

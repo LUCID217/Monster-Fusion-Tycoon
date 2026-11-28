@@ -112,7 +112,32 @@ export function fusionOdds(a, b) {
     + (bond === 'volatile' ? F.volatileUpgradeBonus : 0);
   const statMult = bond === 'feeds' ? 1 + F.feedStatBonus
     : bond === 'volatile' ? 1 + F.volatileStatBonus : 1;
-  return { bond, elementOdds, mutationChance, typeOdds, cls, upgradeBonus, statMult };
+  // Rarity: one die, carved into regions in a fixed order (+2, +1, same, -1).
+  // computeChild rolls exactly these regions, so preview and roll can't drift.
+  const up2 = Math.min(1, R.doubleUpgradeChance + upgradeBonus / 2);
+  const upAny = Math.min(1, R.doubleUpgradeChance + R.upgradeChance + upgradeBonus);
+  const down = Math.max(0, 1 - Math.max(1 - R.downgradeChance, upAny));
+  const rarityStepOdds = { 2: up2, 1: Math.max(0, upAny - up2), 0: Math.max(0, 1 - upAny - down), [-1]: down };
+  const startIdx = Math.max(R.order.indexOf(a.rarity), R.order.indexOf(b.rarity));
+  const rarityOdds = {};
+  for (const [step, p] of Object.entries(rarityStepOdds)) {
+    const r = rarityAfterStep(startIdx, +step);
+    rarityOdds[r] = (rarityOdds[r] || 0) + p;
+  }
+  return { bond, elementOdds, mutationChance, typeOdds, cls, upgradeBonus, statMult, rarityStepOdds, rarityOdds };
+}
+
+/** Rarity after moving `step` tiers from index `startIdx`, clamped to the ladder. */
+function rarityAfterStep(startIdx, step) {
+  return R.order[Math.max(0, Math.min(R.order.length - 1, startIdx + step))];
+}
+
+/** Roll a {step: p} table whose keys must be tried in a fixed order. */
+function rollSteps(rng, stepOdds) {
+  const r = rng();
+  let acc = 0;
+  for (const k of ['2', '1', '0', '-1']) { acc += stepOdds[k]; if (r < acc) return +k; }
+  return 0;
 }
 
 /** Pick a key from {key: p} with one rng draw (keys in insertion order). */
@@ -149,15 +174,9 @@ export function computeChild(a, b, childSeed) {
   const cls = odds.cls;
 
   // --- Rarity: floor at higher parent, chance to spike (or slip) ---
+  // Rolled against fusionOdds().rarityStepOdds (same single die as before).
   const startIdx = Math.max(R.order.indexOf(a.rarity), R.order.indexOf(b.rarity));
-  const bonus = odds.upgradeBonus;
-  let idx = startIdx;
-  const roll = rng();
-  if (roll < R.doubleUpgradeChance + bonus / 2) idx += 2;
-  else if (roll < R.doubleUpgradeChance + R.upgradeChance + bonus) idx += 1;
-  else if (roll > 1 - R.downgradeChance) idx -= 1;
-  idx = Math.max(0, Math.min(R.order.length - 1, idx));
-  const rarity = R.order[idx];
+  const rarity = rarityAfterStep(startIdx, rollSteps(rng, odds.rarityStepOdds));
 
   // --- Stats: parent average ± variance, tier growth, bond bonus ---
   const inherit = (sa, sb) => {
