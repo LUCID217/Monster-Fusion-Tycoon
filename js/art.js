@@ -283,26 +283,9 @@ function variantRoll(seed) {
 // from the art; re-measure if a body image changes).
 // ---------------------------------------------------------------------------
 
-// head: top-centre of the head and its width; face: between the eyes; hand: where a prop is held.
-export const BODY_ANCHORS = {
-  beast:     { head: { x: 60, y: 9,  w: 52 }, face: { x: 68, y: 33, w: 30 }, hand: { x: 79, y: 62 } },
-  avian:     { head: { x: 54, y: 22, w: 36 }, face: { x: 59, y: 37, w: 22 }, hand: { x: 82, y: 54 } },
-  crawler:   { head: { x: 65, y: 45, w: 30 }, face: { x: 68, y: 64, w: 24 }, hand: { x: 88, y: 80 } },
-  construct: { head: { x: 48, y: 7,  w: 22 }, face: { x: 50, y: 24, w: 18 }, hand: { x: 75, y: 66 } },
-  wyrm:      { head: { x: 72, y: 17, w: 30 }, face: { x: 73, y: 32, w: 16 }, hand: { x: 71, y: 74 } },
-};
-
-// Class pieces: one grown TRAIT (head slots) + at most one held PROP. Both are greyscale and
-// gradient-mapped with the body's element filter so they read as part of the creature.
-// Traits never sit inside the face box (eyes stay visible). Sizes are relative to the
-// head width (traits) or the body's head width x factor (props), so they scale per body.
-const GEAR_LAYOUT = {
-  brute:     [['trait_brute_horns', 'cap', 1.05], ['prop_brute_axe', 'hand', 0.7]],
-  guardian:  [['trait_guardian_crest', 'cap', 0.68], ['prop_guardian_shield', 'hand', 0.62]],
-  tender:    [['trait_tender_sprout', 'top', 0.55], ['prop_tender_basket', 'hand', 0.6]],
-  seer:      [['trait_seer_eye', 'brow', 0.32], ['prop_seer_orb', 'hand', 0.5]],
-  trickster: [['trait_trickster_antennae', 'top', 0.8]],
-};
+// Brief 005: every body x class is its own hand-designed creature (ART.design), so worn gear,
+// grown-trait overlays and body anchors are gone. The plain body (ART.body) stays for creatures
+// with no class design (Cinder, cls 'none'); the procedural SVG above stays as the last fallback.
 
 const PLUM = '#2A2238';
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -337,22 +320,6 @@ export const ELEMENT_PALETTES = {
   grove: ['#B8E07A', '#6BB34A', '#2F6E3A'],
 };
 
-function gearImage(key, slot, size, A, filter) {
-  const href = ART.gear?.[key];
-  if (!href) return '';
-  const box = (cx, cy, w) => `<image href="${href}" x="${(cx - w / 2).toFixed(1)}" y="${(cy - w / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" preserveAspectRatio="xMidYMid meet" filter="url(#${filter})"/>`;
-  const h = A.head;
-  switch (slot) {
-    case 'hand': return box(A.hand.x, A.hand.y, Math.min(36, Math.max(22, h.w * size)));
-    case 'band': return box(h.x, h.y + h.w * 0.16, h.w * size);
-    case 'cap':  return box(h.x, h.y - h.w * 0.04, h.w * size);
-    case 'top':  return box(h.x, h.y - h.w * size * 0.3, h.w * size);
-    case 'brow': return box(A.face.x, A.face.y - h.w * 0.3, h.w * size);
-    case 'face': return box(A.face.x, A.face.y, A.face.w * size);
-    default: return '';
-  }
-}
-
 /** Accent element for two-tone legendaries/mythics (brief 005), or null.
  *  Only drawn when it differs from the main element. */
 function accentOf(c) {
@@ -362,11 +329,11 @@ function accentOf(c) {
 
 /** Compose the vinyl creature, or return null if a required layer is missing. */
 function drawVinylSVG(c) {
-  // Brief 005: a hand-designed body x class creature replaces body + trait/prop layers when it exists.
+  // Brief 005: the hand-designed body x class creature; the plain body only for class-less Cinder.
   const design = ART.design?.[`${c.type}_${c.cls}`];
-  const body = design || ART.body?.[c.type], A = BODY_ANCHORS[c.type];
+  const body = design || ART.body?.[c.type];
   const filter = elementFilter(`mf-${c.element}`, c.element);
-  if (!body || (!design && !A) || !filter) return null;
+  if (!body || !filter) return null;
   const pal = ELEMENT_PALETTES[c.element];
   const rng = mulberry32((c.seed >>> 0) ^ 0xa47);
   const accent = design ? accentOf(c) : null;
@@ -381,7 +348,6 @@ function drawVinylSVG(c) {
 
   parts.push(`<image href="${body}"${design ? ' data-design' : ''} x="0" y="0" width="100" height="100" filter="url(#mf-${c.element})"/>`);
   if (marks) parts.push(`<image href="${marks}" data-accent="${accent}" x="0" y="0" width="100" height="100" filter="url(#mf-acc-${accent})"/>`);
-  if (!design) for (const [key, slot, size] of GEAR_LAYOUT[c.cls] || []) parts.push(gearImage(key, slot, size, A, `mf-${c.element}`));
 
   if (c.rarity === 'legendary' || c.rarity === 'mythic') {
     const n = c.rarity === 'mythic' ? 6 : 4;

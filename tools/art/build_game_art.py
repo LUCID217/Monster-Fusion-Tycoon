@@ -18,12 +18,12 @@ def square_body(path, S=256):
 
 def has_alpha(im): return im.getchannel('A').getbbox() is not None
 
-out = {'body': {}, 'design': {}, 'marks': {}, 'gear': {}, 'fx': {}, 'egg': {}, 'icon': {}, 'habitat': {}}
+out = {'body': {}, 'design': {}, 'marks': {}, 'fx': {}, 'egg': {}, 'icon': {}, 'habitat': {}}
 for k in ['beast', 'avian', 'crawler', 'construct', 'wyrm']:
     out['body'][k] = uri(square_body(f'assets/bodies/body_{k}.png'))
 # Brief 005: hand-designed body x class creatures (class grown into the anatomy) + the accent
 # markings layer cut from the same render. Both use square_body on same-size sources, so they stay
-# registered. Bodies without designs yet keep the old body + trait/prop layers in art.js.
+# registered. The old class gear (assets/gear/) is no longer packed; the plain bodies stay for Cinder.
 import os
 for t in ['beast', 'avian', 'crawler', 'construct', 'wyrm']:
     for c in ['brute', 'guardian', 'tender', 'seer', 'trickster']:
@@ -32,9 +32,6 @@ for t in ['beast', 'avian', 'crawler', 'construct', 'wyrm']:
         out['design'][f'{t}_{c}'] = uri(square_body(d))
         if os.path.exists(m) and has_alpha(Image.open(m).convert('RGBA')):
             out['marks'][f'{t}_{c}'] = uri(square_body(m), 70)
-GEAR = ['trait_brute_horns', 'prop_brute_axe', 'trait_guardian_crest', 'prop_guardian_shield',
-        'trait_tender_sprout', 'prop_tender_basket', 'trait_seer_eye', 'prop_seer_orb', 'trait_trickster_antennae']
-for k in GEAR: out['gear'][k] = uri(fit(f'assets/gear/gear_{k}.png', 112))
 for k in ['ember', 'stone', 'frost', 'tide', 'grove']:
     out['fx'][k] = uri(fit(f'assets/fx/fx_{k}.png', 160), 70)
 for k in ['mystery', 'radiant', 'ember', 'stone', 'frost', 'tide', 'grove']:

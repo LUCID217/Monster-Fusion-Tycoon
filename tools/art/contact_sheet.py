@@ -7,7 +7,7 @@ def checker(w,h,s=12):
         for x in range(0,w,s):
             if (x//s+y//s)%2: d.rectangle([x,y,x+s-1,y+s-1],fill='#d9d9e3')
     return im
-groups=[('bodies',5),('fx',5),('gear',10),('eggs',7),('icons',8),('habitats',6)]
+groups=[('bodies',5),('fx',5),('eggs',7),('icons',8),('habitats',6)]
 cell=170; cols=10; label_h=18
 rows=[]
 for g,_ in groups:

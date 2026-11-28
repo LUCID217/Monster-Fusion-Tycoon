@@ -184,7 +184,7 @@ const V4_SAVE = {
   lastSeen: Date.now(),
 };
 
-await test('migration: v4 save → v5 → v6, creatures carry over, lineage preserved, no tutorial for old keepers', async () => {
+await test('migration: v4 save → v5 → v6 → v7, creatures carry over, lineage preserved, no tutorial for old keepers, no accents', async () => {
   const { page, ctx, errors } = await openPage(BASE, {
     init: { fn: save => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, arg: V4_SAVE },
   });
@@ -223,6 +223,7 @@ await test('migration: v4 save → v5 → v6, creatures carry over, lineage pres
       if (s.element !== el || s.type !== ty || s.cls !== cl || 'elements' in s || 'archetype' in s) fails.push('pending parent remap ' + JSON.stringify(s));
     }
     if (pf && pf.childSeed !== 777) fails.push('pending childSeed changed');
+    for (const c of Object.values(S.creatures)) if ('accentElement' in c) fails.push('v7: migrated creature got an accent ' + c.id);
     return fails;
   });
   assert(out.length === 0, out.join('\n'));
@@ -712,7 +713,7 @@ for (const [label, raw] of [
   });
 }
 
-await test('art: vinyl layers for all 125 species, procedural fallback if a part is missing', async () => {
+await test('art: a designed creature for all 125 species, plain body for Cinder, procedural fallback if a part is missing', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const C = await import('/js/config.js');
@@ -723,13 +724,12 @@ await test('art: vinyl layers for all 125 species, procedural fallback if a part
     for (const element of C.ELEMENT_CYCLE) for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) {
       const r = await generateCreatureArt({ ...makeBaseCreature({ element, seed: seed++ }), type, cls });
       const imgs = (r.svg.match(/<image /g) || []).length;
-      // Brief 005 designs: fx + one designed creature. Older bodies: fx + body + trait + prop
-      // (Trickster has no prop). Every creature layer is element-recoloured.
-      const designed = r.svg.includes('data-design');
-      const want = designed ? 2 : cls === 'trickster' ? 3 : 4;
+      // Brief 005: fx + one hand-designed body x class creature, recoloured by the element filter.
       const tinted = (r.svg.match(/<image [^>]*filter="url\(#mf-/g) || []).length;
-      if (r.kind !== 'svg' || imgs !== want || tinted !== want - 1) fails.push(`${element}/${type}/${cls}: ${imgs} image layers, ${tinted} recoloured`);
+      if (r.kind !== 'svg' || !r.svg.includes('data-design') || imgs !== 2 || tinted !== 1) fails.push(`${element}/${type}/${cls}: ${imgs} image layers, ${tinted} recoloured`);
     }
+    const cinder = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 7 }), type: 'beast', cls: 'none' });
+    if (!cinder.svg.includes('<image ') || cinder.svg.includes('data-design')) fails.push('class-less Cinder should use the plain body');
     const odd = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 9 }), type: 'nosuchbody', cls: 'brute' });
     if (!odd.svg.includes('<svg') || odd.svg.includes('<image ')) fails.push('fallback did not use procedural art');
     return fails.slice(0, 8);
@@ -759,6 +759,57 @@ await test('art: designed body x class creatures and two-tone accent markings (b
     return fails;
   });
   assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('two-tone: accent only on legendary/mythic from different-element parents, sealed, survives save + share', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { computeChild } = await import('/js/fusion.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { exportCreature, decodeShareString } = await import('/js/share.js');
+    const fails = [];
+    const two = C.CONFIG.fusion.twoToneRarities;
+    let seen = { accent: 0, top: 0 };
+    for (const ra of ['epic', 'legendary', 'mythic']) for (const ea of C.ELEMENT_CYCLE) for (const eb of C.ELEMENT_CYCLE) for (let s = 0; s < 6; s++) {
+      const a = makeBaseCreature({ element: ea, rarity: ra, seed: 100 + s });
+      const b = makeBaseCreature({ element: eb, rarity: ra, seed: 900 + s });
+      const seed = (s * 7919 + ea.length * 31 + eb.length) >>> 0;
+      const c = computeChild(a, b, seed), again = computeChild(a, b, seed);
+      if (c.accentElement !== again.accentElement) fails.push('accent not deterministic');
+      const top = two.includes(c.rarity);
+      if (top) seen.top++;
+      if (c.accentElement) {
+        seen.accent++;
+        if (!top) fails.push(`accent on ${c.rarity}`);
+        if (ea === eb) fails.push('accent from same-element parents');
+        if (c.accentElement === c.element) fails.push('accent equals main element');
+        if (c.element === ea && c.accentElement !== eb) fails.push('accent is not the other parent');
+      } else if (top && ea !== eb) fails.push(`missing accent ${ea}+${eb} -> ${c.element} ${c.rarity}`);
+    }
+    if (!seen.accent || !seen.top) fails.push('no legendary/mythic children rolled: ' + JSON.stringify(seen));
+    // Share: accent travels; forged accents on commons or same element are dropped.
+    const leg = { ...makeBaseCreature({ element: 'ember', rarity: 'legendary', seed: 5 }), accentElement: 'frost' };
+    const back = decodeShareString(exportCreature(leg));
+    if (!back.ok || back.creature.accentElement !== 'frost') fails.push('share lost accent ' + JSON.stringify(back.creature));
+    const forged = decodeShareString(exportCreature({ ...makeBaseCreature({ element: 'ember', rarity: 'common', seed: 6 }), accentElement: 'frost' }));
+    if (forged.creature.accentElement) fails.push('share kept a forged accent on a common');
+    const same = decodeShareString(exportCreature({ ...leg, accentElement: 'ember' }));
+    if (same.creature.accentElement) fails.push('share kept a same-element accent');
+    // Save: put the legendary in the collection and save.
+    const { S } = await import('/js/state.js');
+    const { saveGame } = await import('/js/save.js');
+    S.creatures.twoTone = { ...leg, id: 'twoTone' };
+    saveGame();
+    return fails;
+  });
+  assert(out.length === 0, out.slice(0, 8).join('\n'));
+  await page.reload();
+  await page.waitForSelector('#tabs .tab');
+  const kept = await page.evaluate(async () => (await import('/js/state.js')).S.creatures.twoTone?.accentElement);
+  assert(kept === 'frost', 'accent lost across save + reload: ' + kept);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
