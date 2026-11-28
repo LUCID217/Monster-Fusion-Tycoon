@@ -203,9 +203,23 @@ export function computeChild(a, b, childSeed) {
     mutated,          // flavor flag for the reveal UI
     bond: odds.bond,  // 'same' | 'feeds' | 'volatile' — reveal flavour
   };
+  const accent = accentElementFor(a, b, element, rarity);
+  if (accent) child.accentElement = accent;
   child.traits = rollTraits(child);
   child.name = speciesName(child);
   return child;
+}
+
+/**
+ * Two-tone accent (brief 005): the result's element leads, the other parent's element is the
+ * accent. Only for CONFIG.fusion.twoToneRarities and only when the parents' elements differ.
+ * Pure (no dice), so it is sealed with the rest of the fusion. If the element mutated away from
+ * both parents, the den's first parent (A) supplies the accent.
+ */
+export function accentElementFor(a, b, element, rarity) {
+  if (!F.twoToneRarities.includes(rarity) || a.element === b.element) return null;
+  const accent = element === a.element ? b.element : element === b.element ? a.element : a.element;
+  return accent !== element ? accent : null;
 }
 
 /** Deterministic child seed from the parents + how many fusions have happened. */

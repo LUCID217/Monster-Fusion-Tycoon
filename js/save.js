@@ -99,6 +99,14 @@ const MIGRATIONS = {
     save.version = 6;
     return save;
   },
+  // v6 -> v7: two-tone legendaries/mythics (brief 005). Creatures may carry an optional
+  // `accentElement`, set only at fusion. Existing creatures get no accent (decided with Eugene),
+  // so this only clears any stray value and stamps the version; lineage is untouched.
+  6: (save) => {
+    for (const c of Object.values(save.creatures || {})) delete c.accentElement;
+    save.version = 7;
+    return save;
+  },
 };
 
 /** True if localStorage is actually usable (private mode / quota can kill it). */
