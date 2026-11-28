@@ -125,10 +125,13 @@ function render(panel) {
 
 const biomeLabel = b => ELEMENTS[b]?.label || (b.charAt(0).toUpperCase() + b.slice(1));
 
-/** Auto-place: element-matching habitats first, then any open slot. */
+/** Auto-place: rarest first (they cost upkeep even in reserve), each into an
+ *  element-matching habitat if one has room, otherwise any open slot. */
 function autoPlace(panel) {
   let moved = 0;
-  for (const c of reserveCreatures()) {
+  const ord = CONFIG.rarity.order;
+  const queue = reserveCreatures().sort((a, b) => ord.indexOf(b.rarity) - ord.indexOf(a.rarity));
+  for (const c of queue) {
     const open = S.habitatOrder
       .map(hid => S.habitats[hid])
       .filter(h => creaturesInHabitat(h.id).length < habitatCapacity(h));
@@ -145,6 +148,7 @@ function autoPlace(panel) {
  * (UI, no state of its own) and disappears once the core loop is learned.
  */
 function guideHtml(reserve) {
+  if (!S.tutorial.done) return ''; // Cinder is doing the coaching
   const n = S.counters;
   const openSlots = S.habitatOrder.some(hid => creaturesInHabitat(hid).length < habitatCapacity(S.habitats[hid]));
   let step = null;

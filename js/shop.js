@@ -4,7 +4,7 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, spend } from './state.js';
+import { S, spend, tutorialFreeEgg } from './state.js';
 import { makeBaseCreature } from './creature.js';
 import { registerDiscovery } from './fusion.js';
 import { mulberry32, weightedPick, freshSeed } from './rng.js';
@@ -16,6 +16,7 @@ const SH = CONFIG.shop;
  *  so eggs are free — a hard-softlock (no creatures, no coins) is impossible. */
 export function eggPrice(element = null) {
   if (ownedCreatureCount() < SH.mercyMinCreatures) return 0;
+  if (tutorialFreeEgg()) return 0; // Cinder's treat: the first tutorial egg
   const base = Math.round(SH.eggCostCoins * Math.pow(SH.eggCostGrowth, S.counters.eggsBought));
   return element ? Math.round(base * (1 + SH.elementEggSurcharge)) : base;
 }
@@ -42,7 +43,9 @@ export function eggWeights() {
 
 /** Buy a base egg → hatches instantly into a random tier-1 creature (reserve). */
 export function buyEgg(element = null) {
+  const wasFree = tutorialFreeEgg();
   if (!spend({ coins: eggPrice(element) })) return { ok: false, why: 'Not enough coins.' };
+  if (wasFree) S.tutorial.freeEggUsed = true;
   S.counters.eggsBought++;
   const c = makeBaseCreature({ element, rarityWeights: eggWeights().weights });
   S.creatures[c.id] = c;

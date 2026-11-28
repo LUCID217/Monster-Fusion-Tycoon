@@ -15,7 +15,7 @@
 import {
   CONFIG, ELEMENT_CYCLE, CLASS_RECIPES, feedsTarget, overcomesTarget,
 } from './config.js';
-import { S } from './state.js';
+import { S, tutorialFreeFusion } from './state.js';
 import { mulberry32, hashStr, pick } from './rng.js';
 import { nextCreatureId, speciesName, speciesSignature } from './creature.js';
 import { rollTraits, fusionMods } from './traits.js';
@@ -27,6 +27,7 @@ const R = CONFIG.rarity;
 /** Cost of fusing these two parents: scales with combined tier.
  *  Fertile-trait parents discount it (see traits.js fusionMods). */
 export function fusionCost(a, b) {
+  if (tutorialFreeFusion()) return { coins: 0, essence: 0 }; // Cinder's tutorial fusion
   const t = a.tier + b.tier;
   const { costMult } = fusionMods(a, b);
   return {
@@ -37,6 +38,7 @@ export function fusionCost(a, b) {
 
 /** Fusion resolve time in seconds (halved if the Fusion Ritualist is hired). */
 export function fusionTimeSec(a, b) {
+  if (tutorialFreeFusion()) return CONFIG.tutorial.freeFusionSec;
   const t = Math.min(F.maxTimeSec, F.baseTimeSec + F.timePerTierSec * (a.tier + b.tier - 2));
   return S.upgrades.fusionRitualist ? t / CONFIG.shop.fusionRitualistSpeed : t;
 }
@@ -221,13 +223,15 @@ export function startFusion(aId, bId, spendFn) {
   const check = canFuse(a, b);
   if (!check.ok) return check;
   const cost = fusionCost(a, b);
+  const timeSec = fusionTimeSec(a, b);
   if (!spendFn(cost)) return { ok: false, why: 'Not enough resources.' };
+  if (tutorialFreeFusion()) S.tutorial.freeFusionUsed = true;
   const seed = childSeedFor(a, b);
   S.counters.fusions++;
   S.pendingFusion = {
     parentSnapshotA: a, parentSnapshotB: b, // full snapshots: parents leave the roster now
     startedAt: Date.now(),                  // persisted: progress bar survives reloads
-    resolveAt: Date.now() + fusionTimeSec(a, b) * 1000,
+    resolveAt: Date.now() + timeSec * 1000,
     childSeed: seed,
   };
   delete S.creatures[aId];

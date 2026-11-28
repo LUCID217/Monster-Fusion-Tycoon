@@ -97,6 +97,20 @@ part by part. SVG scales crisply at any size, costs
 nothing to cache, and swaps trivially for real raster art later. Canvas would
 buy nothing here and cost us layout.
 
+## First run: Cinder's tutorial
+
+A new keeper starts with **500 coins** and meets **Cinder**, an Ember Beast in a
+speech bubble, who walks them through every core action by having them do it:
+Collect → the Den → the Shop → buy an egg (the first is free) → tap the egg to
+hatch it → Auto-place → pick two parents and Fuse (the first fusion is free and
+takes 5 s) → place the newborn → build a habitat → the ⚙️ menu. Each step
+spotlights the real button and blocks other taps so nobody gets lost. After the
+goodbye, Cinder "almost forgets" a parting gift of **800 coins** (peak-end
+effect). Skipping pays the gift too. Progress is saved, so a reload resumes the
+tour. ⚙️ → *Tour with Cinder* replays it as a relaxed tour (Next on every
+step, no rewards repeated). Every egg hatches by tapping it
+(`CONFIG.tutorial.hatchTaps`).
+
 ## Folder structure
 
 ```
@@ -125,6 +139,9 @@ monster-fusion-tycoon/
     ui_collection.js — Collection tab (+ import box)
     ui_objectives.js — Objectives tab (+ claimable badge)
     ui_share.js      — share/import modals, #c= URL handling
+    ui_help.js       — "How to play" guide (⚙️ menu)
+    ui_hatch.js      — tap-to-hatch reveal for every egg
+    ui_tutorial.js   — Cinder's guided first run (spotlight + speech bubble)
     main.js          — bootstrap + 1s game loop + autosave
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
   tools/build-single.mjs — bundles everything into dist/monster-fusion-tycoon.html
@@ -147,6 +164,8 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, biome list |
 | `CONFIG.shop` | egg price + creep rate, all exchange rates (deliberately lossy), staff prices/effects |
 | `CONFIG.objectives` | daily count + rewards, milestone thresholds, relic payout |
+| `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
+| `CONFIG.ui` | presentation timings (fusion reveal pops) |
 | `CONFIG.save` | localStorage key, **schemaVersion**, autosave interval |
 
 Identity data sits below CONFIG in the same file: `ELEMENT_CYCLE` +
@@ -190,14 +209,16 @@ image changes, re-measure its anchors in `BODY_ANCHORS`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 5**.
+- Key: `mft_save`; current **schemaVersion: 6**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
   rolls); v2→v3 added the discovery/upgrade lifetime counters; v3→v4 added
   the lineage ledger (empty on migration — pre-v4 fusions were never recorded,
   so existing creatures read as Gen-1 roots); v4→v5 is the 5/5/5 restructure
-  (below). Unknown/newer versions fall back to a fresh game instead of crashing.
+  (below); v5→v6 added `tutorial` (Cinder's first run). Existing saves are
+  marked done with every new-player reward already used, so nothing about an
+  old save changes. Unknown/newer versions fall back to a fresh game instead of crashing.
 - **v4→v5 remap** (`legacy.js`, maps in `config.js`). Elements: fire/light →
   Ember, earth/shadow → Stone, air/storm → Frost, water → Tide, nature → Grove;
   a multi-element creature takes its most common remapped element (ties broken
@@ -242,7 +263,8 @@ node tests/run.mjs
 A self-contained Playwright suite (starts its own static server; needs only
 the `playwright` package): smoke across every tab at 390px with zero console
 errors, the 5/5/5 fusion rules (every feeds/overcomes pair, every recipe cell,
-determinism, 125 unique names), the v4→v5 migration with lineage, share
+determinism, 125 unique names), the v4→v5→v6 migration with lineage, Cinder's
+tutorial played through by tapping (and skipped), share
 strings (MFT2, MFT1, garbage), balance guards (no early coin bleed, radiant
 egg gate untouched, eggs never rare+ even with Seers), a 60-fusion playtest,
 and the dist bundle over `file://`. Rebuild the bundle before running it.

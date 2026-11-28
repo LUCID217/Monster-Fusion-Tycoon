@@ -21,7 +21,8 @@ import './ui_shop.js';
 import './ui_collection.js';
 import { updateBadge } from './ui_objectives.js';
 import { handleShareHash } from './ui_share.js';
-import { showWelcome, wireHelpButton } from './ui_help.js';
+import { wireHelpButton } from './ui_help.js';
+import { startTutorial, replayTutorial, tutorialRunning } from './ui_tutorial.js';
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
 
 // --- New-game setup ----------------------------------------------------------
@@ -80,7 +81,11 @@ function boot() {
       renderResources();
       switchTab('menagerie');
       toast('Fresh start. Welcome back, keeper. 🌱');
+      if (!tutorialRunning()) startTutorial(); // a fresh save meets Cinder again
     }, '🗑️ Wipe save');
+  });
+  document.getElementById('btn-tutorial').addEventListener('click', () => {
+    if (!tutorialRunning()) { switchTab('menagerie'); replayTutorial(); }
   });
 
   // Offline progress report.
@@ -110,7 +115,8 @@ function boot() {
   startLoop();
   saveGame();
   handleShareHash(); // a #c=… share URL opens the import viewer
-  if (isFresh && !location.hash) showWelcome(); // first visit: 3-step welcome, not the rulebook
+  // First visit (or a tour left half-way): Cinder walks the keeper through every core action.
+  if (!location.hash && !S.tutorial.done) startTutorial();
 }
 
 // --- The loop ----------------------------------------------------------------
