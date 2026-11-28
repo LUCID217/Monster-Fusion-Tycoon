@@ -19,9 +19,9 @@ def square_body(path, S=256):
 out = {'body': {}, 'gear': {}, 'fx': {}, 'egg': {}, 'icon': {}, 'habitat': {}}
 for k in ['beast', 'avian', 'crawler', 'construct', 'wyrm']:
     out['body'][k] = uri(square_body(f'assets/bodies/body_{k}.png'))
-for cls, pieces in {'brute': ['axe', 'headband'], 'guardian': ['shield', 'helm'], 'tender': ['basket', 'sprout'],
-                    'seer': ['orb', 'gem'], 'trickster': ['mask', 'hat']}.items():
-    for p in pieces: out['gear'][f'{cls}_{p}'] = uri(fit(f'assets/gear/gear_{cls}_{p}.png', 112))
+GEAR = ['trait_brute_horns', 'prop_brute_axe', 'trait_guardian_crest', 'prop_guardian_shield',
+        'trait_tender_sprout', 'prop_tender_basket', 'trait_seer_eye', 'prop_seer_orb', 'trait_trickster_antennae']
+for k in GEAR: out['gear'][k] = uri(fit(f'assets/gear/gear_{k}.png', 112))
 for k in ['ember', 'stone', 'frost', 'tide', 'grove']:
     out['fx'][k] = uri(fit(f'assets/fx/fx_{k}.png', 160), 70)
 for k in ['mystery', 'radiant', 'ember', 'stone', 'frost', 'tide', 'grove']:

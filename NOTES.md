@@ -2,8 +2,11 @@
 
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
-## State (2026-11-28, branch `ui/bright-theme`, PR open)
-- Light candy-pastel UI theme replaces the dark one. Report 005. Independent of the class-traits PR.
+## State (2026-11-28, branch `art/class-traits`, PR open)
+- Worn head gear replaced by grown class traits (horns, crest, sprout, third eye, antennae) + greyscale props, all recoloured per element; Trickster has no prop. Report 004. Rebased on the bright theme. Waiting on Eugene's merge.
+
+## State (2026-11-28, bright theme merged)
+- Light candy-pastel UI theme replaced the dark one (report 005, PR #5).
 
 ## State (2026-11-28, merged and live)
 - On `main` and live at https://monster-fusion-0125bf.netlify.app. Netlify is linked to this repo: every merge to `main` deploys `dist/` automatically (`netlify.toml`).
