@@ -2,6 +2,9 @@
 
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
+## Next up
+- Brief 005 (`_briefs/005-class-designs-and-two-tone.md`): 25 body × class designs replace the trait/prop overlays; two-tone legendaries/mythics. Pilot the Beast line first. Hybrid classes parked with secret recipes. Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
+
 ## State (2026-11-28, branch `fix/tour-hatch`, PR open)
 - Replay tour no longer strands an unhatched egg: hatch step shows whenever an egg waits; Cinder steps aside otherwise. Report 010.
 
