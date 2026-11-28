@@ -15,6 +15,10 @@ python3 -m http.server 8000
 No build step, no dependencies, no network calls, no console errors.
 Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
 
+## Deploy
+
+`netlify.toml` publishes `dist/` and serves the bundle at `/`. The Netlify site is linked to this repo, so every merge to `main` goes live at https://monster-fusion-0125bf.netlify.app within a minute.
+
 ## The game
 
 - **Species: 5 × 5 × 5 = 125.** Every creature is an **element** (Ember,

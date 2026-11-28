@@ -25,7 +25,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Volatile** | An overcomes pairing (⚡) | `bond === 'volatile'` (`elementBond()`) |
 | **Mutation** | The child's element becomes one neither parent has | `mutated`, `mutationChance` |
 | **Class recipe** | The 5×5 table giving the child's class | `CLASS_RECIPES` |
-| **Fusion odds** | The single source of truth for preview and roll | `fusionOdds()` |
+| **Fusion odds** | The single source of truth for preview and roll, including rarity (`rarityStepOdds`: +2/+1/0/−1 regions of one die, `rarityOdds`: per rarity) | `fusionOdds()` |
 | **Child seed** | The seed that seals the outcome when Fuse is pressed | `childSeed` |
 | **Secret recipe** | Planned hidden species (later) | not built |
 
@@ -43,13 +43,26 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Keeper's Advisor** | UI that names every money-loser and why | `moneyIssueOf()` |
 | **Coins / Essence / Relics** | Soft currency / fusion currency / premium material (earned only from milestones) | `coins`, `essence`, `relics` |
 | **Egg / Radiant egg** | Shop hatch, common/uncommon only / guaranteed rare+, locked until enough fusions | `buyEgg()`, `buyRadiantEgg()`, `radiantEggUnlocked()` |
-| **Mercy rule** | Eggs are free when the player has fewer than 2 creatures | `eggPrice()` |
+| **Mercy rule** | Eggs are free when the player owns fewer than `mercyMinCreatures` (2), a pending fusion's child counting as one | `eggPrice()`, `ownedCreatureCount()` |
+| **Sell floor** | Selling is refused at or below `mercyMinCreatures` owned, so mercy eggs can't be farmed (ADR 0008) | `canSell()` |
+| **Element egg** | An egg whose element you pick, +50% (`CONFIG.shop.elementEggSurcharge`) | `eggPrice(element)`, `buyEgg(element)` |
 
 ## Records
 | Term | Meaning | In code |
 | --- | --- | --- |
 | **Lineage** | Append-only ancestry ledger, childId → parent snapshots | `S.lineage`, `lineage.js` |
 | **Dex / Collection** | The 125-slot species list | `ui_collection.js` |
-| **Share string** | Offline export of one creature (MFT2; MFT1 legacy) | `share.js` |
+| **Share string** | Offline export of one creature (MFT2; MFT1 legacy). Imports are **view-only** (ADR 0007) | `share.js` |
+| **Save backup** | An unreadable save kept as `mft_save.backup.<time>` (newest `CONFIG.save.maxBackups`); a newer-version save switches saving off instead | `save.js` |
 | **Objectives** | Date-seeded dailies and lifetime milestones | `objectives.js` |
 | **Schema version / Migration** | Save format version and its forward upgrade steps | `CONFIG.save.schemaVersion`, `MIGRATIONS` |
+
+## Art
+| Term | Meaning | In code |
+| --- | --- | --- |
+| **Art library** | The Grok vinyl-toy source images | `assets/` (see `assets/README.md`) |
+| **Art module** | Generated inline WebP version of the library; never hand-edit | `js/art_assets.js`, `tools/art/build_game_art.py` |
+| **Body anchors** | Head top/width, face centre/width and hand point of each body, in 0–100 canvas units | `BODY_ANCHORS` (art.js) |
+| **Gear layout** | Which gear piece goes in which slot (hand, band, cap, top, brow, face) and its size | `GEAR_LAYOUT` (art.js) |
+| **Element filter** | SVG gradient map that recolours a greyscale body to its element palette | `mf-<element>`, `ELEMENT_PALETTES` |
+

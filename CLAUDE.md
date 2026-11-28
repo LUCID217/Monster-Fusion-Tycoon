@@ -20,7 +20,7 @@ Rules and workflow for any AI agent working in this folder. **README.md is the r
 | Tests (needs the `playwright` package + Chromium) | `node tests/run.mjs` |
 | Full check (bundle + tests; must pass before any commit) | `bash tools/check.sh` (if Playwright is installed globally, set `NODE_PATH` to that `node_modules`; its version must match the installed Chromium) |
 
-The dist bundle is what players load (Eugene deploys it to Netlify). **Rebuild it after every source change and commit it with that change**, so the source and the bundle never drift apart.
+The dist bundle is what players load. Netlify is linked to this repo and deploys `dist/` on every merge to `main` (`netlify.toml`), so a merge is a release. **Rebuild it after every source change and commit it with that change**, so the source and the bundle never drift apart.
 
 ## Hard rules: never break these
 1. **Fusion is deterministic and synchronous.** The outcome is sealed from `childSeed` when Fuse is pressed (seeded `rng.js`, no `Math.random()` in game logic). That rules out save-scumming, network calls and async work in `fusion.js`.
@@ -59,4 +59,4 @@ At the end of every run: `tools/check.sh` passes (rebuilds the bundle and runs t
 - **Design decisions** are made in the "Monster Fusion" chat thread with Claude, then written into README.md. If the code and the README disagree, stop and ask rather than guess.
 - **Art direction:** vinyl toy style. Modular 2D parts: 5 greyscale bodies recoloured per element, 5 class-gear sets, element FX. Thick dark-plum outline (#2A2238), flat or 2-tone shading. Art is generated in Grok from the "Monster Fusion art context" doc. Original IP only, so never imitate Pokémon, Digimon or Palworld.
 - **Art is in:** `assets/` holds the Grok vinyl-toy library; `js/art_assets.js` is generated from it (`python3 tools/art/build_game_art.py`, never hand-edit). The procedural SVG parts in `art.js` stay as the fallback.
-- **Planned, not started:** hidden secret recipes (after the 125 base species are working) and a reusable creature-spec skill.
+- **Planned, not started:** hidden secret recipes (after the 125 base species are working). Art work follows the `mft-art-pipeline` skill.

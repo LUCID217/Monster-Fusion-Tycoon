@@ -2,8 +2,11 @@
 
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
-## State (2026-11-28, branch game-update)
-- UI revamp, real vinyl-toy art (assets/ → js/art_assets.js), review fixes N1 (mercy farm + element-egg surcharge in CONFIG), N2 (rarity odds from fusionOdds), N5 (imports view-only), N6 (bad saves start fresh with a backup). 20 test groups green.
+## State (2026-11-28, merged and live)
+- On `main` and live at https://monster-fusion-0125bf.netlify.app. Netlify is linked to this repo: every merge to `main` deploys `dist/` automatically (`netlify.toml`).
+- Done today (briefs 002–004): mobile UI revamp, real vinyl-toy art (`assets/` → `js/art_assets.js`, ADR 0006), review fixes N1 (sell floor + mercy counts pending fusion, ADR 0008), N2 (rarity odds from `fusionOdds()`), N5 (imports view-only, ADR 0007), N6 (bad saves start fresh with timestamped backups; newer-version saves never overwritten).
+- `tools/check.sh`: 23 test groups green.
+- ETS site (`LUCID217/ets-site`) lists Monster Fusion as live with Play now.
 
 ## State (2026-11-27)
 - 5/5/5 restructure done, save schema v5 with v4→v5 migration, lineage ledger, shop, objectives, share strings (MFT2, MFT1 legacy import).
@@ -14,9 +17,9 @@ The living state of the project. `README.md` is the design reference; this file 
 - Moved out of the Solar Surfer repo into `LUCID217/Monster-Fusion-Tycoon` on 28 Nov 2026, history kept. Open this repo's folder in Claude Code so `.claude/settings.json` applies.
 
 ## Review
-- 2026-11-28, report 002 (`_reports/2026-11-28-002-ui-revamp.md`): mobile UI revamp on branch `ui-revamp` (bottom nav, welcome, creatures-first habitats, A+B den, per-element 5×5 dex). UI only. Open: element-egg +50% text vs code (now says same price), README UI text refresh.
+- 2026-11-28, report 002 (`_reports/2026-11-28-002-ui-revamp.md`): mobile UI revamp (bottom nav, welcome, creatures-first habitats, A+B den, per-element 5×5 dex). UI only. Its element-egg note was wrong and is corrected in report 003.
 - 2026-11-28, brief 001 (`_reports/2026-11-28-001-fresh-review.md`). Fixed: glossary identifiers (`cls`, Exotic = rare+, `generationOf()`), double save on the Save button, share.js/ui_den.js/ui_help.js now read CONFIG, stale comments. Added tests for legendary+ burdens, a static hard-rule scan and a sealed fusion across a reload. check.sh now fails on a stale committed bundle.
-- Fixed 2026-11-28 (report 003): N1, N2, N5, N6. Still waiting on Eugene: N3 tuning numbers outside CONFIG, N4 README vs code (trait counts, mutation on same-element pairs), N7 interpretations below, N8 remaining test gaps.
+- Fixed 2026-11-28 (report 003, fresh-reviewed): N1, N2, N5, N6, plus the share-link-over-welcome bug the reviewer found. Still waiting on Eugene: N3 tuning numbers outside CONFIG, N4 README vs code (trait counts, mutation on same-element pairs), N7 interpretations below, N8 remaining test gaps.
 
 ## Interpretations
 (Rules the README left unclear, and how the code reads them. Recorded by review 001; Eugene to confirm.)
@@ -29,6 +32,11 @@ The living state of the project. `README.md` is the design reference; this file 
 - Imports are view-only (no adopt), decided by Eugene 28 Nov.
 
 ## Known bugs
+
+## Process notes
+- 28 Nov broke "one task per session" (revamp, art, fixes and deploy in one session) and briefs were backfilled afterwards. Next time: write the brief in `_briefs/` before starting.
+- For art changes, use the `mft-art-pipeline` skill and look at gear placement on all 25 body × class combos.
+- Open for Eugene's eye: creature outlines come out as dark element tones, not true plum #2A2238 (review L4); gear sizes in `GEAR_LAYOUT` are a first pass.
 
 ## Ideas
 - Barcode-scan creature hatching paired with NFC sticker collectibles (brand/affiliate play). Not scheduled.
