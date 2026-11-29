@@ -50,6 +50,14 @@ export function freshState() {
       freeEggUsed: false, // first tutorial egg is free (once per save)
       freeFusionUsed: false, // first tutorial fusion is free and quick (once per save)
     },
+    battle: {             // Sparring Ring record (v8+, brief 006)
+      wins: 0, losses: 0,
+      streak: 0,          // current win streak
+      bestStreak: 0,
+      dailyDate: null,    // 'YYYY-MM-DD' that dailyWins counts for
+      dailyWins: 0,       // rewarded wins today (capped by CONFIG.battle.rewards.dailyRewardedWins)
+      active: null,       // { id, creatureId, seed, startedAt } while a fight is on; that creature earns nothing
+    },
     lastSeen: Date.now(), // for offline progress on load
   };
 }

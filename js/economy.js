@@ -116,6 +116,11 @@ export function inSanctuary(c) {
   return c.habitatId !== null && isSanctuary(S.habitats[c.habitatId]);
 }
 
+/** True while this creature is fighting in the Sparring Ring (brief 006). */
+export function inSparringRing(c) {
+  return !!S.battle?.active && S.battle.active.creatureId === c.id;
+}
+
 /** Is this rarity "exotic" (rare and above — the ones with real upkeep)? */
 export function isExotic(c) {
   return CONFIG.rarity.order.indexOf(c.rarity) >= CONFIG.rarity.order.indexOf('rare');
@@ -231,6 +236,7 @@ export function happinessOf(c) {
  *  (own multipliers and habitat-mates' auras). 0 if reserve/unhappy. */
 export function revenuePerSec(c) {
   if (c.habitatId === null) return 0;
+  if (inSparringRing(c)) return 0; // fighting in the Sparring Ring: earns nothing until it's back
   const hp = happinessOf(c);
   if (hp < E.unhappyThreshold) return 0; // sulking: earns nothing, still costs upkeep
   const h = S.habitats[c.habitatId];
