@@ -17,7 +17,7 @@ import { saveGame } from './save.js';
 import { generateCreatureArt } from './art.js';
 import { switchTab, renderResources, renderActiveTab, toast, fmt } from './ui.js';
 import { isHatchOpen } from './ui_hatch.js';
-import { setRingVisitHook, setFightHold, specialsFired } from './ui_battle.js';
+import { setRingVisitHook, setFightHold } from './ui_battle.js';
 import { activeSpar } from './sparring.js';
 
 const T = () => S.tutorial;
@@ -199,8 +199,8 @@ const val = v => (typeof v === 'function' ? v() : v);
 
 // --- Cinder's Ring tour (brief 008) --------------------------------------------
 // Written for keepers who have never played a fighting game. Hands-on: they
-// pick a fighter, start a real fight, and fire a real special. `hold` steps
-// freeze the fight while Cinder talks.
+// pick a fighter and start a real fight, which holds still until Cinder has
+// finished explaining it; the fight only begins when the tour ends.
 
 /** "🔥 Ember beats ❄️ Frost, ❄️ Frost beats 🌿 Grove, …" built from the cycle. */
 function beatsChain() {
@@ -214,7 +214,6 @@ function beatsChain() {
   return out.join(', ');
 }
 
-const inFight = () => !!$('#fight') && !$('#fight-result');
 const backToStart = () => (!$('#fight') ? 'spar' : null);
 
 const RING_STEPS = [
@@ -241,50 +240,44 @@ const RING_STEPS = [
     done: () => !!$('#fight'),
   },
   {
-    id: 'ring-you', target: '#fight .fighter.you', hold: true, rewind: backToStart,
+    id: 'ring-you', target: '#fight .fighter.you', rewind: backToStart,
     say: `This is <b>your monster</b>. The <b style="color:var(--good)">green bar</b> is its health.
       The <b style="color:var(--gold)">yellow bar</b> is <b>energy ⚡</b>. It fills up a bit every time
       your monster does its automatic move.`,
     next: 'OK',
   },
   {
-    id: 'ring-foe', target: '#fight .fighter.foe', hold: true, rewind: backToStart,
+    id: 'ring-foe', target: '#fight .fighter.foe', rewind: backToStart,
     say: `Up top is the <b>wild monster</b>. Empty its <b style="color:var(--good)">green bar</b> before it empties yours,
       and you win! The two monsters take turns, all on their own.`,
     next: 'OK',
   },
   {
-    id: 'ring-elements', target: '#fight-log', hold: true, rewind: backToStart,
+    id: 'ring-elements', target: '#fight-log', rewind: backToStart,
     say: () => `One more thing: <b>elements</b>. ${beatsChain()}. A monster hits
       <b>×${CONFIG.battle.overcomeMult}</b> harder against the one it beats. This box tells you who has the edge,
       and shows each move as it happens.`,
     next: 'Got it',
   },
   {
-    id: 'ring-tap', target: '#specials', rewind: backToStart,
-    base: () => specialsFired(),
-    say: `Now the fun part! These are your <b>specials</b>. A button <b>lights up</b> when you have enough energy ⚡.
-      Wait for one to light up, then <b>tap it</b>. Your monster uses it on its next turn.`,
-    done: b => specialsFired() > b || !inFight(),
+    id: 'ring-specials', target: '#specials', rewind: backToStart,
+    say: `These buttons are your <b>specials</b>. Right now they're grey: a button <b>lights up</b>
+      once your energy bar ⚡ is full enough. When one lights up, <b>tap it</b>, and your monster
+      uses it on its next turn. Tap specials whenever they light up. That's the whole trick!`,
+    next: 'Got it',
   },
   {
-    id: 'ring-keep', target: '#specials', rewind: backToStart,
-    say: `Great move! 💥 Keep tapping specials whenever they light up. That's the whole trick.`,
-    done: () => !!$('#fight-result') || !$('#fight'),
-  },
-  {
-    id: 'ring-result', target: '#fight-result',
-    skip: () => !$('#fight-result'),
+    id: 'ring-rewards', rewind: backToStart,
     say: () => `<b>Win</b> and you earn 🪙 coins and 💠 essence (for your first
       ${CONFIG.battle.rewards.dailyRewardedWins} wins each day). <b>Don't win?</b> No problem at all:
       it costs nothing, so just tap <b>Rematch</b> and try again!`,
     next: 'Good to know!',
   },
   {
-    id: 'ring-bye',
-    say: `That's the Ring! One last tip: a monster earns no coins in its home while it's fighting,
-      so fights are short. Tap the <b>⚙️ gear</b> any time to take this tour with me again. Go get 'em! 🔥`,
-    next: 'Thanks Cinder!',
+    id: 'ring-go', rewind: backToStart,
+    say: `That's everything! When you tap <b>Let's fight!</b> the fight begins and I'll step aside.
+      Tap the <b>⚙️ gear</b> any time to take this tour with me again. Go get 'em! 🔥`,
+    next: "Let's fight!",
   },
 ];
 
@@ -305,8 +298,9 @@ let tour = MAIN_TOUR;
 setRingVisitHook(() => {
   if (!running && S.tutorial.done && S.battle?.tour && !S.battle.tour.done && !activeSpar()) startRingTour();
 });
-// Hold the fight still while Cinder explains it.
-setFightHold(() => running && !!tour.steps[tour.state().step]?.hold);
+// Strict order: the whole Ring tour first, then the fight, then the result.
+// While the Ring tour is on screen the fight never moves.
+setFightHold(() => running && tour === RING_TOUR);
 
 // --- Engine -------------------------------------------------------------------------
 
