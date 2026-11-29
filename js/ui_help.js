@@ -75,6 +75,13 @@ export function showHelp() {
             <span>${t.icon} ${t.name}${t.boon ? '' : ' <span class="bad">(burden)</span>'}</span>
             <span class="dim">${t.desc}</span></div>`).join('')}
       </div>`)}
+    ${sec('🥊 Sparring Ring', `
+      <p>Pick a creature in the <b>Ring</b> tab and fight a wild rival. Basic moves fire on their own and fill
+      the ⚡ energy bar. <b>Tap a special</b> to fire it on your next move.</p>
+      <p>Every creature has 4 moves: two from its element, two from its class (tap it to see them).
+      An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
+      <p>Your first ${CONFIG.battle.rewards.dailyRewardedWins} wins each day pay 🪙 and 💠. Losing costs nothing.
+      A creature earns nothing in its habitat while it fights.</p>`)}
     ${sec('🏺 Relics &amp; sharing', `
       <p>Relics come from milestones in the Objectives tab. Spend them on staff, who work for you permanently.</p>
       <p>Tap a creature, then 📤 Share, to send it to a friend. Import a friend's creature at the bottom of the Dex.</p>`)}

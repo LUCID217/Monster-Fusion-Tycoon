@@ -93,7 +93,7 @@ h3 { font-size: 1rem; }
 /* ---------- Tabs: bottom navigation bar ---------- */
 #tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(6, 1fr);
   background: var(--bg-panel); border-top: 1px solid var(--border);
   padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
 }
@@ -464,3 +464,36 @@ h3 { font-size: 1rem; }
 .tut-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 #tut-skip { font-size: .78rem; color: var(--text-dim); padding: 4px 6px; }
 #tut-next { padding: 7px 16px; }
+
+/* ---------- Sparring Ring (brief 006) ---------- */
+.ring-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 4px; font-size: .85rem; }
+.moves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; text-align: left; }
+.move { display: flex; gap: 6px; align-items: flex-start; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 6px; font-size: .8rem; min-width: 0; }
+.move.builder { border-style: dashed; }
+.move .mi { font-size: 1.1rem; line-height: 1.2; }
+.move .mn { min-width: 0; overflow-wrap: anywhere; }
+.move .md { font-size: .72rem; }
+.fight { display: flex; flex-direction: column; gap: 8px; }
+.fighter { display: flex; gap: 10px; align-items: center; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; }
+.fighter.foe { flex-direction: row-reverse; text-align: right; }
+.fighter .fart { width: 84px; height: 84px; flex: none; }
+.fighter .finfo { flex: 1; min-width: 0; }
+.fighter .fname { font-size: .85rem; overflow-wrap: anywhere; }
+.fighter .bar { height: 9px; background: var(--bg); border-radius: 5px; overflow: hidden; margin-top: 4px; }
+.fighter .bar > div { height: 100%; transition: width .3s; }
+.fighter .bar.hp > div { background: var(--good); }
+.fighter .bar.en > div { background: var(--gold); }
+.fighter.foe .bar > div { margin-left: auto; }
+.fighter .tiny { font-size: .7rem; color: var(--text-dim); }
+.fight-log { min-height: 150px; max-height: 150px; overflow: hidden; font-size: .78rem; padding: 4px 6px; border-radius: 10px; background: var(--bg); }
+.fight-log .ev { padding: 1px 0; }
+.fight-log .ev-move { font-weight: 600; margin-top: 3px; }
+.fight-log .ev-move.ev-you { color: var(--accent); }
+.fight-log .ev-move.ev-foe { color: var(--bad); }
+.fight-log .ev-end { font-weight: 700; }
+.fight-result { font-size: 1.1rem; font-weight: 700; text-align: center; padding: 6px 0; }
+.specials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.specials button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px; font-size: .74rem; min-width: 0; }
+.specials button .mi { font-size: 1.4rem; }
+.specials button.queued { background: var(--accent); color: #fff; border-color: var(--accent); }
+.specials button.queued .dim { color: #fff; }
