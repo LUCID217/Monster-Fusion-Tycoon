@@ -37,7 +37,8 @@ export function speciesSignature(c) {
  *  Derived from seed, never stored, so it can't drift. */
 export function variantOf(c) {
   const r = mulberry32((c.seed >>> 0) ^ 0x7a71)();
-  return r < 0.70 ? 0 : r < 0.92 ? 1 : 2; // 70% standard, 22% dusk, 8% bright
+  const [standard, dusk] = CONFIG.creatures.variantThresholds;
+  return r < standard ? 0 : r < dusk ? 1 : 2; // standard, dusk, bright
 }
 export const VARIANT_LABELS = ['', 'Dusk variant', 'Bright variant'];
 
@@ -53,8 +54,9 @@ export function makeBaseCreature({ element = null, rarity = null, seed = null, r
   const el = element ?? pick(rng, Object.keys(ELEMENTS));
   const rar = rarity ?? weightedPick(rng, rarityWeights || CONFIG.rarity.eggWeights);
   const rarityIdx = CONFIG.rarity.order.indexOf(rar);
-  // Base stats 20..50, nudged up by rarity (+8 per rarity step).
-  const stat = () => Math.round(20 + rng() * 30 + rarityIdx * 8);
+  // Base stats min..min+range, nudged up per rarity step (CONFIG.creatures).
+  const CR = CONFIG.creatures;
+  const stat = () => Math.round(CR.baseStatMin + rng() * CR.baseStatRange + rarityIdx * CR.baseStatPerRarity);
   const stats = { power: stat(), charm: stat(), vitality: stat() };
   const c = {
     id: nextCreatureId(),

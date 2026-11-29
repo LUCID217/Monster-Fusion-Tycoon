@@ -94,7 +94,7 @@ function boot() {
   });
 
   // Offline progress report.
-  if (offlineSec > 5) {
+  if (offlineSec > CONFIG.economy.offlineMinSeconds) {
     const rep = applyOfflineProgress(offlineSec);
     if (rep) {
       toast(`⏳ While you were away (${Math.round(rep.seconds / 60)}m): ` +
@@ -133,13 +133,13 @@ let lastBrokeWarn = 0; // throttle the bankruptcy warning toast
 function startLoop() {
   setInterval(() => {
     const now = Date.now();
-    const dt = Math.min(5, (now - lastTick) / 1000); // clamp huge gaps (tab slept)
+    const dt = Math.min(CONFIG.economy.maxTickGapSeconds, (now - lastTick) / 1000); // clamp huge gaps (tab slept)
     lastTick = now;
 
     economyTick(dt);
 
     // Broke + still paying upkeep? Nudge the keeper toward the fix.
-    if (S.resources.coins <= 0 && Date.now() - lastBrokeWarn > 60000) {
+    if (S.resources.coins <= 0 && Date.now() - lastBrokeWarn > CONFIG.ui.brokeWarnEveryMs) {
       const { maintenance } = totalPerSec();
       if (maintenance > 0) {
         lastBrokeWarn = Date.now();

@@ -111,3 +111,12 @@ export function tutorialFreeEgg() {
 export function tutorialFreeFusion() {
   return !!S.tutorial && !S.tutorial.done && !S.tutorial.freeFusionUsed;
 }
+
+/** Cinder's farewell gift: pays CONFIG.tutorial.farewellGiftCoins once per save.
+ *  Returns true if it paid just now (false if it was already given). */
+export function payFarewellGift() {
+  if (S.tutorial.giftGiven) return false;
+  S.tutorial.giftGiven = true;
+  S.resources.coins += CONFIG.tutorial.farewellGiftCoins;
+  return true;
+}

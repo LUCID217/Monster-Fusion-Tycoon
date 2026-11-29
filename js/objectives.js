@@ -12,13 +12,14 @@ const O = CONFIG.objectives;
 
 // The pool of daily objective templates. `measure` reads live state; dailies
 // store the counter baseline at roll time so progress counts from today.
+// Target lists come from CONFIG.objectives.dailyTargets.
 const DAILY_POOL = [
-  { kind: 'fuse',     label: n => `Perform ${n} fusion${n > 1 ? 's' : ''}`,        targets: [1, 2, 3], counter: 'fusions' },
-  { kind: 'collect',  label: n => `Collect revenue ${n} times`,                     targets: [3, 5, 10], counter: 'collects' },
-  { kind: 'egg',      label: n => `Hatch ${n} shop egg${n > 1 ? 's' : ''}`,         targets: [1, 2, 3], counter: 'eggsBought' },
-  { kind: 'earn',     label: n => `Earn ${n.toLocaleString()} coins`,               targets: [500, 2000, 8000], counter: 'coinsEarned' },
-  { kind: 'discover', label: n => `Discover ${n} new species`,                      targets: [1, 2, 3], counter: 'discoveries' },
-  { kind: 'upgrade',  label: n => `Upgrade habitats ${n} time${n > 1 ? 's' : ''}`,  targets: [1, 2, 3], counter: 'habitatUpgrades' },
+  { kind: 'fuse',     label: n => `Perform ${n} fusion${n > 1 ? 's' : ''}`,        targets: O.dailyTargets.fuse, counter: 'fusions' },
+  { kind: 'collect',  label: n => `Collect revenue ${n} times`,                     targets: O.dailyTargets.collect, counter: 'collects' },
+  { kind: 'egg',      label: n => `Hatch ${n} shop egg${n > 1 ? 's' : ''}`,         targets: O.dailyTargets.egg, counter: 'eggsBought' },
+  { kind: 'earn',     label: n => `Earn ${n.toLocaleString()} coins`,               targets: O.dailyTargets.earn, counter: 'coinsEarned' },
+  { kind: 'discover', label: n => `Discover ${n} new species`,                      targets: O.dailyTargets.discover, counter: 'discoveries' },
+  { kind: 'upgrade',  label: n => `Upgrade habitats ${n} time${n > 1 ? 's' : ''}`,  targets: O.dailyTargets.upgrade, counter: 'habitatUpgrades' },
 ];
 
 export function todayStr() {

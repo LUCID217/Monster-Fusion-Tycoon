@@ -43,6 +43,7 @@ export const CONFIG = {
     // TYPE: same → kept. Otherwise 60/40 in favour of the RARER parent
     // (higher rarity; tie → higher tier; full tie → coin flip).
     typeRarerParentWeight: 0.60,
+    typeTieWeight: 0.5,         // full tie on rarity AND tier: parent A's type gets this share (0.5 = coin flip)
     // CLASS: resolved by the learnable recipe table CLASS_RECIPES below.
   },
 
@@ -72,11 +73,14 @@ export const CONFIG = {
     happinessBase: 55,
     happinessElementMatch: 25,  // habitat biome matches the creature's element
     happinessCrowdPenalty: 14,  // full habitat: up to -14 scaled by fill (a squeeze, not a death trap)
+    happinessCrowdStartsAt: 0.5, // crowding starts biting above this fill (0..1), reaching the full penalty at 100%
     happinessCharmFactor: 0.2,  // + charm * this
     happinessDecorPer: 4,       // + per decoration in the habitat (see habitats.maxDecorations)
 
     collectCapSeconds: 3600,    // uncollected revenue pool caps at 1 hour of income
     offlineCapSeconds: 7200,    // offline progress simulated up to 2 hours
+    offlineMinSeconds: 5,       // shorter absences than this aren't reported as offline progress
+    maxTickGapSeconds: 5,       // one live tick simulates at most this much time (a slept tab catches up via offline progress, not here)
     startingCoins: 500,         // Cinder greets new keepers with this (was 250)
     startingEssence: 20,
     startingRelics: 0,
@@ -92,14 +96,42 @@ export const CONFIG = {
   },
 
   // --------------------------------------------------------------------------
+  // CREATURES — base (egg/starter) stat rolls and the cosmetic variant odds
+  // --------------------------------------------------------------------------
+  creatures: {
+    baseStatMin: 20,            // each base stat = min + roll × range + rarity step × perRarity
+    baseStatRange: 30,          // ...so a common rolls 20..50
+    baseStatPerRarity: 8,       // ...+8 per rarity step above common
+    variantThresholds: [0.70, 0.92], // seed roll below [0] = standard (70%), below [1] = dusk (22%), else bright (8%)
+  },
+
+  // --------------------------------------------------------------------------
   // TRAITS — how many passive traits each rarity carries: [boons, burdens].
   // Burden counts are the "power tax": legendary+ creatures are net-NEGATIVE
-  // if parked carelessly. Trait effect numbers live in traits.js definitions.
+  // if parked carelessly. `effects` holds every trait's numbers; traits.js
+  // keeps the names/icons/biomes and builds the help text from these values.
   // --------------------------------------------------------------------------
   traits: {
     countsByRarity: {
       common: [0, 0], uncommon: [1, 0], rare: [1, 0],
       epic: [2, 1], legendary: [2, 1], mythic: [3, 2],
+    },
+    effects: {
+      // Boons
+      prodigy:    { ownRevenueMult: 1.5 },          // +50% own revenue
+      frugal:     { ownMaintMult: 0.6 },            // −40% own maintenance
+      gildedAura: { habitatRevenueMult: 1.25 },     // +25% revenue to habitat-mates
+      muse:       { habitatHappiness: 15 },         // +15 happiness to habitat-mates
+      prismHeart: { fusionUpgradeBonus: 0.15 },     // +15% rarity-upgrade chance as a parent
+      fertile:    { fusionCostMult: 0.7 },          // −30% fusion cost as a parent
+      nightbloom: { ownRevenueMult: 1.6 },          // ×1.6 own revenue (Grove habitat only)
+      sunborn:    { ownHappiness: 20 },             // +20 happiness (Ember habitat only)
+      tidebound:  { ownMaintMult: 0.5 },            // −50% own upkeep (Tide habitat only)
+      // Burdens
+      ravenous:   { ownMaintMult: 1.8 },            // ×1.8 own maintenance
+      tyrant:     { habitatHappiness: -12, ownRevenueMult: 1.3 }, // sours mates, earns more itself
+      fragile:    { ownRevenueMult: 0.75 },         // −25% own revenue
+      hoarder:    { habitatRevenueMult: 0.85 },     // −15% revenue from habitat-mates
     },
   },
 
@@ -166,6 +198,7 @@ export const CONFIG = {
     // means moving them to elemental habitats and accepting the upkeep bill.
     sanctuaryBiomes: ['meadow'],
     sanctuaryExoticRevenueMult: 0.5, // rare+ earn this fraction inside a sanctuary
+    exoticMinRarity: 'rare',    // "exotic" = this rarity and above (the ones with real upkeep)
     // Biomes a habitat can be built as. 'meadow' is neutral (no element match bonus).
     biomes: ['meadow', 'ember', 'stone', 'frost', 'tide', 'grove'],
   },
@@ -198,6 +231,12 @@ export const CONFIG = {
     groundskeeperHappiness: 10,
     fusionRitualistCost: 5,     // relics: fusion timers run 2x faster
     fusionRitualistSpeed: 2,
+    // Staff unlock gates: hire becomes available once the lifetime counter reaches `at`.
+    staffUnlocks: {
+      autoCollector:   { counter: 'collects', at: 15 },
+      groundskeeper:   { counter: 'discoveries', at: 8 },
+      fusionRitualist: { counter: 'fusions', at: 10 },
+    },
   },
 
   // --------------------------------------------------------------------------
@@ -207,6 +246,12 @@ export const CONFIG = {
     dailyCount: 3,              // dailies offered per day
     dailyRewardEssence: 10,
     dailyRewardCoins: 200,
+    // Possible targets per daily kind (one is picked per day, date-seeded).
+    // Keep each list's length: the daily roll indexes into it.
+    dailyTargets: {
+      fuse: [1, 2, 3], collect: [3, 5, 10], egg: [1, 2, 3],
+      earn: [500, 2000, 8000], discover: [1, 2, 3], upgrade: [1, 2, 3],
+    },
     // Milestone thresholds → each step pays milestoneRelics
     fusionMilestones: [1, 5, 15, 40, 100, 250],
     discoveryMilestones: [3, 8, 20, 50, 120],
@@ -339,6 +384,7 @@ export const CONFIG = {
   ui: {
     revealPops: 3,              // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
+    brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
   },
 };
 
