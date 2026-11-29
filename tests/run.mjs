@@ -1323,34 +1323,51 @@ await test('ring tour: Cinder walks a first-time visitor through a real fight, t
   await page.waitForSelector('#fight');
   await page.waitForTimeout(400);
   assert(/your monster/.test(await say()), 'you line: ' + await say());
-  // The fight holds still while Cinder explains.
-  const snap = () => page.evaluate(() => document.getElementById('fight-log').textContent);
-  const a = await snap(); await page.waitForTimeout(700); const b = await snap();
-  assert(a === b, 'fight should hold while Cinder talks');
-  // Leaving is blocked mid-tour.
+  // Strict order: the fight holds still through EVERY tour step, however slowly
+  // the keeper reads and whatever they tap; it only starts when the tour ends.
+  const snap = () => page.evaluate(() => document.getElementById('fight-log').textContent + '|' +
+    [...document.querySelectorAll('#fight .num.tiny')].map(e => e.textContent).join(','));
+  const start = await snap();
+  const held = async label => {
+    await page.waitForTimeout(1000); // a slow reader: ~8 fight steps at this speed if it weren't held
+    await page.mouse.click(195, 760); // stray taps mid-tour (the specials row / leave button area)
+    await page.click('#specials button', { force: true, timeout: 500 }).catch(() => {});
+    assert(await snap() === start, `fight moved during the tour (${label})`);
+    assert(await page.$('#fight') && !(await page.$('#fight-result')), `fight left or ended during the tour (${label})`);
+  };
+  await held('your monster');
   await page.click('#fight-leave', { force: true }).catch(() => {});
   assert(await page.$('#fight'), 'tour should block leaving the fight');
   await next();
   assert(/wild monster/.test(await say()), 'foe line');
+  await held('rival');
   await next();
   const el = await say();
   assert(/Ember beats .*Frost/.test(el) && /Tide beats .*Ember/.test(el), 'elements line lists the cycle: ' + el);
+  await held('elements');
   await next();
-  assert(/lights up/.test(await say()), 'tap line');
-  // Fire a real special.
-  for (let i = 0; i < 80 && /lights up/.test(await say()); i++) {
+  assert(/lights up/.test(await say()), 'specials line');
+  await held('specials');
+  await next();
+  assert(/costs nothing/.test(await say()), 'rewards line: ' + await say());
+  await held('rewards');
+  await next();
+  assert(/gear/.test(await say()) && /Let's fight/.test(await page.textContent('#tut-next')), 'go line');
+  await held('go');
+  const order = [];
+  await next();
+  // Tour over: Cinder is gone BEFORE the fight moves; then the fight, then the result.
+  order.push(await page.$('#tut') ? 'tour' : 'no-tour');
+  for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
+    if (await page.$('#tut')) throw new Error('Cinder came back during the fight');
     const btn = await page.$('#specials button:not([disabled])');
     if (btn) await btn.click().catch(() => {});
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(60);
   }
   await page.waitForSelector('#fight-result', { timeout: 20000 });
-  await page.waitForTimeout(400);
-  for (let i = 0; i < 5 && !(/costs nothing/.test(await say())); i++) await page.waitForTimeout(200);
-  assert(/costs nothing/.test(await say()), 'result line: ' + await say());
-  await next();
-  assert(/gear/.test(await say()), 'bye line');
-  await next();
-  assert(!(await page.$('#tut')), 'tour should close');
+  order.push((await snap()) !== start ? 'fought' : 'stuck', 'result');
+  assert(order.join(',') === 'no-tour,fought,result', 'order: ' + order.join(','));
+  assert(!(await page.$('#tut')), 'no tour over the result banner');
   const st = await page.evaluate(async () => (await import('/js/state.js')).S.battle);
   assert(st.tour.done && st.wins + st.losses === 1, 'tour done + one real fight: ' + JSON.stringify(st));
   // Persists: no tour on the next visit, even after a reload.

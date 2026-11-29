@@ -145,14 +145,16 @@ step, no rewards repeated). Every egg hatches by tapping it
 (`CONFIG.tutorial.hatchTaps`).
 
 **Ring tour (brief 008).** The first time a keeper opens the 🥊 Ring tab (after
-the first-run tour is over), Cinder walks them through a real fight, written
-for people who have never played a game: what the Ring is (friendly, losing
-costs nothing) → pick a fighter → the 4 moves (one automatic, three specials)
-→ Spar! → the health and energy bars → the rival → elements (who beats whom,
-listed from the cycle) → tap a lit-up special (they fire a real one) → keep
-tapping → what a win pays / rematches are free → ⚙️ replay. While Cinder
-explains the bars and elements, the fight holds still. ⚙️ → *Ring tour with
-Cinder* replays it any time; it always starts from the top.
+the first-run tour is over), Cinder walks them through their first fight,
+written for people who have never played a game: what the Ring is (friendly,
+losing costs nothing) → pick a fighter → the 4 moves (one automatic, three
+specials) → Spar! → the health and energy bars → the rival → elements (who
+beats whom, listed from the cycle) → the specials light up when energy is
+ready, tap them → what a win pays / rematches are free → ⚙️ replay → *Let's
+fight!*. Strict order: the fight holds completely still for the whole tour and
+only starts when the keeper taps *Let's fight!*; Cinder then steps aside for
+the fight and the result. ⚙️ → *Ring tour with Cinder* replays it any time; it
+always starts from the top.
 
 ## Folder structure
 
