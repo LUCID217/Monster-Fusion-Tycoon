@@ -3,10 +3,15 @@
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
 ## Next up
-- Brief 006 (`_briefs/006-sparring-ring.md`): Sparring Ring battle mode (1v1 auto-battle with special taps, 4 moves from element + class, energy bar; battlers stop earning; moves show on cards). Parked by Eugene for another day; rewards still to decide. Barcode-scanner monsters still wanted, needs its own brief.
+- Eugene's answers to the N7 interpretations (report 013), then an ADR line for each.
+- Small art polish: Crawler and Construct accent streaks look faint (Grok redo, about 8¢).
+- Sparring Ring element bonus ×1.3 is swingy; ×1.15 offered, Eugene undecided. Barcode-scanner monsters still wanted, needs its own brief.
 - Hybrid classes (parked with the secret recipes). Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
 
-## State (2026-11-29, branch `feature/sparring-ring`, PR open)
+## State (2026-11-29, branch `chore/review-cleanup`, PR open)
+- Brief 007 done: fresh-review N3 (balance numbers into CONFIG: trait effects, base stats/variants in new `CONFIG.creatures`, crowding start, exotic rarity, tick/offline/broke-toast timings, staff unlocks, daily targets, type tie weight), N4 (README + glossary match the code), N8 (4 new test groups). Pure refactor, same fingerprint before/after, save still v8. Report 013. N7 interpretations listed for Eugene in report 013.
+
+## State (2026-11-29, Sparring Ring merged, PR #15)
 - Brief 006 done: Sparring Ring (🥊 Ring tab). 1v1 auto-battles vs seeded rivals, tap specials, 20 moves (element + class), energy, element matchups, traits as ring passives, paid wins capped at 5/day, losing free, fighter earns nothing while it fights, moves on the creature detail view. Save schema v8. ADR 0009. Report 012.
 
 ## State (2026-11-28, branch `art/beast-class-designs`, PR open)
@@ -50,10 +55,10 @@ The living state of the project. `README.md` is the design reference; this file 
 ## Review
 - 2026-11-28, report 002 (`_reports/2026-11-28-002-ui-revamp.md`): mobile UI revamp (bottom nav, welcome, creatures-first habitats, A+B den, per-element 5×5 dex). UI only. Its element-egg note was wrong and is corrected in report 003.
 - 2026-11-28, brief 001 (`_reports/2026-11-28-001-fresh-review.md`). Fixed: glossary identifiers (`cls`, Exotic = rare+, `generationOf()`), double save on the Save button, share.js/ui_den.js/ui_help.js now read CONFIG, stale comments. Added tests for legendary+ burdens, a static hard-rule scan and a sealed fusion across a reload. check.sh now fails on a stale committed bundle.
-- Fixed 2026-11-28 (report 003, fresh-reviewed): N1, N2, N5, N6, plus the share-link-over-welcome bug the reviewer found. Still waiting on Eugene: N3 tuning numbers outside CONFIG, N4 README vs code (trait counts, mutation on same-element pairs), N7 interpretations below, N8 remaining test gaps.
+- Fixed 2026-11-28 (report 003, fresh-reviewed): N1, N2, N5, N6, plus the share-link-over-welcome bug the reviewer found. N3, N4 and N8 fixed 29 Nov (report 013). Still waiting on Eugene: N7 interpretations below.
 
 ## Interpretations
-(Rules the README left unclear, and how the code reads them. Recorded by review 001; Eugene to confirm.)
+(Rules the README left unclear, and how the code reads them. Recorded by review 001; asked again in report 013, Eugene to confirm. README now documents the trait counts, same-element mutation and the full-tie flip as the code does them.)
 - New creatures (eggs, radiant eggs, starters) are seeded by `freshSeed()` (Date.now ^ Math.random), so only fusion is sealed. The UI saves straight after each purchase.
 - `baseMutationChance` (and the Trickster bonus) applies to every pairing, including same-element pairs. README only mentions mutation for overcomes pairs.
 - Body type with rarity and tier fully tied: 50/50 coin flip.
@@ -68,7 +73,7 @@ The living state of the project. `README.md` is the design reference; this file 
 ## Process notes
 - 28 Nov broke "one task per session" (revamp, art, fixes and deploy in one session) and briefs were backfilled afterwards. Next time: write the brief in `_briefs/` before starting.
 - For art changes, use the `mft-art-pipeline` skill and look at gear placement on all 25 body × class combos.
-- Open for Eugene's eye: creature outlines come out as dark element tones, not true plum #2A2238 (review L4); gear sizes in `GEAR_LAYOUT` are a first pass.
+- Outlines: the shipped vinyl art maps its darkest tone to plum #2A2238 (`elementFilter()` in art.js); only the procedural fallback outlines in element dark tones. Gear sizes in `GEAR_LAYOUT` are a first pass.
 
 ## Ideas
 - Sparring Ring follow-ups (not scheduled): team battles (2v2/3v3, "feeds" ally effects), a rival ladder, the barcode-scanner hatch (own brief).
