@@ -1,11 +1,11 @@
 # 006: Sparring Ring (battle mode, first slice)
 
-**Status:** open, **not started**. Idea from Eugene in chat, 28 Nov 2026: "it's great but a little flat". Parked for another day. Eugene answered 4 of the 5 open questions the same day (see Decisions). **Plan first:** before building, the agent writes the plan (CLAUDE.md workflow step 2) and gets Eugene's OK on rewards.
+**Status:** done 29 Nov 2026 (report 012, branch `feature/sparring-ring`). Eugene approved the default rewards (coins + essence per win, daily cap, no loss penalty) and the save v8 bump in chat on 29 Nov.
 
 ## Decisions (Eugene, 28 Nov 2026)
 1. **Auto-battle with special taps.** Not full manual turns.
 2. **1v1.** One creature against one opponent.
-3. **Rewards: undecided.** Proposed default (to confirm in the plan): coins and essence per win, a daily cap on rewarded wins, and losing costs nothing.
+3. **Rewards: the default, approved 29 Nov.** Coins and essence per win, a daily cap on rewarded wins, and losing costs nothing.
 4. **A creature stops earning in its habitat while it's in a battle.**
 5. **Moves and energy show on creature cards outside the ring** (e.g. a moves panel in the creature detail view).
 

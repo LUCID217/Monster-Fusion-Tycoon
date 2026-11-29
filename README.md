@@ -81,6 +81,26 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   expanders, so the vertical layout never overflows at 390px. A creature's
   Gen number (1 + max parent gen) shows in its modal and the tree header.
   Lineage is local history — it does not travel in share strings.
+- **Sparring Ring** (🥊 tab, brief 006) — 1v1 auto-battles against seeded AI
+  rivals. Pick one of your creatures; a rival of the same rarity and tier
+  (stats copied × `opponentStatMult` ± variance, random species) steps up.
+  Each creature has **4 moves** from what it already is: its element's
+  *builder* and *special*, plus its class's two specials (Brute: Heavy Slam,
+  Armour Break · Guardian: Bulwark, Taunt · Tender: Mend, Cleanse · Seer:
+  Weaken, Foresight · Trickster: Energy Drain, Switcheroo), 20 moves in all.
+  Builders fire on their own and fill the **energy** bar (0–100, faster with
+  charm); the keeper **taps** a special to fire it on the next move. Stats:
+  vitality → HP, power → damage, charm → energy gain + crit. The element
+  cycle matters: an element that overcomes the other hits ×1.3, the reverse
+  is resisted ×0.8. Traits become ring passives (Prodigy +damage, Fragile
+  −HP…; biome traits stay habitat-only), so legendaries carry a real
+  trade-off. A **win** pays coins (`coinsBase` + `coinsPerTier` per tier) and
+  essence, for the first `dailyRewardedWins` (5) wins a day; losing costs
+  nothing. The fighter **earns nothing** in its habitat while it fights.
+  Fights are seeded: the same seed and taps replay the same fight (ADR 0009);
+  the payout re-runs the simulation from the stored seed + taps. Leaving
+  mid-fight (or reloading) walks away with no reward and no penalty. Each
+  creature's moves, HP, energy gain and crit show in its detail view.
 - **Sharing** — export any creature as an offline share string / URL; import
   and view someone else's (view-only: imports never join your game).
 
@@ -130,6 +150,8 @@ monster-fusion-tycoon/
     economy.js       — habitats, happiness, revenue/maintenance tick, offline
     shop.js          — eggs, resource exchange, staff logic
     objectives.js    — dailies + milestones logic
+    battle.js        — Sparring Ring simulation: pure, seeded (moves, rivals, one action per step)
+    sparring.js      — Sparring Ring state: start/settle a fight, rewards once, daily cap, record
     save.js          — schema-versioned localStorage + migrations
     legacy.js        — pre-v5 → 5/5/5 remap (shared by save migration + MFT1 import)
     share.js         — share-string encode/decode (view-only imports)
@@ -137,6 +159,7 @@ monster-fusion-tycoon/
     ui.js            — UI core: tab registry, cards, modal, toasts, formatting
     ui_menagerie.js  — Menagerie tab
     ui_den.js        — Breeding Den tab
+    ui_battle.js     — Sparring Ring tab + the fight screen (tap specials)
     ui_shop.js       — Shop tab
     ui_collection.js — Collection tab (+ import box)
     ui_objectives.js — Objectives tab (+ claimable badge)
@@ -166,6 +189,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, biome list |
 | `CONFIG.shop` | egg price + creep rate, all exchange rates (deliberately lossy), staff prices/effects |
 | `CONFIG.objectives` | daily count + rewards, milestone thresholds, relic payout |
+| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
 | `CONFIG.ui` | presentation timings (fusion reveal pops) |
 | `CONFIG.save` | localStorage key, **schemaVersion**, autosave interval |
@@ -218,7 +242,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 7**.
+- Key: `mft_save`; current **schemaVersion: 8**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -228,7 +252,10 @@ source sheets are kept in `assets/_reference/`.
   (below); v5→v6 added `tutorial` (Cinder's first run). Existing saves are
   marked done with every new-player reward already used, so nothing about an
   old save changes. v6→v7 (brief 005) allows an optional creature
-  `accentElement`; existing creatures get none. Unknown/newer versions fall back to a fresh game instead of crashing.
+  `accentElement`; existing creatures get none. v7→v8 (brief 006) adds the
+  `battle` record (`wins`, `losses`, `streak`, `bestStreak`, `dailyDate`,
+  `dailyWins`, and `active`: the fight in progress, cleared on load);
+  nothing else changes. Unknown/newer versions fall back to a fresh game instead of crashing.
 - **Two-tone accent** (`accentElementFor()` in fusion.js): set at fusion only,
   for `CONFIG.fusion.twoToneRarities` (legendary, mythic) when the parents'
   elements differ. The result's element leads; the accent is the other
@@ -281,7 +308,7 @@ node tests/run.mjs
 A self-contained Playwright suite (starts its own static server; needs only
 the `playwright` package): smoke across every tab at 390px with zero console
 errors, the 5/5/5 fusion rules (every feeds/overcomes pair, every recipe cell,
-determinism, 125 unique names), the v4→v5→v6→v7 migration with lineage, two-tone accents (legendary/mythic only, sealed, survives save + share), Cinder's
+determinism, 125 unique names), the v4→…→v8 and v7→v8 migrations with lineage, the Sparring Ring (20 moves, same seed + taps = same fight, energy bounds, element advantage, trait passives, tapping beats idling, rewards paid once with a daily cap, fighters stop earning, the ring UI at 390px), two-tone accents (legendary/mythic only, sealed, survives save + share), Cinder's
 tutorial played through by tapping (and skipped), share
 strings (MFT2, MFT1, garbage), balance guards (no early coin bleed, radiant
 egg gate untouched, eggs never rare+ even with Seers), a 60-fusion playtest,

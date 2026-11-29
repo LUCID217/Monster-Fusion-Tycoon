@@ -6,6 +6,9 @@ The living state of the project. `README.md` is the design reference; this file 
 - Brief 006 (`_briefs/006-sparring-ring.md`): Sparring Ring battle mode (1v1 auto-battle with special taps, 4 moves from element + class, energy bar; battlers stop earning; moves show on cards). Parked by Eugene for another day; rewards still to decide. Barcode-scanner monsters still wanted, needs its own brief.
 - Hybrid classes (parked with the secret recipes). Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
 
+## State (2026-11-29, branch `feature/sparring-ring`, PR open)
+- Brief 006 done: Sparring Ring (🥊 Ring tab). 1v1 auto-battles vs seeded rivals, tap specials, 20 moves (element + class), energy, element matchups, traits as ring passives, paid wins capped at 5/day, losing free, fighter earns nothing while it fights, moves on the creature detail view. Save schema v8. ADR 0009. Report 012.
+
 ## State (2026-11-28, branch `art/beast-class-designs`, PR open)
 - Brief 005 done: 25 body × class designs replace the class gear; two-tone legendary/mythic fusions (accent = other parent's element, markings layer); save schema v7. Report 011.
 
@@ -68,6 +71,7 @@ The living state of the project. `README.md` is the design reference; this file 
 - Open for Eugene's eye: creature outlines come out as dark element tones, not true plum #2A2238 (review L4); gear sizes in `GEAR_LAYOUT` are a first pass.
 
 ## Ideas
+- Sparring Ring follow-ups (not scheduled): team battles (2v2/3v3, "feeds" ally effects), a rival ladder, the barcode-scanner hatch (own brief).
 - Barcode-scan creature hatching paired with NFC sticker collectibles (brand/affiliate play). Not scheduled.
 - Hidden secret recipes after the 125 base species (shown as ??? dex slots).
 - A reusable creature-spec skill: draft art-pipeline skill proposed 28 Nov; refine after speccing one creature together.
