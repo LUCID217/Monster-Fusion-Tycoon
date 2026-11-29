@@ -491,7 +491,26 @@ h3 { font-size: 1rem; }
 .fight-log .ev-move.ev-you { color: var(--accent); }
 .fight-log .ev-move.ev-foe { color: var(--bad); }
 .fight-log .ev-end { font-weight: 700; }
-.fight-result { font-size: 1.1rem; font-weight: 700; text-align: center; padding: 6px 0; }
+.fight { position: relative; }
+.fight-banner { position: absolute; inset: -6px; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; text-align: center; padding: 16px; border-radius: var(--radius); overflow: hidden; animation: fb-pop .45s cubic-bezier(.2,1.6,.4,1); }
+.fight-banner.win { background: radial-gradient(circle at 50% 35%, #fff6cf 0%, #ffd86b 55%, #f6a823 100%); color: #5a3300; }
+.fight-banner.close { background: radial-gradient(circle at 50% 35%, #f4eeff 0%, #d9c8ff 60%, #b79cf5 100%); color: var(--text); }
+.fb-icon { font-size: 4rem; line-height: 1; animation: fb-bounce 1.2s ease-in-out infinite; }
+.fb-title { font-size: 2.4rem; font-weight: 900; letter-spacing: 1px; text-shadow: 0 3px 0 rgba(255,255,255,.7); }
+.fight-banner.win .fb-title { font-size: 2.8rem; color: #b34700; }
+.fb-sub { font-size: 1rem; font-weight: 600; }
+.fb-reward { display: flex; gap: 10px; margin: 6px 0; }
+.fb-reward span { background: #fff; border-radius: 999px; padding: 6px 14px; font-size: 1.3rem; font-weight: 800; box-shadow: 0 3px 10px rgba(122,60,0,.25); animation: fb-pop .5s .25s both; }
+.fb-streak { font-weight: 700; }
+.fb-tip { font-size: .85rem; max-width: 260px; }
+.fb-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 260px; margin-top: 10px; }
+.fb-actions button { padding: 11px; font-size: 1rem; }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti span { position: absolute; top: -10%; font-size: 1.4rem; animation: fb-fall 2.2s ease-in forwards; }
+@keyframes fb-pop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes fb-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes fb-fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(620px) rotate(320deg); opacity: 0; } }
 .specials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .specials button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px; font-size: .74rem; min-width: 0; }
 .specials button .mi { font-size: 1.4rem; }

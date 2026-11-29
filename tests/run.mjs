@@ -1069,8 +1069,9 @@ await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves
   });
   assert(st.b.active === null, 'fight not settled');
   assert(st.b.wins + st.b.losses === 1, 'fight not counted once: ' + JSON.stringify(st.b));
-  if (st.b.wins === 1) assert(st.ess - before.ess === st.perWin && /wins!/.test(st.text), 'win not paid / shown');
-  else assert(st.ess === before.ess, 'loss changed essence');
+  if (st.b.wins === 1) assert(st.ess - before.ess === st.perWin && /VICTORY!/.test(st.text), 'win not paid / no victory banner');
+  else assert(st.ess === before.ess && /So close|Nearly|Almost|What a fight|Good scrap|Great effort/.test(st.text), 'loss changed essence / no encouraging banner');
+  assert(!/\blos[et]\b|\bloss\b|defeat/i.test(st.text), 'result banner must never say lost/defeat: ' + st.text);
   await page.click('#fight-leave');
   // Leaving mid-fight settles nothing.
   await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 400; });
@@ -1092,6 +1093,36 @@ await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves
   await page.waitForSelector('#moves-panel');
   const mp = await page.textContent('#moves-panel');
   assert((await page.$$('#moves-panel .move')).length === 4 && /HP/.test(mp) && /⚡/.test(mp), 'moves panel missing details');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ring banners: a big VICTORY banner with the reward; a close fight cheers you on, never "lost"', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 20; });
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.click('#ring-roster .creature-card');
+  await page.click('#btn-spar');
+  const seen = { win: false, close: false };
+  for (let i = 0; i < 16 && !(seen.win && seen.close); i++) {
+    await page.waitForSelector('#fight-result', { timeout: 15000 });
+    const r = await page.evaluate(() => {
+      const el = document.getElementById('fight-result');
+      return { win: el.classList.contains('win'), text: el.textContent, again: !!document.getElementById('fight-again') };
+    });
+    if (!r.again) throw new Error('banner has no fight-again button');
+    if (/\blos[et]\b|\bloss\b|defeat/i.test(r.text)) throw new Error('banner says lost/defeat: ' + r.text);
+    if (r.win) { seen.win = true; if (!/VICTORY!/.test(r.text)) throw new Error('win banner: ' + r.text); }
+    else { seen.close = true; if (!/So close|Nearly|Almost|What a fight|Good scrap|Great effort/.test(r.text) || !/Rematch/.test(r.text)) throw new Error('close banner: ' + r.text); }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (overflow > 1) throw new Error(`banner overflows by ${overflow}px`);
+    await page.click('#fight-again'); // rematch: same creature, new rival
+    await page.waitForTimeout(50);
+  }
+  assert(seen.win && seen.close, 'expected to see both banners in 16 fights: ' + JSON.stringify(seen));
+  const tab = await page.evaluate(async () => { const { closeModal } = await import('/js/ui.js'); closeModal(); return 1; });
+  await page.waitForTimeout(100);
+  assert(!/\blost\b/.test(await page.textContent('#tab-ring')), 'ring tab still says "lost"');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

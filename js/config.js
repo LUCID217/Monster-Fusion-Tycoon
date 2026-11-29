@@ -243,6 +243,7 @@ export const CONFIG = {
     aiSpecialChance: 0.6,       // rival fires a useful special it can afford with this chance per action
     healBelowHp: 0.6,           // rival only heals below this HP share
     stepMs: 750,                // UI pacing: one action every this many ms (not balance)
+    closeCallHp: 0.35,          // UI: a fight ending with the rival at or below this HP share gets a "So close!" banner
     rewards: {                  // paid once per WIN, for at most dailyRewardedWins wins a day
       coinsBase: 25,            // coins per win at tier 1...
       coinsPerTier: 10,         // ...+ this per tier above 1

@@ -31,7 +31,7 @@ function render(panel) {
         <b>tap a special</b> when its energy is ready. Losing costs nothing.</div>
       <div class="ring-stats">
         <span>🏆 <b class="num">${rec.wins}</b> won</span>
-        <span>💤 <b class="num">${rec.losses}</b> lost</span>
+        <span>💪 <b class="num">${rec.losses}</b> close call${rec.losses === 1 ? '' : 's'}</span>
         <span>🔥 streak <b class="num">${rec.streak}</b> (best ${rec.bestStreak})</span>
       </div>
       <div class="dim" style="font-size:.8rem" id="ring-paid">${left > 0
@@ -110,15 +110,15 @@ function startFight(fighter) {
     saveGame();
     renderResources();
     const won = res.ok && res.winner === 'you';
-    const log = root.querySelector('#fight-log');
     root.querySelector('#specials').remove();
-    root.querySelector('#fight-leave').textContent = 'Back to the ring';
-    root.querySelector('#fight-hint').textContent = '';
-    log.insertAdjacentHTML('afterbegin', `<div class="fight-result ${won ? 'good' : 'dim'}" id="fight-result">
-      ${won ? `🏆 ${esc(b.you.c.name)} wins!` : `💤 ${esc(b.foe.c.name)} wins this one.`}
-      ${res.reward ? `<div class="gold">+${fmt(res.reward.coins)} 🪙 · +${res.reward.essence} 💠</div>` : ''}
-      ${won && res.capped ? '<div class="dim" style="font-size:.8rem">No reward: today\'s paid wins are used up.</div>' : ''}
-      ${!won ? '<div class="dim" style="font-size:.8rem">No penalty. Try leading with a special.</div>' : ''}</div>`);
+    root.querySelector('#fight-hint').closest('.row').remove(); // the banner carries the buttons now
+    root.insertAdjacentHTML('beforeend', won ? winBanner(b, res) : closeBanner(b));
+    root.querySelector('#fight-leave').addEventListener('click', closeModal);
+    root.querySelector('#fight-again').addEventListener('click', () => {
+      closeModal();
+      const again = S.creatures[b.you.c.id];
+      if (again) startFight(again);
+    });
   };
 
   root.querySelector('#specials').addEventListener('click', e => {
@@ -151,6 +151,49 @@ function startFight(fighter) {
     refresh();
     if (b.over) done();
   }, B.stepMs);
+}
+
+// --- Result banners: a win is a party; a loss is never called a loss ----------
+
+const CLOSE_TITLES = ['So close!', 'Nearly had it!', 'Almost!'];        // rival left on a sliver of HP
+const BRAVE_TITLES = ['What a fight!', 'Good scrap!', 'Great effort!'];  // rival still had plenty left
+
+/** Cosmetic confetti: fixed positions from the index (no randomness). */
+function confetti() {
+  const bits = ['🎉', '✨', '🪙', '⭐', '🎊', '💠'];
+  return `<div class="confetti" aria-hidden="true">${Array.from({ length: 14 }, (_, i) =>
+    `<span style="left:${(i * 37) % 100}%;animation-delay:${(i % 7) * 0.12}s">${bits[i % bits.length]}</span>`).join('')}</div>`;
+}
+
+function winBanner(b, res) {
+  const r = res.reward;
+  return `<div class="fight-banner win" id="fight-result">
+    ${confetti()}
+    <div class="fb-icon">🏆</div>
+    <div class="fb-title">VICTORY!</div>
+    <div class="fb-sub">${esc(b.you.c.name)} wins!</div>
+    ${r ? `<div class="fb-reward"><span>+${fmt(r.coins)} 🪙</span><span>+${r.essence} 💠</span></div>`
+      : `<div class="fb-sub">Bragging rights! Paid wins come back tomorrow.</div>`}
+    ${S.battle.streak > 1 ? `<div class="fb-streak">🔥 ${S.battle.streak} wins in a row!</div>` : ''}
+    <div class="fb-actions"><button id="fight-again" class="primary">🥊 Fight again</button><button id="fight-leave">Back to the ring</button></div>
+  </div>`;
+}
+
+function closeBanner(b) {
+  const share = b.foe.hp / b.foe.maxHp;
+  const left = Math.max(1, Math.round(100 * share));
+  const close = share <= B.closeCallHp;
+  const titles = close ? CLOSE_TITLES : BRAVE_TITLES;
+  const title = titles[b.seed % titles.length];
+  return `<div class="fight-banner close" id="fight-result">
+    <div class="fb-icon">💪</div>
+    <div class="fb-title">${title}</div>
+    <div class="fb-sub">${close
+      ? `${esc(b.foe.c.name)} was down to just ${left}% HP!`
+      : `${esc(b.you.c.name)} gave it everything. Next one's yours!`}</div>
+    <div class="fb-tip">Tip: tap a special as soon as its energy is ready. Rematches are free!</div>
+    <div class="fb-actions"><button id="fight-again" class="primary">🥊 Rematch</button><button id="fight-leave">Back to the ring</button></div>
+  </div>`;
 }
 
 function sideHtml(f, label) {
