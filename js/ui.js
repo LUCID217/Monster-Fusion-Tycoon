@@ -16,6 +16,7 @@ import { generationOf, lineageRecord } from './lineage.js';
 let lineageOpener = null;
 export function setLineageOpener(fn) { lineageOpener = fn; }
 import { traitsOf, traitChips } from './traits.js';
+import { movesOf, moveInfo, moveDesc, moveCostOf, maxHpOf, energyGainOf, critChanceOf, battlePassives } from './battle.js';
 
 // --- Tab registry ------------------------------------------------------------
 
@@ -141,6 +142,29 @@ export function creatureCard(c, opts = {}) {
   return card;
 }
 
+// --- Sparring moves panel (brief 006) ----------------------------------------
+
+/** A creature's 4 moves with energy costs, built from CONFIG.battle. */
+export function movesHtml(c) {
+  return `<div class="moves">${movesOf(c).map(id => {
+    const m = moveInfo(id);
+    return `<div class="move${m.builder ? ' builder' : ''}"><span class="mi">${m.icon}</span>
+      <span class="mn"><b>${m.name}</b> <span class="dim">${m.builder ? 'auto' : `${moveCostOf(c, id)}⚡`}</span><br>
+      <span class="dim md">${esc(moveDesc(id))}</span></span></div>`;
+  }).join('')}</div>`;
+}
+
+/** Moves + energy section for the creature detail view. */
+function sparringSection(c) {
+  const p = battlePassives(c);
+  return `<div class="section" style="margin-bottom:10px" id="moves-panel">
+    <div class="row spread"><b>🥊 Sparring moves</b>
+      <span class="dim" style="font-size:.76rem">❤️ ${maxHpOf(c)} HP · ⚡ 0–${CONFIG.battle.maxEnergy}, +${energyGainOf(c)} per basic · ${Math.round(critChanceOf(c) * 100)}% crit</span></div>
+    ${movesHtml(c)}
+    ${p.list.length ? `<div class="dim" style="font-size:.74rem;margin-top:4px">In the ring: ${p.list.map(t => esc(t.desc)).join(' · ')}</div>` : ''}
+  </div>`;
+}
+
 // --- Modal -------------------------------------------------------------------
 
 const backdrop = () => document.getElementById('modal-backdrop');
@@ -213,6 +237,7 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
         <span>${t.icon} <b>${t.name}</b> <span class="dim" style="font-size:.72rem">${t.boon ? '' : 'burden'}</span></span>
         <span class="dim" style="font-size:.8rem">${t.desc}</span></div>`).join('')}
     </div>` : ''}
+    ${sparringSection(c)}
     <div class="section" style="margin-bottom:10px">
       <div class="row spread"><span>😊 Happiness</span><b class="num">${hp}/100</b></div>
       <details style="margin:2px 0 8px">

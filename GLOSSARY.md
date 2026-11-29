@@ -57,6 +57,18 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Objectives** | Date-seeded dailies and lifetime milestones | `objectives.js` |
 | **Schema version / Migration** | Save format version and its forward upgrade steps | `CONFIG.save.schemaVersion`, `MIGRATIONS` |
 
+## Sparring Ring
+| Term | Meaning | In code |
+| --- | --- | --- |
+| **Sparring Ring** | The 1v1 battle mode tab (brief 006) | `ui_battle.js`, `sparring.js` |
+| **Fight / spar** | One battle: the keeper's creature vs a rival, simulated from a seed + taps | `battle.js` (`simulateBattle()`), `beginSpar()`, `finishSpar()` |
+| **Fighter / Rival** | The keeper's creature / the seeded AI opponent (same rarity and tier) | `you` / `foe` sides, `makeOpponent()` |
+| **Move** | One of a creature's 4: element builder + element special + 2 class specials (20 in all) | `movesOf()`, `CONFIG.battle.moves` |
+| **Builder / Special** | A move that fires automatically and builds energy / a move the keeper taps that spends energy | `builder: true` / `cost` |
+| **Energy** | 0..`maxEnergy` bar; builders fill it (charm speeds it up), specials spend it | `energy`, `energyGainOf()` |
+| **Tap** | The keeper firing a special; recorded per fighter action so a fight replays exactly | `taps` |
+| **Paid win** | A win that pays coins + essence; `dailyRewardedWins` a day | `paidWinsLeft()`, `S.battle.dailyWins` |
+
 ## Art
 | Term | Meaning | In code |
 | --- | --- | --- |

@@ -217,17 +217,110 @@ export const CONFIG = {
   },
 
   // --------------------------------------------------------------------------
+  // BATTLE — the Sparring Ring (brief 006): 1v1 auto-battles vs seeded AI
+  // opponents. Basic (builder) moves fire on their own; the keeper taps to
+  // fire specials. Everything is simulated from a seed + the keeper's taps
+  // (battle.js), so a replay with the same taps gives the same fight.
+  // --------------------------------------------------------------------------
+  battle: {
+    hpBase: 100,                // max HP = hpBase + vitality × hpPerVitality
+    hpPerVitality: 2,
+    damagePowerRef: 50,         // damage = move power × (1 + power / this): scales with stats
+    damageVariance: 0.10,       // ±10% per hit (seeded)
+    maxEnergy: 100,             // energy runs 0..this, never outside it
+    startEnergy: 0,
+    energyCharmRef: 200,        // builder energy gain × (1 + charm / this)...
+    energyGainCap: 2,           // ...capped at ×2
+    critBase: 0.05,             // crit chance = critBase + charm × critPerCharm, capped at critMax
+    critPerCharm: 0.0005,
+    critMax: 0.30,
+    critMult: 1.5,
+    overcomeMult: 1.3,          // attacker's element overcomes the defender's (ember > frost …): bonus damage
+    resistMult: 0.8,            // defender's element overcomes the attacker's: reduced damage
+    maxActions: 80,             // fight stops after this many actions; higher HP share wins (tie → rival)
+    opponentStatMult: 0.88,     // rivals copy the fighter's stats × this...
+    opponentStatVariance: 0.10, // ...±10% per stat (seeded)
+    aiSpecialChance: 0.6,       // rival fires a useful special it can afford with this chance per action
+    healBelowHp: 0.6,           // rival only heals below this HP share
+    stepMs: 750,                // UI pacing: one action every this many ms (not balance)
+    closeCallHp: 0.35,          // UI: a fight ending with the rival at or below this HP share gets a "So close!" banner
+    rewards: {                  // paid once per WIN, for at most dailyRewardedWins wins a day
+      coinsBase: 25,            // coins per win at tier 1...
+      coinsPerTier: 10,         // ...+ this per tier above 1
+      essence: 3,               // essence per win
+      dailyRewardedWins: 5,     // after this many paid wins today, sparring is just for fun
+    },                          // losing costs nothing
+    // Traits as battle passives. Boons help, burdens hurt (biome traits stay habitat-only).
+    traitPassives: {
+      prodigy:    { damageMult: 1.10, desc: '+10% damage' },
+      frugal:     { costMult: 0.85,   desc: 'specials cost 15% less energy' },
+      gildedAura: { startEnergy: 25,  desc: 'starts with 25 energy' },
+      muse:       { energyMult: 1.15, desc: '+15% energy gain' },
+      prismHeart: { critBonus: 0.08,  desc: '+8% crit chance' },
+      fertile:    { regenPct: 0.02,   desc: 'heals 2% max HP each action' },
+      ravenous:   { hpMult: 0.90,     desc: '−10% max HP' },
+      tyrant:     { damageMult: 1.15, hpMult: 0.90, desc: '+15% damage, −10% max HP' },
+      fragile:    { hpMult: 0.80,     desc: '−20% max HP' },
+      hoarder:    { costMult: 1.15,   desc: 'specials cost 15% more energy' },
+    },
+    // The 20 moves: every creature has 4 = its element's builder + special,
+    // and its class's two specials. `power` 0 = no damage. Status effects
+    // (burn, chill, thorns, vulnerable, taunted, weakened, foresight) last
+    // `turns` of the affected creature's own actions.
+    elementMoves: {
+      ember: ['cinderSnap', 'flareBurst'],
+      stone: ['pebbleToss', 'rockslide'],
+      frost: ['frostNip', 'hailstorm'],
+      tide:  ['sprayJab', 'undertow'],
+      grove: ['thornLash', 'brambleWall'],
+    },
+    classMoves: {
+      brute:     ['heavySlam', 'armourBreak'],
+      guardian:  ['bulwark', 'taunt'],
+      tender:    ['mend', 'cleanse'],
+      seer:      ['weaken', 'foresight'],
+      trickster: ['energyDrain', 'switcheroo'],
+    },
+    moves: {
+      // Element builders: fire automatically, build energy.
+      cinderSnap:  { name: 'Cinder Snap',  icon: '🔥', builder: true, power: 10, gain: 25 },
+      pebbleToss:  { name: 'Pebble Toss',  icon: '🪨', builder: true, power: 10, gain: 25 },
+      frostNip:    { name: 'Frost Nip',    icon: '❄️', builder: true, power: 10, gain: 25 },
+      sprayJab:    { name: 'Spray Jab',    icon: '💧', builder: true, power: 10, gain: 25 },
+      thornLash:   { name: 'Thorn Lash',   icon: '🌿', builder: true, power: 10, gain: 25 },
+      // Element specials: tap to fire, spend energy.
+      flareBurst:  { name: 'Flare Burst',  icon: '💥', cost: 50, power: 26, burn: { dmg: 5, turns: 3 } },
+      rockslide:   { name: 'Rockslide',    icon: '⛰️', cost: 60, power: 40 },
+      hailstorm:   { name: 'Hailstorm',    icon: '🌨️', cost: 50, power: 24, chill: { mult: 0.5, turns: 3 } },
+      undertow:    { name: 'Undertow',     icon: '🌊', cost: 50, power: 26, lifesteal: 0.5 },
+      brambleWall: { name: 'Bramble Wall', icon: '🌵', cost: 45, power: 18, thorns: { reflect: 0.4, turns: 3 } },
+      // Class specials.
+      heavySlam:   { name: 'Heavy Slam',   icon: '🪓', cost: 65, power: 44 },
+      armourBreak: { name: 'Armour Break', icon: '🔨', cost: 35, power: 12, vulnerable: { mult: 1.3, turns: 3 } },
+      bulwark:     { name: 'Bulwark',      icon: '🛡️', cost: 40, power: 0, shieldPct: 0.25 },
+      taunt:       { name: 'Taunt',        icon: '📣', cost: 30, power: 6, taunted: { turns: 2 } },
+      mend:        { name: 'Mend',         icon: '💚', cost: 45, power: 0, healPct: 0.30 },
+      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 0, healPct: 0.10, cleanse: true },
+      weaken:      { name: 'Weaken',       icon: '🌀', cost: 35, power: 8, weakened: { mult: 0.7, turns: 3 } },
+      foresight:   { name: 'Foresight',    icon: '👁️', cost: 30, power: 0, foresight: { turns: 4 } },
+      energyDrain: { name: 'Energy Drain', icon: '🔋', cost: 20, power: 6, drain: 35 },
+      switcheroo:  { name: 'Switcheroo',   icon: '🔀', cost: 30, power: 10, swap: true },
+    },
+  },
+
+  // --------------------------------------------------------------------------
   // SAVE — persistence
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 7,           // bump + add a migration in save.js when shape changes
+    schemaVersion: 8,          // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
                                 // v5: 5/5/5 restructure — elements[]+archetype → element/type/cls
                                 // v6: `tutorial` progress (Cinder's guided first run)
                                 // v7: optional creature `accentElement` (two-tone, brief 005)
+                                // v8: `battle` record (Sparring Ring: wins, streak, daily paid wins)
     autosaveSeconds: 20,
   },
 

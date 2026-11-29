@@ -107,6 +107,16 @@ const MIGRATIONS = {
     save.version = 7;
     return save;
   },
+  // v7 -> v8: the Sparring Ring (brief 006). Adds an empty `battle` record;
+  // creatures, lineage and everything else are untouched.
+  7: (save) => {
+    save.battle = {
+      wins: 0, losses: 0, streak: 0, bestStreak: 0,
+      dailyDate: null, dailyWins: 0, active: null,
+    };
+    save.version = 8;
+    return save;
+  },
 };
 
 /** True if localStorage is actually usable (private mode / quota can kill it). */

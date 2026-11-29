@@ -21,7 +21,7 @@ const DAILY_POOL = [
   { kind: 'upgrade',  label: n => `Upgrade habitats ${n} time${n > 1 ? 's' : ''}`,  targets: [1, 2, 3], counter: 'habitatUpgrades' },
 ];
 
-function todayStr() {
+export function todayStr() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

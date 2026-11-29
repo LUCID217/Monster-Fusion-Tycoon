@@ -24,6 +24,8 @@ import { handleShareHash } from './ui_share.js';
 import { wireHelpButton } from './ui_help.js';
 import { startTutorial, replayTutorial, tutorialRunning } from './ui_tutorial.js';
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
+import './ui_battle.js';  // the Sparring Ring tab (brief 006)
+import { activeSpar, abandonSpar } from './sparring.js';
 
 // --- New-game setup ----------------------------------------------------------
 
@@ -52,6 +54,9 @@ function setupFreshGame() {
 
 function boot() {
   const offlineSec = loadGame();
+  // A fight can't survive a reload: walk away from it (no reward, no penalty)
+  // so the fighter earns again, offline time included.
+  abandonSpar();
   const isFresh = Object.keys(S.creatures).length === 0 && S.counters.fusions === 0;
 
   ensureStarterHabitat();
@@ -143,7 +148,8 @@ function startLoop() {
     }
 
     // Resolve a finished fusion (deterministic + local; art loads after).
-    const child = tryResolveFusion();
+    // (held while a fight is on, so the reveal never pops over the ring)
+    const child = activeSpar() ? null : tryResolveFusion();
     if (child) {
       const isNew = S.discovered?.[speciesSignature(child)]?.count === 1;
       onFusionResolved(child, isNew);

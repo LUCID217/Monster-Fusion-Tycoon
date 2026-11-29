@@ -11,7 +11,9 @@
 // balance guards (no early coin bleed, radiant egg gate, eggs never rare+,
 // legendary+ always burdened), a static hard-rule source scan, sealed fusion
 // across a reload,
-// a 60-fusion playtest, and the single-file dist bundle over file://.
+// a 60-fusion playtest, the Sparring Ring (battle determinism, element
+// advantage, energy bounds, rewards paid once + daily cap, v7→v8 migration,
+// the ring UI), and the single-file dist bundle over file://.
 // ============================================================================
 
 import { createServer } from 'node:http';
@@ -71,7 +73,7 @@ async function openPage(url = BASE, { init = null, width = 390, keepTutorial = f
 
 await test('smoke: every tab renders, zero console errors, no 390px overflow', async () => {
   const { page, ctx, errors } = await openPage();
-  for (const t of ['menagerie', 'den', 'shop', 'collection', 'objectives']) {
+  for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
     await page.click(`#tabs .tab[data-tab="${t}"]`);
     await page.waitForTimeout(250);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -184,7 +186,7 @@ const V4_SAVE = {
   lastSeen: Date.now(),
 };
 
-await test('migration: v4 save → v5 → v6 → v7, creatures carry over, lineage preserved, no tutorial for old keepers, no accents', async () => {
+await test('migration: v4 save → v5 → v6 → v7 → v8, creatures carry over, lineage preserved, no tutorial for old keepers, no accents', async () => {
   const { page, ctx, errors } = await openPage(BASE, {
     init: { fn: save => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, arg: V4_SAVE },
   });
@@ -224,6 +226,8 @@ await test('migration: v4 save → v5 → v6 → v7, creatures carry over, linea
     }
     if (pf && pf.childSeed !== 777) fails.push('pending childSeed changed');
     for (const c of Object.values(S.creatures)) if ('accentElement' in c) fails.push('v7: migrated creature got an accent ' + c.id);
+    const bt = S.battle;
+    if (!bt || bt.wins !== 0 || bt.losses !== 0 || bt.active !== null) fails.push('v8 battle record ' + JSON.stringify(bt));
     return fails;
   });
   assert(out.length === 0, out.join('\n'));
@@ -510,7 +514,7 @@ await test('layout: the last thing on every tab can scroll clear of the bottom t
     S.resources.coins = 1e6; for (let i = 0; i < 12; i++) buyEgg(); // a long reserve pen
   });
   const hidden = [];
-  for (const t of ['menagerie', 'den', 'shop', 'collection', 'objectives']) {
+  for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
     await page.click(`#tabs .tab[data-tab="${t}"]`);
     await page.waitForTimeout(300);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -697,7 +701,7 @@ for (const [label, raw] of [
     const { page, ctx, errors } = await openPage(BASE, {
       init: { fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); } }, arg: raw },
     });
-    for (const t of ['menagerie', 'den', 'shop', 'collection', 'objectives']) {
+    for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
       await page.click(`#tabs .tab[data-tab="${t}"]`);
       await page.waitForTimeout(120);
     }
@@ -810,6 +814,315 @@ await test('two-tone: accent only on legendary/mythic from different-element par
   await page.waitForSelector('#tabs .tab');
   const kept = await page.evaluate(async () => (await import('/js/state.js')).S.creatures.twoTone?.accentElement);
   assert(kept === 'frost', 'accent lost across save + reload: ' + kept);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------- brief 006 --
+await test('migration: v7 save → v8 adds an empty battle record, creatures and lineage untouched', async () => {
+  // Build a real v7-shaped save from a played game, then strip v8's field.
+  const { page: p0, ctx: c0 } = await openPage();
+  const v7 = await p0.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { buyEgg } = await import('/js/shop.js');
+    S.resources.coins = 1e5; buyEgg(); buyEgg();
+    const ids = Object.keys(S.creatures);
+    const snap = id => ({ ...S.creatures[id] });
+    S.lineage = { [ids[0]]: { at: 5, a: snap(ids[1]), b: snap(ids[2]) } };
+    const save = JSON.parse(JSON.stringify(S));
+    delete save.battle;
+    save.version = 7;
+    return save;
+  });
+  await c0.close();
+  const { page, ctx, errors } = await openPage(BASE, {
+    init: { fn: save => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, arg: v7 },
+  });
+  const out = await page.evaluate(async v7 => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const fails = [];
+    if (CONFIG.save.schemaVersion !== 8 || S.version !== 8) fails.push('version ' + S.version);
+    const b = S.battle;
+    if (!b || b.wins !== 0 || b.losses !== 0 || b.streak !== 0 || b.dailyWins !== 0 || b.active !== null) fails.push('battle record ' + JSON.stringify(b));
+    if (JSON.stringify(S.lineage) !== JSON.stringify(v7.lineage)) fails.push('lineage changed');
+    for (const [id, c] of Object.entries(v7.creatures)) {
+      const n = S.creatures[id];
+      if (!n || JSON.stringify(n.stats) !== JSON.stringify(c.stats) || n.seed !== c.seed || n.cls !== c.cls) fails.push('creature changed ' + id);
+    }
+    if (Object.keys(S.creatures).length !== Object.keys(v7.creatures).length) fails.push('creature count');
+    return fails;
+  }, v7);
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('battle: 20 moves from element + class, same seed + taps = same fight, energy stays in 0..max', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const Bt = await import('/js/battle.js');
+    const B = C.CONFIG.battle;
+    const fails = [];
+    // 20 distinct moves: 5 elements × (builder + special) + 5 classes × 2.
+    const all = new Set();
+    for (const el of C.ELEMENT_CYCLE) for (const k of C.CLASS_KEYS) {
+      const mv = Bt.movesOf({ element: el, cls: k });
+      if (mv.length !== 4 || new Set(mv).size !== 4) fails.push(`moves ${el}/${k}: ${mv}`);
+      if (!B.moves[mv[0]]?.builder) fails.push(`${el}: first move is not a builder`);
+      if (mv.slice(1).some(id => B.moves[id]?.builder || !(B.moves[id]?.cost > 0))) fails.push(`${el}/${k}: specials must cost energy`);
+      if (mv[2] !== B.classMoves[k][0] || mv[3] !== B.classMoves[k][1]) fails.push(`${k}: class moves`);
+      mv.forEach(id => all.add(id));
+    }
+    if (all.size !== 20 || Object.keys(B.moves).length !== 20) fails.push(`expected 20 moves, got ${all.size}/${Object.keys(B.moves).length}`);
+    // Determinism + bounds over many fights with recorded taps.
+    const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
+    let differs = 0;
+    for (let s = 1; s <= 150; s++) {
+      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
+      const rival = Bt.makeOpponent(f, s);
+      if (JSON.stringify(rival) !== JSON.stringify(Bt.makeOpponent(f, s))) fails.push('rival not deterministic');
+      if (rival.tier !== f.tier || rival.rarity !== f.rarity) fails.push('rival not scaled to fighter');
+      const taps = {};
+      for (let i = 0; i < 60; i++) if ((i * 7 + s) % 3 === 0) taps[i] = Bt.movesOf(f)[1 + ((i + s) % 3)];
+      const r1 = Bt.simulateBattle(f, rival, s, taps), r2 = Bt.simulateBattle(f, rival, s, taps);
+      if (strip(r1) !== strip(r2)) fails.push('same seed + taps gave a different fight (seed ' + s + ')');
+      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, r1.taps))) fails.push('replaying the recorded taps differs');
+      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, {}))) differs++;
+      // Step by step, checking energy and HP after every action.
+      const b = Bt.startBattle(f, rival, s);
+      while (!b.over) {
+        Bt.stepBattle(b, b.next === 'you' ? (taps[b.you.actions] ?? null) : null);
+        for (const side of [b.you, b.foe]) {
+          if (side.energy < 0 || side.energy > B.maxEnergy || !Number.isInteger(side.energy)) fails.push(`energy out of range: ${side.energy}`);
+          if (side.hp < 0 || side.hp > side.maxHp) fails.push(`hp out of range: ${side.hp}/${side.maxHp}`);
+        }
+      }
+      if (b.winner !== r1.winner) fails.push('stepping and simulateBattle disagree');
+      if (b.actions > B.maxActions) fails.push('fight ran past maxActions');
+    }
+    if (differs < 50) fails.push(`taps should change fights (only ${differs}/150 differed)`);
+    // Energy clamps at the top even with a stack of start bonuses.
+    { const f = { ...makeBaseCreature({ element: 'ember', rarity: 'epic', seed: 5 }), traits: ['gildedAura', 'gildedAura', 'gildedAura', 'gildedAura', 'gildedAura'] };
+      const b = Bt.startBattle(f, Bt.makeOpponent(f, 1), 1);
+      if (b.you.energy !== B.maxEnergy) fails.push('start energy not capped at max: ' + b.you.energy); }
+    // A tap it can't afford fizzles into the builder (never negative energy).
+    { const f = makeBaseCreature({ element: 'stone', rarity: 'common', seed: 9 });
+      const b = Bt.startBattle(f, Bt.makeOpponent(f, 2), 2);
+      while (b.next !== 'you') Bt.stepBattle(b);
+      const ev = Bt.stepBattle(b, Bt.movesOf(f)[1]);
+      if (!ev.some(e => e.kind === 'fizzle') || b.you.energy < 0) fails.push('unaffordable tap did not fizzle'); }
+    return fails;
+  });
+  assert(out.length === 0, out.slice(0, 10).join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('battle: element advantage, traits as passives, tapping specials wins more', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { TRAITS } = await import('/js/traits.js');
+    const Bt = await import('/js/battle.js');
+    const B = C.CONFIG.battle;
+    const fails = [];
+    // The cycle: ember > frost, stone > tide, frost > grove, tide > ember, grove > stone.
+    for (const el of C.ELEMENT_CYCLE) {
+      const t = C.overcomesTarget(el);
+      if (Bt.matchupMult(el, t) !== B.overcomeMult) fails.push(`${el} vs ${t} not boosted`);
+      if (Bt.matchupMult(t, el) !== B.resistMult) fails.push(`${t} vs ${el} not resisted`);
+      if (Bt.matchupMult(el, el) !== 1 || Bt.matchupMult(el, C.feedsTarget(el)) !== 1) fails.push(`${el} neutral pairs`);
+    }
+    // Same fighter, same seeds: its basic hit lands harder on an element it overcomes.
+    const base = { ...makeBaseCreature({ element: 'ember', rarity: 'common', seed: 42 }), traits: [] };
+    const dmgVs = el => {
+      const rival = { ...base, id: 'rival', element: el, cls: 'brute' };
+      let total = 0, hits = 0;
+      for (let s = 0; s < 200; s++) {
+        const b = Bt.startBattle(base, rival, s);
+        while (b.next !== 'you') Bt.stepBattle(b);
+        for (const e of Bt.stepBattle(b)) if (e.kind === 'damage' && e.side === 'foe') { total += e.amount; hits++; }
+      }
+      return total / hits;
+    };
+    const vsFrost = dmgVs('frost'), vsStone = dmgVs('stone'), vsTide = dmgVs('tide');
+    if (!(vsFrost > vsStone * 1.2)) fails.push(`advantage: ${vsFrost} vs neutral ${vsStone}`);
+    if (!(vsTide < vsStone * 0.9)) fails.push(`resist: ${vsTide} vs neutral ${vsStone}`);
+    // Traits: boons help, burdens hurt.
+    if (!(Bt.maxHpOf({ ...base, traits: ['fragile'] }) < Bt.maxHpOf(base))) fails.push('fragile should cut max HP');
+    if (!(Bt.moveCostOf({ ...base, traits: ['frugal'] }, 'flareBurst') < Bt.moveCostOf(base, 'flareBurst'))) fails.push('frugal should cut costs');
+    if (!(Bt.moveCostOf({ ...base, traits: ['hoarder'] }, 'flareBurst') > Bt.moveCostOf(base, 'flareBurst'))) fails.push('hoarder should raise costs');
+    for (const k of Object.keys(B.traitPassives)) {
+      if (!TRAITS[k]) fails.push('passive for unknown trait ' + k);
+      else if (!TRAITS[k].boon && !(B.traitPassives[k].hpMult < 1 || B.traitPassives[k].costMult > 1)) fails.push(`burden ${k} should hurt in the ring`);
+    }
+    // A keeper who taps specials clearly beats one who never taps.
+    const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => B.moves[y].cost - B.moves[x].cost)[0] ?? null;
+    let tapW = 0, idleW = 0;
+    for (let s = 1; s <= 400; s++) {
+      const f = makeBaseCreature({ rarity: 'rare', seed: s * 31 });
+      const rival = Bt.makeOpponent(f, s);
+      const b = Bt.startBattle(f, rival, s);
+      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null);
+      if (b.winner === 'you') tapW++;
+      if (Bt.simulateBattle(f, rival, s, {}).winner === 'you') idleW++;
+    }
+    if (!(tapW > idleW + 40)) fails.push(`tapping should matter: ${tapW} vs ${idleW} wins of 400`);
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('sparring rewards: paid once per win, daily cap, losing costs nothing, fighters stop earning', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Bt = await import('/js/battle.js');
+    const Sp = await import('/js/sparring.js');
+    const { revenuePerSec } = await import('/js/economy.js');
+    const { baseRevenuePerSec } = await import('/js/creature.js');
+    const R = CONFIG.battle.rewards;
+    const fails = [];
+    const placed = Object.values(S.creatures).find(c => c.habitatId !== null);
+    if (!(revenuePerSec(placed) > 0)) fails.push('setup: placed starter should earn');
+    // Seeds the idle fighter (no taps) wins / loses.
+    const outcome = s => Bt.simulateBattle(placed, Bt.makeOpponent(placed, s), s, {}).winner;
+    const winSeeds = [], loseSeeds = [];
+    for (let s = 1; s < 600 && (winSeeds.length < R.dailyRewardedWins + 2 || !loseSeeds.length); s++) (outcome(s) === 'you' ? winSeeds : loseSeeds).push(s);
+    // While fighting, the fighter earns nothing.
+    const r = Sp.beginSpar(placed.id, winSeeds[0]);
+    if (!r.ok) fails.push('beginSpar failed');
+    if (revenuePerSec(placed) !== 0) fails.push('fighter still earns while sparring');
+    if (Sp.beginSpar(placed.id, 3).ok) fails.push('two fights at once');
+    const c0 = S.resources.coins, e0 = S.resources.essence;
+    const res = Sp.finishSpar(r.spar.id, {});
+    if (res.winner !== 'you' || !res.reward) fails.push('win not paid ' + JSON.stringify(res));
+    const want = Sp.winReward(placed);
+    if (S.resources.coins - c0 !== want.coins || S.resources.essence - e0 !== want.essence) fails.push('reward amount');
+    if (want.coins !== R.coinsBase + R.coinsPerTier * (placed.tier - 1)) fails.push('reward not from CONFIG');
+    if (Sp.finishSpar(r.spar.id, {}).ok || S.resources.coins - c0 !== want.coins) fails.push('settling twice paid twice');
+    if (!(revenuePerSec(placed) > 0)) fails.push('fighter did not go back to earning');
+    // The daily cap.
+    for (const s of winSeeds.slice(1)) { const g = Sp.beginSpar(placed.id, s); Sp.finishSpar(g.spar.id, {}); }
+    if (S.battle.dailyWins !== R.dailyRewardedWins) fails.push('daily paid wins ' + S.battle.dailyWins);
+    if (Sp.paidWinsLeft() !== 0) fails.push('paid wins left after the cap');
+    const paid = S.resources.coins - c0;
+    if (paid !== want.coins * R.dailyRewardedWins) fails.push(`paid past the cap: ${paid}`);
+    if (S.battle.wins !== winSeeds.length) fails.push('wins counted ' + S.battle.wins);
+    // A new day resets the cap.
+    S.battle.dailyDate = '2000-01-01';
+    if (Sp.paidWinsLeft() !== R.dailyRewardedWins) fails.push('cap did not reset on a new day');
+    // Losing costs nothing and resets the streak.
+    const c1 = S.resources.coins, e1 = S.resources.essence;
+    const L = Sp.beginSpar(placed.id, loseSeeds[0]);
+    const lr = Sp.finishSpar(L.spar.id, {});
+    if (lr.winner !== 'foe' || lr.reward || S.resources.coins !== c1 || S.resources.essence !== e1) fails.push('loss changed resources');
+    if (S.battle.streak !== 0 || S.battle.losses !== 1 || S.battle.bestStreak < winSeeds.length) fails.push('streak bookkeeping ' + JSON.stringify(S.battle));
+    // Walking away: no reward, not counted.
+    const A = Sp.beginSpar(placed.id, winSeeds[0]);
+    Sp.abandonSpar();
+    if (Sp.finishSpar(A.spar.id, {}).ok || S.battle.wins !== winSeeds.length) fails.push('abandoned fight paid or counted');
+    // Balance guard: a full day of capped wins at the top tier pays less than
+    // one hour of the weakest common's base revenue (rewards never out-earn habitats).
+    const weakest = { rarity: 'common', cls: 'tender', stats: { power: 20 } };
+    const dayMax = (R.coinsBase + R.coinsPerTier * (CONFIG.fusion.maxTier - 1)) * R.dailyRewardedWins;
+    if (!(dayMax < baseRevenuePerSec(weakest) * 3600)) fails.push(`battle rewards out-earn habitats: ${dayMax}/day`);
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves on the creature card, 390px', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 40; });
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.waitForTimeout(200);
+  await page.click('#ring-roster .creature-card');
+  await page.waitForSelector('#ring-pick .moves .move');
+  assert((await page.$$('#ring-pick .moves .move')).length === 4, 'picked fighter should show 4 moves');
+  const before = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { ess: S.resources.essence }; });
+  await page.click('#btn-spar');
+  await page.waitForSelector('#fight');
+  const active = await page.evaluate(async () => (await import('/js/state.js')).S.battle.active);
+  assert(active && active.seed >= 0, 'fight not recorded as active');
+  for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
+    const btn = await page.$('#specials button:not([disabled])');
+    if (btn) await btn.click({ timeout: 200 }).catch(() => {});
+    await page.waitForTimeout(25);
+  }
+  await page.waitForSelector('#fight-result', { timeout: 10000 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `fight overflows by ${overflow}px at 390px`);
+  const st = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    return { b: S.battle, ess: S.resources.essence, perWin: CONFIG.battle.rewards.essence, text: document.getElementById('fight-result').textContent };
+  });
+  assert(st.b.active === null, 'fight not settled');
+  assert(st.b.wins + st.b.losses === 1, 'fight not counted once: ' + JSON.stringify(st.b));
+  if (st.b.wins === 1) assert(st.ess - before.ess === st.perWin && /VICTORY!/.test(st.text), 'win not paid / no victory banner');
+  else assert(st.ess === before.ess && /So close|Nearly|Almost|What a fight|Good scrap|Great effort/.test(st.text), 'loss changed essence / no encouraging banner');
+  assert(!/\blos[et]\b|\bloss\b|defeat/i.test(st.text), 'result banner must never say lost/defeat: ' + st.text);
+  await page.click('#fight-leave');
+  // Leaving mid-fight settles nothing.
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 400; });
+  await page.waitForTimeout(1100);
+  await page.click('#ring-roster .creature-card');
+  await page.click('#btn-spar');
+  await page.waitForSelector('#fight');
+  await page.click('#fight-leave');
+  await page.waitForTimeout(700);
+  const after = await page.evaluate(async () => (await import('/js/state.js')).S.battle);
+  assert(after.active === null && after.wins + after.losses === 1, 'leaving mid-fight should settle nothing: ' + JSON.stringify(after));
+  // Moves + energy on the creature detail view outside the ring.
+  await page.click('#tabs .tab[data-tab="menagerie"]');
+  await page.waitForTimeout(200);
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { showCreatureModal } = await import('/js/ui.js');
+    showCreatureModal(Object.values(S.creatures)[0]);
+  });
+  await page.waitForSelector('#moves-panel');
+  const mp = await page.textContent('#moves-panel');
+  assert((await page.$$('#moves-panel .move')).length === 4 && /HP/.test(mp) && /⚡/.test(mp), 'moves panel missing details');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ring banners: a big VICTORY banner with the reward; a close fight cheers you on, never "lost"', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 20; });
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.click('#ring-roster .creature-card');
+  await page.click('#btn-spar');
+  const seen = { win: false, close: false };
+  for (let i = 0; i < 16 && !(seen.win && seen.close); i++) {
+    await page.waitForSelector('#fight-result', { timeout: 15000 });
+    const r = await page.evaluate(() => {
+      const el = document.getElementById('fight-result');
+      return { win: el.classList.contains('win'), text: el.textContent, again: !!document.getElementById('fight-again') };
+    });
+    if (!r.again) throw new Error('banner has no fight-again button');
+    if (/\blos[et]\b|\bloss\b|defeat/i.test(r.text)) throw new Error('banner says lost/defeat: ' + r.text);
+    if (r.win) { seen.win = true; if (!/VICTORY!/.test(r.text)) throw new Error('win banner: ' + r.text); }
+    else { seen.close = true; if (!/So close|Nearly|Almost|What a fight|Good scrap|Great effort/.test(r.text) || !/Rematch/.test(r.text)) throw new Error('close banner: ' + r.text); }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (overflow > 1) throw new Error(`banner overflows by ${overflow}px`);
+    await page.click('#fight-again'); // rematch: same creature, new rival
+    await page.waitForTimeout(50);
+  }
+  assert(seen.win && seen.close, 'expected to see both banners in 16 fights: ' + JSON.stringify(seen));
+  const tab = await page.evaluate(async () => { const { closeModal } = await import('/js/ui.js'); closeModal(); return 1; });
+  await page.waitForTimeout(100);
+  assert(!/\blost\b/.test(await page.textContent('#tab-ring')), 'ring tab still says "lost"');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
