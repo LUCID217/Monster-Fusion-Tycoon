@@ -358,7 +358,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 8,          // bump + add a migration in save.js when shape changes
+    schemaVersion: 9,          // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -366,6 +366,7 @@ export const CONFIG = {
                                 // v6: `tutorial` progress (Cinder's guided first run)
                                 // v7: optional creature `accentElement` (two-tone, brief 005)
                                 // v8: `battle` record (Sparring Ring: wins, streak, daily paid wins)
+                                // v9: `battle.tour` (Cinder's Ring tour progress)
     autosaveSeconds: 20,
   },
 

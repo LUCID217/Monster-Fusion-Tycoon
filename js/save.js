@@ -117,6 +117,14 @@ const MIGRATIONS = {
     save.version = 8;
     return save;
   },
+  // v8 -> v9: Cinder's Ring tour. Every keeper, new or old, meets it on their
+  // next Ring visit (it's new to everyone). Nothing else changes.
+  8: (save) => {
+    save.battle = save.battle || {};
+    save.battle.tour = { done: false, step: 0, base: null };
+    save.version = 9;
+    return save;
+  },
 };
 
 /** True if localStorage is actually usable (private mode / quota can kill it). */

@@ -57,6 +57,7 @@ export function freshState() {
       dailyDate: null,    // 'YYYY-MM-DD' that dailyWins counts for
       dailyWins: 0,       // rewarded wins today (capped by CONFIG.battle.rewards.dailyRewardedWins)
       active: null,       // { id, creatureId, seed, startedAt } while a fight is on; that creature earns nothing
+      tour: { done: false, step: 0, base: null }, // Cinder's Ring tour (v9+): shown on the first Ring visit
     },
     lastSeen: Date.now(), // for offline progress on load
   };
