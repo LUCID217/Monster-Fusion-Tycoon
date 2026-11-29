@@ -1127,6 +1127,177 @@ await test('ring banners: a big VICTORY banner with the reward; a close fight ch
   await ctx.close();
 });
 
+await test('N3: balance numbers live in CONFIG (static scan of logic modules, traits read CONFIG)', async () => {
+  // Strip comments and quoted strings, then flag any numeric literal that
+  // isn't a structural constant. Template-literal text is left in on purpose.
+  const strip = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1')
+    .replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''");
+  const ALWAYS = new Set(['0', '1', '2', '100', '1000']);
+  // Structural, not balance: file -> literals allowed there, and why.
+  const ALLOW = {
+    'creature.js': ['36'],             // toString(36) ids
+    'sparring.js': ['36'],             // toString(36) battle ids
+    'share.js': ['36', '4', '3'],      // checksum base, base64 padding, 3-part share string
+    'economy.js': ['10'],              // parseInt radix
+    'main.js': ['60'],                 // seconds -> minutes in the offline toast
+    'battle.js': ['0.5'],              // fair coin flip for who moves first on a charm tie
+    'legacy.js': ['5'],                // pre-v5 remap picks from the 5 types / 5 classes
+  };
+  const files = ['creature.js', 'economy.js', 'fusion.js', 'shop.js', 'objectives.js', 'traits.js', 'main.js',
+    'battle.js', 'sparring.js', 'lineage.js', 'state.js', 'legacy.js', 'share.js'];
+  const fails = [];
+  for (const f of files) {
+    const lines = strip(await readFile(join(ROOT, 'js', f), 'utf8')).split('\n');
+    lines.forEach((l, i) => {
+      for (const n of l.match(/(?<![\w.$])(?!0x)\d+(\.\d+)?(?![\w.])/g) || []) {
+        if (!ALWAYS.has(n) && !(ALLOW[f] || []).includes(n)) fails.push(`${f}:${i + 1} literal ${n}: ${l.trim().slice(0, 90)}`);
+      }
+    });
+  }
+  // Trait effects come from CONFIG.traits.effects, and the help text is built from them.
+  const { page, ctx, errors } = await openPage();
+  fails.push(...await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js');
+    const { TRAITS } = await import('/js/traits.js');
+    const out = [];
+    const keys = Object.keys(TRAITS);
+    if (keys.join() !== Object.keys(CONFIG.traits.effects).join()) out.push('trait keys differ from CONFIG.traits.effects');
+    for (const k of keys) for (const [f, v] of Object.entries(CONFIG.traits.effects[k])) {
+      if (TRAITS[k][f] !== v) out.push(`${k}.${f} ${TRAITS[k][f]} != CONFIG ${v}`);
+    }
+    // Pinned so a refactor can't quietly change the text players read.
+    if (TRAITS.frugal.desc !== '−40% own maintenance.') out.push('frugal text ' + TRAITS.frugal.desc);
+    if (TRAITS.tyrant.desc !== '−12 happiness to habitat-mates, +30% own revenue.') out.push('tyrant text ' + TRAITS.tyrant.desc);
+    return out;
+  }));
+  assert(fails.length === 0, fails.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('N8: radiant eggs unlock at exactly CONFIG.shop.radiantEggUnlockFusions fusions', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const shop = await import('/js/shop.js');
+    const fails = [];
+    const at = CONFIG.shop.radiantEggUnlockFusions;
+    S.resources.relics = 10;
+    S.counters.fusions = at - 1;
+    if (shop.radiantEggUnlocked()) fails.push(`unlocked at ${at - 1} fusions`);
+    if (shop.buyRadiantEgg().ok) fails.push(`bought at ${at - 1} fusions`);
+    S.counters.fusions = at;
+    if (!shop.radiantEggUnlocked()) fails.push(`still locked at ${at} fusions`);
+    const r = shop.buyRadiantEgg();
+    if (!r.ok) fails.push(`could not buy at ${at} fusions: ${r.why}`);
+    else if (CONFIG.rarity.order.indexOf(r.creature.rarity) < CONFIG.rarity.order.indexOf('rare')) fails.push('radiant egg hatched ' + r.creature.rarity);
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('N8: rare+ creatures in a meadow bill no upkeep and earn the sanctuary fraction', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const econ = await import('/js/economy.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const fails = [];
+    const H = CONFIG.habitats;
+    const meadow = S.habitatOrder.find(id => S.habitats[id].biome === 'meadow');
+    if (!meadow) return ['no starter meadow'];
+    for (const id of Object.keys(S.creatures)) S.creatures[id].habitatId = null; // empty the meadow
+    for (const rarity of CONFIG.rarity.order) {
+      const c = { ...makeBaseCreature({ element: 'ember', rarity, seed: 77 }), cls: 'seer', traits: [], habitatId: meadow };
+      S.creatures[c.id] = c;
+      const exotic = econ.isExotic(c);
+      if (exotic !== CONFIG.rarity.order.indexOf(rarity) >= CONFIG.rarity.order.indexOf('rare')) fails.push(`${rarity} exotic=${exotic}`);
+      if (econ.upkeepPerSec(c) !== 0) fails.push(`${rarity} bills upkeep in a meadow`);
+      const inMeadow = econ.revenuePerSec(c);
+      const keep = H.sanctuaryExoticRevenueMult;
+      H.sanctuaryExoticRevenueMult = 1;
+      const unpenalised = econ.revenuePerSec(c);
+      H.sanctuaryExoticRevenueMult = keep;
+      const want = exotic ? unpenalised * keep : unpenalised;
+      if (Math.abs(inMeadow - want) > 1e-9) fails.push(`${rarity} earns ${inMeadow} in a meadow, expected ${want}`);
+      if (exotic && !(inMeadow > 0)) fails.push(`${rarity} earns nothing in a meadow`);
+      Reflect.deleteProperty(S.creatures, c.id);
+    }
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('N8: no 390px overflow in the creature modal, lineage tree and den preview', async () => {
+  const { page, ctx, errors } = await openPage();
+  // Every target must sit inside the viewport and must not scroll sideways itself.
+  const overflowOf = sel => page.evaluate(s => {
+    const el = document.querySelector(s);
+    if (!el) return `${s} not found`;
+    const r = el.getBoundingClientRect();
+    const out = [];
+    if (r.left < -1 || r.right > window.innerWidth + 1) out.push(`${s} spans ${Math.round(r.left)}..${Math.round(r.right)} of ${window.innerWidth}`);
+    if (el.scrollWidth > el.clientWidth + 1) out.push(`${s} scrolls sideways by ${el.scrollWidth - el.clientWidth}px`);
+    const doc = document.documentElement.scrollWidth - window.innerWidth;
+    if (doc > 1) out.push(`page overflows by ${doc}px with ${s} open`);
+    return out.join('; ');
+  }, sel);
+  // A 4-generation family, through the real fusion pipeline.
+  const childId = await page.evaluate(async () => {
+    const { S, spend } = await import('/js/state.js');
+    const { startFusion, tryResolveFusion } = await import('/js/fusion.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    S.resources.coins = 1e9; S.resources.essence = 1e7;
+    const add = (element, rarity, seed) => { const c = makeBaseCreature({ element, rarity, seed }); S.creatures[c.id] = c; return c.id; };
+    let cur = add('frost', 'legendary', 11);
+    for (let g = 0; g < 4; g++) {
+      if (!startFusion(cur, add(g % 2 ? 'stone' : 'frost', 'epic', 20 + g), spend).ok) return null;
+      S.pendingFusion.resolveAt = 0;
+      cur = tryResolveFusion().id;
+    }
+    return cur;
+  });
+  assert(childId, 'could not build a family to view');
+  const fails = [];
+  await page.evaluate(async id => {
+    const { S } = await import('/js/state.js');
+    const { showCreatureModal } = await import('/js/ui.js');
+    showCreatureModal(S.creatures[id]);
+  }, childId);
+  await page.waitForTimeout(250);
+  fails.push(await overflowOf('#modal'));
+  await page.evaluate(async id => {
+    const { S } = await import('/js/state.js');
+    const { showLineageModal } = await import('/js/ui_lineage.js');
+    showLineageModal(S.creatures[id]);
+    for (const d of document.querySelectorAll('#modal details')) d.open = true; // every generation expanded
+  }, childId);
+  await page.waitForTimeout(250);
+  fails.push(await overflowOf('#modal'));
+  await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
+  // Den preview: pick two parents so the cost + odds preview shows.
+  await page.click('#tabs .tab[data-tab="den"]');
+  await page.waitForTimeout(250);
+  const cards = await page.$$('#den-roster .creature-card');
+  assert(cards.length >= 2, 'den roster has fewer than 2 creatures');
+  await cards[0].click();
+  await page.waitForTimeout(150);
+  await (await page.$$('#den-roster .creature-card'))[1].click();
+  await page.waitForTimeout(250);
+  assert(await page.$('#btn-fuse'), 'den preview did not show (no Fuse button)');
+  fails.push(await overflowOf('#tab-den'));
+  const bad = fails.filter(Boolean);
+  assert(bad.length === 0, bad.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('dist bundle loads over file:// with zero console errors', async () => {
   const dist = join(ROOT, 'dist', 'monster-fusion-tycoon.html');
   assert(existsSync(dist), 'dist bundle missing — run node tools/build-single.mjs');
