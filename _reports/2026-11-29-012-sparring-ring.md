@@ -15,6 +15,11 @@ Branch `feature/sparring-ring`. Screenshot of a fight at 390px: `2026-11-29-012-
 - **Save v8**: adds `S.battle` (wins, losses, streak, bestStreak, dailyDate, dailyWins, active). The v7→v8 step only adds that record; creatures and the lineage ledger are untouched (tested).
 - **Tests**: 5 new groups (v7→v8 migration, 20 moves + determinism + energy/HP bounds over 150 fights, element advantage + trait passives + tapping beats idling, rewards paid once + daily cap + loss free + fighter stops earning + balance guard, the ring UI end to end at 390px). Smoke/layout now include the Ring tab. `tools/check.sh`: 32 groups green.
 
+## Follow-up from Eugene's play-test (29 Nov)
+- **Big win banner**: a gold "VICTORY!" card with a bouncing trophy, falling confetti, the reward in large pills (+25 🪙, +3 💠), the win streak, and a **Fight again** button. Screenshot: `2026-11-29-012-banner-win.png`.
+- **Losses are never called losses**: a purple card titled "So close!", "Nearly had it!" or "Almost!" when the rival was at 35% HP or less (it says how low), otherwise "What a fight!", "Good scrap!" or "Great effort!". Each has a tip and a **Rematch** button. The ring's record says "close calls" instead of "lost". Screenshot: `2026-11-29-012-banner-close.png`.
+- New test: plays up to 16 fights to see both banners, checks neither ever says lost/loss/defeat, and checks for no overflow at 390px.
+
 ## Balance notes
 - Simulated 2,000 fights per rarity: a keeper who taps specials wins about 58–67%, one who never taps about 39–48%. Fights last ~20 actions (~15 s).
 - Guard test: a full day of paid wins even at max tier (5 × 135 🪙) is less than one hour of the weakest common's base income, so battles never out-earn habitats. Early game: 125 🪙 + 15 💠 a day at most.
