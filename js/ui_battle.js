@@ -18,7 +18,16 @@ registerTab('ring', render);
 const B = CONFIG.battle;
 let pickedId = null;
 
+// Hooks for Cinder's Ring tour (ui_tutorial.js registers them; this module never imports it).
+let ringVisitHook = null;      // called whenever the Ring tab renders
+let fightHold = () => false;   // true = hold the fight still while Cinder explains
+let specialsUsed = 0;          // specials the keeper has actually fired (UI only, not saved)
+export function setRingVisitHook(fn) { ringVisitHook = fn; }
+export function setFightHold(fn) { fightHold = fn; }
+export function specialsFired() { return specialsUsed; }
+
 function render(panel) {
+  ringVisitHook?.();
   const rec = S.battle;
   const creatures = Object.values(S.creatures);
   if (pickedId && !S.creatures[pickedId]) pickedId = null;
@@ -139,9 +148,11 @@ function startFight(fighter) {
       renderActiveTab();
       return;
     }
+    if (fightHold()) return; // Cinder is talking: the fight waits
     const tap = b.next === 'you' ? queued : null;
     if (b.next === 'you') queued = null;
     const events = stepBattle(b, tap);
+    if (tap && events.some(ev => ev.kind === 'move' && ev.move === tap)) specialsUsed++;
     const log = root.querySelector('#fight-log');
     // Newest action on top, its lines in order.
     for (const ev of [...events].reverse()) {
@@ -215,7 +226,7 @@ function matchupLine(b) {
   const m = matchupMult(b.you.c.element, b.foe.c.element);
   const r = matchupMult(b.foe.c.element, b.you.c.element);
   const yE = ELEMENTS[b.you.c.element], fE = ELEMENTS[b.foe.c.element];
-  if (m > 1) return `${yE.icon} ${yE.label} overcomes ${fE.icon} ${fE.label}: your hits land ×${m}.`;
-  if (r > 1) return `${fE.icon} ${fE.label} overcomes ${yE.icon} ${yE.label}: careful, its hits land ×${r}.`;
-  return 'An even matchup. Fight!';
+  if (m > 1) return `${yE.icon} ${yE.label} beats ${fE.icon} ${fE.label}: you have the edge! Your hits land ×${m}.`;
+  if (r > 1) return `${fE.icon} ${fE.label} beats ${yE.icon} ${yE.label}: the rival has the edge, its hits land ×${r}. Use your specials!`;
+  return 'Neither element beats the other: an even fight!';
 }

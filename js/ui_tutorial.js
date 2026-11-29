@@ -10,13 +10,15 @@
 // tour: every step has a Next button and nothing is blocked or re-rewarded.
 // ============================================================================
 
-import { CONFIG } from './config.js';
+import { CONFIG, ELEMENTS, ELEMENT_CYCLE, overcomesTarget } from './config.js';
 import { S, reserveCreatures, creaturesInHabitat, habitatCapacity, tutorialFreeEgg, tutorialFreeFusion, payFarewellGift } from './state.js';
 import { nextHabitatCost } from './economy.js';
 import { saveGame } from './save.js';
 import { generateCreatureArt } from './art.js';
 import { switchTab, renderResources, renderActiveTab, toast, fmt } from './ui.js';
 import { isHatchOpen } from './ui_hatch.js';
+import { setRingVisitHook, setFightHold, specialsFired } from './ui_battle.js';
+import { activeSpar } from './sparring.js';
 
 const T = () => S.tutorial;
 const $ = sel => document.querySelector(sel);
@@ -191,8 +193,120 @@ const STEPS = [
   },
 ];
 
-const stepIndex = id => STEPS.findIndex(s => s.id === id);
+const stepIndex = id => tour.steps.findIndex(s => s.id === id);
 const val = v => (typeof v === 'function' ? v() : v);
+
+
+// --- Cinder's Ring tour (brief 008) --------------------------------------------
+// Written for keepers who have never played a fighting game. Hands-on: they
+// pick a fighter, start a real fight, and fire a real special. `hold` steps
+// freeze the fight while Cinder talks.
+
+/** "🔥 Ember beats ❄️ Frost, ❄️ Frost beats 🌿 Grove, …" built from the cycle. */
+function beatsChain() {
+  const out = [];
+  let el = ELEMENT_CYCLE[0];
+  for (let i = 0; i < ELEMENT_CYCLE.length; i++) {
+    const t = overcomesTarget(el);
+    out.push(`${ELEMENTS[el].icon} ${ELEMENTS[el].label} beats ${ELEMENTS[t].icon} ${ELEMENTS[t].label}`);
+    el = t;
+  }
+  return out.join(', ');
+}
+
+const inFight = () => !!$('#fight') && !$('#fight-result');
+const backToStart = () => (!$('#fight') ? 'spar' : null);
+
+const RING_STEPS = [
+  {
+    id: 'ring-hello', tab: 'ring',
+    say: `Welcome to the <b>Sparring Ring</b>! 🥊 Here your monsters practise against wild monsters.
+      It's a friendly game: <b>nobody gets hurt</b>, and not winning <b>costs you nothing</b>.`,
+    next: 'Show me!',
+  },
+  {
+    id: 'ring-pick', tab: 'ring', target: '#ring-roster',
+    say: 'First, choose who fights. <b>Tap any of your monsters</b> below.',
+    done: () => !!$('#ring-pick'),
+  },
+  {
+    id: 'ring-moves', tab: 'ring', target: '#ring-pick .moves',
+    say: `Every monster knows <b>4 moves</b>. The one marked <i>auto</i> happens all by itself.
+      The other three are <b>specials</b>: big moves that <b>you</b> choose when to use.`,
+    next: 'Got it',
+  },
+  {
+    id: 'spar', tab: 'ring', target: '#btn-spar',
+    say: 'Ready? Tap <b>Spar!</b> to start the fight.',
+    done: () => !!$('#fight'),
+  },
+  {
+    id: 'ring-you', target: '#fight .fighter.you', hold: true, rewind: backToStart,
+    say: `This is <b>your monster</b>. The <b style="color:var(--good)">green bar</b> is its health.
+      The <b style="color:var(--gold)">yellow bar</b> is <b>energy ⚡</b>. It fills up a bit every time
+      your monster does its automatic move.`,
+    next: 'OK',
+  },
+  {
+    id: 'ring-foe', target: '#fight .fighter.foe', hold: true, rewind: backToStart,
+    say: `Up top is the <b>wild monster</b>. Empty its <b style="color:var(--good)">green bar</b> before it empties yours,
+      and you win! The two monsters take turns, all on their own.`,
+    next: 'OK',
+  },
+  {
+    id: 'ring-elements', target: '#fight-log', hold: true, rewind: backToStart,
+    say: () => `One more thing: <b>elements</b>. ${beatsChain()}. A monster hits
+      <b>×${CONFIG.battle.overcomeMult}</b> harder against the one it beats. This box tells you who has the edge,
+      and shows each move as it happens.`,
+    next: 'Got it',
+  },
+  {
+    id: 'ring-tap', target: '#specials', rewind: backToStart,
+    base: () => specialsFired(),
+    say: `Now the fun part! These are your <b>specials</b>. A button <b>lights up</b> when you have enough energy ⚡.
+      Wait for one to light up, then <b>tap it</b>. Your monster uses it on its next turn.`,
+    done: b => specialsFired() > b || !inFight(),
+  },
+  {
+    id: 'ring-keep', target: '#specials', rewind: backToStart,
+    say: `Great move! 💥 Keep tapping specials whenever they light up. That's the whole trick.`,
+    done: () => !!$('#fight-result') || !$('#fight'),
+  },
+  {
+    id: 'ring-result', target: '#fight-result',
+    skip: () => !$('#fight-result'),
+    say: () => `<b>Win</b> and you earn 🪙 coins and 💠 essence (for your first
+      ${CONFIG.battle.rewards.dailyRewardedWins} wins each day). <b>Don't win?</b> No problem at all:
+      it costs nothing, so just tap <b>Rematch</b> and try again!`,
+    next: 'Good to know!',
+  },
+  {
+    id: 'ring-bye',
+    say: `That's the Ring! One last tip: a monster earns no coins in its home while it's fighting,
+      so fights are short. Tap the <b>⚙️ gear</b> any time to take this tour with me again. Go get 'em! 🔥`,
+    next: 'Thanks Cinder!',
+  },
+];
+
+const MAIN_TOUR = {
+  steps: STEPS,
+  state: () => S.tutorial,
+  // A skipping first-timer still gets the farewell gift.
+  onSkip: () => {
+    if (S.tutorial.giftGiven) return;
+    payGift();
+    toast(`🔥 Cinder: "Off you go then! Take <b>${fmt(CONFIG.tutorial.farewellGiftCoins)} coins</b> for the road."`, 'gold');
+  },
+};
+const RING_TOUR = { steps: RING_STEPS, state: () => S.battle.tour };
+let tour = MAIN_TOUR;
+
+// First Ring visit: Cinder shows up (once the first-run tour is over).
+setRingVisitHook(() => {
+  if (!running && S.tutorial.done && S.battle?.tour && !S.battle.tour.done && !activeSpar()) startRingTour();
+});
+// Hold the fight still while Cinder explains it.
+setFightHold(() => running && !!tour.steps[tour.state().step]?.hold);
 
 // --- Engine -------------------------------------------------------------------------
 
@@ -206,47 +320,63 @@ let cinderSvg = '';
 /** Is the guided tour on screen right now? */
 export function tutorialRunning() { return running; }
 
-/** Start (or resume, after a reload) the tutorial. */
+/** Start (or resume, after a reload) the first-run tutorial. */
 export function startTutorial() {
   if (running) return;
-  running = true;
-  interactive = !T().giftGiven;
-  ensureLayer();
-  loadCinder();
-  enterStep(Math.min(T().step || 0, STEPS.length - 1), { resume: true });
-  pollId = setInterval(poll, 200);
-  const frame = () => { placeSpotlight(); rafId = requestAnimationFrame(frame); };
-  rafId = requestAnimationFrame(frame);
+  tour = MAIN_TOUR;
+  begin(!S.tutorial.giftGiven, { resume: true });
 }
 
 /** Replay from ⚙️: a relaxed tour from the top, no rewards repeated. */
 export function replayTutorial() {
   if (running) return;
-  Object.assign(T(), { done: false, step: 0, base: null });
+  Object.assign(S.tutorial, { done: false, step: 0, base: null });
   saveGame();
   startTutorial();
 }
 
+/** Cinder's Ring tour: on the first Ring visit, or replayed from ⚙️. Always
+ *  starts from the top (a fight can't survive a reload) and is hands-on. */
+export function startRingTour() {
+  if (running || activeSpar()) return;
+  tour = RING_TOUR;
+  Object.assign(S.battle.tour, { done: false, step: 0, base: null });
+  running = true; // before switchTab: rendering the Ring tab must not start the tour again
+  switchTab('ring');
+  begin(true, { resume: false });
+}
+
+function begin(isInteractive, { resume }) {
+  running = true;
+  interactive = isInteractive;
+  ensureLayer();
+  loadCinder();
+  enterStep(resume ? Math.min(tour.state().step || 0, tour.steps.length - 1) : 0, { resume });
+  pollId = setInterval(poll, 200);
+  const frame = () => { placeSpotlight(); rafId = requestAnimationFrame(frame); };
+  rafId = requestAnimationFrame(frame);
+}
+
 function enterStep(i, { resume = false } = {}) {
   // Skip steps that make no sense right now (or in a replay).
-  while (i < STEPS.length && ((!interactive && STEPS[i].tour === false) || STEPS[i].skip?.())) i++;
-  if (i >= STEPS.length) return finish();
-  const st = STEPS[i];
-  T().step = i;
-  if (!resume || T().base == null) T().base = st.base ? st.base() : null;
+  while (i < tour.steps.length && ((!interactive && tour.steps[i].tour === false) || tour.steps[i].skip?.())) i++;
+  if (i >= tour.steps.length) return finish();
+  const st = tour.steps[i];
+  tour.state().step = i;
+  if (!resume || tour.state().base == null) tour.state().base = st.base ? st.base() : null;
   if (st.tab && !onTab(st.tab) && (resume || st.next)) switchTab(st.tab);
   st.enter?.();
   saveGame();
   renderBubble(i);
 }
 
-function advance() { enterStep(T().step + 1); }
+function advance() { enterStep(tour.state().step + 1); }
 
 function poll() {
   if (!running) return;
-  const st = STEPS[T().step];
+  const st = tour.steps[tour.state().step];
   if (!st) return finish();
-  if (st.done && st.done(T().base)) return advance(); // progress wins over a rewind
+  if (st.done && st.done(tour.state().base)) return advance(); // progress wins over a rewind
   // Follow Cinder: if the keeper ends up on another screen, bring them back to him.
   if (interactive && st.tab && !onTab(st.tab) && !isHatchOpen()) switchTab(st.tab);
   const back = st.rewind?.();
@@ -265,11 +395,8 @@ function poll() {
 
 /** Skip button or the last step: close the tour. A skipping first-timer still gets the gift. */
 function finish({ skipped = false } = {}) {
-  if (skipped && !T().giftGiven) {
-    payGift();
-    toast(`🔥 Cinder: "Off you go then! Take <b>${fmt(CONFIG.tutorial.farewellGiftCoins)} coins</b> for the road."`, 'gold');
-  }
-  Object.assign(T(), { done: true, base: null });
+  if (skipped) tour.onSkip?.();
+  Object.assign(tour.state(), { done: true, base: null });
   running = false;
   clearInterval(pollId); cancelAnimationFrame(rafId);
   document.getElementById('tut')?.remove();
@@ -304,7 +431,7 @@ function ensureLayer() {
   el.querySelector('#tut-skip').addEventListener('click', () => finish({ skipped: true }));
   el.querySelector('#tut-next-slot').addEventListener('click', e => {
     if (e.target.id === 'tut-next') advance();
-    if (e.target.id === 'tut-go') { const st = STEPS[T().step]; if (st?.go) { window.scrollTo(0, 0); switchTab(st.go); } }
+    if (e.target.id === 'tut-go') { const st = tour.steps[tour.state().step]; if (st?.go) { window.scrollTo(0, 0); switchTab(st.go); } }
   });
   // First run: taps outside the spotlight (and Cinder) do nothing.
   document.addEventListener('click', guardClick, true);
@@ -320,13 +447,13 @@ function loadCinder() {
 }
 
 function renderBubble(i) {
-  const st = STEPS[i];
+  const st = tour.steps[i];
   shownStep = i;
   scrolledFor = -1;
   const text = document.getElementById('tut-text');
   const html = val(st.say);
   text.innerHTML = html; text.dataset.html = html;
-  document.getElementById('tut-count').textContent = `· ${STEPS.slice(0, i + 1).filter(s => interactive || s.tour !== false).length}/${STEPS.filter(s => interactive || s.tour !== false).length}`;
+  document.getElementById('tut-count').textContent = `· ${tour.steps.slice(0, i + 1).filter(s => interactive || s.tour !== false).length}/${tour.steps.filter(s => interactive || s.tour !== false).length}`;
   // A replay always offers Next; the first run only where the step needs no action.
   const label = val(st.next) || (!interactive && !st.go ? 'Next' : '');
   document.getElementById('tut-next-slot').innerHTML = st.go
@@ -345,7 +472,7 @@ function targetsOf(st) {
 
 function placeSpotlight() {
   if (!running) return;
-  const st = STEPS[T().step];
+  const st = tour.steps[tour.state().step];
   const spot = document.getElementById('tut-spot');
   const dim = document.getElementById('tut-dim');
   const bubble = document.getElementById('tut-bubble');
@@ -364,8 +491,8 @@ function placeSpotlight() {
     bubble.classList.remove('top');
     return;
   }
-  if (scrolledFor !== T().step) {
-    scrolledFor = T().step;
+  if (scrolledFor !== tour.state().step) {
+    scrolledFor = tour.state().step;
     const tabsTop = document.getElementById('tabs').getBoundingClientRect().top;
     if (r.top < 60 || r.bottom > tabsTop - 4) main.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
@@ -385,7 +512,7 @@ function guardClick(e) {
   const t = e.target;
   if (isHatchOpen() && t.closest('#hatch')) return; // hatching is never blocked
   if (t.closest('#tut-bubble') || t.closest('#toasts')) return;
-  const st = STEPS[T().step];
+  const st = tour.steps[tour.state().step];
   if (st && !st.next || (st && st.id === 'build-pick')) {
     const { all } = targetsOf(st);
     if (all.some(el => el.contains(t))) return;
