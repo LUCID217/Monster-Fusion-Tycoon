@@ -50,7 +50,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false } = {}) {
+async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
   const page = await ctx.newPage();
   const errors = [];
@@ -66,6 +66,8 @@ async function openPage(url = BASE, { init = null, width = 390, keepTutorial = f
   // A fresh game opens Cinder's tutorial; most tests skip it (keepTutorial to drive it).
   const skip = !keepTutorial && await page.$('#tut-skip');
   if (skip) { await skip.click(); await page.waitForTimeout(100); }
+  // Cinder's Ring tour shows on the first Ring visit; most tests mark it seen (keepRingTour to drive it).
+  if (!keepRingTour && url.startsWith('http')) await page.evaluate(async () => { const { S } = await import('/js/state.js'); if (S.battle?.tour) S.battle.tour.done = true; });
   return { page, ctx, errors };
 }
 
@@ -836,13 +838,15 @@ await test('migration: v7 save → v8 adds an empty battle record, creatures and
   });
   await c0.close();
   const { page, ctx, errors } = await openPage(BASE, {
+    keepRingTour: true,
     init: { fn: save => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, arg: v7 },
   });
   const out = await page.evaluate(async v7 => {
     const { S } = await import('/js/state.js');
     const { CONFIG } = await import('/js/config.js');
     const fails = [];
-    if (CONFIG.save.schemaVersion !== 8 || S.version !== 8) fails.push('version ' + S.version);
+    if (S.version !== CONFIG.save.schemaVersion || S.version < 8) fails.push('version ' + S.version);
+    if (!S.battle.tour || S.battle.tour.done !== false) fails.push('v9 ring tour pending ' + JSON.stringify(S.battle.tour));
     const b = S.battle;
     if (!b || b.wins !== 0 || b.losses !== 0 || b.streak !== 0 || b.dailyWins !== 0 || b.active !== null) fails.push('battle record ' + JSON.stringify(b));
     if (JSON.stringify(S.lineage) !== JSON.stringify(v7.lineage)) fails.push('lineage changed');
@@ -1296,6 +1300,124 @@ await test('N8: no 390px overflow in the creature modal, lineage tree and den pr
   assert(bad.length === 0, bad.join('\n'));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+// ---------------------------------------------------------------- brief 008 --
+await test('ring tour: Cinder walks a first-time visitor through a real fight, then never again (unless replayed from ⚙️)', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepRingTour: true });
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 120; });
+  const step = () => page.evaluate(async () => { const { S } = await import('/js/state.js'); return S.battle.tour.step; });
+  const say = () => page.textContent('#tut-text');
+  const next = async () => { await page.click('#tut-next'); await page.waitForTimeout(150); };
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.waitForSelector('#tut-bubble');
+  assert(/Sparring Ring/.test(await say()), 'hello line: ' + await say());
+  // Taps outside the spotlight do nothing on a guided step.
+  await next();
+  await page.click('#ring-roster .creature-card');
+  await page.waitForSelector('#ring-pick');
+  await page.waitForTimeout(300);
+  assert(/4 moves/.test(await say()), 'moves line: ' + await say());
+  await next();
+  await page.click('#btn-spar');
+  await page.waitForSelector('#fight');
+  await page.waitForTimeout(400);
+  assert(/your monster/.test(await say()), 'you line: ' + await say());
+  // Strict order: the fight holds still through EVERY tour step, however slowly
+  // the keeper reads and whatever they tap; it only starts when the tour ends.
+  const snap = () => page.evaluate(() => document.getElementById('fight-log').textContent + '|' +
+    [...document.querySelectorAll('#fight .num.tiny')].map(e => e.textContent).join(','));
+  const start = await snap();
+  const held = async label => {
+    await page.waitForTimeout(1000); // a slow reader: ~8 fight steps at this speed if it weren't held
+    await page.mouse.click(195, 760); // stray taps mid-tour (the specials row / leave button area)
+    await page.click('#specials button', { force: true, timeout: 500 }).catch(() => {});
+    assert(await snap() === start, `fight moved during the tour (${label})`);
+    assert(await page.$('#fight') && !(await page.$('#fight-result')), `fight left or ended during the tour (${label})`);
+  };
+  await held('your monster');
+  await page.click('#fight-leave', { force: true }).catch(() => {});
+  assert(await page.$('#fight'), 'tour should block leaving the fight');
+  await next();
+  assert(/wild monster/.test(await say()), 'foe line');
+  await held('rival');
+  await next();
+  const el = await say();
+  assert(/Ember beats .*Frost/.test(el) && /Tide beats .*Ember/.test(el), 'elements line lists the cycle: ' + el);
+  await held('elements');
+  await next();
+  assert(/lights up/.test(await say()), 'specials line');
+  await held('specials');
+  await next();
+  assert(/costs nothing/.test(await say()), 'rewards line: ' + await say());
+  await held('rewards');
+  await next();
+  assert(/gear/.test(await say()) && /Let's fight/.test(await page.textContent('#tut-next')), 'go line');
+  await held('go');
+  const order = [];
+  await next();
+  // Tour over: Cinder is gone BEFORE the fight moves; then the fight, then the result.
+  order.push(await page.$('#tut') ? 'tour' : 'no-tour');
+  for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
+    if (await page.$('#tut')) throw new Error('Cinder came back during the fight');
+    const btn = await page.$('#specials button:not([disabled])');
+    if (btn) await btn.click().catch(() => {});
+    await page.waitForTimeout(60);
+  }
+  await page.waitForSelector('#fight-result', { timeout: 20000 });
+  order.push((await snap()) !== start ? 'fought' : 'stuck', 'result');
+  assert(order.join(',') === 'no-tour,fought,result', 'order: ' + order.join(','));
+  assert(!(await page.$('#tut')), 'no tour over the result banner');
+  const st = await page.evaluate(async () => (await import('/js/state.js')).S.battle);
+  assert(st.tour.done && st.wins + st.losses === 1, 'tour done + one real fight: ' + JSON.stringify(st));
+  // Persists: no tour on the next visit, even after a reload.
+  await page.click('#fight-leave');
+  await page.reload();
+  await page.waitForSelector('#tabs .tab');
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.waitForTimeout(500);
+  assert(!(await page.$('#tut-bubble')), 'tour came back on a later visit');
+  // Replay from the gear menu walks to the Ring and starts again.
+  await page.click('#tabs .tab[data-tab="menagerie"]');
+  await page.click('#btn-menu');
+  await page.click('#btn-ring-tour');
+  await page.waitForSelector('#tut-bubble');
+  assert(/Sparring Ring/.test(await say()) && await page.$('#tabs .tab.active[data-tab="ring"]'), 'replay from gear');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `overflow ${overflow}px`);
+  await page.click('#tut-skip');
+  assert(await page.evaluate(async () => (await import('/js/state.js')).S.battle.tour.done), 'skip marks it done');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ring tour: waits until the first-run tutorial is over; v8 saves meet it on their next Ring visit', async () => {
+  // During the first-run tour, opening the Ring does not stack a second tour.
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true, keepRingTour: true });
+  await page.evaluate(async () => { const { switchTab } = await import('/js/ui.js'); switchTab('ring'); });
+  await page.waitForTimeout(400);
+  assert(!/Sparring Ring/.test(await page.textContent('#tut-text')), 'ring tour started over the first-run tour');
+  await ctx.close();
+  // A v8 save (made by a played game) migrates to v9 with the tour pending.
+  const { page: p0, ctx: c0 } = await openPage();
+  const v8 = await p0.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const save = JSON.parse(JSON.stringify(S));
+    delete save.battle.tour; save.battle.wins = 4; save.version = 8;
+    return save;
+  });
+  await c0.close();
+  const { page: p1, ctx: c1, errors: e1 } = await openPage(BASE, {
+    keepRingTour: true,
+    init: { fn: save => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, arg: v8 },
+  });
+  const m = await p1.evaluate(async () => { const { S } = await import('/js/state.js'); return { v: S.version, b: S.battle }; });
+  assert(m.v === 9 && m.b.tour && m.b.tour.done === false && m.b.wins === 4, 'v8→v9: ' + JSON.stringify(m));
+  await p1.click('#tabs .tab[data-tab="ring"]');
+  await p1.waitForSelector('#tut-bubble');
+  assert(/Sparring Ring/.test(await p1.textContent('#tut-text')), 'existing keeper should meet the ring tour');
+  assert(errors.length === 0 && e1.length === 0, 'console errors: ' + [...errors, ...e1].join(' | '));
+  await c1.close();
 });
 
 await test('dist bundle loads over file:// with zero console errors', async () => {

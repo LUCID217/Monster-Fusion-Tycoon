@@ -22,7 +22,7 @@ import './ui_collection.js';
 import { updateBadge } from './ui_objectives.js';
 import { handleShareHash } from './ui_share.js';
 import { wireHelpButton } from './ui_help.js';
-import { startTutorial, replayTutorial, tutorialRunning } from './ui_tutorial.js';
+import { startTutorial, replayTutorial, tutorialRunning, startRingTour } from './ui_tutorial.js';
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
@@ -88,6 +88,9 @@ function boot() {
       toast('Fresh start. Welcome back, keeper. 🌱');
       if (!tutorialRunning()) startTutorial(); // a fresh save meets Cinder again
     }, '🗑️ Wipe save');
+  });
+  document.getElementById('btn-ring-tour').addEventListener('click', () => {
+    if (!tutorialRunning()) startRingTour(); // also walks the keeper to the Ring tab
   });
   document.getElementById('btn-tutorial').addEventListener('click', () => {
     if (!tutorialRunning()) { switchTab('menagerie'); replayTutorial(); }

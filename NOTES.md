@@ -8,6 +8,9 @@ The living state of the project. `README.md` is the design reference; this file 
 - Sparring Ring element bonus ×1.3 is swingy; ×1.15 offered, Eugene undecided. Barcode-scanner monsters still wanted, needs its own brief.
 - Hybrid classes (parked with the secret recipes). Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
 
+## State (2026-11-29, branch `feature/sparring-tutorial`, PR open)
+- Brief 008 done: Cinder's Ring tour for non-gamers (first Ring visit + ⚙️ replay), fight holds while Cinder explains, plain-words matchup line. Save schema v9 (`battle.tour`). Report 014.
+
 ## State (2026-11-29, branch `chore/review-cleanup`, PR open)
 - Brief 007 done: fresh-review N3 (balance numbers into CONFIG: trait effects, base stats/variants in new `CONFIG.creatures`, crowding start, exotic rarity, tick/offline/broke-toast timings, staff unlocks, daily targets, type tie weight), N4 (README + glossary match the code), N8 (4 new test groups). Pure refactor, same fingerprint before/after, save still v8. Report 013. N7 interpretations listed for Eugene in report 013.
 
