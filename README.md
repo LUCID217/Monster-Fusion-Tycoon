@@ -144,6 +144,16 @@ tour. ⚙️ → *Tour with Cinder* replays it as a relaxed tour (Next on every
 step, no rewards repeated). Every egg hatches by tapping it
 (`CONFIG.tutorial.hatchTaps`).
 
+**Ring tour (brief 008).** The first time a keeper opens the 🥊 Ring tab (after
+the first-run tour is over), Cinder walks them through a real fight, written
+for people who have never played a game: what the Ring is (friendly, losing
+costs nothing) → pick a fighter → the 4 moves (one automatic, three specials)
+→ Spar! → the health and energy bars → the rival → elements (who beats whom,
+listed from the cycle) → tap a lit-up special (they fire a real one) → keep
+tapping → what a win pays / rematches are free → ⚙️ replay. While Cinder
+explains the bars and elements, the fight holds still. ⚙️ → *Ring tour with
+Cinder* replays it any time; it always starts from the top.
+
 ## Folder structure
 
 ```
@@ -255,7 +265,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 8**.
+- Key: `mft_save`; current **schemaVersion: 9**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -268,7 +278,9 @@ source sheets are kept in `assets/_reference/`.
   `accentElement`; existing creatures get none. v7→v8 (brief 006) adds the
   `battle` record (`wins`, `losses`, `streak`, `bestStreak`, `dailyDate`,
   `dailyWins`, and `active`: the fight in progress, cleared on load);
-  nothing else changes. Unknown/newer versions fall back to a fresh game instead of crashing.
+  nothing else changes. v8→v9 (brief 008) adds `battle.tour` (Cinder's Ring
+  tour: `done`, `step`, `base`), pending for every keeper so existing players
+  meet it on their next Ring visit. Unknown/newer versions fall back to a fresh game instead of crashing.
 - **Two-tone accent** (`accentElementFor()` in fusion.js): set at fusion only,
   for `CONFIG.fusion.twoToneRarities` (legendary, mythic) when the parents'
   elements differ. The result's element leads; the accent is the other
