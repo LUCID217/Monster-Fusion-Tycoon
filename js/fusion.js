@@ -102,7 +102,7 @@ export function fusionOdds(a, b) {
   if (a.type === b.type) typeOdds[a.type] = 1;
   else {
     const rarer = rarerParent(a, b);
-    const w = rarer ? F.typeRarerParentWeight : 0.5;
+    const w = rarer ? F.typeRarerParentWeight : F.typeTieWeight;
     const first = rarer || a, second = first === a ? b : a;
     typeOdds[first.type] = w;
     typeOdds[second.type] = 1 - w;

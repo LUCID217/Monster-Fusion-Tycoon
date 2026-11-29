@@ -123,7 +123,7 @@ export function inSparringRing(c) {
 
 /** Is this rarity "exotic" (rare and above — the ones with real upkeep)? */
 export function isExotic(c) {
-  return CONFIG.rarity.order.indexOf(c.rarity) >= CONFIG.rarity.order.indexOf('rare');
+  return CONFIG.rarity.order.indexOf(c.rarity) >= CONFIG.rarity.order.indexOf(H.exoticMinRarity);
 }
 
 /**
@@ -213,7 +213,8 @@ export function happinessBreakdown(c) {
   if (h.decorations) parts.push([`Decorations ×${h.decorations}`, h.decorations * E.happinessDecorPer]);
   if (S.upgrades.groundskeeper) parts.push(['Groundskeeper', CONFIG.shop.groundskeeperHappiness]);
   const fill = creaturesInHabitat(c.habitatId).length / habitatCapacity(h);
-  const crowd = Math.round(E.happinessCrowdPenalty * Math.max(0, (fill - 0.5) * 2));
+  const start = E.happinessCrowdStartsAt;
+  const crowd = Math.round(E.happinessCrowdPenalty * Math.max(0, (fill - start) / (1 - start)));
   if (crowd) parts.push(['Crowded habitat', -crowd]);
   const guard = guardianHappiness(c);
   if (guard.amount) parts.push([`Guardian${guard.count > 1 ? 's' : ''} on watch ×${guard.count}`, guard.amount]);
@@ -274,7 +275,7 @@ export function moneyIssueOf(c) {
   const { revenue, maintenance, net } = incomeBreakdown(c);
   if (c.habitatId === null) {
     return maintenance > 0
-      ? `sits in the reserve pen paying ${maintenance.toFixed(1)}/s upkeep and earning nothing — move it to a meadow (no upkeep there) or sell it`
+      ? `sits in the reserve pen paying ${maintenance.toFixed(1)}/s upkeep and earning nothing — move it to a ${H.sanctuaryBiomes[0]} (no upkeep there) or sell it`
       : null; // free-to-keep commons can idle in reserve harmlessly
   }
   const hb = happinessBreakdown(c);
@@ -285,7 +286,7 @@ export function moneyIssueOf(c) {
     return `is sulking (happiness ${hb.total} < ${E.unhappyThreshold}): earns NOTHING but still bills upkeep — main cause: ${cause}`;
   }
   if (net < 0) {
-    return `runs at a loss (${revenue.toFixed(1)}/s earned vs ${maintenance.toFixed(1)}/s upkeep) — try a matching biome, decorations, a meadow (upkeep-free), or sell it`;
+    return `runs at a loss (${revenue.toFixed(1)}/s earned vs ${maintenance.toFixed(1)}/s upkeep) — try a matching biome, decorations, a ${H.sanctuaryBiomes[0]} (upkeep-free), or sell it`;
   }
   return null;
 }

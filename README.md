@@ -26,16 +26,20 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   Construct) × a **class** (Brute, Guardian, Tender, Seer, Trickster). The set
   is finite and knowable; dice, colour/pattern variants, traits and lineage
   depth keep individuals varied inside it.
-- **Breeding Den** — pick two parents, pay coins + essence, watch the ritual
-  resolve. Parents are consumed. The child resolves **one axis at a time**:
+- **Breeding Den** — pick two parents (the roster sorts by newest, tier,
+  rarity or power and filters by element), pay coins + essence, watch the
+  ritual resolve. Parents are consumed. The child resolves **one axis at a time**:
   - *Element* follows the cycle Ember → Stone → Frost → Tide → Grove → Ember.
-    Same element is kept. A **feeds** pair (neighbours) gives the fed element
+    Same element is kept, apart from the small base mutation chance
+    (`CONFIG.fusion.baseMutationChance`, 4%, plus the Trickster bonus) that
+    applies to **every** pairing, same-element included. A **feeds** pair (neighbours) gives the fed element
     plus a stat bonus. An **overcomes** pair (two apart: Ember > Frost,
     Stone > Tide, Frost > Grove, Tide > Ember, Grove > Stone) is ⚡ volatile:
     dice between the parents, a chance to mutate into a third element, a stat
     surge and a rarity bonus. (On a 5-cycle every distinct pair is one or the
     other, so the "weighted dice" fallback never fires with real elements.)
-  - *Body type*: same is kept, otherwise 60/40 for the rarer parent's.
+  - *Body type*: same is kept, otherwise 60/40 for the rarer parent's
+    (higher rarity, then higher tier; a full tie is a 50/50 coin flip).
   - *Class*: a learnable, symmetric 5×5 recipe table (`CLASS_RECIPES`).
   Rarity can spike, stats inherit with variance. The outcome is sealed the
   moment you press Fuse (seeded RNG — no save-scumming). The den previews the
@@ -53,15 +57,22 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   more via biome-match happiness and theming, but charge maintenance whether
   or not the creature earns — powerful monsters are a liability unless placed
   deliberately. A Keeper's Advisor names every money-loser and why.
-- **Traits** — epic+ creatures carry passive boons (auras, multipliers, fusion
-  perks) *and* burdens (Ravenous upkeep, Tyrant sourness). Legendary+ always
-  has a burden: the strongest creature in the game is net-negative if you just
+  🪄 **Auto-place** moves everyone out of the reserve pen, rarest first, into
+  an element-matching habitat when one has room, otherwise any open slot.
+- **Traits** — passive boons (auras, multipliers, fusion perks) and burdens
+  (Ravenous upkeep, Tyrant sourness). Commons have none, uncommon and rare
+  roll one boon, and epic+ carry boons *and* burdens
+  (`CONFIG.traits.countsByRarity`). Legendary+ always has a burden: the strongest creature in the game is net-negative if you just
   hoard it. Some boons are biome-conditional (Nightbloom/Sunborn/Tidebound
   only fire in their matching habitat), tying the trait roll to placement.
-  Full list in `traits.js` and the in-game ❓ help.
+  Effect sizes are in `CONFIG.traits.effects`; names, icons and biome locks
+  are in `traits.js`, which builds the help text from the CONFIG numbers.
+  Full list in the in-game ❓ help.
 - **Shop** — eggs hatch common/uncommon only (fusion is the rarity engine;
   price creeps up; free when you're down to <2 creatures — the anti-softlock
-  mercy rule), radiant eggs (guaranteed rare+, locked until 15 fusions), lossy
+  mercy rule), element eggs (pick the element for +50%,
+  `CONFIG.shop.elementEggSurcharge`), radiant eggs (guaranteed rare+, locked
+  until 15 fusions), lossy
   resource exchange (coins ⇄ essence ⇄ relics), and permanent staff hires
   gated behind progression. Habitats can be upgraded, decorated, re-biomed,
   and expanded; creatures can be sold/retired for coins.
@@ -181,17 +192,18 @@ Everything a designer would tune, in one block, grouped:
 
 | Group | What lives there |
 |---|---|
-| `CONFIG.fusion` | fusion coin/essence costs + per-tier scaling, resolve time, stat variance (±25%), per-tier stat growth, max tier, and the per-axis rules: feeds stat bonus, volatile odds/mutation/stat/rarity bonuses, base mutation chance, the rarer-parent type weight |
+| `CONFIG.fusion` | fusion coin/essence costs + per-tier scaling, resolve time, stat variance (±25%), per-tier stat growth, max tier, and the per-axis rules: feeds stat bonus, volatile odds/mutation/stat/rarity bonuses, base mutation chance, the rarer-parent type weight and the full-tie type weight |
 | `CONFIG.classes` | Brute revenue/upkeep multipliers, Guardian happiness, Tender upkeep cuts, Seer egg luck + rarity bonus, Trickster mutation bonus |
-| `CONFIG.economy` | per-rarity revenue/sec and maintenance/sec tables, vitality upkeep discount, happiness→revenue curve, the sulk threshold (below it: zero income, full upkeep), happiness drivers (biome match, crowding, charm, decorations), collect-pool cap, offline cap, starting resources |
-| `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) — effect sizes are in `traits.js` definitions |
+| `CONFIG.economy` | per-rarity revenue/sec and maintenance/sec tables, vitality upkeep discount, happiness→revenue curve, the sulk threshold (below it: zero income, full upkeep), happiness drivers (biome match, crowding and the fill where it starts, charm, decorations), collect-pool cap, offline cap + the shortest absence reported, the longest live tick, starting resources |
+| `CONFIG.creatures` | base egg/starter stat roll (min, range, + per rarity step) and the colour-variant odds (70/22/8) |
+| `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
-| `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, biome list |
-| `CONFIG.shop` | egg price + creep rate, all exchange rates (deliberately lossy), staff prices/effects |
-| `CONFIG.objectives` | daily count + rewards, milestone thresholds, relic payout |
+| `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
+| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy), radiant egg price/gate/odds, staff prices/effects and unlock gates |
+| `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
 | `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
-| `CONFIG.ui` | presentation timings (fusion reveal pops) |
+| `CONFIG.ui` | presentation timings (fusion reveal pops, how often the empty-treasury warning may show) |
 | `CONFIG.save` | localStorage key, **schemaVersion**, autosave interval |
 
 Identity data sits below CONFIG in the same file: `ELEMENT_CYCLE` +
@@ -211,7 +223,8 @@ It composes the **vinyl-toy art** (assets/, generated in Grok) as one SVG:
 element FX behind, then the creature's **body × class design** (25 hand-designed
 greyscale creatures, `assets/designs/`, the class grown into the anatomy — no
 worn gear or props), recoloured by an SVG gradient-map filter to the element
-palette. **Two-tone:** a creature with an `accentElement` (legendary/mythic
+palette. The map's darkest stop is the dark-plum outline (#2A2238) for every
+element; only the procedural fallback outlines in each element's dark tone. **Two-tone:** a creature with an `accentElement` (legendary/mythic
 fusions of different-element parents, see Save schema) also draws its
 markings layer (`assets/markings/`, cut from the same render so it lines up)
 through a second gradient map built from the accent element. Class-less Cinder
@@ -312,7 +325,10 @@ determinism, 125 unique names), the v4→…→v8 and v7→v8 migrations with li
 tutorial played through by tapping (and skipped), share
 strings (MFT2, MFT1, garbage), balance guards (no early coin bleed, radiant
 egg gate untouched, eggs never rare+ even with Seers), a 60-fusion playtest,
-and the dist bundle over `file://`. Rebuild the bundle before running it.
+and the dist bundle over `file://`. Rebuild the bundle before running it. The review-cleanup tests add a
+static scan that keeps balance numbers in CONFIG, radiant eggs unlocking at
+exactly 15 fusions, rare+ creatures in a meadow, and 390px checks on the
+creature modal, the lineage tree and the den preview.
 
 ## Security / content rules honored
 

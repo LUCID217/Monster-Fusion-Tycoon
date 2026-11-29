@@ -11,7 +11,7 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, reserveCreatures, creaturesInHabitat, habitatCapacity, tutorialFreeEgg, tutorialFreeFusion } from './state.js';
+import { S, reserveCreatures, creaturesInHabitat, habitatCapacity, tutorialFreeEgg, tutorialFreeFusion, payFarewellGift } from './state.js';
 import { nextHabitatCost } from './economy.js';
 import { saveGame } from './save.js';
 import { generateCreatureArt } from './art.js';
@@ -278,9 +278,7 @@ function finish({ skipped = false } = {}) {
 }
 
 function payGift() {
-  if (T().giftGiven) return;
-  T().giftGiven = true;
-  S.resources.coins += CONFIG.tutorial.farewellGiftCoins;
+  if (!payFarewellGift()) return;
   renderResources();
   saveGame();
 }

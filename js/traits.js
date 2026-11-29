@@ -4,8 +4,8 @@
 // Boons make a creature (or its habitat-mates) stronger; burdens make it
 // expensive or antisocial. Legendary+ creatures ALWAYS carry a burden next to
 // their boon, so the strongest monsters are net-NEGATIVE unless placed and
-// supported deliberately. Counts per rarity live in CONFIG.traits; effect
-// sizes live in the TRAITS definitions below (see README CONFIG table).
+// supported deliberately. Counts per rarity and every effect size live in
+// CONFIG.traits (see README CONFIG table).
 //
 // Effect hooks (consumed by economy.js and fusion.js):
 //   ownRevenueMult / ownMaintMult          — self multipliers
@@ -17,26 +17,38 @@ import { CONFIG } from './config.js';
 import { mulberry32 } from './rng.js';
 import { S, creaturesInHabitat } from './state.js';
 
-// key -> definition. `boon: true` = positive; burdens are the tax on power.
-export const TRAITS = {
+// Identity per trait (name, icon, biome lock). Every NUMBER lives in
+// CONFIG.traits.effects; `desc` builds the help text from those numbers so the
+// text can never drift from the effect. Key order matters: rollTraits() picks
+// from these lists by index, so never reorder (it would re-roll old seeds).
+const up = m => `+${Math.round((m - 1) * 100)}%`;   // 1.25 -> "+25%"
+const down = m => `−${Math.round((1 - m) * 100)}%`; // 0.6  -> "−40%"
+const DEFS = {
   // --- Boons ---
-  prodigy:    { boon: true,  icon: '🌟', name: 'Prodigy',     desc: '+50% own revenue.',                          ownRevenueMult: 1.5 },
-  frugal:     { boon: true,  icon: '🍃', name: 'Frugal',      desc: '−40% own maintenance.',                      ownMaintMult: 0.6 },
-  gildedAura: { boon: true,  icon: '✨', name: 'Gilded Aura', desc: '+25% revenue to habitat-mates.',             habitatRevenueMult: 1.25 },
-  muse:       { boon: true,  icon: '🎶', name: 'Muse',        desc: '+15 happiness to habitat-mates.',            habitatHappiness: 15 },
-  prismHeart: { boon: true,  icon: '💎', name: 'Prism Heart', desc: '+15% rarity-upgrade chance as a parent.',    fusionUpgradeBonus: 0.15 },
-  fertile:    { boon: true,  icon: '🌱', name: 'Fertile',     desc: '−30% fusion cost as a parent.',              fusionCostMult: 0.7 },
+  prodigy:    { boon: true,  icon: '🌟', name: 'Prodigy',     desc: e => `${up(e.ownRevenueMult)} own revenue.` },
+  frugal:     { boon: true,  icon: '🍃', name: 'Frugal',      desc: e => `${down(e.ownMaintMult)} own maintenance.` },
+  gildedAura: { boon: true,  icon: '✨', name: 'Gilded Aura', desc: e => `${up(e.habitatRevenueMult)} revenue to habitat-mates.` },
+  muse:       { boon: true,  icon: '🎶', name: 'Muse',        desc: e => `+${e.habitatHappiness} happiness to habitat-mates.` },
+  prismHeart: { boon: true,  icon: '💎', name: 'Prism Heart', desc: e => `+${Math.round(e.fusionUpgradeBonus * 100)}% rarity-upgrade chance as a parent.` },
+  fertile:    { boon: true,  icon: '🌱', name: 'Fertile',     desc: e => `${down(e.fusionCostMult)} fusion cost as a parent.` },
   // Biome-conditional boons (`biome` = active only while housed in that biome):
   // (v5: biomes remapped — Shadow→Grove, Light→Ember, Water→Tide; keys unchanged so saves need no edit.)
-  nightbloom: { boon: true,  icon: '🌺', name: 'Nightbloom',  desc: '×1.6 own revenue in a Grove habitat.',       biome: 'grove', ownRevenueMult: 1.6 },
-  sunborn:    { boon: true,  icon: '🌞', name: 'Sunborn',     desc: '+20 happiness in an Ember habitat.',         biome: 'ember', ownHappiness: 20 },
-  tidebound:  { boon: true,  icon: '🌊', name: 'Tidebound',   desc: '−50% own upkeep in a Tide habitat.',         biome: 'tide', ownMaintMult: 0.5 },
+  nightbloom: { boon: true,  icon: '🌺', name: 'Nightbloom',  desc: e => `×${e.ownRevenueMult} own revenue in a Grove habitat.`, biome: 'grove' },
+  sunborn:    { boon: true,  icon: '🌞', name: 'Sunborn',     desc: e => `+${e.ownHappiness} happiness in an Ember habitat.`,   biome: 'ember' },
+  tidebound:  { boon: true,  icon: '🌊', name: 'Tidebound',   desc: e => `${down(e.ownMaintMult)} own upkeep in a Tide habitat.`, biome: 'tide' },
   // --- Burdens ---
-  ravenous:   { boon: false, icon: '🍖', name: 'Ravenous',    desc: '×1.8 own maintenance.',                      ownMaintMult: 1.8 },
-  tyrant:     { boon: false, icon: '👑', name: 'Tyrant',      desc: '−12 happiness to habitat-mates, +30% own revenue.', habitatHappiness: -12, ownRevenueMult: 1.3 },
-  fragile:    { boon: false, icon: '🥀', name: 'Fragile',     desc: 'Own revenue −25%.',                          ownRevenueMult: 0.75 },
-  hoarder:    { boon: false, icon: '🪙', name: 'Hoarder',     desc: '−15% revenue from habitat-mates.',           habitatRevenueMult: 0.85 },
+  ravenous:   { boon: false, icon: '🍖', name: 'Ravenous',    desc: e => `×${e.ownMaintMult} own maintenance.` },
+  tyrant:     { boon: false, icon: '👑', name: 'Tyrant',      desc: e => `−${-e.habitatHappiness} happiness to habitat-mates, ${up(e.ownRevenueMult)} own revenue.` },
+  fragile:    { boon: false, icon: '🥀', name: 'Fragile',     desc: e => `Own revenue ${down(e.ownRevenueMult)}.` },
+  hoarder:    { boon: false, icon: '🪙', name: 'Hoarder',     desc: e => `${down(e.habitatRevenueMult)} revenue from habitat-mates.` },
 };
+
+// key -> full definition (identity + CONFIG numbers + built text).
+// `boon: true` = positive; burdens are the tax on power.
+export const TRAITS = Object.fromEntries(Object.entries(DEFS).map(([k, d]) => {
+  const e = CONFIG.traits.effects[k];
+  return [k, { ...d, ...e, desc: d.desc(e) }];
+}));
 
 const BOON_KEYS = Object.keys(TRAITS).filter(k => TRAITS[k].boon);
 const BURDEN_KEYS = Object.keys(TRAITS).filter(k => !TRAITS[k].boon);
