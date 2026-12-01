@@ -1,0 +1,120 @@
+"""Run MFT style v1 on a local ComfyUI. Style v1 is frozen: see configs/mft_style_v1.json.
+
+The only things a run may choose are the mode, seeds, elements and types. Prompts, negatives,
+weights, sampler settings and references come from the frozen config and workflow, and the
+runner refuses to start if either file or any reference image has changed (sha256 check).
+
+  python tools/art/comfy_style_v1.py --mode sprite --elements frost --types all --seeds 2222 --out <dir>
+
+Modes: sprite  = v1 prompts + single-figure negatives (game sprites)
+       concept = v1 prompts exactly as approved (multi-view concept sheets allowed)
+Writes each image plus manifest.json (every prompt, negative, seed and hash) to --out.
+Standard library only; needs ComfyUI running with the models named in the config.
+"""
+import argparse, copy, hashlib, json, os, sys, time, urllib.parse, urllib.request, uuid
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+CONFIG = os.path.join(ROOT, 'configs', 'mft_style_v1.json')
+
+
+def sha256(path):
+    with open(path, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def load_frozen():
+    cfg = json.load(open(CONFIG, encoding='utf8'))
+    wf_path = os.path.join(ROOT, cfg['workflow']['path'])
+    if sha256(wf_path) != cfg['workflow']['sha256']:
+        sys.exit(f"Frozen workflow changed: {wf_path}. Style v1 is frozen; changes need Eugene's approval and a new style version.")
+    for ref in cfg['references']:
+        if sha256(os.path.join(ROOT, ref['repo_path'])) != ref['sha256']:
+            sys.exit(f"Reference changed: {ref['repo_path']}. Style v1 is frozen.")
+    return cfg, json.load(open(wf_path, encoding='utf8'))
+
+
+def prompts(cfg, typ, element, mode):
+    t, e = cfg['types'][typ], cfg['elements'][element]
+    pos = cfg['prompt']['positive_template'].format(
+        element_adjective=e['adjective'], type_description=t['description'], element_phrase=e['phrase'])
+    neg = cfg['prompt']['negative_template'].format(
+        type_negative_extra=t['negative_extra'], mode_negative_extra=cfg['modes'][mode]['negative_extra'])
+    return pos, neg
+
+
+def upload_ref(api, path, name):
+    """Put a reference into ComfyUI's input folder under its frozen name."""
+    boundary = uuid.uuid4().hex
+    data = open(path, 'rb').read()
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="overwrite"\r\n\r\ntrue\r\n'
+            f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="{name}"\r\n'
+            f'Content-Type: image/png\r\n\r\n').encode() + data + f'\r\n--{boundary}--\r\n'.encode()
+    req = urllib.request.Request(api + '/upload/image', body, {'Content-Type': f'multipart/form-data; boundary={boundary}'})
+    urllib.request.urlopen(req, timeout=60).read()
+
+
+def queue_and_wait(api, wf):
+    req = urllib.request.Request(api + '/prompt', json.dumps({'prompt': wf, 'client_id': 'mft-style-v1'}).encode(),
+                                 {'Content-Type': 'application/json'})
+    pid = json.load(urllib.request.urlopen(req, timeout=60))['prompt_id']
+    while True:
+        h = json.load(urllib.request.urlopen(f'{api}/history/{pid}', timeout=60))
+        if pid in h:
+            if h[pid].get('status', {}).get('status_str') == 'error':
+                raise RuntimeError(json.dumps(h[pid]['status'])[:1000])
+            imgs = [i for o in h[pid]['outputs'].values() for i in o.get('images', [])]
+            if imgs:
+                return imgs[0]
+        time.sleep(2)
+
+
+def main():
+    cfg, frozen_wf = load_frozen()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--mode', required=True, choices=sorted(cfg['modes']))
+    ap.add_argument('--elements', default='all', help=f"comma list or all: {','.join(cfg['elements'])}")
+    ap.add_argument('--types', default='all', help=f"comma list or all: {','.join(cfg['types'])}")
+    ap.add_argument('--seeds', default=str(cfg['sampler']['default_seed']), help='comma list of integer seeds')
+    ap.add_argument('--out', required=True, help='folder for the images and manifest.json')
+    ap.add_argument('--api', default='http://127.0.0.1:8188')
+    a = ap.parse_args()
+
+    pick = lambda s, allv: list(allv) if s == 'all' else s.split(',')
+    elements, types = pick(a.elements, cfg['elements']), pick(a.types, cfg['types'])
+    seeds = [int(s) for s in a.seeds.split(',')]
+    for v, allv in [(elements, cfg['elements']), (types, cfg['types'])]:
+        bad = [x for x in v if x not in allv]
+        if bad:
+            sys.exit(f'Unknown: {bad}')
+
+    for ref in cfg['references']:
+        upload_ref(a.api, os.path.join(ROOT, ref['repo_path']), ref['file'])
+
+    os.makedirs(a.out, exist_ok=True)
+    manifest = {'style': cfg['style'], 'config_sha256': sha256(CONFIG), 'workflow_sha256': cfg['workflow']['sha256'],
+                'mode': a.mode, 'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'images': []}
+    for typ in types:
+        for el in elements:
+            for seed in seeds:
+                pos, neg = prompts(cfg, typ, el, a.mode)
+                wf = copy.deepcopy(frozen_wf)  # only these four inputs ever change
+                wf['6']['inputs']['text'], wf['7']['inputs']['text'] = pos, neg
+                wf['3']['inputs']['seed'] = seed
+                name = f'{typ}_{el}_s{seed}'
+                wf['9']['inputs']['filename_prefix'] = f'monster-fusion/style-v1-{a.mode}/{name}'
+                t = time.time()
+                img = queue_and_wait(a.api, wf)
+                q = urllib.parse.urlencode({'filename': img['filename'], 'subfolder': img['subfolder'], 'type': img['type']})
+                dst = os.path.join(a.out, name + '.png')
+                with open(dst, 'wb') as f:
+                    f.write(urllib.request.urlopen(f'{a.api}/view?{q}', timeout=120).read())
+                manifest['images'].append({'file': name + '.png', 'type': typ, 'element': el, 'seed': seed,
+                                           'comfy_output': f"{img['subfolder']}/{img['filename']}",
+                                           'positive': pos, 'negative': neg, 'sha256': sha256(dst)})
+                print(f'{name}: {time.time() - t:.0f}s', flush=True)
+    with open(os.path.join(a.out, 'manifest.json'), 'w', encoding='utf8') as f:
+        json.dump(manifest, f, indent=1)
+
+
+if __name__ == '__main__':
+    main()
