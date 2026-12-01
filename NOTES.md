@@ -2,8 +2,9 @@
 
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
-## State (2026-12-02, branch art/mft-style-v1, uncommitted)
+## State (2026-12-02, branch art/mft-style-v1)
 - Local ComfyUI art: **MFT style v1 frozen** (`configs/mft_style_v1.json`, `workflows/mft_style_v1_api.json`, refs in `assets/_reference/style_v1/`, runner `tools/art/comfy_style_v1.py`). Unattended runs change only seeds, elements and types. Report 006.
+- **Candidate, NOT approved: MFT style v1.1** (`configs/mft_style_v1_1.json`, `workflows/mft_style_v1_1_api.json`, refs in `assets/_reference/style_v1_1/`). Its only change from v1: the 5 style references are greyscale (Rec.709) copies of the v1 references, to stop Ember orange leaking into other elements. Run it with `--style v1_1`; the default is still v1. Test: Frost, sprite mode, seed 2222. Sheet: `Documents/Claude/Claude outputs/mft_style_v1_1_candidate_comparison.png`. Waiting on Eugene to approve or reject; until then v1 stays the only approved style, and unattended runs must not use v1.1.
 
 ## State (2026-11-28, merged and live)
 - On `main` and live at https://monster-fusion-0125bf.netlify.app. Netlify is linked to this repo: every merge to `main` deploys `dist/` automatically (`netlify.toml`).

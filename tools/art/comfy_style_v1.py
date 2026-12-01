@@ -1,4 +1,5 @@
-"""Run MFT style v1 on a local ComfyUI. Style v1 is frozen: see configs/mft_style_v1.json.
+"""Run an MFT style (v1 by default, or --style v1_1) on a local ComfyUI. Style v1 is frozen: see
+configs/mft_style_v1.json. v1_1 is a candidate (greyscale references, otherwise v1), not approved.
 
 The only things a run may choose are the mode, seeds, elements and types. Prompts, negatives,
 weights, sampler settings and references come from the frozen config and workflow, and the
@@ -14,7 +15,8 @@ Standard library only; needs ComfyUI running with the models named in the config
 import argparse, copy, hashlib, json, os, sys, time, urllib.parse, urllib.request, uuid
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-CONFIG = os.path.join(ROOT, 'configs', 'mft_style_v1.json')
+STYLES = {'v1': 'mft_style_v1.json',        # frozen, approved
+          'v1_1': 'mft_style_v1_1.json'}    # candidate: greyscale references, otherwise identical to v1
 
 
 def sha256(path):
@@ -22,15 +24,17 @@ def sha256(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def load_frozen():
-    cfg = json.load(open(CONFIG, encoding='utf8'))
+def load_frozen(style):
+    """Load a style's config + workflow, checking the fingerprints of that version's files."""
+    config = os.path.join(ROOT, 'configs', STYLES[style])
+    cfg = json.load(open(config, encoding='utf8'))
     wf_path = os.path.join(ROOT, cfg['workflow']['path'])
     if sha256(wf_path) != cfg['workflow']['sha256']:
-        sys.exit(f"Frozen workflow changed: {wf_path}. Style v1 is frozen; changes need Eugene's approval and a new style version.")
+        sys.exit(f"Workflow changed: {wf_path}. {cfg['style']} is locked; changes need Eugene's approval and a new style version.")
     for ref in cfg['references']:
         if sha256(os.path.join(ROOT, ref['repo_path'])) != ref['sha256']:
-            sys.exit(f"Reference changed: {ref['repo_path']}. Style v1 is frozen.")
-    return cfg, json.load(open(wf_path, encoding='utf8'))
+            sys.exit(f"Reference changed: {ref['repo_path']}. {cfg['style']} is locked.")
+    return config, cfg, json.load(open(wf_path, encoding='utf8'))
 
 
 def prompts(cfg, typ, element, mode):
@@ -69,8 +73,11 @@ def queue_and_wait(api, wf):
 
 
 def main():
-    cfg, frozen_wf = load_frozen()
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument('--style', default='v1', choices=sorted(STYLES))
+    style = pre.parse_known_args()[0].style
+    config, cfg, frozen_wf = load_frozen(style)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, parents=[pre])
     ap.add_argument('--mode', required=True, choices=sorted(cfg['modes']))
     ap.add_argument('--elements', default='all', help=f"comma list or all: {','.join(cfg['elements'])}")
     ap.add_argument('--types', default='all', help=f"comma list or all: {','.join(cfg['types'])}")
@@ -91,7 +98,7 @@ def main():
         upload_ref(a.api, os.path.join(ROOT, ref['repo_path']), ref['file'])
 
     os.makedirs(a.out, exist_ok=True)
-    manifest = {'style': cfg['style'], 'config_sha256': sha256(CONFIG), 'workflow_sha256': cfg['workflow']['sha256'],
+    manifest = {'style': cfg['style'], 'config_sha256': sha256(config), 'workflow_sha256': cfg['workflow']['sha256'],
                 'mode': a.mode, 'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'images': []}
     for typ in types:
         for el in elements:
@@ -101,7 +108,7 @@ def main():
                 wf['6']['inputs']['text'], wf['7']['inputs']['text'] = pos, neg
                 wf['3']['inputs']['seed'] = seed
                 name = f'{typ}_{el}_s{seed}'
-                wf['9']['inputs']['filename_prefix'] = f'monster-fusion/style-v1-{a.mode}/{name}'
+                wf['9']['inputs']['filename_prefix'] = f'monster-fusion/style-{style}-{a.mode}/{name}'
                 t = time.time()
                 img = queue_and_wait(a.api, wf)
                 q = urllib.parse.urlencode({'filename': img['filename'], 'subfolder': img['subfolder'], 'type': img['type']})
