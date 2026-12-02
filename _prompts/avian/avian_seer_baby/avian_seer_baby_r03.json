@@ -1,7 +1,7 @@
 {
  "code": "avian_seer_baby",
  "revision": "r03",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r02",
@@ -43,8 +43,19 @@
   "date": null,
   "per_seed": {},
   "verdict": null,
-  "pick": null,
-  "notes": null
+  "pick": {
+   "seed": 8888,
+   "style_seed": 1111,
+   "denoise": 0.7,
+   "outline_px": 14
+  },
+  "notes": null,
+  "style_result": {
+   "date": "2026-12-03",
+   "denoise": 0.7,
+   "verdict": "Confirmed by Eugene",
+   "notes": "PICKED: clean game art, no gem blob, huge calm eyes"
+  }
  },
  "tokens": {
   "style": 69

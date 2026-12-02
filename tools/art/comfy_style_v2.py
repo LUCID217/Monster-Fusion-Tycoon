@@ -320,6 +320,9 @@ def resolve_init_image(spec):
     if os.path.isfile(direct):
         return direct, 'path'
     m_dir = re.match(r'\s*(\S+)', spec)
+    if m_dir and os.path.isfile(os.path.join(ROOT, m_dir.group(1))):
+        # A path followed by a note, e.g. "_final_art/.../x_raw.png (composited on white)".
+        return os.path.join(ROOT, m_dir.group(1)), 'path (first word of the spec)'
     m_seed = re.search(r'seed\s+(\d+)', spec)
     run = os.path.join(ROOT, m_dir.group(1)) if m_dir else ''
     if not (m_seed and os.path.isfile(os.path.join(run, 'manifest.json'))):

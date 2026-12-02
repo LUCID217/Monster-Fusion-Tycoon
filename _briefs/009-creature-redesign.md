@@ -39,6 +39,7 @@
 Ember #FFB36B / #F2673A / #A8322A · Stone #D9C7A7 / #A88B62 / #6B5640 · Frost #E6F6FF / #9FD4F2 / #4E8FC7 · Tide #7FE0D8 / #2BA6B5 / #19607A · Grove #B8E07A / #6BB34A / #2F6E3A
 
 ## Changes on 2026-12-03 (with Eugene)
+- All 5 Avian babies approved and in `_final_art`. Avian kids (batch 2) are single-pass img2img from each baby's final raw PNG.
 - Hybrids 192, 202 and 222 now use hornbill (not goose) guardian features, to match the baby Guardian. The Frost Guardian teen stays a snow goose for now. `avian_tender_baby` approved and ticked.
 - Avian Guardian baby and kid change from goose to hornbill (the casque is the armour; matches the Ember Guardian teen). `avian_trickster_baby` approved and ticked.
 - Two-pass method (design txt2img, then style img2img from the pick at 0.65) approved as v2 (brief 013). Finished art lives in `_final_art/creatures/<body>/<code>.png` with INDEX.md and gallery.png. `avian_brute_baby` approved and ticked.
@@ -68,7 +69,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
     - Approved: 2026-12-03 · design r05 seed 1111 · style r07 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_brute_baby.png
     - Prompt: tiny baby wedge-tailed eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **2. `avian_guardian_baby`** Baby Avian Guardian: baby hornbill
+- [x] **2. `avian_guardian_baby`** Baby Avian Guardian: baby hornbill
+    - Approved: 2026-12-03 · design r03 seed 2222 · style r03 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_guardian_baby.png
     - Notes: 2026-12-03, goose rejected (r01, r02). Now a hornbill chick: its casque is the armour, and it matches the Ember Guardian teen (rhinoceros hornbill).
     - Prompt: tiny baby hornbill, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
@@ -76,7 +78,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
     - Approved: 2026-12-03 · design r01 seed 6666 · style r02 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_tender_baby.png
     - Prompt: tiny baby hen, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **4. `avian_seer_baby`** Baby Avian Seer: baby owl
+- [x] **4. `avian_seer_baby`** Baby Avian Seer: baby owl
+    - Approved: 2026-12-03 · design r01 seed 8888 · style r03 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_seer_baby.png
     - Prompt: tiny baby owl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [x] **5. `avian_trickster_baby`** Baby Avian Trickster: baby crow

@@ -124,3 +124,4 @@ The living state of the project. `README.md` is the design reference; this file 
 - Batch 1: style passes ran for tender 6666, seer 8888, trickster 2222 (sheet `output/monster-fusion/brief009/batch1_avian_babies_style.png`); guardian r01 rejected, r02 design pass ran. Waiting on Eugene to confirm the styles and pick guardian. Nothing in _final_art yet. Report 020.
 - Batch 1: trickster baby final (in _final_art, ticked). Guardian baby/kid now hornbill; r03 design sheet with Eugene. Tender/seer restyled from their r01 picks (style_only r02, 0.70/0.75); sheet with Eugene. Report 021.
 - Tender baby final (in _final_art, ticked). Seer r03 and guardian r03 (pick 2222) style passes at 0.70; sheet with Eugene. Hybrids 192/202/222 now hornbill. Report 022.
+- All 5 Avian babies final. Batch 2 (Avian kids r01, img2img from each baby, 3 seeds x 0.55/0.65) ran; sheet `output/monster-fusion/brief009/batch2_avian_kids.png` with Eugene. Report 023.

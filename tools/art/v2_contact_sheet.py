@@ -80,6 +80,19 @@ def img2img_rows(run, m):
     return rows
 
 
+def single_row(run, m):
+    """Batch of img2img runs (e.g. kids from babies): one row each, the outlined init first,
+    then every result in denoise order, then seed order."""
+    from outline import add_outline
+    i2i, o = m['img2img'], m['outline']
+    src = Image.open(os.path.join(ROOT, i2i['init_image'])).convert('RGBA')
+    init = add_outline(src, o['px'], o['colour']) if o.get('enabled') else src
+    cells = [{'image': init, 'seed': None, 'lab': 'init (outlined)'}]
+    cells += [dict(i, lab=f"d{i['denoise']:g} s{i['seed']}")
+              for i in sorted(m['images'], key=lambda i: (i['denoise'], i['seed']))]
+    return [(f"{label(m)[0]}  from {os.path.basename(i2i['init_image'])}", cells, lambda info: info['lab'])]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('runs', nargs='+', help='run folders, each with manifest.json')
@@ -87,14 +100,15 @@ def main():
     a = ap.parse_args()
     rows = [(r, json.load(open(os.path.join(r, 'manifest.json'), encoding='utf8'))) for r in a.runs]
     if any('img2img' in m for _, m in rows):
-        styles = all(m.get('pass') == 'style' for _, m in rows)
-        if len(rows) > 1 and not styles:
-            raise SystemExit('img2img runs get a sheet of their own (several style passes may share one).')
         if len(rows) > 1 and not a.out:
-            raise SystemExit('A sheet of several style passes needs --out.')
-        # One row per style pass (pick next to result), or the img2img layout for a single run.
-        parts = [(run, m, p) for run, m in rows
-                 for p in (style_rows(run, m) if m.get('pass') == 'style' else img2img_rows(run, m))]
+            raise SystemExit('A sheet of several runs needs --out.')
+        # Style passes: pick next to result. One img2img run: init, then a row per denoise.
+        # Several img2img runs: one row per run (init, then every result).
+        def rows_for(run, m):
+            if m.get('pass') == 'style':
+                return style_rows(run, m)
+            return img2img_rows(run, m) if len(rows) == 1 else single_row(run, m)
+        parts = [(run, m, p) for run, m in rows for p in rows_for(run, m)]
         out = a.out or os.path.join(rows[0][0], label(rows[0][1])[1] + '_sheet.png')
         sheet = Image.new('RGB', (max(len(p[1]) for _, _, p in parts) * CELL, ROW_H * len(parts)), PLUM)
         d = ImageDraw.Draw(sheet)

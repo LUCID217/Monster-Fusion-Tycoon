@@ -72,3 +72,7 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 ## Accessories
 - 2026-12-03 · avian_seer_baby r02 · "glowing blue gem on forehead" put a blue glass blob on the belly. → Don't ask for small placed accessories in the style pass. At baby stage the class reads from anatomy (huge eyes). Try the gem at kid/teen stage.
 - 2026-12-03 · avian_guardian_baby r03 · "helmet casque" became worn helmets, goggles and visors on most seeds. That's the worn-gear look Eugene rejected. → Avoid the word "helmet". Put helmet, goggles, visor and hat in the negative for anatomy-based armour.
+
+## Avian babies done (2026-12-03)
+- All 5 approved: brute (eagle), guardian (hornbill), tender (hen), seer (owl), trickster (crow). The style pass needed 0.65 for textured designs and 0.70 for smooth ones.
+- Kids test a single pass: img2img from the finished baby's raw image with the game-art prompt plus "taller with longer legs", at denoise 0.55 and 0.65, seeds 1111/2222/3333.

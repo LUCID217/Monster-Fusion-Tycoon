@@ -49,7 +49,13 @@
   "pick": {
    "seed": 2222
   },
-  "notes": "Style pass at 0.70 (smooth glossy design)."
+  "notes": "Style pass at 0.70 (smooth glossy design).",
+  "style_result": {
+   "date": "2026-12-03",
+   "denoise": 0.7,
+   "verdict": "Confirmed by Eugene",
+   "notes": "PICKED style: armoured face reads Guardian; side disc looks a bit like a headphone"
+  }
  },
  "tokens": {
   "design": 67,
