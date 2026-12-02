@@ -108,3 +108,8 @@ The living state of the project. `README.md` is the design reference; this file 
 - Barcode-scan creature hatching paired with NFC sticker collectibles (brand/affiliate play). Not scheduled.
 - Hidden secret recipes after the 125 base species (shown as ??? dex slots).
 - A reusable creature-spec skill: draft art-pipeline skill proposed 28 Nov; refine after speccing one creature together.
+
+## State (2026-12-03, branch art/mft-style-v1): brief 009 started
+- **Candidate, NOT approved: MFT style v2** (`configs/mft_style_v2.json`, monsters `configs/mft_style_v2_monsters.json` parsed from brief 009, runner `tools/art/comfy_style_v2.py --monster <code>`, sheet `tools/art/v2_contact_sheet.py`, run it with ComfyUI's venv python for PIL). v1's workflow, model, weight 0.5 and sampler; new: per-monster subject, multi-tone colour wording, one neutral pose, IP-Adapter ref = that body's v1 ref alone, painted-FX negatives.
+- Test monster `avian_brute_baby`, Ember, seeds 1111-6666 + 8888/9999: `Claude outputs/mft-v2-2026-12-03/avian_brute_baby/` (sheet + manifest). 1111 and 5555 drew multi-figure sheets; 4444 came out mostly lilac. Waiting on Eugene to approve v2 and pick a seed. Checklist box 1 not ticked.
+- ComfyUI Desktop was closed; started headless from its install (`ComfyUI/.venv/Scripts/python.exe -s ComfyUI/main.py` with the Desktop app's model-paths, input and output folders).

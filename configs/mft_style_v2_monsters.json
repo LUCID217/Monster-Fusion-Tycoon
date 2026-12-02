@@ -1,0 +1,2755 @@
+{
+ "source": "_briefs/009-creature-redesign.md (Prompt lines; the hex colour clause is replaced by the style's colour wording)",
+ "monsters": {
+  "avian_brute_baby": {
+   "n": 1,
+   "title": "Baby Avian Brute: baby wedge-tailed eagle",
+   "stage": "baby",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "tiny baby wedge-tailed eagle, birds, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "tiny baby wedge-tailed eagle, birds, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body reference"
+  },
+  "avian_guardian_baby": {
+   "n": 2,
+   "title": "Baby Avian Guardian: baby goose",
+   "stage": "baby",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "tiny baby goose, birds, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "tiny baby goose, birds, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body reference"
+  },
+  "avian_tender_baby": {
+   "n": 3,
+   "title": "Baby Avian Tender: baby hen",
+   "stage": "baby",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "tiny baby hen, birds, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "tiny baby hen, birds, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body reference"
+  },
+  "avian_seer_baby": {
+   "n": 4,
+   "title": "Baby Avian Seer: baby owl",
+   "stage": "baby",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "tiny baby owl, birds, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "tiny baby owl, birds, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body reference"
+  },
+  "avian_trickster_baby": {
+   "n": 5,
+   "title": "Baby Avian Trickster: baby crow",
+   "stage": "baby",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "tiny baby crow, birds, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "tiny baby crow, birds, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body reference"
+  },
+  "avian_brute_kid": {
+   "n": 6,
+   "title": "Kid Avian Brute: young wedge-tailed eagle",
+   "stage": "kid",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "young wedge-tailed eagle, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "young wedge-tailed eagle, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "the chosen `avian_brute_baby` + body reference"
+  },
+  "avian_guardian_kid": {
+   "n": 7,
+   "title": "Kid Avian Guardian: young goose",
+   "stage": "kid",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "young goose, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "young goose, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "the chosen `avian_guardian_baby` + body reference"
+  },
+  "avian_tender_kid": {
+   "n": 8,
+   "title": "Kid Avian Tender: young hen",
+   "stage": "kid",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "young hen, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "young hen, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "the chosen `avian_tender_baby` + body reference"
+  },
+  "avian_seer_kid": {
+   "n": 9,
+   "title": "Kid Avian Seer: young owl",
+   "stage": "kid",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "young owl, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "young owl, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "the chosen `avian_seer_baby` + body reference"
+  },
+  "avian_trickster_kid": {
+   "n": 10,
+   "title": "Kid Avian Trickster: young crow",
+   "stage": "kid",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "young crow, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "young crow, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "the chosen `avian_trickster_baby` + body reference"
+  },
+  "avian_brute_ember_teen": {
+   "n": 11,
+   "title": "Teen Ember Avian Brute: wedge-tailed eagle",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "wedge-tailed eagle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "wedge-tailed eagle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_brute_kid` + body reference"
+  },
+  "avian_brute_stone_teen": {
+   "n": 12,
+   "title": "Teen Stone Avian Brute: cassowary",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "stone",
+   "subject": "cassowary, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "cassowary, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_brute_kid` + body reference"
+  },
+  "avian_brute_frost_teen": {
+   "n": 13,
+   "title": "Teen Frost Avian Brute: giant petrel",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "frost",
+   "subject": "giant petrel, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "giant petrel, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_brute_kid` + body reference"
+  },
+  "avian_brute_tide_teen": {
+   "n": 14,
+   "title": "Teen Tide Avian Brute: white-bellied sea eagle",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "tide",
+   "subject": "white-bellied sea eagle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "white-bellied sea eagle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_brute_kid` + body reference"
+  },
+  "avian_brute_grove_teen": {
+   "n": 15,
+   "title": "Teen Grove Avian Brute: harpy eagle",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "grove",
+   "subject": "harpy eagle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "harpy eagle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_brute_kid` + body reference"
+  },
+  "avian_guardian_ember_teen": {
+   "n": 16,
+   "title": "Teen Ember Avian Guardian: helmeted hornbill",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "helmeted hornbill, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "helmeted hornbill, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_guardian_kid` + body reference"
+  },
+  "avian_guardian_stone_teen": {
+   "n": 17,
+   "title": "Teen Stone Avian Guardian: emu",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "stone",
+   "subject": "emu, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "emu, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_guardian_kid` + body reference"
+  },
+  "avian_guardian_frost_teen": {
+   "n": 18,
+   "title": "Teen Frost Avian Guardian: snow goose",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "frost",
+   "subject": "snow goose, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "snow goose, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_guardian_kid` + body reference"
+  },
+  "avian_guardian_tide_teen": {
+   "n": 19,
+   "title": "Teen Tide Avian Guardian: pelican",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "tide",
+   "subject": "pelican, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "pelican, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_guardian_kid` + body reference"
+  },
+  "avian_guardian_grove_teen": {
+   "n": 20,
+   "title": "Teen Grove Avian Guardian: brush turkey",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "grove",
+   "subject": "brush turkey, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "brush turkey, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_guardian_kid` + body reference"
+  },
+  "avian_tender_ember_teen": {
+   "n": 21,
+   "title": "Teen Ember Avian Tender: hen",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "hen, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "hen, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_tender_kid` + body reference"
+  },
+  "avian_tender_stone_teen": {
+   "n": 22,
+   "title": "Teen Stone Avian Tender: rock pigeon",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "stone",
+   "subject": "rock pigeon, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "rock pigeon, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_tender_kid` + body reference"
+  },
+  "avian_tender_frost_teen": {
+   "n": 23,
+   "title": "Teen Frost Avian Tender: ptarmigan",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "frost",
+   "subject": "ptarmigan, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "ptarmigan, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_tender_kid` + body reference"
+  },
+  "avian_tender_tide_teen": {
+   "n": 24,
+   "title": "Teen Tide Avian Tender: duck",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "tide",
+   "subject": "duck, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "duck, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_tender_kid` + body reference"
+  },
+  "avian_tender_grove_teen": {
+   "n": 25,
+   "title": "Teen Grove Avian Tender: rainbow lorikeet",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "grove",
+   "subject": "rainbow lorikeet, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "rainbow lorikeet, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_tender_kid` + body reference"
+  },
+  "avian_seer_ember_teen": {
+   "n": 26,
+   "title": "Teen Ember Avian Seer: owl",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "owl, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "owl, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_seer_kid` + body reference"
+  },
+  "avian_seer_stone_teen": {
+   "n": 27,
+   "title": "Teen Stone Avian Seer: tawny frogmouth",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "stone",
+   "subject": "tawny frogmouth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "tawny frogmouth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_seer_kid` + body reference"
+  },
+  "avian_seer_frost_teen": {
+   "n": 28,
+   "title": "Teen Frost Avian Seer: penguin",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "frost",
+   "subject": "penguin, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "penguin, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_seer_kid` + body reference"
+  },
+  "avian_seer_tide_teen": {
+   "n": 29,
+   "title": "Teen Tide Avian Seer: seagull",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "tide",
+   "subject": "seagull, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "seagull, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_seer_kid` + body reference"
+  },
+  "avian_seer_grove_teen": {
+   "n": 30,
+   "title": "Teen Grove Avian Seer: kookaburra",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "grove",
+   "subject": "kookaburra, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "kookaburra, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_seer_kid` + body reference"
+  },
+  "avian_trickster_ember_teen": {
+   "n": 31,
+   "title": "Teen Ember Avian Trickster: firehawk kite",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "ember",
+   "subject": "firehawk kite, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "firehawk kite, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_trickster_kid` + body reference"
+  },
+  "avian_trickster_stone_teen": {
+   "n": 32,
+   "title": "Teen Stone Avian Trickster: crow",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "stone",
+   "subject": "crow, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "crow, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_trickster_kid` + body reference"
+  },
+  "avian_trickster_frost_teen": {
+   "n": 33,
+   "title": "Teen Frost Avian Trickster: raven",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "frost",
+   "subject": "raven, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "raven, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_trickster_kid` + body reference"
+  },
+  "avian_trickster_tide_teen": {
+   "n": 34,
+   "title": "Teen Tide Avian Trickster: frigatebird",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "tide",
+   "subject": "frigatebird, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "frigatebird, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_trickster_kid` + body reference"
+  },
+  "avian_trickster_grove_teen": {
+   "n": 35,
+   "title": "Teen Grove Avian Trickster: lyrebird",
+   "stage": "teen",
+   "bodies": [
+    "avian"
+   ],
+   "element": "grove",
+   "subject": "lyrebird, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "lyrebird, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `avian_trickster_kid` + body reference"
+  },
+  "beast_brute_baby": {
+   "n": 36,
+   "title": "Baby Beast Brute: baby bull",
+   "stage": "baby",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "tiny baby bull, big four-legged mammals, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "tiny baby bull, big four-legged mammals, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body reference"
+  },
+  "beast_guardian_baby": {
+   "n": 37,
+   "title": "Baby Beast Guardian: baby elephant",
+   "stage": "baby",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "tiny baby elephant, big four-legged mammals, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "tiny baby elephant, big four-legged mammals, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body reference"
+  },
+  "beast_tender_baby": {
+   "n": 38,
+   "title": "Baby Beast Tender: baby cow",
+   "stage": "baby",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "tiny baby cow, big four-legged mammals, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "tiny baby cow, big four-legged mammals, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body reference"
+  },
+  "beast_seer_baby": {
+   "n": 39,
+   "title": "Baby Beast Seer: baby bear",
+   "stage": "baby",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "tiny baby bear, big four-legged mammals, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "tiny baby bear, big four-legged mammals, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body reference"
+  },
+  "beast_trickster_baby": {
+   "n": 40,
+   "title": "Baby Beast Trickster: baby horse",
+   "stage": "baby",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "tiny baby horse, big four-legged mammals, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "tiny baby horse, big four-legged mammals, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body reference"
+  },
+  "beast_brute_kid": {
+   "n": 41,
+   "title": "Kid Beast Brute: young bull",
+   "stage": "kid",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "young bull, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "young bull, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "the chosen `beast_brute_baby` + body reference"
+  },
+  "beast_guardian_kid": {
+   "n": 42,
+   "title": "Kid Beast Guardian: young elephant",
+   "stage": "kid",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "young elephant, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "young elephant, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "the chosen `beast_guardian_baby` + body reference"
+  },
+  "beast_tender_kid": {
+   "n": 43,
+   "title": "Kid Beast Tender: young cow",
+   "stage": "kid",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "young cow, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "young cow, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "the chosen `beast_tender_baby` + body reference"
+  },
+  "beast_seer_kid": {
+   "n": 44,
+   "title": "Kid Beast Seer: young bear",
+   "stage": "kid",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "young bear, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "young bear, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "the chosen `beast_seer_baby` + body reference"
+  },
+  "beast_trickster_kid": {
+   "n": 45,
+   "title": "Kid Beast Trickster: young horse",
+   "stage": "kid",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "young horse, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "young horse, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "the chosen `beast_trickster_baby` + body reference"
+  },
+  "beast_brute_ember_teen": {
+   "n": 46,
+   "title": "Teen Ember Beast Brute: bull",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "bull, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "bull, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_brute_kid` + body reference"
+  },
+  "beast_brute_stone_teen": {
+   "n": 47,
+   "title": "Teen Stone Beast Brute: rhino",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "stone",
+   "subject": "rhino, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "rhino, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_brute_kid` + body reference"
+  },
+  "beast_brute_frost_teen": {
+   "n": 48,
+   "title": "Teen Frost Beast Brute: musk ox",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "frost",
+   "subject": "musk ox, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "musk ox, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_brute_kid` + body reference"
+  },
+  "beast_brute_tide_teen": {
+   "n": 49,
+   "title": "Teen Tide Beast Brute: hippo",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "tide",
+   "subject": "hippo, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "hippo, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_brute_kid` + body reference"
+  },
+  "beast_brute_grove_teen": {
+   "n": 50,
+   "title": "Teen Grove Beast Brute: water buffalo",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "grove",
+   "subject": "water buffalo, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "water buffalo, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_brute_kid` + body reference"
+  },
+  "beast_guardian_ember_teen": {
+   "n": 51,
+   "title": "Teen Ember Beast Guardian: Cape buffalo",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "Cape buffalo, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "Cape buffalo, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_guardian_kid` + body reference"
+  },
+  "beast_guardian_stone_teen": {
+   "n": 52,
+   "title": "Teen Stone Beast Guardian: elephant",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "stone",
+   "subject": "elephant, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "elephant, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_guardian_kid` + body reference"
+  },
+  "beast_guardian_frost_teen": {
+   "n": 53,
+   "title": "Teen Frost Beast Guardian: woolly mammoth",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "frost",
+   "subject": "woolly mammoth, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "woolly mammoth, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_guardian_kid` + body reference"
+  },
+  "beast_guardian_tide_teen": {
+   "n": 54,
+   "title": "Teen Tide Beast Guardian: walrus",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "tide",
+   "subject": "walrus, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "walrus, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_guardian_kid` + body reference"
+  },
+  "beast_guardian_grove_teen": {
+   "n": 55,
+   "title": "Teen Grove Beast Guardian: forest elephant",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "grove",
+   "subject": "forest elephant, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "forest elephant, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_guardian_kid` + body reference"
+  },
+  "beast_tender_ember_teen": {
+   "n": 56,
+   "title": "Teen Ember Beast Tender: Highland cow",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "Highland cow, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "Highland cow, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_tender_kid` + body reference"
+  },
+  "beast_tender_stone_teen": {
+   "n": 57,
+   "title": "Teen Stone Beast Tender: cow",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "stone",
+   "subject": "cow, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "cow, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_tender_kid` + body reference"
+  },
+  "beast_tender_frost_teen": {
+   "n": 58,
+   "title": "Teen Frost Beast Tender: yak",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "frost",
+   "subject": "yak, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "yak, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_tender_kid` + body reference"
+  },
+  "beast_tender_tide_teen": {
+   "n": 59,
+   "title": "Teen Tide Beast Tender: manatee",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "tide",
+   "subject": "manatee, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "manatee, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_tender_kid` + body reference"
+  },
+  "beast_tender_grove_teen": {
+   "n": 60,
+   "title": "Teen Grove Beast Tender: tapir",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "grove",
+   "subject": "tapir, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "tapir, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_tender_kid` + body reference"
+  },
+  "beast_seer_ember_teen": {
+   "n": 61,
+   "title": "Teen Ember Beast Seer: sun bear",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "sun bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "sun bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_seer_kid` + body reference"
+  },
+  "beast_seer_stone_teen": {
+   "n": 62,
+   "title": "Teen Stone Beast Seer: grizzly bear",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "stone",
+   "subject": "grizzly bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "grizzly bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_seer_kid` + body reference"
+  },
+  "beast_seer_frost_teen": {
+   "n": 63,
+   "title": "Teen Frost Beast Seer: polar bear",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "frost",
+   "subject": "polar bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "polar bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_seer_kid` + body reference"
+  },
+  "beast_seer_tide_teen": {
+   "n": 64,
+   "title": "Teen Tide Beast Seer: Kodiak bear",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "tide",
+   "subject": "Kodiak bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "Kodiak bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_seer_kid` + body reference"
+  },
+  "beast_seer_grove_teen": {
+   "n": 65,
+   "title": "Teen Grove Beast Seer: giant panda",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "grove",
+   "subject": "giant panda, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "giant panda, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_seer_kid` + body reference"
+  },
+  "beast_trickster_ember_teen": {
+   "n": 66,
+   "title": "Teen Ember Beast Trickster: brumby",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "brumby, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "brumby, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_trickster_kid` + body reference"
+  },
+  "beast_trickster_stone_teen": {
+   "n": 67,
+   "title": "Teen Stone Beast Trickster: donkey",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "stone",
+   "subject": "donkey, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "donkey, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_trickster_kid` + body reference"
+  },
+  "beast_trickster_frost_teen": {
+   "n": 68,
+   "title": "Teen Frost Beast Trickster: reindeer",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "frost",
+   "subject": "reindeer, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "reindeer, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_trickster_kid` + body reference"
+  },
+  "beast_trickster_tide_teen": {
+   "n": 69,
+   "title": "Teen Tide Beast Trickster: zebra",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "tide",
+   "subject": "zebra, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "zebra, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_trickster_kid` + body reference"
+  },
+  "beast_trickster_grove_teen": {
+   "n": 70,
+   "title": "Teen Grove Beast Trickster: red kangaroo",
+   "stage": "teen",
+   "bodies": [
+    "beast"
+   ],
+   "element": "grove",
+   "subject": "red kangaroo, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "red kangaroo, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `beast_trickster_kid` + body reference"
+  },
+  "wyrm_brute_baby": {
+   "n": 71,
+   "title": "Baby Wyrm Brute: baby monitor lizard",
+   "stage": "baby",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "tiny baby monitor lizard, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "tiny baby monitor lizard, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body reference"
+  },
+  "wyrm_guardian_baby": {
+   "n": 72,
+   "title": "Baby Wyrm Guardian: baby armoured lizard",
+   "stage": "baby",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "tiny baby armoured lizard, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "tiny baby armoured lizard, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body reference"
+  },
+  "wyrm_tender_baby": {
+   "n": 73,
+   "title": "Baby Wyrm Tender: baby python",
+   "stage": "baby",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "tiny baby python, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "tiny baby python, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body reference"
+  },
+  "wyrm_seer_baby": {
+   "n": 74,
+   "title": "Baby Wyrm Seer: baby gecko",
+   "stage": "baby",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "tiny baby gecko, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "tiny baby gecko, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body reference"
+  },
+  "wyrm_trickster_baby": {
+   "n": 75,
+   "title": "Baby Wyrm Trickster: baby snake",
+   "stage": "baby",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "tiny baby snake, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "tiny baby snake, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body reference"
+  },
+  "wyrm_brute_kid": {
+   "n": 76,
+   "title": "Kid Wyrm Brute: young monitor lizard",
+   "stage": "kid",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "young monitor lizard, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "young monitor lizard, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "the chosen `wyrm_brute_baby` + body reference"
+  },
+  "wyrm_guardian_kid": {
+   "n": 77,
+   "title": "Kid Wyrm Guardian: young armoured lizard",
+   "stage": "kid",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "young armoured lizard, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "young armoured lizard, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "the chosen `wyrm_guardian_baby` + body reference"
+  },
+  "wyrm_tender_kid": {
+   "n": 78,
+   "title": "Kid Wyrm Tender: young python",
+   "stage": "kid",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "young python, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "young python, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "the chosen `wyrm_tender_baby` + body reference"
+  },
+  "wyrm_seer_kid": {
+   "n": 79,
+   "title": "Kid Wyrm Seer: young gecko",
+   "stage": "kid",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "young gecko, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "young gecko, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "the chosen `wyrm_seer_baby` + body reference"
+  },
+  "wyrm_trickster_kid": {
+   "n": 80,
+   "title": "Kid Wyrm Trickster: young snake",
+   "stage": "kid",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "young snake, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "young snake, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "the chosen `wyrm_trickster_baby` + body reference"
+  },
+  "wyrm_brute_ember_teen": {
+   "n": 81,
+   "title": "Teen Ember Wyrm Brute: perentie",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "perentie, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "perentie, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_brute_kid` + body reference"
+  },
+  "wyrm_brute_stone_teen": {
+   "n": 82,
+   "title": "Teen Stone Wyrm Brute: Komodo dragon",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "stone",
+   "subject": "Komodo dragon, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "Komodo dragon, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_brute_kid` + body reference"
+  },
+  "wyrm_brute_frost_teen": {
+   "n": 83,
+   "title": "Teen Frost Wyrm Brute: white python",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "frost",
+   "subject": "white python, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "white python, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_brute_kid` + body reference"
+  },
+  "wyrm_brute_tide_teen": {
+   "n": 84,
+   "title": "Teen Tide Wyrm Brute: saltwater crocodile",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "tide",
+   "subject": "saltwater crocodile, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "saltwater crocodile, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_brute_kid` + body reference"
+  },
+  "wyrm_brute_grove_teen": {
+   "n": 85,
+   "title": "Teen Grove Wyrm Brute: lace monitor",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "grove",
+   "subject": "lace monitor, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "lace monitor, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_brute_kid` + body reference"
+  },
+  "wyrm_guardian_ember_teen": {
+   "n": 86,
+   "title": "Teen Ember Wyrm Guardian: thorny devil",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "thorny devil, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "thorny devil, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_guardian_kid` + body reference"
+  },
+  "wyrm_guardian_stone_teen": {
+   "n": 87,
+   "title": "Teen Stone Wyrm Guardian: shingleback skink",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "stone",
+   "subject": "shingleback skink, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "shingleback skink, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_guardian_kid` + body reference"
+  },
+  "wyrm_guardian_frost_teen": {
+   "n": 88,
+   "title": "Teen Frost Wyrm Guardian: armadillo lizard",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "frost",
+   "subject": "armadillo lizard, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "armadillo lizard, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_guardian_kid` + body reference"
+  },
+  "wyrm_guardian_tide_teen": {
+   "n": 89,
+   "title": "Teen Tide Wyrm Guardian: sea turtle",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "tide",
+   "subject": "sea turtle, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "sea turtle, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_guardian_kid` + body reference"
+  },
+  "wyrm_guardian_grove_teen": {
+   "n": 90,
+   "title": "Teen Grove Wyrm Guardian: frill-necked lizard",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "grove",
+   "subject": "frill-necked lizard, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "frill-necked lizard, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_guardian_kid` + body reference"
+  },
+  "wyrm_tender_ember_teen": {
+   "n": 91,
+   "title": "Teen Ember Wyrm Tender: woma python",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "woma python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "woma python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_tender_kid` + body reference"
+  },
+  "wyrm_tender_stone_teen": {
+   "n": 92,
+   "title": "Teen Stone Wyrm Tender: carpet python",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "stone",
+   "subject": "carpet python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "carpet python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_tender_kid` + body reference"
+  },
+  "wyrm_tender_frost_teen": {
+   "n": 93,
+   "title": "Teen Frost Wyrm Tender: albino python",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "frost",
+   "subject": "albino python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "albino python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_tender_kid` + body reference"
+  },
+  "wyrm_tender_tide_teen": {
+   "n": 94,
+   "title": "Teen Tide Wyrm Tender: olive sea snake",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "tide",
+   "subject": "olive sea snake, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "olive sea snake, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_tender_kid` + body reference"
+  },
+  "wyrm_tender_grove_teen": {
+   "n": 95,
+   "title": "Teen Grove Wyrm Tender: green tree python",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "grove",
+   "subject": "green tree python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "green tree python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_tender_kid` + body reference"
+  },
+  "wyrm_seer_ember_teen": {
+   "n": 96,
+   "title": "Teen Ember Wyrm Seer: knob-tailed gecko",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "knob-tailed gecko, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "knob-tailed gecko, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_seer_kid` + body reference"
+  },
+  "wyrm_seer_stone_teen": {
+   "n": 97,
+   "title": "Teen Stone Wyrm Seer: leaf-tailed gecko",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "stone",
+   "subject": "leaf-tailed gecko, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "leaf-tailed gecko, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_seer_kid` + body reference"
+  },
+  "wyrm_seer_frost_teen": {
+   "n": 98,
+   "title": "Teen Frost Wyrm Seer: pale cave gecko",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "frost",
+   "subject": "pale cave gecko, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "pale cave gecko, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_seer_kid` + body reference"
+  },
+  "wyrm_seer_tide_teen": {
+   "n": 99,
+   "title": "Teen Tide Wyrm Seer: marine iguana",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "tide",
+   "subject": "marine iguana, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "marine iguana, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_seer_kid` + body reference"
+  },
+  "wyrm_seer_grove_teen": {
+   "n": 100,
+   "title": "Teen Grove Wyrm Seer: chameleon",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "grove",
+   "subject": "chameleon, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "chameleon, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_seer_kid` + body reference"
+  },
+  "wyrm_trickster_ember_teen": {
+   "n": 101,
+   "title": "Teen Ember Wyrm Trickster: death adder",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "death adder, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "death adder, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_trickster_kid` + body reference"
+  },
+  "wyrm_trickster_stone_teen": {
+   "n": 102,
+   "title": "Teen Stone Wyrm Trickster: eastern brown snake",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "stone",
+   "subject": "eastern brown snake, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "eastern brown snake, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_trickster_kid` + body reference"
+  },
+  "wyrm_trickster_frost_teen": {
+   "n": 103,
+   "title": "Teen Frost Wyrm Trickster: white-lipped snake",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "frost",
+   "subject": "white-lipped snake, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "white-lipped snake, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_trickster_kid` + body reference"
+  },
+  "wyrm_trickster_tide_teen": {
+   "n": 104,
+   "title": "Teen Tide Wyrm Trickster: sea krait",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "tide",
+   "subject": "sea krait, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "sea krait, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_trickster_kid` + body reference"
+  },
+  "wyrm_trickster_grove_teen": {
+   "n": 105,
+   "title": "Teen Grove Wyrm Trickster: vine snake",
+   "stage": "teen",
+   "bodies": [
+    "wyrm"
+   ],
+   "element": "grove",
+   "subject": "vine snake, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "vine snake, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `wyrm_trickster_kid` + body reference"
+  },
+  "construct_brute_baby": {
+   "n": 106,
+   "title": "Baby Construct Brute: baby golem",
+   "stage": "baby",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "tiny baby golem, robot toys, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "tiny baby golem, robot toys, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body reference"
+  },
+  "construct_guardian_baby": {
+   "n": 107,
+   "title": "Baby Construct Guardian: baby tank turret bot",
+   "stage": "baby",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "tiny baby tank turret bot, robot toys, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "tiny baby tank turret bot, robot toys, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body reference"
+  },
+  "construct_tender_baby": {
+   "n": 108,
+   "title": "Baby Construct Tender: baby watering-can medic bot",
+   "stage": "baby",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "tiny baby watering-can medic bot, robot toys, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "tiny baby watering-can medic bot, robot toys, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body reference"
+  },
+  "construct_seer_baby": {
+   "n": 109,
+   "title": "Baby Construct Seer: baby lantern telescope bot",
+   "stage": "baby",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "tiny baby lantern telescope bot, robot toys, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "tiny baby lantern telescope bot, robot toys, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body reference"
+  },
+  "construct_trickster_baby": {
+   "n": 110,
+   "title": "Baby Construct Trickster: baby wind-up jack-in-the-box bot",
+   "stage": "baby",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "tiny baby wind-up jack-in-the-box bot, robot toys, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "tiny baby wind-up jack-in-the-box bot, robot toys, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body reference"
+  },
+  "construct_brute_kid": {
+   "n": 111,
+   "title": "Kid Construct Brute: young golem",
+   "stage": "kid",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "young golem, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "young golem, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "the chosen `construct_brute_baby` + body reference"
+  },
+  "construct_guardian_kid": {
+   "n": 112,
+   "title": "Kid Construct Guardian: young tank turret bot",
+   "stage": "kid",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "young tank turret bot, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "young tank turret bot, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "the chosen `construct_guardian_baby` + body reference"
+  },
+  "construct_tender_kid": {
+   "n": 113,
+   "title": "Kid Construct Tender: young watering-can medic bot",
+   "stage": "kid",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "young watering-can medic bot, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "young watering-can medic bot, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "the chosen `construct_tender_baby` + body reference"
+  },
+  "construct_seer_kid": {
+   "n": 114,
+   "title": "Kid Construct Seer: young lantern telescope bot",
+   "stage": "kid",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "young lantern telescope bot, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "young lantern telescope bot, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "the chosen `construct_seer_baby` + body reference"
+  },
+  "construct_trickster_kid": {
+   "n": 115,
+   "title": "Kid Construct Trickster: young wind-up jack-in-the-box bot",
+   "stage": "kid",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "young wind-up jack-in-the-box bot, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "young wind-up jack-in-the-box bot, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "the chosen `construct_trickster_baby` + body reference"
+  },
+  "construct_brute_ember_teen": {
+   "n": 116,
+   "title": "Teen Ember Construct Brute: forged-iron golem",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "forged-iron golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "forged-iron golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_brute_kid` + body reference"
+  },
+  "construct_brute_stone_teen": {
+   "n": 117,
+   "title": "Teen Stone Construct Brute: clay golem",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "stone",
+   "subject": "clay golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "clay golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_brute_kid` + body reference"
+  },
+  "construct_brute_frost_teen": {
+   "n": 118,
+   "title": "Teen Frost Construct Brute: glass golem",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "frost",
+   "subject": "glass golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "glass golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_brute_kid` + body reference"
+  },
+  "construct_brute_tide_teen": {
+   "n": 119,
+   "title": "Teen Tide Construct Brute: brass diving-suit golem",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "tide",
+   "subject": "brass diving-suit golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "brass diving-suit golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_brute_kid` + body reference"
+  },
+  "construct_brute_grove_teen": {
+   "n": 120,
+   "title": "Teen Grove Construct Brute: wicker golem",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "grove",
+   "subject": "wicker golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "wicker golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_brute_kid` + body reference"
+  },
+  "construct_guardian_ember_teen": {
+   "n": 121,
+   "title": "Teen Ember Construct Guardian: forged-iron tank bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "forged-iron tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "forged-iron tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_guardian_kid` + body reference"
+  },
+  "construct_guardian_stone_teen": {
+   "n": 122,
+   "title": "Teen Stone Construct Guardian: clay tank bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "stone",
+   "subject": "clay tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "clay tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_guardian_kid` + body reference"
+  },
+  "construct_guardian_frost_teen": {
+   "n": 123,
+   "title": "Teen Frost Construct Guardian: glass tank bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "frost",
+   "subject": "glass tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "glass tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_guardian_kid` + body reference"
+  },
+  "construct_guardian_tide_teen": {
+   "n": 124,
+   "title": "Teen Tide Construct Guardian: brass tank bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "tide",
+   "subject": "brass tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "brass tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_guardian_kid` + body reference"
+  },
+  "construct_guardian_grove_teen": {
+   "n": 125,
+   "title": "Teen Grove Construct Guardian: wicker tank bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "grove",
+   "subject": "wicker tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "wicker tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_guardian_kid` + body reference"
+  },
+  "construct_tender_ember_teen": {
+   "n": 126,
+   "title": "Teen Ember Construct Tender: forged-iron medic bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "forged-iron medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "forged-iron medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_tender_kid` + body reference"
+  },
+  "construct_tender_stone_teen": {
+   "n": 127,
+   "title": "Teen Stone Construct Tender: clay medic bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "stone",
+   "subject": "clay medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "clay medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_tender_kid` + body reference"
+  },
+  "construct_tender_frost_teen": {
+   "n": 128,
+   "title": "Teen Frost Construct Tender: glass medic bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "frost",
+   "subject": "glass medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "glass medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_tender_kid` + body reference"
+  },
+  "construct_tender_tide_teen": {
+   "n": 129,
+   "title": "Teen Tide Construct Tender: brass medic bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "tide",
+   "subject": "brass medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "brass medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_tender_kid` + body reference"
+  },
+  "construct_tender_grove_teen": {
+   "n": 130,
+   "title": "Teen Grove Construct Tender: wicker medic bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "grove",
+   "subject": "wicker medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "wicker medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_tender_kid` + body reference"
+  },
+  "construct_seer_ember_teen": {
+   "n": 131,
+   "title": "Teen Ember Construct Seer: forged-iron lantern bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "forged-iron lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "forged-iron lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_seer_kid` + body reference"
+  },
+  "construct_seer_stone_teen": {
+   "n": 132,
+   "title": "Teen Stone Construct Seer: clay lantern bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "stone",
+   "subject": "clay lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "clay lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_seer_kid` + body reference"
+  },
+  "construct_seer_frost_teen": {
+   "n": 133,
+   "title": "Teen Frost Construct Seer: glass lantern bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "frost",
+   "subject": "glass lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "glass lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_seer_kid` + body reference"
+  },
+  "construct_seer_tide_teen": {
+   "n": 134,
+   "title": "Teen Tide Construct Seer: brass telescope bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "tide",
+   "subject": "brass telescope bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "brass telescope bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_seer_kid` + body reference"
+  },
+  "construct_seer_grove_teen": {
+   "n": 135,
+   "title": "Teen Grove Construct Seer: wicker lantern bot",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "grove",
+   "subject": "wicker lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "wicker lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_seer_kid` + body reference"
+  },
+  "construct_trickster_ember_teen": {
+   "n": 136,
+   "title": "Teen Ember Construct Trickster: forged-iron jack-in-the-box",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "forged-iron jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "forged-iron jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_trickster_kid` + body reference"
+  },
+  "construct_trickster_stone_teen": {
+   "n": 137,
+   "title": "Teen Stone Construct Trickster: clay jack-in-the-box",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "stone",
+   "subject": "clay jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "clay jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_trickster_kid` + body reference"
+  },
+  "construct_trickster_frost_teen": {
+   "n": 138,
+   "title": "Teen Frost Construct Trickster: glass jack-in-the-box",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "frost",
+   "subject": "glass jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "glass jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_trickster_kid` + body reference"
+  },
+  "construct_trickster_tide_teen": {
+   "n": 139,
+   "title": "Teen Tide Construct Trickster: brass jack-in-the-box",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "tide",
+   "subject": "brass jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "brass jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_trickster_kid` + body reference"
+  },
+  "construct_trickster_grove_teen": {
+   "n": 140,
+   "title": "Teen Grove Construct Trickster: wicker jack-in-the-box",
+   "stage": "teen",
+   "bodies": [
+    "construct"
+   ],
+   "element": "grove",
+   "subject": "wicker jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "wicker jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `construct_trickster_kid` + body reference"
+  },
+  "crawler_brute_baby": {
+   "n": 141,
+   "title": "Baby Crawler Brute: baby rhino beetle",
+   "stage": "baby",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "tiny baby rhino beetle, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "tiny baby rhino beetle, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body reference"
+  },
+  "crawler_guardian_baby": {
+   "n": 142,
+   "title": "Baby Crawler Guardian: baby pillbug",
+   "stage": "baby",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "tiny baby pillbug, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "tiny baby pillbug, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body reference"
+  },
+  "crawler_tender_baby": {
+   "n": 143,
+   "title": "Baby Crawler Tender: baby ladybug",
+   "stage": "baby",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "tiny baby ladybug, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "tiny baby ladybug, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body reference"
+  },
+  "crawler_seer_baby": {
+   "n": 144,
+   "title": "Baby Crawler Seer: baby moth",
+   "stage": "baby",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "tiny baby moth, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "tiny baby moth, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body reference"
+  },
+  "crawler_trickster_baby": {
+   "n": 145,
+   "title": "Baby Crawler Trickster: baby scorpion",
+   "stage": "baby",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "tiny baby scorpion, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "tiny baby scorpion, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body reference"
+  },
+  "crawler_brute_kid": {
+   "n": 146,
+   "title": "Kid Crawler Brute: young rhino beetle",
+   "stage": "kid",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "young rhino beetle, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "young rhino beetle, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "the chosen `crawler_brute_baby` + body reference"
+  },
+  "crawler_guardian_kid": {
+   "n": 147,
+   "title": "Kid Crawler Guardian: young pillbug",
+   "stage": "kid",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "young pillbug, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "young pillbug, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "the chosen `crawler_guardian_baby` + body reference"
+  },
+  "crawler_tender_kid": {
+   "n": 148,
+   "title": "Kid Crawler Tender: young ladybug",
+   "stage": "kid",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "young ladybug, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "young ladybug, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "the chosen `crawler_tender_baby` + body reference"
+  },
+  "crawler_seer_kid": {
+   "n": 149,
+   "title": "Kid Crawler Seer: young moth",
+   "stage": "kid",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "young moth, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "young moth, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "the chosen `crawler_seer_baby` + body reference"
+  },
+  "crawler_trickster_kid": {
+   "n": 150,
+   "title": "Kid Crawler Trickster: young scorpion",
+   "stage": "kid",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "young scorpion, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "young scorpion, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "the chosen `crawler_trickster_baby` + body reference"
+  },
+  "crawler_brute_ember_teen": {
+   "n": 151,
+   "title": "Teen Ember Crawler Brute: bombardier beetle",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "bombardier beetle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "bombardier beetle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_brute_kid` + body reference"
+  },
+  "crawler_brute_stone_teen": {
+   "n": 152,
+   "title": "Teen Stone Crawler Brute: rhino beetle",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "stone",
+   "subject": "rhino beetle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "rhino beetle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_brute_kid` + body reference"
+  },
+  "crawler_brute_frost_teen": {
+   "n": 153,
+   "title": "Teen Frost Crawler Brute: king crab",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "frost",
+   "subject": "king crab, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "king crab, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_brute_kid` + body reference"
+  },
+  "crawler_brute_tide_teen": {
+   "n": 154,
+   "title": "Teen Tide Crawler Brute: coconut crab",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "tide",
+   "subject": "coconut crab, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "coconut crab, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_brute_kid` + body reference"
+  },
+  "crawler_brute_grove_teen": {
+   "n": 155,
+   "title": "Teen Grove Crawler Brute: stag beetle",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "grove",
+   "subject": "stag beetle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "stag beetle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_brute_kid` + body reference"
+  },
+  "crawler_guardian_ember_teen": {
+   "n": 156,
+   "title": "Teen Ember Crawler Guardian: lava snail",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "lava snail, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "lava snail, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_guardian_kid` + body reference"
+  },
+  "crawler_guardian_stone_teen": {
+   "n": 157,
+   "title": "Teen Stone Crawler Guardian: pillbug",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "stone",
+   "subject": "pillbug, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "pillbug, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_guardian_kid` + body reference"
+  },
+  "crawler_guardian_frost_teen": {
+   "n": 158,
+   "title": "Teen Frost Crawler Guardian: hermit crab",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "frost",
+   "subject": "hermit crab, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "hermit crab, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_guardian_kid` + body reference"
+  },
+  "crawler_guardian_tide_teen": {
+   "n": 159,
+   "title": "Teen Tide Crawler Guardian: horseshoe crab",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "tide",
+   "subject": "horseshoe crab, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "horseshoe crab, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_guardian_kid` + body reference"
+  },
+  "crawler_guardian_grove_teen": {
+   "n": 160,
+   "title": "Teen Grove Crawler Guardian: tortoise beetle",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "grove",
+   "subject": "tortoise beetle, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "tortoise beetle, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_guardian_kid` + body reference"
+  },
+  "crawler_tender_ember_teen": {
+   "n": 161,
+   "title": "Teen Ember Crawler Tender: firefly",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "firefly, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "firefly, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_tender_kid` + body reference"
+  },
+  "crawler_tender_stone_teen": {
+   "n": 162,
+   "title": "Teen Stone Crawler Tender: dung beetle",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "stone",
+   "subject": "dung beetle, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "dung beetle, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_tender_kid` + body reference"
+  },
+  "crawler_tender_frost_teen": {
+   "n": 163,
+   "title": "Teen Frost Crawler Tender: snow snail",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "frost",
+   "subject": "snow snail, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "snow snail, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_tender_kid` + body reference"
+  },
+  "crawler_tender_tide_teen": {
+   "n": 164,
+   "title": "Teen Tide Crawler Tender: nudibranch",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "tide",
+   "subject": "nudibranch, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "nudibranch, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_tender_kid` + body reference"
+  },
+  "crawler_tender_grove_teen": {
+   "n": 165,
+   "title": "Teen Grove Crawler Tender: honeybee",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "grove",
+   "subject": "honeybee, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "honeybee, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_tender_kid` + body reference"
+  },
+  "crawler_seer_ember_teen": {
+   "n": 166,
+   "title": "Teen Ember Crawler Seer: bogong moth",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "bogong moth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "bogong moth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_seer_kid` + body reference"
+  },
+  "crawler_seer_stone_teen": {
+   "n": 167,
+   "title": "Teen Stone Crawler Seer: glow-worm",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "stone",
+   "subject": "glow-worm, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "glow-worm, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_seer_kid` + body reference"
+  },
+  "crawler_seer_frost_teen": {
+   "n": 168,
+   "title": "Teen Frost Crawler Seer: luna moth",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "frost",
+   "subject": "luna moth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "luna moth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_seer_kid` + body reference"
+  },
+  "crawler_seer_tide_teen": {
+   "n": 169,
+   "title": "Teen Tide Crawler Seer: mantis shrimp",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "tide",
+   "subject": "mantis shrimp, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "mantis shrimp, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_seer_kid` + body reference"
+  },
+  "crawler_seer_grove_teen": {
+   "n": 170,
+   "title": "Teen Grove Crawler Seer: emperor gum moth",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "grove",
+   "subject": "emperor gum moth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "emperor gum moth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_seer_kid` + body reference"
+  },
+  "crawler_trickster_ember_teen": {
+   "n": 171,
+   "title": "Teen Ember Crawler Trickster: scorpion",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "scorpion, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "scorpion, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_trickster_kid` + body reference"
+  },
+  "crawler_trickster_stone_teen": {
+   "n": 172,
+   "title": "Teen Stone Crawler Trickster: trapdoor beetle",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "stone",
+   "subject": "trapdoor beetle, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "trapdoor beetle, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_trickster_kid` + body reference"
+  },
+  "crawler_trickster_frost_teen": {
+   "n": 173,
+   "title": "Teen Frost Crawler Trickster: snow scorpionfly",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "frost",
+   "subject": "snow scorpionfly, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "snow scorpionfly, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_trickster_kid` + body reference"
+  },
+  "crawler_trickster_tide_teen": {
+   "n": 174,
+   "title": "Teen Tide Crawler Trickster: decorator crab",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "tide",
+   "subject": "decorator crab, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "decorator crab, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_trickster_kid` + body reference"
+  },
+  "crawler_trickster_grove_teen": {
+   "n": 175,
+   "title": "Teen Grove Crawler Trickster: praying mantis",
+   "stage": "teen",
+   "bodies": [
+    "crawler"
+   ],
+   "element": "grove",
+   "subject": "praying mantis, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "praying mantis, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone",
+   "brief_reference": "the chosen `crawler_trickster_kid` + body reference"
+  },
+  "hybrid_avian_beast_brute": {
+   "n": 176,
+   "title": "Avian + Beast Brute: winged bull",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "winged bull; bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "winged bull; bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body references for avian and beast + the chosen avian and beast brute teens"
+  },
+  "hybrid_avian_beast_guardian": {
+   "n": 177,
+   "title": "Avian + Beast Guardian: armoured griffin",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "armoured griffin; armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "armoured griffin; armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body references for avian and beast + the chosen avian and beast guardian teens"
+  },
+  "hybrid_avian_beast_tender": {
+   "n": 178,
+   "title": "Avian + Beast Tender: winged cow",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "winged cow; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "winged cow; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body references for avian and beast + the chosen avian and beast tender teens"
+  },
+  "hybrid_avian_beast_seer": {
+   "n": 179,
+   "title": "Avian + Beast Seer: owl-faced griffin",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "owl-faced griffin; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "owl-faced griffin; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body references for avian and beast + the chosen avian and beast seer teens"
+  },
+  "hybrid_avian_beast_trickster": {
+   "n": 180,
+   "title": "Avian + Beast Trickster: pegasus (winged horse)",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "pegasus (winged horse); small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "pegasus (winged horse); small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body references for avian and beast + the chosen avian and beast trickster teens"
+  },
+  "hybrid_wyrm_beast_brute": {
+   "n": 181,
+   "title": "Wyrm + Beast Brute: scaly beast with monitor lizard / bull brute features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "scaly beast with monitor lizard / bull brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "scaly beast with monitor lizard / bull brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body references for wyrm and beast + the chosen wyrm and beast brute teens"
+  },
+  "hybrid_wyrm_beast_guardian": {
+   "n": 182,
+   "title": "Wyrm + Beast Guardian: scaly beast with armoured lizard / elephant guardian features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "scaly beast with armoured lizard / elephant guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "scaly beast with armoured lizard / elephant guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body references for wyrm and beast + the chosen wyrm and beast guardian teens"
+  },
+  "hybrid_wyrm_beast_tender": {
+   "n": 183,
+   "title": "Wyrm + Beast Tender: scaly beast with python / cow tender features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "scaly beast with python / cow tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "scaly beast with python / cow tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body references for wyrm and beast + the chosen wyrm and beast tender teens"
+  },
+  "hybrid_wyrm_beast_seer": {
+   "n": 184,
+   "title": "Wyrm + Beast Seer: scaly beast with gecko / bear seer features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "scaly beast with gecko / bear seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "scaly beast with gecko / bear seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body references for wyrm and beast + the chosen wyrm and beast seer teens"
+  },
+  "hybrid_wyrm_beast_trickster": {
+   "n": 185,
+   "title": "Wyrm + Beast Trickster: scaly beast with snake / horse trickster features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "beast"
+   ],
+   "element": "ember",
+   "subject": "scaly beast with snake / horse trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "scaly beast with snake / horse trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body references for wyrm and beast + the chosen wyrm and beast trickster teens"
+  },
+  "hybrid_crawler_construct_brute": {
+   "n": 186,
+   "title": "Crawler + Construct Brute: rolling ball droid with bug legs or antennae with rhino beetle / golem brute features",
+   "stage": "hybrid",
+   "bodies": [
+    "crawler",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "rolling ball droid with bug legs or antennae with rhino beetle / golem brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "rolling ball droid with bug legs or antennae with rhino beetle / golem brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body references for crawler and construct + the chosen crawler and construct brute teens"
+  },
+  "hybrid_crawler_construct_guardian": {
+   "n": 187,
+   "title": "Crawler + Construct Guardian: rolling ball droid with bug legs or antennae with pillbug / tank turret bot guardian features",
+   "stage": "hybrid",
+   "bodies": [
+    "crawler",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "rolling ball droid with bug legs or antennae with pillbug / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "rolling ball droid with bug legs or antennae with pillbug / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body references for crawler and construct + the chosen crawler and construct guardian teens"
+  },
+  "hybrid_crawler_construct_tender": {
+   "n": 188,
+   "title": "Crawler + Construct Tender: rolling ball droid with bug legs or antennae with ladybug / watering-can medic bot tender features",
+   "stage": "hybrid",
+   "bodies": [
+    "crawler",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "rolling ball droid with bug legs or antennae with ladybug / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "rolling ball droid with bug legs or antennae with ladybug / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body references for crawler and construct + the chosen crawler and construct tender teens"
+  },
+  "hybrid_crawler_construct_seer": {
+   "n": 189,
+   "title": "Crawler + Construct Seer: rolling ball droid with bug legs or antennae with moth / lantern telescope bot seer features",
+   "stage": "hybrid",
+   "bodies": [
+    "crawler",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "rolling ball droid with bug legs or antennae with moth / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "rolling ball droid with bug legs or antennae with moth / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body references for crawler and construct + the chosen crawler and construct seer teens"
+  },
+  "hybrid_crawler_construct_trickster": {
+   "n": 190,
+   "title": "Crawler + Construct Trickster: rolling ball droid with bug legs or antennae with scorpion / wind-up jack-in-the-box bot trickster features",
+   "stage": "hybrid",
+   "bodies": [
+    "crawler",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "rolling ball droid with bug legs or antennae with scorpion / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "rolling ball droid with bug legs or antennae with scorpion / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body references for crawler and construct + the chosen crawler and construct trickster teens"
+  },
+  "hybrid_avian_wyrm_brute": {
+   "n": 191,
+   "title": "Avian + Wyrm Brute: feathered serpent with wings and a crest with wedge-tailed eagle / monitor lizard brute features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "feathered serpent with wings and a crest with wedge-tailed eagle / monitor lizard brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "feathered serpent with wings and a crest with wedge-tailed eagle / monitor lizard brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body references for avian and wyrm + the chosen avian and wyrm brute teens"
+  },
+  "hybrid_avian_wyrm_guardian": {
+   "n": 192,
+   "title": "Avian + Wyrm Guardian: feathered serpent with wings and a crest with goose / armoured lizard guardian features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "feathered serpent with wings and a crest with goose / armoured lizard guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "feathered serpent with wings and a crest with goose / armoured lizard guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body references for avian and wyrm + the chosen avian and wyrm guardian teens"
+  },
+  "hybrid_avian_wyrm_tender": {
+   "n": 193,
+   "title": "Avian + Wyrm Tender: feathered serpent with wings and a crest with hen / python tender features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "feathered serpent with wings and a crest with hen / python tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "feathered serpent with wings and a crest with hen / python tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body references for avian and wyrm + the chosen avian and wyrm tender teens"
+  },
+  "hybrid_avian_wyrm_seer": {
+   "n": 194,
+   "title": "Avian + Wyrm Seer: feathered serpent with wings and a crest with owl / gecko seer features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "feathered serpent with wings and a crest with owl / gecko seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "feathered serpent with wings and a crest with owl / gecko seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body references for avian and wyrm + the chosen avian and wyrm seer teens"
+  },
+  "hybrid_avian_wyrm_trickster": {
+   "n": 195,
+   "title": "Avian + Wyrm Trickster: feathered serpent with wings and a crest with crow / snake trickster features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "wyrm"
+   ],
+   "element": "ember",
+   "subject": "feathered serpent with wings and a crest with crow / snake trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "feathered serpent with wings and a crest with crow / snake trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body references for avian and wyrm + the chosen avian and wyrm trickster teens"
+  },
+  "hybrid_beast_crawler_brute": {
+   "n": 196,
+   "title": "Beast + Crawler Brute: manticore with bull / rhino beetle brute features",
+   "stage": "hybrid",
+   "bodies": [
+    "beast",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "manticore with bull / rhino beetle brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "manticore with bull / rhino beetle brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body references for beast and crawler + the chosen beast and crawler brute teens"
+  },
+  "hybrid_beast_crawler_guardian": {
+   "n": 197,
+   "title": "Beast + Crawler Guardian: manticore with elephant / pillbug guardian features",
+   "stage": "hybrid",
+   "bodies": [
+    "beast",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "manticore with elephant / pillbug guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "manticore with elephant / pillbug guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body references for beast and crawler + the chosen beast and crawler guardian teens"
+  },
+  "hybrid_beast_crawler_tender": {
+   "n": 198,
+   "title": "Beast + Crawler Tender: manticore with cow / ladybug tender features",
+   "stage": "hybrid",
+   "bodies": [
+    "beast",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "manticore with cow / ladybug tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "manticore with cow / ladybug tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body references for beast and crawler + the chosen beast and crawler tender teens"
+  },
+  "hybrid_beast_crawler_seer": {
+   "n": 199,
+   "title": "Beast + Crawler Seer: manticore with bear / moth seer features",
+   "stage": "hybrid",
+   "bodies": [
+    "beast",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "manticore with bear / moth seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "manticore with bear / moth seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body references for beast and crawler + the chosen beast and crawler seer teens"
+  },
+  "hybrid_beast_crawler_trickster": {
+   "n": 200,
+   "title": "Beast + Crawler Trickster: manticore with horse / scorpion trickster features",
+   "stage": "hybrid",
+   "bodies": [
+    "beast",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "manticore with horse / scorpion trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "manticore with horse / scorpion trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body references for beast and crawler + the chosen beast and crawler trickster teens"
+  },
+  "hybrid_avian_construct_brute": {
+   "n": 201,
+   "title": "Avian + Construct Brute: clockwork bird with propeller wings with wedge-tailed eagle / golem brute features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "clockwork bird with propeller wings with wedge-tailed eagle / golem brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "clockwork bird with propeller wings with wedge-tailed eagle / golem brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body references for avian and construct + the chosen avian and construct brute teens"
+  },
+  "hybrid_avian_construct_guardian": {
+   "n": 202,
+   "title": "Avian + Construct Guardian: clockwork bird with propeller wings with goose / tank turret bot guardian features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "clockwork bird with propeller wings with goose / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "clockwork bird with propeller wings with goose / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body references for avian and construct + the chosen avian and construct guardian teens"
+  },
+  "hybrid_avian_construct_tender": {
+   "n": 203,
+   "title": "Avian + Construct Tender: clockwork bird with propeller wings with hen / watering-can medic bot tender features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "clockwork bird with propeller wings with hen / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "clockwork bird with propeller wings with hen / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body references for avian and construct + the chosen avian and construct tender teens"
+  },
+  "hybrid_avian_construct_seer": {
+   "n": 204,
+   "title": "Avian + Construct Seer: clockwork bird with propeller wings with owl / lantern telescope bot seer features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "clockwork bird with propeller wings with owl / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "clockwork bird with propeller wings with owl / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body references for avian and construct + the chosen avian and construct seer teens"
+  },
+  "hybrid_avian_construct_trickster": {
+   "n": 205,
+   "title": "Avian + Construct Trickster: clockwork bird with propeller wings with crow / wind-up jack-in-the-box bot trickster features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "clockwork bird with propeller wings with crow / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "clockwork bird with propeller wings with crow / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body references for avian and construct + the chosen avian and construct trickster teens"
+  },
+  "hybrid_beast_construct_brute": {
+   "n": 206,
+   "title": "Beast + Construct Brute: mech beast in armour plates and rivets with bull / golem brute features",
+   "stage": "hybrid",
+   "bodies": [
+    "beast",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "mech beast in armour plates and rivets with bull / golem brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "mech beast in armour plates and rivets with bull / golem brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body references for beast and construct + the chosen beast and construct brute teens"
+  },
+  "hybrid_beast_construct_guardian": {
+   "n": 207,
+   "title": "Beast + Construct Guardian: mech beast in armour plates and rivets with elephant / tank turret bot guardian features",
+   "stage": "hybrid",
+   "bodies": [
+    "beast",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "mech beast in armour plates and rivets with elephant / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "mech beast in armour plates and rivets with elephant / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body references for beast and construct + the chosen beast and construct guardian teens"
+  },
+  "hybrid_beast_construct_tender": {
+   "n": 208,
+   "title": "Beast + Construct Tender: mech beast in armour plates and rivets with cow / watering-can medic bot tender features",
+   "stage": "hybrid",
+   "bodies": [
+    "beast",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "mech beast in armour plates and rivets with cow / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "mech beast in armour plates and rivets with cow / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body references for beast and construct + the chosen beast and construct tender teens"
+  },
+  "hybrid_beast_construct_seer": {
+   "n": 209,
+   "title": "Beast + Construct Seer: mech beast in armour plates and rivets with bear / lantern telescope bot seer features",
+   "stage": "hybrid",
+   "bodies": [
+    "beast",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "mech beast in armour plates and rivets with bear / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "mech beast in armour plates and rivets with bear / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body references for beast and construct + the chosen beast and construct seer teens"
+  },
+  "hybrid_beast_construct_trickster": {
+   "n": 210,
+   "title": "Beast + Construct Trickster: mech beast in armour plates and rivets with horse / wind-up jack-in-the-box bot trickster features",
+   "stage": "hybrid",
+   "bodies": [
+    "beast",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "mech beast in armour plates and rivets with horse / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "mech beast in armour plates and rivets with horse / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body references for beast and construct + the chosen beast and construct trickster teens"
+  },
+  "hybrid_wyrm_crawler_brute": {
+   "n": 211,
+   "title": "Wyrm + Crawler Brute: sandworm with monitor lizard / rhino beetle brute features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "sandworm with monitor lizard / rhino beetle brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "sandworm with monitor lizard / rhino beetle brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body references for wyrm and crawler + the chosen wyrm and crawler brute teens"
+  },
+  "hybrid_wyrm_crawler_guardian": {
+   "n": 212,
+   "title": "Wyrm + Crawler Guardian: sandworm with armoured lizard / pillbug guardian features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "sandworm with armoured lizard / pillbug guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "sandworm with armoured lizard / pillbug guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body references for wyrm and crawler + the chosen wyrm and crawler guardian teens"
+  },
+  "hybrid_wyrm_crawler_tender": {
+   "n": 213,
+   "title": "Wyrm + Crawler Tender: sandworm with python / ladybug tender features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "sandworm with python / ladybug tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "sandworm with python / ladybug tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body references for wyrm and crawler + the chosen wyrm and crawler tender teens"
+  },
+  "hybrid_wyrm_crawler_seer": {
+   "n": 214,
+   "title": "Wyrm + Crawler Seer: sandworm with gecko / moth seer features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "sandworm with gecko / moth seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "sandworm with gecko / moth seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body references for wyrm and crawler + the chosen wyrm and crawler seer teens"
+  },
+  "hybrid_wyrm_crawler_trickster": {
+   "n": 215,
+   "title": "Wyrm + Crawler Trickster: sandworm with snake / scorpion trickster features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "sandworm with snake / scorpion trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "sandworm with snake / scorpion trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body references for wyrm and crawler + the chosen wyrm and crawler trickster teens"
+  },
+  "hybrid_wyrm_construct_brute": {
+   "n": 216,
+   "title": "Wyrm + Construct Brute: steam-train serpent made of carriages with monitor lizard / golem brute features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "steam-train serpent made of carriages with monitor lizard / golem brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "steam-train serpent made of carriages with monitor lizard / golem brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body references for wyrm and construct + the chosen wyrm and construct brute teens"
+  },
+  "hybrid_wyrm_construct_guardian": {
+   "n": 217,
+   "title": "Wyrm + Construct Guardian: steam-train serpent made of carriages with armoured lizard / tank turret bot guardian features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "steam-train serpent made of carriages with armoured lizard / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "steam-train serpent made of carriages with armoured lizard / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body references for wyrm and construct + the chosen wyrm and construct guardian teens"
+  },
+  "hybrid_wyrm_construct_tender": {
+   "n": 218,
+   "title": "Wyrm + Construct Tender: steam-train serpent made of carriages with python / watering-can medic bot tender features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "steam-train serpent made of carriages with python / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "steam-train serpent made of carriages with python / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body references for wyrm and construct + the chosen wyrm and construct tender teens"
+  },
+  "hybrid_wyrm_construct_seer": {
+   "n": 219,
+   "title": "Wyrm + Construct Seer: steam-train serpent made of carriages with gecko / lantern telescope bot seer features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "steam-train serpent made of carriages with gecko / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "steam-train serpent made of carriages with gecko / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body references for wyrm and construct + the chosen wyrm and construct seer teens"
+  },
+  "hybrid_wyrm_construct_trickster": {
+   "n": 220,
+   "title": "Wyrm + Construct Trickster: steam-train serpent made of carriages with snake / wind-up jack-in-the-box bot trickster features",
+   "stage": "hybrid",
+   "bodies": [
+    "wyrm",
+    "construct"
+   ],
+   "element": "ember",
+   "subject": "steam-train serpent made of carriages with snake / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "steam-train serpent made of carriages with snake / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body references for wyrm and construct + the chosen wyrm and construct trickster teens"
+  },
+  "hybrid_avian_crawler_brute": {
+   "n": 221,
+   "title": "Avian + Crawler Brute: moth-bird with wedge-tailed eagle / rhino beetle brute features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "moth-bird with wedge-tailed eagle / rhino beetle brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_prompt": "moth-bird with wedge-tailed eagle / rhino beetle brute features; bulky, heavy-set, strong brow or small horns",
+   "brief_reference": "body references for avian and crawler + the chosen avian and crawler brute teens"
+  },
+  "hybrid_avian_crawler_guardian": {
+   "n": 222,
+   "title": "Avian + Crawler Guardian: moth-bird with goose / pillbug guardian features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "moth-bird with goose / pillbug guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_prompt": "moth-bird with goose / pillbug guardian features; armour plates or a shell on the back, sturdy stance",
+   "brief_reference": "body references for avian and crawler + the chosen avian and crawler guardian teens"
+  },
+  "hybrid_avian_crawler_tender": {
+   "n": 223,
+   "title": "Avian + Crawler Tender: moth-bird with hen / ladybug tender features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "moth-bird with hen / ladybug tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_prompt": "moth-bird with hen / ladybug tender features; soft round shape, gentle eyes, leafy sprout or soft ruff",
+   "brief_reference": "body references for avian and crawler + the chosen avian and crawler tender teens"
+  },
+  "hybrid_avian_crawler_seer": {
+   "n": 224,
+   "title": "Avian + Crawler Seer: moth-bird with owl / moth seer features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "moth-bird with owl / moth seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_prompt": "moth-bird with owl / moth seer features; very large watchful eyes, calm expression, a small gem mark on the forehead",
+   "brief_reference": "body references for avian and crawler + the chosen avian and crawler seer teens"
+  },
+  "hybrid_avian_crawler_trickster": {
+   "n": 225,
+   "title": "Avian + Crawler Trickster: moth-bird with crow / scorpion trickster features",
+   "stage": "hybrid",
+   "bodies": [
+    "avian",
+    "crawler"
+   ],
+   "element": "ember",
+   "subject": "moth-bird with crow / scorpion trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_prompt": "moth-bird with crow / scorpion trickster features; small and nimble, sly grin, curly tail or long antennae",
+   "brief_reference": "body references for avian and crawler + the chosen avian and crawler trickster teens"
+  }
+ }
+}
