@@ -1,4 +1,4 @@
-"""Comparison sheet for the v1.2 Wyrm candidate: columns master | v1 Wyrm | E | F.
+"""Comparison sheet for the v1.2 Wyrm candidates: columns chosen by --cols (default master | v1 Wyrm | E | F).
 
 Rows: Ember and Frost at seeds 1111/2222/3333 (sprite mode), then a 64px row per element (seed 1111)
 showing each image as the game would at 64px (shown at 64px and at 2x nearest-neighbour).
@@ -11,8 +11,10 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 MASTER = os.path.join(ROOT, 'assets', '_reference', 'wyrm_master', 'wyrm_master_v1_clean.png')
-COLS = [('Wyrm master (ref)', None), ('v1 Wyrm', 'wyrm_v1_sprite'),
-        ('E: master alone', 'wyrm_v1_2_e_sprite'), ('F: master + v1 ref', 'wyrm_v1_2_f_sprite')]
+COLUMN = {'master': ('Wyrm master (ref)', None), 'v1': ('v1 Wyrm', 'wyrm_v1_sprite'),
+          'e': ('E: master alone', 'wyrm_v1_2_e_sprite'), 'f': ('F: master + v1 ref', 'wyrm_v1_2_f_sprite'),
+          'g': ('G: F + strong style & composition', 'wyrm_v1_2_g_sprite')}
+COLS = []  # set from --cols
 ELEMENTS, SEEDS = ['ember', 'frost'], [1111, 2222, 3333]
 CELL, LABEL_W, HEAD, ROW64 = 300, 150, 34, 150
 PLUM, CHECK = '#2A2238', '#e4e4ee'
@@ -40,7 +42,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--runs', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--cols', default='master,v1,e,f', help=f"comma list of: {','.join(COLUMN)}")
     a = ap.parse_args()
+    COLS[:] = [COLUMN[c] for c in a.cols.split(',')]
     rows = [(el, s) for el in ELEMENTS for s in SEEDS]
     W = LABEL_W + CELL * len(COLS)
     H = HEAD + CELL * len(rows) + HEAD + ROW64 * len(ELEMENTS)

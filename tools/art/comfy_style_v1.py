@@ -23,7 +23,21 @@ STYLES = {'v1': 'mft_style_v1.json',        # frozen, approved
           'v1_wyrm_d': 'mft_style_v1_wyrm_d.json',  # candidate: A with the body phrase first, weighted 1.3
           'v1_wyrm_e': 'mft_style_v1_wyrm_e.json',  # candidate: D with the body phrase weighted 1.5
           'v1_2_e': 'mft_style_v1_2_e.json',  # candidate v1.2-E: Wyrm IP-Adapter ref = Wyrm master alone
-          'v1_2_f': 'mft_style_v1_2_f.json'}  # candidate v1.2-F: Wyrm IP-Adapter ref = master + v1 Wyrm ref
+          'v1_2_f': 'mft_style_v1_2_f.json',  # candidate v1.2-F: Wyrm IP-Adapter ref = master + v1 Wyrm ref
+          'v1_2_g': 'mft_style_v1_2_g.json'}  # candidate v1.2-G: F + strong style and composition (Wyrm only)
+
+
+def apply_type_ipadapter(wf, cfg, typ):
+    """If this type has its own IP-Adapter settings, swap node 27 for them (same model, refs and wiring)."""
+    o = cfg.get('type_ipadapter', {}).get(typ)
+    if not o:
+        return
+    old = wf['27']['inputs']
+    inputs = {'model': old['model'], 'ipadapter': old['ipadapter'], 'clip_vision': old['clip_vision']}
+    if o['class_type'] == 'IPAdapterStyleComposition':
+        inputs.update(image_style=old['image'], image_composition=old['image'])
+    inputs.update({k: v for k, v in o.items() if k != 'class_type'})
+    wf['27'] = {'class_type': o['class_type'], 'inputs': inputs}
 
 
 def type_refs(cfg, typ):
@@ -140,6 +154,7 @@ def main():
                 wf['6']['inputs']['text'], wf['7']['inputs']['text'] = pos, neg
                 wf['3']['inputs']['seed'] = seed
                 apply_type_refs(wf, cfg, typ)  # no-op unless the style has per-type references
+                apply_type_ipadapter(wf, cfg, typ)  # no-op unless the style has per-type IP-Adapter settings
                 name = f'{typ}_{el}_s{seed}'
                 wf['9']['inputs']['filename_prefix'] = f'monster-fusion/style-{style}-{a.mode}/{name}'
                 t = time.time()
