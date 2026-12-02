@@ -88,14 +88,18 @@ def main():
     a = ap.parse_args()
     rows = [(r, json.load(open(os.path.join(r, 'manifest.json'), encoding='utf8'))) for r in a.runs]
     if any('img2img' in m for _, m in rows):
-        if len(rows) > 1:
-            raise SystemExit('img2img runs get a sheet of their own: pass one run folder.')
-        run, m = rows[0]
-        parts = style_rows(run, m) if m.get('pass') == 'style' else img2img_rows(run, m)
-        out = a.out or os.path.join(run, label(m)[1] + '_sheet.png')
-        sheet = Image.new('RGB', (max(len(p[1]) for p in parts) * CELL, ROW_H * len(parts)), PLUM)
+        styles = all(m.get('pass') == 'style' for _, m in rows)
+        if len(rows) > 1 and not styles:
+            raise SystemExit('img2img runs get a sheet of their own (several style passes may share one).')
+        if len(rows) > 1 and not a.out:
+            raise SystemExit('A sheet of several style passes needs --out.')
+        # One row per style pass (pick next to result), or the img2img layout for a single run.
+        parts = [(run, m, p) for run, m in rows
+                 for p in (style_rows(run, m) if m.get('pass') == 'style' else img2img_rows(run, m))]
+        out = a.out or os.path.join(rows[0][0], label(rows[0][1])[1] + '_sheet.png')
+        sheet = Image.new('RGB', (max(len(p[1]) for _, _, p in parts) * CELL, ROW_H * len(parts)), PLUM)
         d = ImageDraw.Draw(sheet)
-        for n, (title, imgs, cl) in enumerate(parts):
+        for n, (run, m, (title, imgs, cl)) in enumerate(parts):
             draw_row(sheet, d, run, m, n * ROW_H, title, imgs, cl)
         sheet.save(out)
         print(out, sheet.size)

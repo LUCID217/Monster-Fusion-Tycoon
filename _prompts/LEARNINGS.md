@@ -52,3 +52,9 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 - **Pass 2, style (img2img):** start from the picked image (no outline, on white), use the 2D game-art render block, denoise 0.65, seed 1111. It keeps the design and turns it into game art. Eugene confirms.
 - Then the code adds the 14px #2A2238 outline and the result goes to `_final_art/`.
 - 2026-12-03 · avian_brute_baby r07 · Denoise 0.45 and 0.55 stayed glossy toy. 0.65 gave game art with the design intact. Try 0.70 only if a monster still looks plastic.
+
+## Class traits
+- 2026-12-03 · batch 1 (Avian babies r01) · Big features came through (owl eyes, hen comb, crow beak, leafy sprout on 3 of 6 hens). Small accessories didn't: no forehead gem (seer), no armour (guardian), no sly grin or curly tail (trickster). → Put the trait in the subject and make it big ("armoured baby goose", "big shell plates"). Check whether the style pass adds the missing accessories.
+
+## Subject
+- 2026-12-03 · avian_guardian_baby r01 · "baby goose gosling" became a duckling or rubber duck on all 6 seeds. → Give the silhouette difference ("long curved neck") and put duckling/rubber duck in the negative.

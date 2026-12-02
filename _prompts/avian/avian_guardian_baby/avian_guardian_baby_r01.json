@@ -1,7 +1,7 @@
 {
  "code": "avian_guardian_baby",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "none: first prompt, built on the method proven on avian_brute_baby (r05 design, r07 style)",
@@ -34,11 +34,18 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
+  "date": "2026-12-03",
+  "per_seed": {
+   "1111": "duckling, wings spread",
+   "2222": "duckling",
+   "3333": "white duckling",
+   "4444": "closest goose silhouette (longer neck, white body), no armour",
+   "6666": "duckling",
+   "8888": "duck"
+  },
+  "verdict": "Fail: 'gosling' reads as duckling on every seed; no armour plates on any seed.",
   "pick": null,
-  "notes": null
+  "notes": "r02: armour as big shell plates, long curved neck, webbed feet, duckling/rubber duck in negative."
  },
  "tokens": {
   "design": 66,

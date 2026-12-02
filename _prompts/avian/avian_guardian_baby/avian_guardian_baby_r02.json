@@ -1,0 +1,50 @@
+{
+ "code": "avian_guardian_baby",
+ "revision": "r02",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "r01",
+ "changes": [
+  "Subject 'baby goose gosling' -> 'armoured baby goose' (armour in the subject itself)",
+  "Added 'long curved neck'; 'three-toed feet' -> 'webbed feet'",
+  "Armour: 'rounded armour plates on chest and shoulders' -> 'big smooth shell plates on chest and back'",
+  "Negative adds duckling, rubber duck, bath toy"
+ ],
+ "why": "r01: every seed read as a duckling and none had armour. Small accessories get dropped, so the armour goes into the subject and is made big.",
+ "positive": "vinyl toy figure of a single armoured baby goose, long curved neck, flat orange bill, big smooth shell plates on chest and back, sturdy wide stance, chubby body, wings folded at sides, webbed feet, warm orange body, white belly, big dark eyes, glossy plastic, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, four legs, purple, violet, lavender, eagle, owl, duck, penguin, duckling, rubber duck, bath toy",
+ "seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  6666,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_avian.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single armoured baby goose, cel shaded, flat colours, long curved neck, flat orange bill, big smooth shell plates on chest and back, sturdy wide stance, chubby chibi body, wings folded at sides, webbed feet, warm orange body, white belly, big dark eyes, clean inner lines, standing, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, four legs, purple, violet, lavender, eagle, owl, duck, penguin, duckling, rubber duck, bath toy",
+  "denoise": 0.65,
+  "seed": 1111,
+  "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 69,
+  "style": 76
+ }
+}
