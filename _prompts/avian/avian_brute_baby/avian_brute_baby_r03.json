@@ -1,0 +1,42 @@
+{
+ "code": "avian_brute_baby",
+ "revision": "r03",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "r02 (template-built by comfy_style_v2.py; see output/monster-fusion/brief009/avian_brute_baby_r2/manifest.json)",
+ "changes": [
+  "Rewrote the positive from scratch, 74 CLIP tokens, in one chunk (r02 was 154)",
+  "Subject first: 'vinyl toy figure of a single baby eagle chick' plus concrete parts (hooked beak, heavy brow ridge, horn tufts) instead of 'hint of brute feature'",
+  "Outline moved near the front and made stronger: 'thick uniform dark plum outline'",
+  "Colour: orange main colour first, 'lilac only in shadows'",
+  "Pose locked: 'wings folded at sides'",
+  "Negative: removed spikes/aggressive/angry/fangs (they fight the Brute); added spread wings, flying, owl, penguin, songbird, thin lineart, sketch, painterly"
+ ],
+ "why": "r02: no brute feature on any seed, thin fading outline, lilac took over on 3333/4444, spread wings on 1111/6666, multi-figure on 5555, species drift. Same seeds as r02 so each image compares directly.",
+ "positive": "vinyl toy figure of a single baby eagle chick, hooked orange beak, heavy brow ridge, tiny horn tufts, thick uniform dark plum outline, chubby body, wings folded at sides, three-toed feet, warm orange body, white belly, lilac only in shadows, big amber eyes, glossy plastic, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, character sheet, multiple views, collage, spread wings, flying, open wings, owl, penguin, puffin, songbird, sparrow, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, snarling, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, fur, four legs",
+ "seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  5555,
+  6666
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_avian.png"
+  ],
+  "weight": 0.5,
+  "weight_type": "style transfer",
+  "note": "Unchanged from r02 on purpose, so this run tests only the prompt."
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ }
+}

@@ -1,23 +1,32 @@
 """Run the MFT style v2 CANDIDATE (brief 009, one monster at a time) on a local ComfyUI.
 
-v2 is v1's model, workflow, IP-Adapter and sampler settings with a per-monster subject
-(configs/mft_style_v2_monsters.json, from the brief's Prompt lines), the multi-tone colour
-wording and one fixed neutral pose. It is NOT approved: see configs/mft_style_v2.json.
+v2 is v1's model, workflow, IP-Adapter and sampler settings. It is NOT approved: see
+configs/mft_style_v2.json.
 
-  python tools/art/comfy_style_v2.py --monster avian_brute_baby --out <dir>
-  python tools/art/comfy_style_v2.py --monster avian_brute_baby --seeds 7001,7002 --out <dir>
+  python tools/art/comfy_style_v2.py --prompt-file _prompts/avian/avian_brute_baby/avian_brute_baby_r03.json
 
-A run may choose only the monster, seeds and (for a re-colour test) the element. The runner
-refuses to start if the workflow or any reference image has changed (sha256 check).
-Writes each image plus manifest.json (every prompt, negative, seed and hash) to --out.
+--prompt-file (brief 010) is the way to run. The file must have status "ready". Its
+`positive` and `negative` go to nodes 6 and 7 verbatim, with the file's seeds and IP-Adapter
+refs/weight. Output: output/monster-fusion/brief009/<code>_<revision>/. Nothing on this path
+builds, edits or adds to prompt text.
+
+  python tools/art/comfy_style_v2.py --monster avian_brute_baby --out <dir>   (DEPRECATED)
+
+The runner refuses to start if the workflow or any reference image has changed (sha256 check).
+Writes each image plus manifest.json (prompt, negative, seeds and hashes) to the output folder.
 Standard library only; needs ComfyUI running with the models named in the config.
 """
-import argparse, copy, json, os, sys, time, urllib.parse, urllib.request
+import argparse, copy, hashlib, json, os, sys, time, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(__file__))
 from comfy_style_v1 import ROOT, sha256, upload_ref, queue_and_wait  # noqa: E402
 
 CONFIG = os.path.join(ROOT, 'configs', 'mft_style_v2.json')
+PROMPT_OUT = os.path.join(ROOT, 'output', 'monster-fusion', 'brief009')
+
+
+def all_refs(cfg):
+    return cfg['references'] + [r for v in cfg['type_references'].values() for r in v]
 
 
 def load():
@@ -25,15 +34,14 @@ def load():
     wf_path = os.path.join(ROOT, cfg['workflow']['path'])
     if sha256(wf_path) != cfg['workflow']['sha256']:
         sys.exit(f'Workflow changed: {wf_path}. v2 uses v1\'s workflow unchanged.')
-    refs = cfg['references'] + [r for v in cfg['type_references'].values() for r in v]
-    for ref in refs:
+    for ref in all_refs(cfg):
         if sha256(os.path.join(ROOT, ref['repo_path'])) != ref['sha256']:
             sys.exit(f"Reference changed: {ref['repo_path']}.")
-    mons = json.load(open(os.path.join(ROOT, cfg['monsters_file']), encoding='utf8'))['monsters']
-    return cfg, json.load(open(wf_path, encoding='utf8')), mons
+    return cfg, json.load(open(wf_path, encoding='utf8'))
 
 
 def prompts(cfg, mon, element):
+    """DEPRECATED template path, used by --monster only. --prompt-file never calls this."""
     bodies = [cfg['bodies'][b] for b in mon['bodies']]
     pos = cfg['prompt']['positive_template'].format(
         subject=mon['subject'], body_phrase=', '.join(b['phrase'] for b in bodies),
@@ -59,50 +67,132 @@ def set_refs(wf, cfg, refs):
     wf['27']['inputs']['image'] = last
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--monster', required=True, help='a code from the brief, e.g. avian_brute_baby')
-    ap.add_argument('--element', help='override the colour (default: the monster\'s own; babies/kids/hybrids are Ember)')
-    ap.add_argument('--seeds', help='comma list (default 1111..6666)')
-    ap.add_argument('--out', required=True)
-    ap.add_argument('--api', default='http://127.0.0.1:8188')
-    a = ap.parse_args()
+def generate(api, frozen_wf, cfg, refs, pos, neg, seeds, prefix, out, manifest, ip_inputs=None):
+    """Queue one image per seed. pos/neg go into nodes 6/7 untouched."""
+    for ref in refs:
+        upload_ref(api, os.path.join(ROOT, ref['repo_path']), ref['file'])
+    os.makedirs(out, exist_ok=True)
+    for seed in seeds:
+        wf = copy.deepcopy(frozen_wf)
+        wf['6']['inputs']['text'], wf['7']['inputs']['text'] = pos, neg
+        wf['3']['inputs']['seed'] = seed
+        if ip_inputs:
+            wf['27']['inputs'].update(ip_inputs)
+        set_refs(wf, cfg, refs)
+        name = f'{prefix}_s{seed}'
+        wf['9']['inputs']['filename_prefix'] = f'monster-fusion/style-v2/{name}'
+        t = time.time()
+        img = queue_and_wait(api, wf)
+        q = urllib.parse.urlencode({'filename': img['filename'], 'subfolder': img['subfolder'], 'type': img['type']})
+        dst = os.path.join(out, name + '.png')
+        with open(dst, 'wb') as f:
+            f.write(urllib.request.urlopen(f'{api}/view?{q}', timeout=120).read())
+        manifest['images'].append({'file': name + '.png', 'seed': seed, 'sha256': sha256(dst),
+                                   'comfy_output': f"{img['subfolder']}/{img['filename']}"})
+        print(f'{name}: {time.time() - t:.0f}s', flush=True)
+    manifest['finished'] = time.strftime('%Y-%m-%dT%H:%M:%S')
+    with open(os.path.join(out, 'manifest.json'), 'w', encoding='utf8') as f:
+        json.dump(manifest, f, indent=1, ensure_ascii=False)
+    print(os.path.join(out, 'manifest.json'))
 
-    cfg, frozen_wf, mons = load()
+
+def read_prompt_file(path, cfg):
+    """Load and check a _prompts/ file. Returns (raw bytes, parsed file, refs, node-27 overrides)."""
+    raw = open(path, 'rb').read()
+    pf = json.loads(raw.decode('utf8'))
+    if pf.get('status') != 'ready':
+        sys.exit(f"Refusing to run {path}: status is {pf.get('status')!r}, not 'ready'.")
+    for key in ('code', 'revision', 'positive', 'negative', 'seeds', 'ipadapter'):
+        if key not in pf:
+            sys.exit(f'Prompt file is missing {key!r}: {path}')
+    if not isinstance(pf['positive'], str) or not isinstance(pf['negative'], str):
+        sys.exit('positive and negative must be plain strings.')
+    if not pf['seeds']:
+        sys.exit('The prompt file lists no seeds.')
+
+    # References: only ones the config knows, so their sha256 was checked in load().
+    known = {r['repo_path']: r for r in all_refs(cfg)}
+    refs = []
+    for rp in pf['ipadapter'].get('refs', []):
+        if rp not in known:
+            sys.exit(f'Unknown IP-Adapter reference {rp}: add it (with its sha256) to configs/mft_style_v2.json first.')
+        refs.append(known[rp])
+    if not refs:
+        sys.exit('The prompt file lists no IP-Adapter refs.')
+
+    # Weight / weight type come from the file; set on node 27 only where they differ.
+    ip_inputs = {k: pf['ipadapter'][k] for k in ('weight', 'weight_type')
+                 if k in pf['ipadapter'] and pf['ipadapter'][k] != cfg['ipadapter'][k]}
+    return raw, pf, refs, ip_inputs
+
+
+def run_prompt_file(a, cfg, frozen_wf):
+    """Brief 010: run a _prompts/ file exactly as written."""
+    path = os.path.abspath(a.prompt_file)
+    raw, pf, refs, ip_inputs = read_prompt_file(path, cfg)
+    out = os.path.abspath(a.out) if a.out else os.path.join(PROMPT_OUT, f"{pf['code']}_{pf['revision']}")
+    if os.path.exists(os.path.join(out, 'manifest.json')):
+        sys.exit(f'{out} already has a run. A revision runs once; write a new revision instead.')
+    ip = pf['ipadapter']
+    manifest = {'style': cfg['style'], 'status': cfg['status'], 'config_sha256': sha256(CONFIG),
+                'workflow_sha256': cfg['workflow']['sha256'],
+                'code': pf['code'], 'revision': pf['revision'], 'monster': pf['code'],
+                'prompt_file': os.path.relpath(path, ROOT).replace(os.sep, '/'),
+                'prompt_file_sha256': hashlib.sha256(raw).hexdigest(),
+                'prompt_file_contents': pf,
+                'positive': pf['positive'], 'negative': pf['negative'],
+                'seeds': [int(s) for s in pf['seeds']],
+                'ipadapter_refs': [r['repo_path'] for r in refs],
+                'ipadapter_weight': ip.get('weight', cfg['ipadapter']['weight']),
+                'ipadapter_weight_type': ip.get('weight_type', cfg['ipadapter']['weight_type']),
+                'ipadapter_overrides': {k: {'config': cfg['ipadapter'][k], 'prompt_file': v}
+                                        for k, v in ip_inputs.items()},
+                'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'images': []}
+    if ip_inputs:
+        print(f'IP-Adapter differs from the config, set on node 27: {ip_inputs}', flush=True)
+    generate(a.api, frozen_wf, cfg, refs, pf['positive'], pf['negative'], manifest['seeds'],
+             f"{pf['code']}_{pf['revision']}", out, manifest, ip_inputs)
+
+
+def run_monster(a, cfg, frozen_wf):
+    print('WARNING: --monster is deprecated (brief 010). Prompts now come only from _prompts/ files; '
+          'use --prompt-file.', file=sys.stderr, flush=True)
+    if not a.out:
+        sys.exit('--monster needs --out.')
+    mons = json.load(open(os.path.join(ROOT, cfg['monsters_file']), encoding='utf8'))['monsters']
     if a.monster not in mons:
         sys.exit(f'Unknown monster: {a.monster}')
     mon = mons[a.monster]
     element = a.element or mon['element']
     seeds = [int(s) for s in a.seeds.split(',')] if a.seeds else cfg['default_seeds']
     refs = [r for b in mon['bodies'] for r in cfg['type_references'][b]]
-    for ref in refs:
-        upload_ref(a.api, os.path.join(ROOT, ref['repo_path']), ref['file'])
-
-    os.makedirs(a.out, exist_ok=True)
     pos, neg = prompts(cfg, mon, element)
     manifest = {'style': cfg['style'], 'status': cfg['status'], 'config_sha256': sha256(CONFIG),
                 'workflow_sha256': cfg['workflow']['sha256'], 'monster': a.monster, 'title': mon['title'],
                 'element': element, 'positive': pos, 'negative': neg,
                 'ipadapter_refs': [r['file'] for r in refs],
                 'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'images': []}
-    for seed in seeds:
-        wf = copy.deepcopy(frozen_wf)
-        wf['6']['inputs']['text'], wf['7']['inputs']['text'] = pos, neg
-        wf['3']['inputs']['seed'] = seed
-        set_refs(wf, cfg, refs)
-        name = f'{a.monster}_{element}_s{seed}'
-        wf['9']['inputs']['filename_prefix'] = f'monster-fusion/style-v2/{name}'
-        t = time.time()
-        img = queue_and_wait(a.api, wf)
-        q = urllib.parse.urlencode({'filename': img['filename'], 'subfolder': img['subfolder'], 'type': img['type']})
-        dst = os.path.join(a.out, name + '.png')
-        with open(dst, 'wb') as f:
-            f.write(urllib.request.urlopen(f'{a.api}/view?{q}', timeout=120).read())
-        manifest['images'].append({'file': name + '.png', 'seed': seed, 'sha256': sha256(dst),
-                                   'comfy_output': f"{img['subfolder']}/{img['filename']}"})
-        print(f'{name}: {time.time() - t:.0f}s', flush=True)
-    with open(os.path.join(a.out, 'manifest.json'), 'w', encoding='utf8') as f:
-        json.dump(manifest, f, indent=1)
+    generate(a.api, frozen_wf, cfg, refs, pos, neg, seeds, f'{a.monster}_{element}', os.path.abspath(a.out), manifest)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument('--prompt-file', help='a _prompts/<body>/<code>/<code>_rNN.json file with status "ready"')
+    src.add_argument('--monster', help='DEPRECATED: template-built prompt for a code from the brief')
+    ap.add_argument('--element', help='--monster only: override the colour')
+    ap.add_argument('--seeds', help='--monster only: comma list (default 1111..6666)')
+    ap.add_argument('--out', help='output folder (--prompt-file default: output/monster-fusion/brief009/<code>_<revision>)')
+    ap.add_argument('--api', default='http://127.0.0.1:8188')
+    a = ap.parse_args()
+    if a.prompt_file and (a.element or a.seeds):
+        sys.exit('--element and --seeds do not apply to --prompt-file: the file sets the seeds.')
+
+    cfg, frozen_wf = load()
+    if a.prompt_file:
+        run_prompt_file(a, cfg, frozen_wf)
+    else:
+        run_monster(a, cfg, frozen_wf)
 
 
 if __name__ == '__main__':

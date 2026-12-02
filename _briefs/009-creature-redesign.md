@@ -12,6 +12,7 @@
 - Element FX are a code overlay. Don't paint flames, ice or leaves around the creature.
 
 ## Before you start (needs Eugene)
+- **Prompts come only from `_prompts/` files written in the chat (brief 010). Don't build or reword prompts.**
 - **The style freeze.** `configs/mft_style_v1.json` only lets unattended runs change seeds, elements and types. Per-monster wording is a prompt change, so make a **v2 candidate** config: v1's references, workflow and settings, plus a per-monster `subject` field and the multi-tone colour wording. Show Eugene one test monster (`avian_brute_baby`) and get v2 approved before running the list.
 - Consider the greyscale references (v1.1) for v2, since v1's Ember-only references leak orange into the other elements.
 - **Numbering.** This is brief 009. Reports from here start at 015. The branch's local 005/007 brief numbers clash with main, so ask Eugene whether to renumber them.
