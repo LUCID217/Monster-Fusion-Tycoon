@@ -127,3 +127,4 @@ The living state of the project. `README.md` is the design reference; this file 
 - All 5 Avian babies final. Batch 2 (Avian kids r01, img2img from each baby, 3 seeds x 0.55/0.65) ran; sheet `output/monster-fusion/brief009/batch2_avian_kids.png` with Eugene. Report 023.
 - Batch 2 r01 kids rejected (read as babies). r02 design pass ran with each baby's final raw PNG as IP-Adapter ref (linear 0.35); sheet `output/monster-fusion/brief009/batch2_avian_kids_r02.png` with Eugene. Report 024.
 - Avian kids r02 style passes ran on the picks; sheet `output/monster-fusion/brief009/batch2_avian_kids_r02_style.png` with Eugene. Known flaky test: tutorial walk-through (intermittent). Report 025.
+- All 10 Avian babies and kids final. Runner: ipadapter.greyscale refs. Avian Brute teens r01 design pass; sheet `output/monster-fusion/brief009/teen1_avian_brute_teens.png` with Eugene. Brief 014 logged (flaky tutorial test, after the art session). Report 026.

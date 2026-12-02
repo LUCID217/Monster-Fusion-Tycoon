@@ -39,6 +39,7 @@
 Ember #FFB36B / #F2673A / #A8322A · Stone #D9C7A7 / #A88B62 / #6B5640 · Frost #E6F6FF / #9FD4F2 / #4E8FC7 · Tide #7FE0D8 / #2BA6B5 / #19607A · Grove #B8E07A / #6BB34A / #2F6E3A
 
 ## Changes on 2026-12-03 (with Eugene)
+- All 5 Avian kids approved (r02: design pass with the baby final as IP-Adapter ref, then style pass) and in `_final_art`. All 10 Avian babies and kids are done.
 - All 5 Avian babies approved and in `_final_art`. Avian kids (batch 2) are single-pass img2img from each baby's final raw PNG.
 - Hybrids 192, 202 and 222 now use hornbill (not goose) guardian features, to match the baby Guardian. The Frost Guardian teen stays a snow goose for now. `avian_tender_baby` approved and ticked.
 - Avian Guardian baby and kid change from goose to hornbill (the casque is the armour; matches the Ember Guardian teen). `avian_trickster_baby` approved and ticked.
@@ -89,19 +90,24 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
 
 ### Avian kids (levels 5-10), Ember colours, then colour-swap
 
-- [ ] **6. `avian_brute_kid`** Kid Avian Brute: young wedge-tailed eagle
+- [x] **6. `avian_brute_kid`** Kid Avian Brute: young wedge-tailed eagle
+    - Approved: 2026-12-03 · design r02 seed 8888 · style r02 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_brute_kid.png
     - Prompt: young wedge-tailed eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_brute_baby` + body reference
-- [ ] **7. `avian_guardian_kid`** Kid Avian Guardian: young hornbill
+- [x] **7. `avian_guardian_kid`** Kid Avian Guardian: young hornbill
+    - Approved: 2026-12-03 · design r02 seed 8888 · style r02 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_guardian_kid.png
     - Prompt: young hornbill, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_guardian_baby` + body reference
-- [ ] **8. `avian_tender_kid`** Kid Avian Tender: young hen
+- [x] **8. `avian_tender_kid`** Kid Avian Tender: young hen
+    - Approved: 2026-12-03 · design r02 seed 2222 · style r02 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_tender_kid.png
     - Prompt: young hen, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_tender_baby` + body reference
-- [ ] **9. `avian_seer_kid`** Kid Avian Seer: young owl
+- [x] **9. `avian_seer_kid`** Kid Avian Seer: young owl
+    - Approved: 2026-12-03 · design r02 seed 6666 · style r02 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_seer_kid.png
     - Prompt: young owl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_seer_baby` + body reference
-- [ ] **10. `avian_trickster_kid`** Kid Avian Trickster: young crow
+- [x] **10. `avian_trickster_kid`** Kid Avian Trickster: young crow
+    - Approved: 2026-12-03 · design r02 seed 8888 · style r02 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_trickster_kid.png
     - Prompt: young crow, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_trickster_baby` + body reference
 

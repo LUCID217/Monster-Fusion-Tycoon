@@ -89,9 +89,22 @@ def generate(api, frozen_wf, cfg, refs, pos, neg, jobs, out, manifest, ip_inputs
                             'method': 'tools/art/outline.py: disc dilation of the alpha, anti-aliased edge, '
                                       'figure on top unchanged; <name>_raw.png is the cut-out without it'}
                            if outline_cfg else {'enabled': False})
-    for ref in refs:
-        upload_ref(api, os.path.join(ROOT, ref['repo_path']), ref['file'])
     os.makedirs(out, exist_ok=True)
+    for ref in refs:
+        src = os.path.join(ROOT, ref['repo_path'])
+        if ref.get('greyscale'):
+            # Brief 009 teens: the ref goes to the IP-Adapter as greyscale on white (alpha kept for the
+            # composite), so the kid's Ember colours don't leak into other elements.
+            name = os.path.splitext(ref['file'])[0] + '_grey.png'
+            prepared = os.path.join(out, name)
+            greyscale_on_white(src, prepared)
+            ref['file'] = name
+            manifest.setdefault('ipadapter_greyscale_refs', []).append(
+                {'source': ref['repo_path'], 'source_sha256': ref['sha256'], 'prepared': name,
+                 'prepared_sha256': sha256(prepared),
+                 'method': 'luminance greyscale, alpha kept, composited on #FFFFFF'})
+            src = prepared
+        upload_ref(api, src, ref['file'])
     for seed, denoise, name in jobs:
         wf = copy.deepcopy(frozen_wf)
         if init_name:
@@ -160,6 +173,9 @@ def read_prompt_file(path, cfg, statuses=('ready',)):
     # Weight / weight type come from the file; set on node 27 only where they differ.
     ip_inputs = {k: pf['ipadapter'][k] for k in ('weight', 'weight_type')
                  if k in pf['ipadapter'] and pf['ipadapter'][k] != cfg['ipadapter'][k]}
+    # ipadapter.greyscale: the refs go in as greyscale on white (copies, so config entries stay as they are).
+    grey = bool(pf['ipadapter'].get('greyscale'))
+    refs = [dict(r, greyscale=grey) for r in refs]
     return raw, pf, refs, ip_inputs
 
 
@@ -174,6 +190,7 @@ def base_manifest(cfg, path, raw, pf, refs, ip_inputs):
             'positive': pf['positive'], 'negative': pf['negative'],
             'seeds': [int(s) for s in pf['seeds']],
             'ipadapter_refs': [r['repo_path'] for r in refs],
+            'ipadapter_greyscale': bool(pf['ipadapter'].get('greyscale')),
             'ipadapter_ref_details': [{'path': r['repo_path'], 'sha256': r['sha256'],
                                        'source': r.get('source', 'config')} for r in refs],
             'ipadapter_weight': ip.get('weight', cfg['ipadapter']['weight']),
@@ -342,6 +359,18 @@ def resolve_init_image(spec):
         sys.exit(f'Run {m_dir.group(1)} has no seed {seed}.')
     fn = info.get('raw_file', info['file'])  # never the outlined version
     return os.path.join(run, fn), f'run folder + seed {seed}: {fn} (no code outline)'
+
+
+def greyscale_on_white(src, dst):
+    try:
+        from PIL import Image as PILImage
+    except ImportError:
+        sys.exit("Greyscale refs need Pillow: run this with ComfyUI's venv Python.")
+    im = PILImage.open(src).convert('RGBA')
+    grey = PILImage.merge('RGBA', (*[im.convert('L')] * 3, im.getchannel('A')))
+    bg = PILImage.new('RGBA', im.size, (255, 255, 255, 255))
+    bg.alpha_composite(grey)
+    bg.convert('RGB').save(dst)
 
 
 def prepare_init(src, dst):

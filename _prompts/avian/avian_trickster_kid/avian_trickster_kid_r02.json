@@ -1,7 +1,7 @@
 {
  "code": "avian_trickster_kid",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r01 (rejected: too close to the baby)",
@@ -44,9 +44,17 @@
   },
   "verdict": "Clear age step from the baby with identity kept.",
   "pick": {
-   "seed": 8888
+   "seed": 8888,
+   "style_seed": 1111,
+   "denoise": 0.65,
+   "outline_px": 14
   },
-  "notes": "Style pass next."
+  "notes": "Style pass next.",
+  "style_result": {
+   "date": "2026-12-03",
+   "verdict": "Confirmed by Eugene",
+   "denoise": 0.65
+  }
  },
  "tokens": {
   "design": 69,
