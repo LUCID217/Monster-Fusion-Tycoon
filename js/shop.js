@@ -4,7 +4,7 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, spend } from './state.js';
+import { S, spend, tutorialFreeEgg } from './state.js';
 import { makeBaseCreature } from './creature.js';
 import { registerDiscovery } from './fusion.js';
 import { mulberry32, weightedPick, freshSeed } from './rng.js';
@@ -16,6 +16,7 @@ const SH = CONFIG.shop;
  *  so eggs are free — a hard-softlock (no creatures, no coins) is impossible. */
 export function eggPrice(element = null) {
   if (ownedCreatureCount() < SH.mercyMinCreatures) return 0;
+  if (tutorialFreeEgg()) return 0; // Cinder's treat: the first tutorial egg
   const base = Math.round(SH.eggCostCoins * Math.pow(SH.eggCostGrowth, S.counters.eggsBought));
   return element ? Math.round(base * (1 + SH.elementEggSurcharge)) : base;
 }
@@ -42,7 +43,9 @@ export function eggWeights() {
 
 /** Buy a base egg → hatches instantly into a random tier-1 creature (reserve). */
 export function buyEgg(element = null) {
+  const wasFree = tutorialFreeEgg();
   if (!spend({ coins: eggPrice(element) })) return { ok: false, why: 'Not enough coins.' };
+  if (wasFree) S.tutorial.freeEggUsed = true;
   S.counters.eggsBought++;
   const c = makeBaseCreature({ element, rarityWeights: eggWeights().weights });
   S.creatures[c.id] = c;
@@ -100,28 +103,33 @@ export function forgeRelic() {
 // --- Staff / automation (one-time purchases) ---------------------------------
 
 // Staff hires gate behind progression milestones — they appear in the shop
-// once earned, giving the mid-game something to reach for.
+// once earned, giving the mid-game something to reach for. Gates live in
+// CONFIG.shop.staffUnlocks.
+function staffUnlock(key, label) {
+  const { counter, at } = SH.staffUnlocks[key];
+  return { counter, at, label: label(at) };
+}
 export const STAFF = [
   {
     key: 'autoCollector',
     name: '🤖 Auto-Collector',
     cost: { coins: SH.autoCollectorCost },
     desc: 'A tireless clockwork attendant. Revenue is collected automatically every second (no essence trickle — hands-on keepers still profit).',
-    unlock: { counter: 'collects', at: 15, label: 'Collect revenue 15 times' },
+    unlock: staffUnlock('autoCollector', n => `Collect revenue ${n} times`),
   },
   {
     key: 'groundskeeper',
     name: '🧑‍🌾 Groundskeeper',
     cost: { relics: SH.groundskeeperCost },
     desc: `A legendary caretaker. +${SH.groundskeeperHappiness} happiness to every creature, forever.`,
-    unlock: { counter: 'discoveries', at: 8, label: 'Discover 8 species' },
+    unlock: staffUnlock('groundskeeper', n => `Discover ${n} species`),
   },
   {
     key: 'fusionRitualist',
     name: '🧙 Fusion Ritualist',
     cost: { relics: SH.fusionRitualistCost },
     desc: `A robed specialist of the den. Fusion rituals complete ${SH.fusionRitualistSpeed}× faster.`,
-    unlock: { counter: 'fusions', at: 10, label: 'Perform 10 fusions' },
+    unlock: staffUnlock('fusionRitualist', n => `Perform ${n} fusions`),
   },
 ];
 

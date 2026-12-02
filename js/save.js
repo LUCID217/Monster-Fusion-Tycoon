@@ -88,6 +88,43 @@ const MIGRATIONS = {
     save.version = 5;
     return save;
   },
+  // v5 -> v6: Cinder's first-run tutorial. Existing keepers already know the
+  // ropes: mark it done (it can be replayed from ⚙️) and pay no new-player
+  // rewards, so nothing about an existing save changes.
+  5: (save) => {
+    save.tutorial = {
+      done: true, step: 0, base: null,
+      giftGiven: true, freeEggUsed: true, freeFusionUsed: true,
+    };
+    save.version = 6;
+    return save;
+  },
+  // v6 -> v7: two-tone legendaries/mythics (brief 005). Creatures may carry an optional
+  // `accentElement`, set only at fusion. Existing creatures get no accent (decided with Eugene),
+  // so this only clears any stray value and stamps the version; lineage is untouched.
+  6: (save) => {
+    for (const c of Object.values(save.creatures || {})) delete c.accentElement;
+    save.version = 7;
+    return save;
+  },
+  // v7 -> v8: the Sparring Ring (brief 006). Adds an empty `battle` record;
+  // creatures, lineage and everything else are untouched.
+  7: (save) => {
+    save.battle = {
+      wins: 0, losses: 0, streak: 0, bestStreak: 0,
+      dailyDate: null, dailyWins: 0, active: null,
+    };
+    save.version = 8;
+    return save;
+  },
+  // v8 -> v9: Cinder's Ring tour. Every keeper, new or old, meets it on their
+  // next Ring visit (it's new to everyone). Nothing else changes.
+  8: (save) => {
+    save.battle = save.battle || {};
+    save.battle.tour = { done: false, step: 0, base: null };
+    save.version = 9;
+    return save;
+  },
 };
 
 /** True if localStorage is actually usable (private mode / quota can kill it). */

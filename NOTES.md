@@ -2,7 +2,14 @@
 
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
+## Next up
+- Eugene's answers to the N7 interpretations (report 013), then an ADR line for each.
+- Small art polish: Crawler and Construct accent streaks look faint (Grok redo, about 8¢).
+- Sparring Ring element bonus ×1.3 is swingy; ×1.15 offered, Eugene undecided. Barcode-scanner monsters still wanted, needs its own brief.
+- Hybrid classes (parked with the secret recipes). Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
+
 ## State (2026-12-02, branch art/mft-style-v1)
+- **Numbering clash after merging main:** main already has brief 005 (class designs, done), brief 007 (review cleanup) and reports 006/007 dated 2026-11-28. This branch's `_briefs/005-kit-sync.md` (open), `_briefs/007-concept-batch.md` and reports `2026-12-02-006/007` reuse those numbers. Eugene to say whether to renumber them (next free: brief 009, report 015).
 - **Tidy-up (evening):** the loose files on this branch are sorted. `.gitignore` added: `output/` (ComfyUI images, 47 MB, incl. the v1 provenance run `type-test-ember/`), the ComfyUI-Shared scratch scripts copied to the repo root (`comfy_client.py`, `batch_*.py`, `weight_test.py`, `make_contact_sheet.py`, `workflows/sdxl_*.json`; superseded by `tools/art/comfy_style_v1.py`) and `Anchor Art/fx_particles.zip`. Committed `Anchor Art/` (original Grok anchors), `DESIGN_THESIS.md` and brief 005 (kit sync, still **open**, not started). `tools/check.sh` all green.
 - **Approvals (Eugene, 2026-12-02 afternoon), recorded in the configs' `approved` fields:**
   - **v1.2-G is APPROVED for Wyrm concept art only** (`configs/mft_style_v1_2_g.json`, now `frozen: true`). Game Wyrm art comes from the Grok master through the Grok pipeline, not ComfyUI.
@@ -26,6 +33,39 @@ The living state of the project. `README.md` is the design reference; this file 
   - **G** (`configs/mft_style_v1_2_g.json`, `--style v1_2_g`): F with the Wyrm's IP-Adapter in "strong style and composition" mode. This install's `IPAdapterAdvanced` has no such weight type; in ComfyUI_IPAdapter_plus it is `IPAdapterStyleComposition` with `expand_style` on, so for the Wyrm only the runner swaps node 27 for that node (new `type_ipadapter` config key). Style and composition images are both F's batch (master + v1 Wyrm ref); weight_style 0.5 (as F), weight_composition 1.0 (the node default; F has no equivalent). Same test. Images: `Claude outputs/mft-comfy-2026-12-02/wyrm_v1_2_g_sprite/`. Sheet (master | F | G, plus a 64px row): `Documents/Claude/Claude outputs/mft_wyrm_v1_2_candidate_F_vs_G.png`.
   - Result: a partial shift toward the master. G's Wyrms are slimmer, with long upright necks rising from the body, smaller swept horns, the master's flame tail tuft and a sinuous tail (clearest at Ember 3333, Frost 2222/3333). It still isn't the master's low horizontal S-curve body: they sit, and no whiskers. Colour is worse than F: the master's orange takes over the Frost heads (Frost 1111/3333), because the composition path pulls in more of the master. G is the closest to the master's shape so far; F is still the better Frost. Not approved, not promoted.
 
+## State (2026-11-29, branch `feature/sparring-tutorial`, PR open)
+- Brief 008 done: Cinder's Ring tour for non-gamers (first Ring visit + ⚙️ replay), fight holds while Cinder explains, plain-words matchup line. Save schema v9 (`battle.tour`). Report 014.
+
+## State (2026-11-29, branch `chore/review-cleanup`, PR open)
+- Brief 007 done: fresh-review N3 (balance numbers into CONFIG: trait effects, base stats/variants in new `CONFIG.creatures`, crowding start, exotic rarity, tick/offline/broke-toast timings, staff unlocks, daily targets, type tie weight), N4 (README + glossary match the code), N8 (4 new test groups). Pure refactor, same fingerprint before/after, save still v8. Report 013. N7 interpretations listed for Eugene in report 013.
+
+## State (2026-11-29, Sparring Ring merged, PR #15)
+- Brief 006 done: Sparring Ring (🥊 Ring tab). 1v1 auto-battles vs seeded rivals, tap specials, 20 moves (element + class), energy, element matchups, traits as ring passives, paid wins capped at 5/day, losing free, fighter earns nothing while it fights, moves on the creature detail view. Save schema v8. ADR 0009. Report 012.
+
+## State (2026-11-28, branch `art/beast-class-designs`, PR open)
+- Brief 005 done: 25 body × class designs replace the class gear; two-tone legendary/mythic fusions (accent = other parent's element, markings layer); save schema v7. Report 011.
+
+## State (2026-11-28, branch `fix/tour-hatch`, PR open)
+- Replay tour no longer strands an unhatched egg: hatch step shows whenever an egg waits; Cinder steps aside otherwise. Report 010.
+
+## State (2026-11-28, branch `fix/tutorial-follow`, PR open)
+- Tutorial: "Follow me →" on screen changes, auto-return to Cinder's screen, no double-tap zoom. Report 009.
+
+## State (2026-11-28, branch `feature/cinder-tutorial`, PR open)
+- Cinder's first-run tutorial, tap-to-hatch eggs, 500 starting coins + 800 farewell gift, save schema v6. Report 008.
+
+## State (2026-11-28, branch `ui/build-habitat-visible`, PR open)
+- Bottom of every tab was hidden behind the tab bar on phones (hid "Build a new habitat"). Fixed + build box moved above the reserve pen. Report 007.
+
+## State (2026-11-28, branch `ui/reveal-flash`, PR open)
+- Fusion reveal card no longer flashes every tick; pops 3 times then stays still (`CONFIG.ui`). Report 006.
+
+## State (2026-11-28, branch `art/class-traits`, PR open)
+- Worn head gear replaced by grown class traits (horns, crest, sprout, third eye, antennae) + greyscale props, all recoloured per element; Trickster has no prop. Report 004. Rebased on the bright theme. Waiting on Eugene's merge.
+
+## State (2026-11-28, bright theme merged)
+- Light candy-pastel UI theme replaced the dark one (report 005, PR #5).
+
 ## State (2026-11-28, merged and live)
 - On `main` and live at https://monster-fusion-0125bf.netlify.app. Netlify is linked to this repo: every merge to `main` deploys `dist/` automatically (`netlify.toml`).
 - Done today (briefs 002–004): mobile UI revamp, real vinyl-toy art (`assets/` → `js/art_assets.js`, ADR 0006), review fixes N1 (sell floor + mercy counts pending fusion, ADR 0008), N2 (rarity odds from `fusionOdds()`), N5 (imports view-only, ADR 0007), N6 (bad saves start fresh with timestamped backups; newer-version saves never overwritten).
@@ -43,10 +83,10 @@ The living state of the project. `README.md` is the design reference; this file 
 ## Review
 - 2026-11-28, report 002 (`_reports/2026-11-28-002-ui-revamp.md`): mobile UI revamp (bottom nav, welcome, creatures-first habitats, A+B den, per-element 5×5 dex). UI only. Its element-egg note was wrong and is corrected in report 003.
 - 2026-11-28, brief 001 (`_reports/2026-11-28-001-fresh-review.md`). Fixed: glossary identifiers (`cls`, Exotic = rare+, `generationOf()`), double save on the Save button, share.js/ui_den.js/ui_help.js now read CONFIG, stale comments. Added tests for legendary+ burdens, a static hard-rule scan and a sealed fusion across a reload. check.sh now fails on a stale committed bundle.
-- Fixed 2026-11-28 (report 003, fresh-reviewed): N1, N2, N5, N6, plus the share-link-over-welcome bug the reviewer found. Still waiting on Eugene: N3 tuning numbers outside CONFIG, N4 README vs code (trait counts, mutation on same-element pairs), N7 interpretations below, N8 remaining test gaps.
+- Fixed 2026-11-28 (report 003, fresh-reviewed): N1, N2, N5, N6, plus the share-link-over-welcome bug the reviewer found. N3, N4 and N8 fixed 29 Nov (report 013). Still waiting on Eugene: N7 interpretations below.
 
 ## Interpretations
-(Rules the README left unclear, and how the code reads them. Recorded by review 001; Eugene to confirm.)
+(Rules the README left unclear, and how the code reads them. Recorded by review 001; asked again in report 013, Eugene to confirm. README now documents the trait counts, same-element mutation and the full-tie flip as the code does them.)
 - New creatures (eggs, radiant eggs, starters) are seeded by `freshSeed()` (Date.now ^ Math.random), so only fusion is sealed. The UI saves straight after each purchase.
 - `baseMutationChance` (and the Trickster bonus) applies to every pairing, including same-element pairs. README only mentions mutation for overcomes pairs.
 - Body type with rarity and tier fully tied: 50/50 coin flip.
@@ -54,15 +94,17 @@ The living state of the project. `README.md` is the design reference; this file 
 - Uncommon and rare creatures roll one boon (`CONFIG.traits.countsByRarity`); README says traits are epic+.
 - Element-guaranteed eggs cost +50% (`CONFIG.shop.elementEggSurcharge`), confirmed by Eugene 28 Nov.
 - Imports are view-only (no adopt), decided by Eugene 28 Nov.
+- Two-tone: when the child's element mutated away from both parents, parent A's element is the accent (brief 005 only covered the matching case).
 
 ## Known bugs
 
 ## Process notes
 - 28 Nov broke "one task per session" (revamp, art, fixes and deploy in one session) and briefs were backfilled afterwards. Next time: write the brief in `_briefs/` before starting.
 - For art changes, use the `mft-art-pipeline` skill and look at gear placement on all 25 body × class combos.
-- Open for Eugene's eye: creature outlines come out as dark element tones, not true plum #2A2238 (review L4); gear sizes in `GEAR_LAYOUT` are a first pass.
+- Outlines: the shipped vinyl art maps its darkest tone to plum #2A2238 (`elementFilter()` in art.js); only the procedural fallback outlines in element dark tones. Gear sizes in `GEAR_LAYOUT` are a first pass.
 
 ## Ideas
+- Sparring Ring follow-ups (not scheduled): team battles (2v2/3v3, "feeds" ally effects), a rival ladder, the barcode-scanner hatch (own brief).
 - Barcode-scan creature hatching paired with NFC sticker collectibles (brand/affiliate play). Not scheduled.
 - Hidden secret recipes after the 125 base species (shown as ??? dex slots).
 - A reusable creature-spec skill: draft art-pipeline skill proposed 28 Nov; refine after speccing one creature together.

@@ -21,8 +21,11 @@ import './ui_shop.js';
 import './ui_collection.js';
 import { updateBadge } from './ui_objectives.js';
 import { handleShareHash } from './ui_share.js';
-import { showWelcome, wireHelpButton } from './ui_help.js';
+import { wireHelpButton } from './ui_help.js';
+import { startTutorial, replayTutorial, tutorialRunning, startRingTour } from './ui_tutorial.js';
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
+import './ui_battle.js';  // the Sparring Ring tab (brief 006)
+import { activeSpar, abandonSpar } from './sparring.js';
 
 // --- New-game setup ----------------------------------------------------------
 
@@ -51,6 +54,9 @@ function setupFreshGame() {
 
 function boot() {
   const offlineSec = loadGame();
+  // A fight can't survive a reload: walk away from it (no reward, no penalty)
+  // so the fighter earns again, offline time included.
+  abandonSpar();
   const isFresh = Object.keys(S.creatures).length === 0 && S.counters.fusions === 0;
 
   ensureStarterHabitat();
@@ -80,11 +86,18 @@ function boot() {
       renderResources();
       switchTab('menagerie');
       toast('Fresh start. Welcome back, keeper. 🌱');
+      if (!tutorialRunning()) startTutorial(); // a fresh save meets Cinder again
     }, '🗑️ Wipe save');
+  });
+  document.getElementById('btn-ring-tour').addEventListener('click', () => {
+    if (!tutorialRunning()) startRingTour(); // also walks the keeper to the Ring tab
+  });
+  document.getElementById('btn-tutorial').addEventListener('click', () => {
+    if (!tutorialRunning()) { switchTab('menagerie'); replayTutorial(); }
   });
 
   // Offline progress report.
-  if (offlineSec > 5) {
+  if (offlineSec > CONFIG.economy.offlineMinSeconds) {
     const rep = applyOfflineProgress(offlineSec);
     if (rep) {
       toast(`⏳ While you were away (${Math.round(rep.seconds / 60)}m): ` +
@@ -110,7 +123,8 @@ function boot() {
   startLoop();
   saveGame();
   handleShareHash(); // a #c=… share URL opens the import viewer
-  if (isFresh && !location.hash) showWelcome(); // first visit: 3-step welcome, not the rulebook
+  // First visit (or a tour left half-way): Cinder walks the keeper through every core action.
+  if (!location.hash && !S.tutorial.done) startTutorial();
 }
 
 // --- The loop ----------------------------------------------------------------
@@ -122,13 +136,13 @@ let lastBrokeWarn = 0; // throttle the bankruptcy warning toast
 function startLoop() {
   setInterval(() => {
     const now = Date.now();
-    const dt = Math.min(5, (now - lastTick) / 1000); // clamp huge gaps (tab slept)
+    const dt = Math.min(CONFIG.economy.maxTickGapSeconds, (now - lastTick) / 1000); // clamp huge gaps (tab slept)
     lastTick = now;
 
     economyTick(dt);
 
     // Broke + still paying upkeep? Nudge the keeper toward the fix.
-    if (S.resources.coins <= 0 && Date.now() - lastBrokeWarn > 60000) {
+    if (S.resources.coins <= 0 && Date.now() - lastBrokeWarn > CONFIG.ui.brokeWarnEveryMs) {
       const { maintenance } = totalPerSec();
       if (maintenance > 0) {
         lastBrokeWarn = Date.now();
@@ -137,7 +151,8 @@ function startLoop() {
     }
 
     // Resolve a finished fusion (deterministic + local; art loads after).
-    const child = tryResolveFusion();
+    // (held while a fight is on, so the reveal never pops over the ring)
+    const child = activeSpar() ? null : tryResolveFusion();
     if (child) {
       const isNew = S.discovered?.[speciesSignature(child)]?.count === 1;
       onFusionResolved(child, isNew);

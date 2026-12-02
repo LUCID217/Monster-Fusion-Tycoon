@@ -11,7 +11,9 @@
 // balance guards (no early coin bleed, radiant egg gate, eggs never rare+,
 // legendary+ always burdened), a static hard-rule source scan, sealed fusion
 // across a reload,
-// a 60-fusion playtest, and the single-file dist bundle over file://.
+// a 60-fusion playtest, the Sparring Ring (battle determinism, element
+// advantage, energy bounds, rewards paid once + daily cap, v7→v8 migration,
+// the ring UI), and the single-file dist bundle over file://.
 // ============================================================================
 
 import { createServer } from 'node:http';
@@ -48,7 +50,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390 } = {}) {
+async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
   const page = await ctx.newPage();
   const errors = [];
@@ -61,6 +63,11 @@ async function openPage(url = BASE, { init = null, width = 390 } = {}) {
   // Close first-visit help if it is open.
   const close = await page.$('#help-close');
   if (close) await close.click();
+  // A fresh game opens Cinder's tutorial; most tests skip it (keepTutorial to drive it).
+  const skip = !keepTutorial && await page.$('#tut-skip');
+  if (skip) { await skip.click(); await page.waitForTimeout(100); }
+  // Cinder's Ring tour shows on the first Ring visit; most tests mark it seen (keepRingTour to drive it).
+  if (!keepRingTour && url.startsWith('http')) await page.evaluate(async () => { const { S } = await import('/js/state.js'); if (S.battle?.tour) S.battle.tour.done = true; });
   return { page, ctx, errors };
 }
 
@@ -68,7 +75,7 @@ async function openPage(url = BASE, { init = null, width = 390 } = {}) {
 
 await test('smoke: every tab renders, zero console errors, no 390px overflow', async () => {
   const { page, ctx, errors } = await openPage();
-  for (const t of ['menagerie', 'den', 'shop', 'collection', 'objectives']) {
+  for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
     await page.click(`#tabs .tab[data-tab="${t}"]`);
     await page.waitForTimeout(250);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -181,7 +188,7 @@ const V4_SAVE = {
   lastSeen: Date.now(),
 };
 
-await test('migration: v4 save → v5, creatures carry over, lineage preserved', async () => {
+await test('migration: v4 save → v5 → v6 → v7 → v8, creatures carry over, lineage preserved, no tutorial for old keepers, no accents', async () => {
   const { page, ctx, errors } = await openPage(BASE, {
     init: { fn: save => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, arg: V4_SAVE },
   });
@@ -189,7 +196,10 @@ await test('migration: v4 save → v5, creatures carry over, lineage preserved',
     const { S } = await import('/js/state.js');
     const C = await import('/js/config.js');
     const fails = [];
-    if (S.version !== 5) fails.push('version ' + S.version);
+    if (S.version !== C.CONFIG.save.schemaVersion) fails.push('version ' + S.version);
+    const t = S.tutorial;
+    if (!t || !t.done || !t.giftGiven || !t.freeEggUsed || !t.freeFusionUsed) fails.push('v6 tutorial flags ' + JSON.stringify(t));
+    if (document.getElementById('tut')) fails.push('tutorial shown to an existing keeper');
     for (const c of Object.values(S.creatures)) {
       if (!C.ELEMENTS[c.element] || !C.TYPES[c.type] || !C.CLASSES[c.cls]) fails.push('bad creature ' + JSON.stringify(c));
       if ('elements' in c || 'archetype' in c) fails.push('legacy fields left on ' + c.id);
@@ -217,6 +227,9 @@ await test('migration: v4 save → v5, creatures carry over, lineage preserved',
       if (s.element !== el || s.type !== ty || s.cls !== cl || 'elements' in s || 'archetype' in s) fails.push('pending parent remap ' + JSON.stringify(s));
     }
     if (pf && pf.childSeed !== 777) fails.push('pending childSeed changed');
+    for (const c of Object.values(S.creatures)) if ('accentElement' in c) fails.push('v7: migrated creature got an accent ' + c.id);
+    const bt = S.battle;
+    if (!bt || bt.wins !== 0 || bt.losses !== 0 || bt.active !== null) fails.push('v8 battle record ' + JSON.stringify(bt));
     return fails;
   });
   assert(out.length === 0, out.join('\n'));
@@ -371,6 +384,177 @@ await test('sealed fusion: outcome fixed at Fuse, identical after a reload', asy
   await ctx.close();
 });
 
+await test('tutorial: a new keeper is walked through every core action by doing it', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
+  const st = () => page.evaluate(async () => { const { S } = await import('/js/state.js'); return { ...S.tutorial, coins: S.resources.coins }; });
+  const ids = async () => page.evaluate(() => document.getElementById('tut-text')?.innerText || '');
+  const C = await page.evaluate(async () => { const m = await import('/js/config.js'); return { start: m.CONFIG.economy.startingCoins, gift: m.CONFIG.tutorial.farewellGiftCoins, taps: m.CONFIG.tutorial.hatchTaps }; });
+  assert(await page.$('#tut-bubble'), 'Cinder did not greet a new keeper');
+  assert((await st()).coins === C.start, 'starting coins should be ' + C.start);
+  const next = () => page.click('#tut-next');
+  const tab = t => page.click(`#tabs .tab[data-tab="${t}"]`);
+  await next(); await next();                                   // hello, what to expect
+  await tab('shop');                                            // blocked: must collect first
+  assert(await page.$eval('#tabs .tab.active', b => b.dataset.tab) === 'menagerie', 'a tap outside the spotlight got through');
+  await page.waitForFunction(() => !document.querySelector('#btn-collect')?.disabled, null, { timeout: 5000 });
+  await page.click('#btn-collect');
+  await page.waitForTimeout(300); await page.click('#tut-go');           // "Follow me →" takes the keeper to the Den
+  await page.waitForTimeout(300);
+  assert(await page.$eval('#tabs .tab.active', b => b.dataset.tab) === 'den', 'Follow me did not go to the Den');
+  // Wandering off is undone: Cinder brings the keeper back to his screen.
+  await page.evaluate(async () => (await import('/js/ui.js')).switchTab('objectives'));
+  await page.waitForTimeout(500);
+  assert(await page.$eval('#tabs .tab.active', b => b.dataset.tab) === 'den', 'keeper was not brought back to Cinder');
+  await next();
+  await tab('shop'); await page.waitForTimeout(300);
+  const eggs0 = await page.evaluate(async () => (await import('/js/state.js')).S.counters.eggsBought);
+  const coinsBeforeEgg = (await st()).coins;
+  await page.click('#buy-egg'); await page.waitForTimeout(300);
+  assert((await st()).coins === coinsBeforeEgg, 'tutorial egg was not free');
+  assert(await page.$('#hatch:not(.hidden)'), 'egg did not open the hatch screen');
+  for (let i = 0; i < C.taps; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(120); }
+  await page.waitForSelector('#hatch-done', { state: 'visible' });
+  await page.click('#hatch-done'); await page.waitForTimeout(300);
+  await tab('menagerie'); await page.waitForTimeout(300);
+  if (await page.$('#btn-autoplace')) { await page.click('#btn-autoplace'); await page.waitForTimeout(300); }
+  await tab('den'); await page.waitForTimeout(300);
+  for (const i of [0, 1]) { await (await page.$$('#den-roster .creature-card'))[i].click(); await page.waitForTimeout(250); }
+  const fusions0 = await page.evaluate(async () => (await import('/js/state.js')).S.counters.fusions);
+  const coinsBeforeFuse = (await st()).coins;
+  await page.click('#btn-fuse'); await page.waitForTimeout(300);
+  assert((await st()).coins === coinsBeforeFuse, 'tutorial fusion was not free');
+  await page.waitForSelector('#tut-next', { timeout: 15000 }); await next();  // fusing (~5 s), then the reveal
+  const rarityLine = await ids();
+  assert(/earn way more/i.test(rarityLine) && /upkeep/.test(rarityLine), 'Cinder must explain rarer = more coins + upkeep: ' + rarityLine);
+  await next();
+  await tab('menagerie'); await page.waitForTimeout(400);
+  if ((await ids()).includes('Auto-place')) { await page.click('#btn-autoplace'); await page.waitForTimeout(300); }
+  await page.click('#expand-box > summary'); await page.waitForTimeout(400);
+  await page.click('#biome-buttons button[data-biome="meadow"]'); await page.waitForTimeout(400);
+  await next(); await next();                                   // gear, goodbye
+  const beforeGift = await st();
+  assert(!beforeGift.done && beforeGift.giftGiven, 'farewell gift should arrive on the "almost forgot" step');
+  await next();
+  const end = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const e = await import('/js/economy.js');
+    return { t: S.tutorial, eggs: S.counters.eggsBought, fusions: S.counters.fusions, habitats: S.habitatOrder.length, net: e.totalPerSec().net, overlay: !!document.getElementById('tut') };
+  });
+  assert(end.t.done && end.t.giftGiven && !end.overlay, 'tutorial did not finish cleanly ' + JSON.stringify(end));
+  assert(end.eggs === eggs0 + 1 && end.fusions === fusions0 + 1 && end.habitats === 2, 'actions not done ' + JSON.stringify(end));
+  assert(end.net >= 0, 'tour ends losing coins: ' + end.net);
+  // Reload: no tutorial again, and the gift is never paid twice (even on a replay).
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(400);
+  assert(!(await page.$('#tut')), 'tutorial reappeared after finishing');
+  const c1 = (await st()).coins;
+  await page.click('#btn-menu'); await page.click('#btn-tutorial'); await page.waitForTimeout(300);
+  for (let i = 0; i < 40 && await page.$('#tut'); i++) {
+    const b = await page.$('#tut-next') || await page.$('#tut-go');
+    if (!b) break;
+    await b.click(); await page.waitForTimeout(250);
+  }
+  assert(!(await page.$('#tut')), 'replay tour did not finish with Next alone');
+  assert((await st()).coins - c1 < C.gift, 'replay paid the gift again');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('tutorial replay: buying an egg mid-tour can always be hatched (Cinder steps aside)', async () => {
+  const { page, ctx, errors } = await openPage();          // tutorial skipped → an existing keeper
+  await page.evaluate(async () => { (await import('/js/state.js')).S.resources.coins = 1e6; });
+  await page.click('#btn-menu'); await page.click('#btn-tutorial'); await page.waitForTimeout(300);
+  // Walk the replay with Cinder's buttons until the Shop, then buy an egg.
+  for (let i = 0; i < 12 && !(await page.$('#tab-shop.active')); i++) {
+    const b = await page.$('#tut-go') || await page.$('#tut-next'); await b.click(); await page.waitForTimeout(250);
+  }
+  assert(await page.$('#tab-shop.active'), 'replay never reached the Shop');
+  await page.click('#buy-egg'); await page.waitForTimeout(300);
+  assert(await page.$('#hatch:not(.hidden)'), 'hatch screen did not open');
+  // While the egg waits, Cinder must be about the egg or out of the way, never talking over it.
+  for (let i = 0; i < 4; i++) {
+    const ok = await page.evaluate(() => document.getElementById('tut')?.classList.contains('aside')
+      || /egg/i.test(document.getElementById('tut-text')?.innerText || ''));
+    assert(ok, 'Cinder talks over an unhatched egg: ' + await page.evaluate(() => document.getElementById('tut-text')?.innerText));
+    const b = await page.$('#tut-next:visible') || await page.$('#tut-go:visible');
+    if (b) { await b.click(); await page.waitForTimeout(250); }
+  }
+  const reachable = await page.evaluate(() => {           // nothing (Cinder's dim, spotlight) covers the egg
+    const egg = document.getElementById('hatch-egg'), r = egg.getBoundingClientRect();
+    return egg.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  });
+  assert(reachable, 'the egg is covered and cannot be tapped');
+  for (let i = 0; i < 3; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(150); }
+  await page.waitForSelector('#hatch-done', { state: 'visible', timeout: 3000 });
+  await page.click('#hatch-done'); await page.waitForTimeout(300);
+  for (let i = 0; i < 40 && await page.$('#tut'); i++) {
+    const b = await page.$('#tut-next') || await page.$('#tut-go'); if (!b) break;
+    await b.click(); await page.waitForTimeout(250);
+  }
+  assert(!(await page.$('#tut')), 'replay did not finish after hatching');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('tutorial: skipping still finishes cleanly and pays the farewell gift once', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
+  const C = await page.evaluate(async () => { const m = await import('/js/config.js'); return m.CONFIG; });
+  await page.click('#tut-skip'); await page.waitForTimeout(200);
+  const s = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { t: S.tutorial, coins: S.resources.coins }; });
+  assert(s.t.done && s.t.giftGiven, 'skip did not close the tutorial');
+  assert(s.coins === C.economy.startingCoins + C.tutorial.farewellGiftCoins, 'skip coins ' + s.coins);
+  assert(!(await page.$('#tut')), 'overlay left behind');
+  await page.click('#tabs .tab[data-tab="shop"]');
+  assert(await page.$eval('#tabs .tab.active', b => b.dataset.tab) === 'shop', 'taps still blocked after skipping');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('layout: the last thing on every tab can scroll clear of the bottom tab bar (390px)', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { buyEgg } = await import('/js/shop.js');
+    S.resources.coins = 1e6; for (let i = 0; i < 12; i++) buyEgg(); // a long reserve pen
+  });
+  const hidden = [];
+  for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
+    await page.click(`#tabs .tab[data-tab="${t}"]`);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(200);
+    const r = await page.evaluate(() => {
+      const kids = [...document.querySelectorAll('#main > *')].filter(e => e.offsetParent && e.getBoundingClientRect().height > 0);
+      const last = kids.at(-1).getBoundingClientRect().bottom;
+      return { last, nav: document.querySelector('#tabs').getBoundingClientRect().top };
+    });
+    if (r.last > r.nav + 1) hidden.push(`${t}: content ends at ${r.last.toFixed(0)}, tab bar starts at ${r.nav.toFixed(0)}`);
+  }
+  assert(hidden.length === 0, hidden.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('reveal: the newborn card pops CONFIG.ui.revealPops times, then stops (no replay every tick)', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => {
+    const { S, spend } = await import('/js/state.js');
+    const { startFusion } = await import('/js/fusion.js');
+    S.resources.coins = 1e6; S.resources.essence = 1e4;
+    const [a, b] = Object.keys(S.creatures);
+    startFusion(a, b, spend);
+    S.pendingFusion.resolveAt = 0; // the main loop resolves it on its next tick
+  });
+  await page.click('#tabs .tab[data-tab="den"]');
+  await page.waitForSelector('#reveal-art', { timeout: 5000 });
+  const ui = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.ui);
+  const early = await page.$eval('#reveal-art', el => el.parentElement.className);
+  assert(early.includes('reveal'), 'reveal should animate at first: ' + early);
+  await page.waitForTimeout(ui.revealPops * ui.revealPopMs + 2500); // past the pops plus a couple of re-render ticks
+  const late = await page.$eval('#reveal-art', el => el.parentElement.className);
+  assert(!late.includes('reveal'), 'reveal kept animating after its pops: ' + late);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('playtest: 60 fusions through the real pipeline, art + share + save on every child', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
@@ -519,7 +703,7 @@ for (const [label, raw] of [
     const { page, ctx, errors } = await openPage(BASE, {
       init: { fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); } }, arg: raw },
     });
-    for (const t of ['menagerie', 'den', 'shop', 'collection', 'objectives']) {
+    for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
       await page.click(`#tabs .tab[data-tab="${t}"]`);
       await page.waitForTimeout(120);
     }
@@ -535,7 +719,7 @@ for (const [label, raw] of [
   });
 }
 
-await test('art: vinyl layers for all 125 species, procedural fallback if a part is missing', async () => {
+await test('art: a designed creature for all 125 species, plain body for Cinder, procedural fallback if a part is missing', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const C = await import('/js/config.js');
@@ -546,8 +730,12 @@ await test('art: vinyl layers for all 125 species, procedural fallback if a part
     for (const element of C.ELEMENT_CYCLE) for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) {
       const r = await generateCreatureArt({ ...makeBaseCreature({ element, seed: seed++ }), type, cls });
       const imgs = (r.svg.match(/<image /g) || []).length;
-      if (r.kind !== 'svg' || imgs < 4) fails.push(`${element}/${type}/${cls}: ${imgs} image layers`);
+      // Brief 005: fx + one hand-designed body x class creature, recoloured by the element filter.
+      const tinted = (r.svg.match(/<image [^>]*filter="url\(#mf-/g) || []).length;
+      if (r.kind !== 'svg' || !r.svg.includes('data-design') || imgs !== 2 || tinted !== 1) fails.push(`${element}/${type}/${cls}: ${imgs} image layers, ${tinted} recoloured`);
     }
+    const cinder = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 7 }), type: 'beast', cls: 'none' });
+    if (!cinder.svg.includes('<image ') || cinder.svg.includes('data-design')) fails.push('class-less Cinder should use the plain body');
     const odd = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 9 }), type: 'nosuchbody', cls: 'brute' });
     if (!odd.svg.includes('<svg') || odd.svg.includes('<image ')) fails.push('fallback did not use procedural art');
     return fails.slice(0, 8);
@@ -555,6 +743,681 @@ await test('art: vinyl layers for all 125 species, procedural fallback if a part
   assert(out.length === 0, out.join('\n'));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+await test('art: designed body x class creatures and two-tone accent markings (brief 005)', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { generateCreatureArt } = await import('/js/art.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const fails = [];
+    const art = async (o) => (await generateCreatureArt({ ...makeBaseCreature({ element: 'frost', seed: 5 }), type: 'beast', ...o })).svg;
+    for (const cls of C.CLASS_KEYS) {
+      const plain = await art({ cls, rarity: 'legendary' });
+      if (!plain.includes('data-design')) fails.push(`beast/${cls}: no designed creature`);
+      if (plain.includes('data-accent')) fails.push(`beast/${cls}: accent drawn without accentElement`);
+      const two = await art({ cls, rarity: 'legendary', accentElement: 'ember' });
+      if (!two.includes('data-accent="ember"') || !two.includes('id="mf-acc-ember"')) fails.push(`beast/${cls}: accent markings missing`);
+      const same = await art({ cls, rarity: 'mythic', accentElement: 'frost' });
+      if (same.includes('data-accent')) fails.push(`beast/${cls}: accent drawn for same element`);
+    }
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('two-tone: accent only on legendary/mythic from different-element parents, sealed, survives save + share', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { computeChild } = await import('/js/fusion.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { exportCreature, decodeShareString } = await import('/js/share.js');
+    const fails = [];
+    const two = C.CONFIG.fusion.twoToneRarities;
+    let seen = { accent: 0, top: 0 };
+    for (const ra of ['epic', 'legendary', 'mythic']) for (const ea of C.ELEMENT_CYCLE) for (const eb of C.ELEMENT_CYCLE) for (let s = 0; s < 6; s++) {
+      const a = makeBaseCreature({ element: ea, rarity: ra, seed: 100 + s });
+      const b = makeBaseCreature({ element: eb, rarity: ra, seed: 900 + s });
+      const seed = (s * 7919 + ea.length * 31 + eb.length) >>> 0;
+      const c = computeChild(a, b, seed), again = computeChild(a, b, seed);
+      if (c.accentElement !== again.accentElement) fails.push('accent not deterministic');
+      const top = two.includes(c.rarity);
+      if (top) seen.top++;
+      if (c.accentElement) {
+        seen.accent++;
+        if (!top) fails.push(`accent on ${c.rarity}`);
+        if (ea === eb) fails.push('accent from same-element parents');
+        if (c.accentElement === c.element) fails.push('accent equals main element');
+        if (c.element === ea && c.accentElement !== eb) fails.push('accent is not the other parent');
+      } else if (top && ea !== eb) fails.push(`missing accent ${ea}+${eb} -> ${c.element} ${c.rarity}`);
+    }
+    if (!seen.accent || !seen.top) fails.push('no legendary/mythic children rolled: ' + JSON.stringify(seen));
+    // Share: accent travels; forged accents on commons or same element are dropped.
+    const leg = { ...makeBaseCreature({ element: 'ember', rarity: 'legendary', seed: 5 }), accentElement: 'frost' };
+    const back = decodeShareString(exportCreature(leg));
+    if (!back.ok || back.creature.accentElement !== 'frost') fails.push('share lost accent ' + JSON.stringify(back.creature));
+    const forged = decodeShareString(exportCreature({ ...makeBaseCreature({ element: 'ember', rarity: 'common', seed: 6 }), accentElement: 'frost' }));
+    if (forged.creature.accentElement) fails.push('share kept a forged accent on a common');
+    const same = decodeShareString(exportCreature({ ...leg, accentElement: 'ember' }));
+    if (same.creature.accentElement) fails.push('share kept a same-element accent');
+    // Save: put the legendary in the collection and save.
+    const { S } = await import('/js/state.js');
+    const { saveGame } = await import('/js/save.js');
+    S.creatures.twoTone = { ...leg, id: 'twoTone' };
+    saveGame();
+    return fails;
+  });
+  assert(out.length === 0, out.slice(0, 8).join('\n'));
+  await page.reload();
+  await page.waitForSelector('#tabs .tab');
+  const kept = await page.evaluate(async () => (await import('/js/state.js')).S.creatures.twoTone?.accentElement);
+  assert(kept === 'frost', 'accent lost across save + reload: ' + kept);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------- brief 006 --
+await test('migration: v7 save → v8 adds an empty battle record, creatures and lineage untouched', async () => {
+  // Build a real v7-shaped save from a played game, then strip v8's field.
+  const { page: p0, ctx: c0 } = await openPage();
+  const v7 = await p0.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { buyEgg } = await import('/js/shop.js');
+    S.resources.coins = 1e5; buyEgg(); buyEgg();
+    const ids = Object.keys(S.creatures);
+    const snap = id => ({ ...S.creatures[id] });
+    S.lineage = { [ids[0]]: { at: 5, a: snap(ids[1]), b: snap(ids[2]) } };
+    const save = JSON.parse(JSON.stringify(S));
+    delete save.battle;
+    save.version = 7;
+    return save;
+  });
+  await c0.close();
+  const { page, ctx, errors } = await openPage(BASE, {
+    keepRingTour: true,
+    init: { fn: save => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, arg: v7 },
+  });
+  const out = await page.evaluate(async v7 => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const fails = [];
+    if (S.version !== CONFIG.save.schemaVersion || S.version < 8) fails.push('version ' + S.version);
+    if (!S.battle.tour || S.battle.tour.done !== false) fails.push('v9 ring tour pending ' + JSON.stringify(S.battle.tour));
+    const b = S.battle;
+    if (!b || b.wins !== 0 || b.losses !== 0 || b.streak !== 0 || b.dailyWins !== 0 || b.active !== null) fails.push('battle record ' + JSON.stringify(b));
+    if (JSON.stringify(S.lineage) !== JSON.stringify(v7.lineage)) fails.push('lineage changed');
+    for (const [id, c] of Object.entries(v7.creatures)) {
+      const n = S.creatures[id];
+      if (!n || JSON.stringify(n.stats) !== JSON.stringify(c.stats) || n.seed !== c.seed || n.cls !== c.cls) fails.push('creature changed ' + id);
+    }
+    if (Object.keys(S.creatures).length !== Object.keys(v7.creatures).length) fails.push('creature count');
+    return fails;
+  }, v7);
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('battle: 20 moves from element + class, same seed + taps = same fight, energy stays in 0..max', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const Bt = await import('/js/battle.js');
+    const B = C.CONFIG.battle;
+    const fails = [];
+    // 20 distinct moves: 5 elements × (builder + special) + 5 classes × 2.
+    const all = new Set();
+    for (const el of C.ELEMENT_CYCLE) for (const k of C.CLASS_KEYS) {
+      const mv = Bt.movesOf({ element: el, cls: k });
+      if (mv.length !== 4 || new Set(mv).size !== 4) fails.push(`moves ${el}/${k}: ${mv}`);
+      if (!B.moves[mv[0]]?.builder) fails.push(`${el}: first move is not a builder`);
+      if (mv.slice(1).some(id => B.moves[id]?.builder || !(B.moves[id]?.cost > 0))) fails.push(`${el}/${k}: specials must cost energy`);
+      if (mv[2] !== B.classMoves[k][0] || mv[3] !== B.classMoves[k][1]) fails.push(`${k}: class moves`);
+      mv.forEach(id => all.add(id));
+    }
+    if (all.size !== 20 || Object.keys(B.moves).length !== 20) fails.push(`expected 20 moves, got ${all.size}/${Object.keys(B.moves).length}`);
+    // Determinism + bounds over many fights with recorded taps.
+    const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
+    let differs = 0;
+    for (let s = 1; s <= 150; s++) {
+      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
+      const rival = Bt.makeOpponent(f, s);
+      if (JSON.stringify(rival) !== JSON.stringify(Bt.makeOpponent(f, s))) fails.push('rival not deterministic');
+      if (rival.tier !== f.tier || rival.rarity !== f.rarity) fails.push('rival not scaled to fighter');
+      const taps = {};
+      for (let i = 0; i < 60; i++) if ((i * 7 + s) % 3 === 0) taps[i] = Bt.movesOf(f)[1 + ((i + s) % 3)];
+      const r1 = Bt.simulateBattle(f, rival, s, taps), r2 = Bt.simulateBattle(f, rival, s, taps);
+      if (strip(r1) !== strip(r2)) fails.push('same seed + taps gave a different fight (seed ' + s + ')');
+      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, r1.taps))) fails.push('replaying the recorded taps differs');
+      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, {}))) differs++;
+      // Step by step, checking energy and HP after every action.
+      const b = Bt.startBattle(f, rival, s);
+      while (!b.over) {
+        Bt.stepBattle(b, b.next === 'you' ? (taps[b.you.actions] ?? null) : null);
+        for (const side of [b.you, b.foe]) {
+          if (side.energy < 0 || side.energy > B.maxEnergy || !Number.isInteger(side.energy)) fails.push(`energy out of range: ${side.energy}`);
+          if (side.hp < 0 || side.hp > side.maxHp) fails.push(`hp out of range: ${side.hp}/${side.maxHp}`);
+        }
+      }
+      if (b.winner !== r1.winner) fails.push('stepping and simulateBattle disagree');
+      if (b.actions > B.maxActions) fails.push('fight ran past maxActions');
+    }
+    if (differs < 50) fails.push(`taps should change fights (only ${differs}/150 differed)`);
+    // Energy clamps at the top even with a stack of start bonuses.
+    { const f = { ...makeBaseCreature({ element: 'ember', rarity: 'epic', seed: 5 }), traits: ['gildedAura', 'gildedAura', 'gildedAura', 'gildedAura', 'gildedAura'] };
+      const b = Bt.startBattle(f, Bt.makeOpponent(f, 1), 1);
+      if (b.you.energy !== B.maxEnergy) fails.push('start energy not capped at max: ' + b.you.energy); }
+    // A tap it can't afford fizzles into the builder (never negative energy).
+    { const f = makeBaseCreature({ element: 'stone', rarity: 'common', seed: 9 });
+      const b = Bt.startBattle(f, Bt.makeOpponent(f, 2), 2);
+      while (b.next !== 'you') Bt.stepBattle(b);
+      const ev = Bt.stepBattle(b, Bt.movesOf(f)[1]);
+      if (!ev.some(e => e.kind === 'fizzle') || b.you.energy < 0) fails.push('unaffordable tap did not fizzle'); }
+    return fails;
+  });
+  assert(out.length === 0, out.slice(0, 10).join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('battle: element advantage, traits as passives, tapping specials wins more', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { TRAITS } = await import('/js/traits.js');
+    const Bt = await import('/js/battle.js');
+    const B = C.CONFIG.battle;
+    const fails = [];
+    // The cycle: ember > frost, stone > tide, frost > grove, tide > ember, grove > stone.
+    for (const el of C.ELEMENT_CYCLE) {
+      const t = C.overcomesTarget(el);
+      if (Bt.matchupMult(el, t) !== B.overcomeMult) fails.push(`${el} vs ${t} not boosted`);
+      if (Bt.matchupMult(t, el) !== B.resistMult) fails.push(`${t} vs ${el} not resisted`);
+      if (Bt.matchupMult(el, el) !== 1 || Bt.matchupMult(el, C.feedsTarget(el)) !== 1) fails.push(`${el} neutral pairs`);
+    }
+    // Same fighter, same seeds: its basic hit lands harder on an element it overcomes.
+    const base = { ...makeBaseCreature({ element: 'ember', rarity: 'common', seed: 42 }), traits: [] };
+    const dmgVs = el => {
+      const rival = { ...base, id: 'rival', element: el, cls: 'brute' };
+      let total = 0, hits = 0;
+      for (let s = 0; s < 200; s++) {
+        const b = Bt.startBattle(base, rival, s);
+        while (b.next !== 'you') Bt.stepBattle(b);
+        for (const e of Bt.stepBattle(b)) if (e.kind === 'damage' && e.side === 'foe') { total += e.amount; hits++; }
+      }
+      return total / hits;
+    };
+    const vsFrost = dmgVs('frost'), vsStone = dmgVs('stone'), vsTide = dmgVs('tide');
+    if (!(vsFrost > vsStone * 1.2)) fails.push(`advantage: ${vsFrost} vs neutral ${vsStone}`);
+    if (!(vsTide < vsStone * 0.9)) fails.push(`resist: ${vsTide} vs neutral ${vsStone}`);
+    // Traits: boons help, burdens hurt.
+    if (!(Bt.maxHpOf({ ...base, traits: ['fragile'] }) < Bt.maxHpOf(base))) fails.push('fragile should cut max HP');
+    if (!(Bt.moveCostOf({ ...base, traits: ['frugal'] }, 'flareBurst') < Bt.moveCostOf(base, 'flareBurst'))) fails.push('frugal should cut costs');
+    if (!(Bt.moveCostOf({ ...base, traits: ['hoarder'] }, 'flareBurst') > Bt.moveCostOf(base, 'flareBurst'))) fails.push('hoarder should raise costs');
+    for (const k of Object.keys(B.traitPassives)) {
+      if (!TRAITS[k]) fails.push('passive for unknown trait ' + k);
+      else if (!TRAITS[k].boon && !(B.traitPassives[k].hpMult < 1 || B.traitPassives[k].costMult > 1)) fails.push(`burden ${k} should hurt in the ring`);
+    }
+    // A keeper who taps specials clearly beats one who never taps.
+    const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => B.moves[y].cost - B.moves[x].cost)[0] ?? null;
+    let tapW = 0, idleW = 0;
+    for (let s = 1; s <= 400; s++) {
+      const f = makeBaseCreature({ rarity: 'rare', seed: s * 31 });
+      const rival = Bt.makeOpponent(f, s);
+      const b = Bt.startBattle(f, rival, s);
+      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null);
+      if (b.winner === 'you') tapW++;
+      if (Bt.simulateBattle(f, rival, s, {}).winner === 'you') idleW++;
+    }
+    if (!(tapW > idleW + 40)) fails.push(`tapping should matter: ${tapW} vs ${idleW} wins of 400`);
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('sparring rewards: paid once per win, daily cap, losing costs nothing, fighters stop earning', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Bt = await import('/js/battle.js');
+    const Sp = await import('/js/sparring.js');
+    const { revenuePerSec } = await import('/js/economy.js');
+    const { baseRevenuePerSec } = await import('/js/creature.js');
+    const R = CONFIG.battle.rewards;
+    const fails = [];
+    const placed = Object.values(S.creatures).find(c => c.habitatId !== null);
+    if (!(revenuePerSec(placed) > 0)) fails.push('setup: placed starter should earn');
+    // Seeds the idle fighter (no taps) wins / loses.
+    const outcome = s => Bt.simulateBattle(placed, Bt.makeOpponent(placed, s), s, {}).winner;
+    const winSeeds = [], loseSeeds = [];
+    for (let s = 1; s < 600 && (winSeeds.length < R.dailyRewardedWins + 2 || !loseSeeds.length); s++) (outcome(s) === 'you' ? winSeeds : loseSeeds).push(s);
+    // While fighting, the fighter earns nothing.
+    const r = Sp.beginSpar(placed.id, winSeeds[0]);
+    if (!r.ok) fails.push('beginSpar failed');
+    if (revenuePerSec(placed) !== 0) fails.push('fighter still earns while sparring');
+    if (Sp.beginSpar(placed.id, 3).ok) fails.push('two fights at once');
+    const c0 = S.resources.coins, e0 = S.resources.essence;
+    const res = Sp.finishSpar(r.spar.id, {});
+    if (res.winner !== 'you' || !res.reward) fails.push('win not paid ' + JSON.stringify(res));
+    const want = Sp.winReward(placed);
+    if (S.resources.coins - c0 !== want.coins || S.resources.essence - e0 !== want.essence) fails.push('reward amount');
+    if (want.coins !== R.coinsBase + R.coinsPerTier * (placed.tier - 1)) fails.push('reward not from CONFIG');
+    if (Sp.finishSpar(r.spar.id, {}).ok || S.resources.coins - c0 !== want.coins) fails.push('settling twice paid twice');
+    if (!(revenuePerSec(placed) > 0)) fails.push('fighter did not go back to earning');
+    // The daily cap.
+    for (const s of winSeeds.slice(1)) { const g = Sp.beginSpar(placed.id, s); Sp.finishSpar(g.spar.id, {}); }
+    if (S.battle.dailyWins !== R.dailyRewardedWins) fails.push('daily paid wins ' + S.battle.dailyWins);
+    if (Sp.paidWinsLeft() !== 0) fails.push('paid wins left after the cap');
+    const paid = S.resources.coins - c0;
+    if (paid !== want.coins * R.dailyRewardedWins) fails.push(`paid past the cap: ${paid}`);
+    if (S.battle.wins !== winSeeds.length) fails.push('wins counted ' + S.battle.wins);
+    // A new day resets the cap.
+    S.battle.dailyDate = '2000-01-01';
+    if (Sp.paidWinsLeft() !== R.dailyRewardedWins) fails.push('cap did not reset on a new day');
+    // Losing costs nothing and resets the streak.
+    const c1 = S.resources.coins, e1 = S.resources.essence;
+    const L = Sp.beginSpar(placed.id, loseSeeds[0]);
+    const lr = Sp.finishSpar(L.spar.id, {});
+    if (lr.winner !== 'foe' || lr.reward || S.resources.coins !== c1 || S.resources.essence !== e1) fails.push('loss changed resources');
+    if (S.battle.streak !== 0 || S.battle.losses !== 1 || S.battle.bestStreak < winSeeds.length) fails.push('streak bookkeeping ' + JSON.stringify(S.battle));
+    // Walking away: no reward, not counted.
+    const A = Sp.beginSpar(placed.id, winSeeds[0]);
+    Sp.abandonSpar();
+    if (Sp.finishSpar(A.spar.id, {}).ok || S.battle.wins !== winSeeds.length) fails.push('abandoned fight paid or counted');
+    // Balance guard: a full day of capped wins at the top tier pays less than
+    // one hour of the weakest common's base revenue (rewards never out-earn habitats).
+    const weakest = { rarity: 'common', cls: 'tender', stats: { power: 20 } };
+    const dayMax = (R.coinsBase + R.coinsPerTier * (CONFIG.fusion.maxTier - 1)) * R.dailyRewardedWins;
+    if (!(dayMax < baseRevenuePerSec(weakest) * 3600)) fails.push(`battle rewards out-earn habitats: ${dayMax}/day`);
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves on the creature card, 390px', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 40; });
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.waitForTimeout(200);
+  await page.click('#ring-roster .creature-card');
+  await page.waitForSelector('#ring-pick .moves .move');
+  assert((await page.$$('#ring-pick .moves .move')).length === 4, 'picked fighter should show 4 moves');
+  const before = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { ess: S.resources.essence }; });
+  await page.click('#btn-spar');
+  await page.waitForSelector('#fight');
+  const active = await page.evaluate(async () => (await import('/js/state.js')).S.battle.active);
+  assert(active && active.seed >= 0, 'fight not recorded as active');
+  for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
+    const btn = await page.$('#specials button:not([disabled])');
+    if (btn) await btn.click({ timeout: 200 }).catch(() => {});
+    await page.waitForTimeout(25);
+  }
+  await page.waitForSelector('#fight-result', { timeout: 10000 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `fight overflows by ${overflow}px at 390px`);
+  const st = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    return { b: S.battle, ess: S.resources.essence, perWin: CONFIG.battle.rewards.essence, text: document.getElementById('fight-result').textContent };
+  });
+  assert(st.b.active === null, 'fight not settled');
+  assert(st.b.wins + st.b.losses === 1, 'fight not counted once: ' + JSON.stringify(st.b));
+  if (st.b.wins === 1) assert(st.ess - before.ess === st.perWin && /VICTORY!/.test(st.text), 'win not paid / no victory banner');
+  else assert(st.ess === before.ess && /So close|Nearly|Almost|What a fight|Good scrap|Great effort/.test(st.text), 'loss changed essence / no encouraging banner');
+  assert(!/\blos[et]\b|\bloss\b|defeat/i.test(st.text), 'result banner must never say lost/defeat: ' + st.text);
+  await page.click('#fight-leave');
+  // Leaving mid-fight settles nothing.
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 400; });
+  await page.waitForTimeout(1100);
+  await page.click('#ring-roster .creature-card');
+  await page.click('#btn-spar');
+  await page.waitForSelector('#fight');
+  await page.click('#fight-leave');
+  await page.waitForTimeout(700);
+  const after = await page.evaluate(async () => (await import('/js/state.js')).S.battle);
+  assert(after.active === null && after.wins + after.losses === 1, 'leaving mid-fight should settle nothing: ' + JSON.stringify(after));
+  // Moves + energy on the creature detail view outside the ring.
+  await page.click('#tabs .tab[data-tab="menagerie"]');
+  await page.waitForTimeout(200);
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { showCreatureModal } = await import('/js/ui.js');
+    showCreatureModal(Object.values(S.creatures)[0]);
+  });
+  await page.waitForSelector('#moves-panel');
+  const mp = await page.textContent('#moves-panel');
+  assert((await page.$$('#moves-panel .move')).length === 4 && /HP/.test(mp) && /⚡/.test(mp), 'moves panel missing details');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ring banners: a big VICTORY banner with the reward; a close fight cheers you on, never "lost"', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 20; });
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.click('#ring-roster .creature-card');
+  await page.click('#btn-spar');
+  const seen = { win: false, close: false };
+  for (let i = 0; i < 16 && !(seen.win && seen.close); i++) {
+    await page.waitForSelector('#fight-result', { timeout: 15000 });
+    const r = await page.evaluate(() => {
+      const el = document.getElementById('fight-result');
+      return { win: el.classList.contains('win'), text: el.textContent, again: !!document.getElementById('fight-again') };
+    });
+    if (!r.again) throw new Error('banner has no fight-again button');
+    if (/\blos[et]\b|\bloss\b|defeat/i.test(r.text)) throw new Error('banner says lost/defeat: ' + r.text);
+    if (r.win) { seen.win = true; if (!/VICTORY!/.test(r.text)) throw new Error('win banner: ' + r.text); }
+    else { seen.close = true; if (!/So close|Nearly|Almost|What a fight|Good scrap|Great effort/.test(r.text) || !/Rematch/.test(r.text)) throw new Error('close banner: ' + r.text); }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (overflow > 1) throw new Error(`banner overflows by ${overflow}px`);
+    await page.click('#fight-again'); // rematch: same creature, new rival
+    await page.waitForTimeout(50);
+  }
+  assert(seen.win && seen.close, 'expected to see both banners in 16 fights: ' + JSON.stringify(seen));
+  const tab = await page.evaluate(async () => { const { closeModal } = await import('/js/ui.js'); closeModal(); return 1; });
+  await page.waitForTimeout(100);
+  assert(!/\blost\b/.test(await page.textContent('#tab-ring')), 'ring tab still says "lost"');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('N3: balance numbers live in CONFIG (static scan of logic modules, traits read CONFIG)', async () => {
+  // Strip comments and quoted strings, then flag any numeric literal that
+  // isn't a structural constant. Template-literal text is left in on purpose.
+  const strip = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1')
+    .replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''");
+  const ALWAYS = new Set(['0', '1', '2', '100', '1000']);
+  // Structural, not balance: file -> literals allowed there, and why.
+  const ALLOW = {
+    'creature.js': ['36'],             // toString(36) ids
+    'sparring.js': ['36'],             // toString(36) battle ids
+    'share.js': ['36', '4', '3'],      // checksum base, base64 padding, 3-part share string
+    'economy.js': ['10'],              // parseInt radix
+    'main.js': ['60'],                 // seconds -> minutes in the offline toast
+    'battle.js': ['0.5'],              // fair coin flip for who moves first on a charm tie
+    'legacy.js': ['5'],                // pre-v5 remap picks from the 5 types / 5 classes
+  };
+  const files = ['creature.js', 'economy.js', 'fusion.js', 'shop.js', 'objectives.js', 'traits.js', 'main.js',
+    'battle.js', 'sparring.js', 'lineage.js', 'state.js', 'legacy.js', 'share.js'];
+  const fails = [];
+  for (const f of files) {
+    const lines = strip(await readFile(join(ROOT, 'js', f), 'utf8')).split('\n');
+    lines.forEach((l, i) => {
+      for (const n of l.match(/(?<![\w.$])(?!0x)\d+(\.\d+)?(?![\w.])/g) || []) {
+        if (!ALWAYS.has(n) && !(ALLOW[f] || []).includes(n)) fails.push(`${f}:${i + 1} literal ${n}: ${l.trim().slice(0, 90)}`);
+      }
+    });
+  }
+  // Trait effects come from CONFIG.traits.effects, and the help text is built from them.
+  const { page, ctx, errors } = await openPage();
+  fails.push(...await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js');
+    const { TRAITS } = await import('/js/traits.js');
+    const out = [];
+    const keys = Object.keys(TRAITS);
+    if (keys.join() !== Object.keys(CONFIG.traits.effects).join()) out.push('trait keys differ from CONFIG.traits.effects');
+    for (const k of keys) for (const [f, v] of Object.entries(CONFIG.traits.effects[k])) {
+      if (TRAITS[k][f] !== v) out.push(`${k}.${f} ${TRAITS[k][f]} != CONFIG ${v}`);
+    }
+    // Pinned so a refactor can't quietly change the text players read.
+    if (TRAITS.frugal.desc !== '−40% own maintenance.') out.push('frugal text ' + TRAITS.frugal.desc);
+    if (TRAITS.tyrant.desc !== '−12 happiness to habitat-mates, +30% own revenue.') out.push('tyrant text ' + TRAITS.tyrant.desc);
+    return out;
+  }));
+  assert(fails.length === 0, fails.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('N8: radiant eggs unlock at exactly CONFIG.shop.radiantEggUnlockFusions fusions', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const shop = await import('/js/shop.js');
+    const fails = [];
+    const at = CONFIG.shop.radiantEggUnlockFusions;
+    S.resources.relics = 10;
+    S.counters.fusions = at - 1;
+    if (shop.radiantEggUnlocked()) fails.push(`unlocked at ${at - 1} fusions`);
+    if (shop.buyRadiantEgg().ok) fails.push(`bought at ${at - 1} fusions`);
+    S.counters.fusions = at;
+    if (!shop.radiantEggUnlocked()) fails.push(`still locked at ${at} fusions`);
+    const r = shop.buyRadiantEgg();
+    if (!r.ok) fails.push(`could not buy at ${at} fusions: ${r.why}`);
+    else if (CONFIG.rarity.order.indexOf(r.creature.rarity) < CONFIG.rarity.order.indexOf('rare')) fails.push('radiant egg hatched ' + r.creature.rarity);
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('N8: rare+ creatures in a meadow bill no upkeep and earn the sanctuary fraction', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const econ = await import('/js/economy.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const fails = [];
+    const H = CONFIG.habitats;
+    const meadow = S.habitatOrder.find(id => S.habitats[id].biome === 'meadow');
+    if (!meadow) return ['no starter meadow'];
+    for (const id of Object.keys(S.creatures)) S.creatures[id].habitatId = null; // empty the meadow
+    for (const rarity of CONFIG.rarity.order) {
+      const c = { ...makeBaseCreature({ element: 'ember', rarity, seed: 77 }), cls: 'seer', traits: [], habitatId: meadow };
+      S.creatures[c.id] = c;
+      const exotic = econ.isExotic(c);
+      if (exotic !== CONFIG.rarity.order.indexOf(rarity) >= CONFIG.rarity.order.indexOf('rare')) fails.push(`${rarity} exotic=${exotic}`);
+      if (econ.upkeepPerSec(c) !== 0) fails.push(`${rarity} bills upkeep in a meadow`);
+      const inMeadow = econ.revenuePerSec(c);
+      const keep = H.sanctuaryExoticRevenueMult;
+      H.sanctuaryExoticRevenueMult = 1;
+      const unpenalised = econ.revenuePerSec(c);
+      H.sanctuaryExoticRevenueMult = keep;
+      const want = exotic ? unpenalised * keep : unpenalised;
+      if (Math.abs(inMeadow - want) > 1e-9) fails.push(`${rarity} earns ${inMeadow} in a meadow, expected ${want}`);
+      if (exotic && !(inMeadow > 0)) fails.push(`${rarity} earns nothing in a meadow`);
+      Reflect.deleteProperty(S.creatures, c.id);
+    }
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('N8: no 390px overflow in the creature modal, lineage tree and den preview', async () => {
+  const { page, ctx, errors } = await openPage();
+  // Every target must sit inside the viewport and must not scroll sideways itself.
+  const overflowOf = sel => page.evaluate(s => {
+    const el = document.querySelector(s);
+    if (!el) return `${s} not found`;
+    const r = el.getBoundingClientRect();
+    const out = [];
+    if (r.left < -1 || r.right > window.innerWidth + 1) out.push(`${s} spans ${Math.round(r.left)}..${Math.round(r.right)} of ${window.innerWidth}`);
+    if (el.scrollWidth > el.clientWidth + 1) out.push(`${s} scrolls sideways by ${el.scrollWidth - el.clientWidth}px`);
+    const doc = document.documentElement.scrollWidth - window.innerWidth;
+    if (doc > 1) out.push(`page overflows by ${doc}px with ${s} open`);
+    return out.join('; ');
+  }, sel);
+  // A 4-generation family, through the real fusion pipeline.
+  const childId = await page.evaluate(async () => {
+    const { S, spend } = await import('/js/state.js');
+    const { startFusion, tryResolveFusion } = await import('/js/fusion.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    S.resources.coins = 1e9; S.resources.essence = 1e7;
+    const add = (element, rarity, seed) => { const c = makeBaseCreature({ element, rarity, seed }); S.creatures[c.id] = c; return c.id; };
+    let cur = add('frost', 'legendary', 11);
+    for (let g = 0; g < 4; g++) {
+      if (!startFusion(cur, add(g % 2 ? 'stone' : 'frost', 'epic', 20 + g), spend).ok) return null;
+      S.pendingFusion.resolveAt = 0;
+      cur = tryResolveFusion().id;
+    }
+    return cur;
+  });
+  assert(childId, 'could not build a family to view');
+  const fails = [];
+  await page.evaluate(async id => {
+    const { S } = await import('/js/state.js');
+    const { showCreatureModal } = await import('/js/ui.js');
+    showCreatureModal(S.creatures[id]);
+  }, childId);
+  await page.waitForTimeout(250);
+  fails.push(await overflowOf('#modal'));
+  await page.evaluate(async id => {
+    const { S } = await import('/js/state.js');
+    const { showLineageModal } = await import('/js/ui_lineage.js');
+    showLineageModal(S.creatures[id]);
+    for (const d of document.querySelectorAll('#modal details')) d.open = true; // every generation expanded
+  }, childId);
+  await page.waitForTimeout(250);
+  fails.push(await overflowOf('#modal'));
+  await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
+  // Den preview: pick two parents so the cost + odds preview shows.
+  await page.click('#tabs .tab[data-tab="den"]');
+  await page.waitForTimeout(250);
+  const cards = await page.$$('#den-roster .creature-card');
+  assert(cards.length >= 2, 'den roster has fewer than 2 creatures');
+  await cards[0].click();
+  await page.waitForTimeout(150);
+  await (await page.$$('#den-roster .creature-card'))[1].click();
+  await page.waitForTimeout(250);
+  assert(await page.$('#btn-fuse'), 'den preview did not show (no Fuse button)');
+  fails.push(await overflowOf('#tab-den'));
+  const bad = fails.filter(Boolean);
+  assert(bad.length === 0, bad.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------- brief 008 --
+await test('ring tour: Cinder walks a first-time visitor through a real fight, then never again (unless replayed from ⚙️)', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepRingTour: true });
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 120; });
+  const step = () => page.evaluate(async () => { const { S } = await import('/js/state.js'); return S.battle.tour.step; });
+  const say = () => page.textContent('#tut-text');
+  const next = async () => { await page.click('#tut-next'); await page.waitForTimeout(150); };
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.waitForSelector('#tut-bubble');
+  assert(/Sparring Ring/.test(await say()), 'hello line: ' + await say());
+  // Taps outside the spotlight do nothing on a guided step.
+  await next();
+  await page.click('#ring-roster .creature-card');
+  await page.waitForSelector('#ring-pick');
+  await page.waitForTimeout(300);
+  assert(/4 moves/.test(await say()), 'moves line: ' + await say());
+  await next();
+  await page.click('#btn-spar');
+  await page.waitForSelector('#fight');
+  await page.waitForTimeout(400);
+  assert(/your monster/.test(await say()), 'you line: ' + await say());
+  // Strict order: the fight holds still through EVERY tour step, however slowly
+  // the keeper reads and whatever they tap; it only starts when the tour ends.
+  const snap = () => page.evaluate(() => document.getElementById('fight-log').textContent + '|' +
+    [...document.querySelectorAll('#fight .num.tiny')].map(e => e.textContent).join(','));
+  const start = await snap();
+  const held = async label => {
+    await page.waitForTimeout(1000); // a slow reader: ~8 fight steps at this speed if it weren't held
+    await page.mouse.click(195, 760); // stray taps mid-tour (the specials row / leave button area)
+    await page.click('#specials button', { force: true, timeout: 500 }).catch(() => {});
+    assert(await snap() === start, `fight moved during the tour (${label})`);
+    assert(await page.$('#fight') && !(await page.$('#fight-result')), `fight left or ended during the tour (${label})`);
+  };
+  await held('your monster');
+  await page.click('#fight-leave', { force: true }).catch(() => {});
+  assert(await page.$('#fight'), 'tour should block leaving the fight');
+  await next();
+  assert(/wild monster/.test(await say()), 'foe line');
+  await held('rival');
+  await next();
+  const el = await say();
+  assert(/Ember beats .*Frost/.test(el) && /Tide beats .*Ember/.test(el), 'elements line lists the cycle: ' + el);
+  await held('elements');
+  await next();
+  assert(/lights up/.test(await say()), 'specials line');
+  await held('specials');
+  await next();
+  assert(/costs nothing/.test(await say()), 'rewards line: ' + await say());
+  await held('rewards');
+  await next();
+  assert(/gear/.test(await say()) && /Let's fight/.test(await page.textContent('#tut-next')), 'go line');
+  await held('go');
+  const order = [];
+  await next();
+  // Tour over: Cinder is gone BEFORE the fight moves; then the fight, then the result.
+  order.push(await page.$('#tut') ? 'tour' : 'no-tour');
+  for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
+    if (await page.$('#tut')) throw new Error('Cinder came back during the fight');
+    const btn = await page.$('#specials button:not([disabled])');
+    if (btn) await btn.click().catch(() => {});
+    await page.waitForTimeout(60);
+  }
+  await page.waitForSelector('#fight-result', { timeout: 20000 });
+  order.push((await snap()) !== start ? 'fought' : 'stuck', 'result');
+  assert(order.join(',') === 'no-tour,fought,result', 'order: ' + order.join(','));
+  assert(!(await page.$('#tut')), 'no tour over the result banner');
+  const st = await page.evaluate(async () => (await import('/js/state.js')).S.battle);
+  assert(st.tour.done && st.wins + st.losses === 1, 'tour done + one real fight: ' + JSON.stringify(st));
+  // Persists: no tour on the next visit, even after a reload.
+  await page.click('#fight-leave');
+  await page.reload();
+  await page.waitForSelector('#tabs .tab');
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.waitForTimeout(500);
+  assert(!(await page.$('#tut-bubble')), 'tour came back on a later visit');
+  // Replay from the gear menu walks to the Ring and starts again.
+  await page.click('#tabs .tab[data-tab="menagerie"]');
+  await page.click('#btn-menu');
+  await page.click('#btn-ring-tour');
+  await page.waitForSelector('#tut-bubble');
+  assert(/Sparring Ring/.test(await say()) && await page.$('#tabs .tab.active[data-tab="ring"]'), 'replay from gear');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `overflow ${overflow}px`);
+  await page.click('#tut-skip');
+  assert(await page.evaluate(async () => (await import('/js/state.js')).S.battle.tour.done), 'skip marks it done');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ring tour: waits until the first-run tutorial is over; v8 saves meet it on their next Ring visit', async () => {
+  // During the first-run tour, opening the Ring does not stack a second tour.
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true, keepRingTour: true });
+  await page.evaluate(async () => { const { switchTab } = await import('/js/ui.js'); switchTab('ring'); });
+  await page.waitForTimeout(400);
+  assert(!/Sparring Ring/.test(await page.textContent('#tut-text')), 'ring tour started over the first-run tour');
+  await ctx.close();
+  // A v8 save (made by a played game) migrates to v9 with the tour pending.
+  const { page: p0, ctx: c0 } = await openPage();
+  const v8 = await p0.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const save = JSON.parse(JSON.stringify(S));
+    delete save.battle.tour; save.battle.wins = 4; save.version = 8;
+    return save;
+  });
+  await c0.close();
+  const { page: p1, ctx: c1, errors: e1 } = await openPage(BASE, {
+    keepRingTour: true,
+    init: { fn: save => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, arg: v8 },
+  });
+  const m = await p1.evaluate(async () => { const { S } = await import('/js/state.js'); return { v: S.version, b: S.battle }; });
+  assert(m.v === 9 && m.b.tour && m.b.tour.done === false && m.b.wins === 4, 'v8→v9: ' + JSON.stringify(m));
+  await p1.click('#tabs .tab[data-tab="ring"]');
+  await p1.waitForSelector('#tut-bubble');
+  assert(/Sparring Ring/.test(await p1.textContent('#tut-text')), 'existing keeper should meet the ring tour');
+  assert(errors.length === 0 && e1.length === 0, 'console errors: ' + [...errors, ...e1].join(' | '));
+  await c1.close();
 });
 
 await test('dist bundle loads over file:// with zero console errors', async () => {

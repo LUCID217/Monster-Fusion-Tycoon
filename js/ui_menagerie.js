@@ -62,7 +62,19 @@ function render(panel) {
   // 4. Habitats: creatures first, settings behind "Manage".
   for (const hid of S.habitatOrder) html += habitatHtml(S.habitats[hid]);
 
-  // 5. Reserve pen (only when it has someone in it).
+  // 5. Expansion: right under the habitats so it's easy to find.
+  html += `
+    <details class="section" id="expand-box">
+      <summary style="cursor:pointer;font-weight:600">🏗️ Build a new habitat
+        ${canExpand ? `<span class="dim">— <b class="gold num">${fmt(nextHabitatCost())}</b> 🪙</span>` : '<span class="dim">— maximum reached</span>'}</summary>
+      ${canExpand ? `<div class="dim" style="font-size:.8rem;margin-top:6px">Meadows are free to run. Element habitats earn more from matching creatures but charge upkeep.</div>
+      <div class="biome-pick" id="biome-buttons">
+        ${CONFIG.habitats.biomes.map(b =>
+          `<button data-biome="${b}">${ELEMENTS[b]?.icon || '🌾'} ${biomeLabel(b)}</button>`).join('')}
+      </div>` : ''}
+    </details>`;
+
+  // 6. Reserve pen (only when it has someone in it).
   if (reserve.length) {
     html += `
     <div class="section">
@@ -74,18 +86,6 @@ function render(panel) {
       <div class="card-grid" id="reserve-grid"></div>
     </div>`;
   }
-
-  // 6. Expansion, tucked away until it's wanted.
-  html += `
-    <details class="section" id="expand-box">
-      <summary style="cursor:pointer;font-weight:600">🏗️ Build a new habitat
-        ${canExpand ? `<span class="dim">— <b class="gold num">${fmt(nextHabitatCost())}</b> 🪙</span>` : '<span class="dim">— maximum reached</span>'}</summary>
-      ${canExpand ? `<div class="dim" style="font-size:.8rem;margin-top:6px">Meadows are free to run. Element habitats earn more from matching creatures but charge upkeep.</div>
-      <div class="biome-pick" id="biome-buttons">
-        ${CONFIG.habitats.biomes.map(b =>
-          `<button data-biome="${b}">${ELEMENTS[b]?.icon || '🌾'} ${biomeLabel(b)}</button>`).join('')}
-      </div>` : ''}
-    </details>`;
 
   panel.innerHTML = html; // open <details> survive the tick via renderActiveTab()
 
@@ -125,10 +125,13 @@ function render(panel) {
 
 const biomeLabel = b => ELEMENTS[b]?.label || (b.charAt(0).toUpperCase() + b.slice(1));
 
-/** Auto-place: element-matching habitats first, then any open slot. */
+/** Auto-place: rarest first (they cost upkeep even in reserve), each into an
+ *  element-matching habitat if one has room, otherwise any open slot. */
 function autoPlace(panel) {
   let moved = 0;
-  for (const c of reserveCreatures()) {
+  const ord = CONFIG.rarity.order;
+  const queue = reserveCreatures().sort((a, b) => ord.indexOf(b.rarity) - ord.indexOf(a.rarity));
+  for (const c of queue) {
     const open = S.habitatOrder
       .map(hid => S.habitats[hid])
       .filter(h => creaturesInHabitat(h.id).length < habitatCapacity(h));
@@ -145,6 +148,7 @@ function autoPlace(panel) {
  * (UI, no state of its own) and disappears once the core loop is learned.
  */
 function guideHtml(reserve) {
+  if (!S.tutorial.done) return ''; // Cinder is doing the coaching
   const n = S.counters;
   const openSlots = S.habitatOrder.some(hid => creaturesInHabitat(hid).length < habitatCapacity(S.habitats[hid]));
   let step = null;

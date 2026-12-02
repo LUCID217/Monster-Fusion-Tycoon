@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Fusion Tycoon</title>
 <!-- Inline favicon: no external fetches, and no favicon.ico 404 in console. -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AC%3C/text%3E%3C/svg%3E">
@@ -21,6 +21,8 @@
       <button id="btn-menu" class="ghost" title="Menu" aria-haspopup="true" aria-expanded="false">⚙️</button>
       <div id="menu" class="hidden" role="menu">
         <button id="btn-help" role="menuitem">❓ How to play</button>
+        <button id="btn-tutorial" role="menuitem">🔥 Tour with Cinder</button>
+        <button id="btn-ring-tour" role="menuitem">🥊 Ring tour with Cinder</button>
         <button id="btn-save" role="menuitem">💾 Save now</button>
         <button id="btn-wipe" role="menuitem" class="bad">🗑️ Start over</button>
       </div>
@@ -32,6 +34,7 @@
     <button class="tab active" data-tab="menagerie"><span class="ti">🏞️</span><span class="tl">Menagerie</span></button>
     <button class="tab" data-tab="den"><span class="ti">🧬</span><span class="tl">Den</span></button>
     <button class="tab" data-tab="shop"><span class="ti">🛒</span><span class="tl">Shop</span></button>
+    <button class="tab" data-tab="ring"><span class="ti">🥊</span><span class="tl">Ring</span></button>
     <button class="tab" data-tab="collection"><span class="ti">📖</span><span class="tl">Dex</span></button>
     <button class="tab" data-tab="objectives"><span class="ti">🎯</span><span class="tl">Objectives</span></button>
   </nav>
@@ -41,6 +44,7 @@
     <section id="tab-menagerie" class="panel active"></section>
     <section id="tab-den" class="panel"></section>
     <section id="tab-shop" class="panel"></section>
+    <section id="tab-ring" class="panel"></section>
     <section id="tab-collection" class="panel"></section>
     <section id="tab-objectives" class="panel"></section>
   </main>

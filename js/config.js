@@ -11,6 +11,9 @@ export const CONFIG = {
   // FUSION — costs, timing, inheritance variance, mutation
   // --------------------------------------------------------------------------
   fusion: {
+    // Two-tone (brief 005): children of these rarities from different-element parents carry
+    // the other parent's element as an accent colour (markings layer in art.js).
+    twoToneRarities: ['legendary', 'mythic'],
     baseCostCoins: 50,          // coin cost of a tier-1 fusion...
     costCoinsPerTier: 60,       // ...+ this per (combined parent tier)
     baseCostEssence: 5,         // essence cost of a tier-1 fusion...
@@ -40,6 +43,7 @@ export const CONFIG = {
     // TYPE: same → kept. Otherwise 60/40 in favour of the RARER parent
     // (higher rarity; tie → higher tier; full tie → coin flip).
     typeRarerParentWeight: 0.60,
+    typeTieWeight: 0.5,         // full tie on rarity AND tier: parent A's type gets this share (0.5 = coin flip)
     // CLASS: resolved by the learnable recipe table CLASS_RECIPES below.
   },
 
@@ -69,12 +73,15 @@ export const CONFIG = {
     happinessBase: 55,
     happinessElementMatch: 25,  // habitat biome matches the creature's element
     happinessCrowdPenalty: 14,  // full habitat: up to -14 scaled by fill (a squeeze, not a death trap)
+    happinessCrowdStartsAt: 0.5, // crowding starts biting above this fill (0..1), reaching the full penalty at 100%
     happinessCharmFactor: 0.2,  // + charm * this
     happinessDecorPer: 4,       // + per decoration in the habitat (see habitats.maxDecorations)
 
     collectCapSeconds: 3600,    // uncollected revenue pool caps at 1 hour of income
     offlineCapSeconds: 7200,    // offline progress simulated up to 2 hours
-    startingCoins: 250,
+    offlineMinSeconds: 5,       // shorter absences than this aren't reported as offline progress
+    maxTickGapSeconds: 5,       // one live tick simulates at most this much time (a slept tab catches up via offline progress, not here)
+    startingCoins: 500,         // Cinder greets new keepers with this (was 250)
     startingEssence: 20,
     startingRelics: 0,
     essenceTricklePerCollect: 1, // small essence gain each manual collect (grind loop beyond fusion)
@@ -89,14 +96,42 @@ export const CONFIG = {
   },
 
   // --------------------------------------------------------------------------
+  // CREATURES — base (egg/starter) stat rolls and the cosmetic variant odds
+  // --------------------------------------------------------------------------
+  creatures: {
+    baseStatMin: 20,            // each base stat = min + roll × range + rarity step × perRarity
+    baseStatRange: 30,          // ...so a common rolls 20..50
+    baseStatPerRarity: 8,       // ...+8 per rarity step above common
+    variantThresholds: [0.70, 0.92], // seed roll below [0] = standard (70%), below [1] = dusk (22%), else bright (8%)
+  },
+
+  // --------------------------------------------------------------------------
   // TRAITS — how many passive traits each rarity carries: [boons, burdens].
   // Burden counts are the "power tax": legendary+ creatures are net-NEGATIVE
-  // if parked carelessly. Trait effect numbers live in traits.js definitions.
+  // if parked carelessly. `effects` holds every trait's numbers; traits.js
+  // keeps the names/icons/biomes and builds the help text from these values.
   // --------------------------------------------------------------------------
   traits: {
     countsByRarity: {
       common: [0, 0], uncommon: [1, 0], rare: [1, 0],
       epic: [2, 1], legendary: [2, 1], mythic: [3, 2],
+    },
+    effects: {
+      // Boons
+      prodigy:    { ownRevenueMult: 1.5 },          // +50% own revenue
+      frugal:     { ownMaintMult: 0.6 },            // −40% own maintenance
+      gildedAura: { habitatRevenueMult: 1.25 },     // +25% revenue to habitat-mates
+      muse:       { habitatHappiness: 15 },         // +15 happiness to habitat-mates
+      prismHeart: { fusionUpgradeBonus: 0.15 },     // +15% rarity-upgrade chance as a parent
+      fertile:    { fusionCostMult: 0.7 },          // −30% fusion cost as a parent
+      nightbloom: { ownRevenueMult: 1.6 },          // ×1.6 own revenue (Grove habitat only)
+      sunborn:    { ownHappiness: 20 },             // +20 happiness (Ember habitat only)
+      tidebound:  { ownMaintMult: 0.5 },            // −50% own upkeep (Tide habitat only)
+      // Burdens
+      ravenous:   { ownMaintMult: 1.8 },            // ×1.8 own maintenance
+      tyrant:     { habitatHappiness: -12, ownRevenueMult: 1.3 }, // sours mates, earns more itself
+      fragile:    { ownRevenueMult: 0.75 },         // −25% own revenue
+      hoarder:    { habitatRevenueMult: 0.85 },     // −15% revenue from habitat-mates
     },
   },
 
@@ -127,8 +162,8 @@ export const CONFIG = {
     // (v5: the old per-element diversity bonus is gone — creatures carry one
     //  element now. See fusion.volatileUpgradeBonus + classes.seer instead.)
     colors: {                   // UI accent per rarity (borders, glows, log entries)
-      common: '#9aa5b1', uncommon: '#4caf7d', rare: '#4a90d9',
-      epic: '#a45de2', legendary: '#e8a33d', mythic: '#e84d6f',
+      common: '#8a94a3', uncommon: '#2fa86a', rare: '#2f7fd6',
+      epic: '#9a4fe0', legendary: '#e3920f', mythic: '#e83e68',
     },
     eggWeights: {               // rarity odds when buying a base egg from the shop.
       // Commons/uncommons ONLY: eggs are raw material — FUSION is the rarity
@@ -163,6 +198,7 @@ export const CONFIG = {
     // means moving them to elemental habitats and accepting the upkeep bill.
     sanctuaryBiomes: ['meadow'],
     sanctuaryExoticRevenueMult: 0.5, // rare+ earn this fraction inside a sanctuary
+    exoticMinRarity: 'rare',    // "exotic" = this rarity and above (the ones with real upkeep)
     // Biomes a habitat can be built as. 'meadow' is neutral (no element match bonus).
     biomes: ['meadow', 'ember', 'stone', 'frost', 'tide', 'grove'],
   },
@@ -195,6 +231,12 @@ export const CONFIG = {
     groundskeeperHappiness: 10,
     fusionRitualistCost: 5,     // relics: fusion timers run 2x faster
     fusionRitualistSpeed: 2,
+    // Staff unlock gates: hire becomes available once the lifetime counter reaches `at`.
+    staffUnlocks: {
+      autoCollector:   { counter: 'collects', at: 15 },
+      groundskeeper:   { counter: 'discoveries', at: 8 },
+      fusionRitualist: { counter: 'fusions', at: 10 },
+    },
   },
 
   // --------------------------------------------------------------------------
@@ -204,6 +246,12 @@ export const CONFIG = {
     dailyCount: 3,              // dailies offered per day
     dailyRewardEssence: 10,
     dailyRewardCoins: 200,
+    // Possible targets per daily kind (one is picked per day, date-seeded).
+    // Keep each list's length: the daily roll indexes into it.
+    dailyTargets: {
+      fuse: [1, 2, 3], collect: [3, 5, 10], egg: [1, 2, 3],
+      earn: [500, 2000, 8000], discover: [1, 2, 3], upgrade: [1, 2, 3],
+    },
     // Milestone thresholds → each step pays milestoneRelics
     fusionMilestones: [1, 5, 15, 40, 100, 250],
     discoveryMilestones: [3, 8, 20, 50, 120],
@@ -214,16 +262,130 @@ export const CONFIG = {
   },
 
   // --------------------------------------------------------------------------
+  // BATTLE — the Sparring Ring (brief 006): 1v1 auto-battles vs seeded AI
+  // opponents. Basic (builder) moves fire on their own; the keeper taps to
+  // fire specials. Everything is simulated from a seed + the keeper's taps
+  // (battle.js), so a replay with the same taps gives the same fight.
+  // --------------------------------------------------------------------------
+  battle: {
+    hpBase: 100,                // max HP = hpBase + vitality × hpPerVitality
+    hpPerVitality: 2,
+    damagePowerRef: 50,         // damage = move power × (1 + power / this): scales with stats
+    damageVariance: 0.10,       // ±10% per hit (seeded)
+    maxEnergy: 100,             // energy runs 0..this, never outside it
+    startEnergy: 0,
+    energyCharmRef: 200,        // builder energy gain × (1 + charm / this)...
+    energyGainCap: 2,           // ...capped at ×2
+    critBase: 0.05,             // crit chance = critBase + charm × critPerCharm, capped at critMax
+    critPerCharm: 0.0005,
+    critMax: 0.30,
+    critMult: 1.5,
+    overcomeMult: 1.3,          // attacker's element overcomes the defender's (ember > frost …): bonus damage
+    resistMult: 0.8,            // defender's element overcomes the attacker's: reduced damage
+    maxActions: 80,             // fight stops after this many actions; higher HP share wins (tie → rival)
+    opponentStatMult: 0.88,     // rivals copy the fighter's stats × this...
+    opponentStatVariance: 0.10, // ...±10% per stat (seeded)
+    aiSpecialChance: 0.6,       // rival fires a useful special it can afford with this chance per action
+    healBelowHp: 0.6,           // rival only heals below this HP share
+    stepMs: 750,                // UI pacing: one action every this many ms (not balance)
+    closeCallHp: 0.35,          // UI: a fight ending with the rival at or below this HP share gets a "So close!" banner
+    rewards: {                  // paid once per WIN, for at most dailyRewardedWins wins a day
+      coinsBase: 25,            // coins per win at tier 1...
+      coinsPerTier: 10,         // ...+ this per tier above 1
+      essence: 3,               // essence per win
+      dailyRewardedWins: 5,     // after this many paid wins today, sparring is just for fun
+    },                          // losing costs nothing
+    // Traits as battle passives. Boons help, burdens hurt (biome traits stay habitat-only).
+    traitPassives: {
+      prodigy:    { damageMult: 1.10, desc: '+10% damage' },
+      frugal:     { costMult: 0.85,   desc: 'specials cost 15% less energy' },
+      gildedAura: { startEnergy: 25,  desc: 'starts with 25 energy' },
+      muse:       { energyMult: 1.15, desc: '+15% energy gain' },
+      prismHeart: { critBonus: 0.08,  desc: '+8% crit chance' },
+      fertile:    { regenPct: 0.02,   desc: 'heals 2% max HP each action' },
+      ravenous:   { hpMult: 0.90,     desc: '−10% max HP' },
+      tyrant:     { damageMult: 1.15, hpMult: 0.90, desc: '+15% damage, −10% max HP' },
+      fragile:    { hpMult: 0.80,     desc: '−20% max HP' },
+      hoarder:    { costMult: 1.15,   desc: 'specials cost 15% more energy' },
+    },
+    // The 20 moves: every creature has 4 = its element's builder + special,
+    // and its class's two specials. `power` 0 = no damage. Status effects
+    // (burn, chill, thorns, vulnerable, taunted, weakened, foresight) last
+    // `turns` of the affected creature's own actions.
+    elementMoves: {
+      ember: ['cinderSnap', 'flareBurst'],
+      stone: ['pebbleToss', 'rockslide'],
+      frost: ['frostNip', 'hailstorm'],
+      tide:  ['sprayJab', 'undertow'],
+      grove: ['thornLash', 'brambleWall'],
+    },
+    classMoves: {
+      brute:     ['heavySlam', 'armourBreak'],
+      guardian:  ['bulwark', 'taunt'],
+      tender:    ['mend', 'cleanse'],
+      seer:      ['weaken', 'foresight'],
+      trickster: ['energyDrain', 'switcheroo'],
+    },
+    moves: {
+      // Element builders: fire automatically, build energy.
+      cinderSnap:  { name: 'Cinder Snap',  icon: '🔥', builder: true, power: 10, gain: 25 },
+      pebbleToss:  { name: 'Pebble Toss',  icon: '🪨', builder: true, power: 10, gain: 25 },
+      frostNip:    { name: 'Frost Nip',    icon: '❄️', builder: true, power: 10, gain: 25 },
+      sprayJab:    { name: 'Spray Jab',    icon: '💧', builder: true, power: 10, gain: 25 },
+      thornLash:   { name: 'Thorn Lash',   icon: '🌿', builder: true, power: 10, gain: 25 },
+      // Element specials: tap to fire, spend energy.
+      flareBurst:  { name: 'Flare Burst',  icon: '💥', cost: 50, power: 26, burn: { dmg: 5, turns: 3 } },
+      rockslide:   { name: 'Rockslide',    icon: '⛰️', cost: 60, power: 40 },
+      hailstorm:   { name: 'Hailstorm',    icon: '🌨️', cost: 50, power: 24, chill: { mult: 0.5, turns: 3 } },
+      undertow:    { name: 'Undertow',     icon: '🌊', cost: 50, power: 26, lifesteal: 0.5 },
+      brambleWall: { name: 'Bramble Wall', icon: '🌵', cost: 45, power: 18, thorns: { reflect: 0.4, turns: 3 } },
+      // Class specials.
+      heavySlam:   { name: 'Heavy Slam',   icon: '🪓', cost: 65, power: 44 },
+      armourBreak: { name: 'Armour Break', icon: '🔨', cost: 35, power: 12, vulnerable: { mult: 1.3, turns: 3 } },
+      bulwark:     { name: 'Bulwark',      icon: '🛡️', cost: 40, power: 0, shieldPct: 0.25 },
+      taunt:       { name: 'Taunt',        icon: '📣', cost: 30, power: 6, taunted: { turns: 2 } },
+      mend:        { name: 'Mend',         icon: '💚', cost: 45, power: 0, healPct: 0.30 },
+      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 0, healPct: 0.10, cleanse: true },
+      weaken:      { name: 'Weaken',       icon: '🌀', cost: 35, power: 8, weakened: { mult: 0.7, turns: 3 } },
+      foresight:   { name: 'Foresight',    icon: '👁️', cost: 30, power: 0, foresight: { turns: 4 } },
+      energyDrain: { name: 'Energy Drain', icon: '🔋', cost: 20, power: 6, drain: 35 },
+      switcheroo:  { name: 'Switcheroo',   icon: '🔀', cost: 30, power: 10, swap: true },
+    },
+  },
+
+  // --------------------------------------------------------------------------
   // SAVE — persistence
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 5,           // bump + add a migration in save.js when shape changes
+    schemaVersion: 9,          // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
                                 // v5: 5/5/5 restructure — elements[]+archetype → element/type/cls
+                                // v6: `tutorial` progress (Cinder's guided first run)
+                                // v7: optional creature `accentElement` (two-tone, brief 005)
+                                // v8: `battle` record (Sparring Ring: wins, streak, daily paid wins)
+                                // v9: `battle.tour` (Cinder's Ring tour progress)
     autosaveSeconds: 20,
+  },
+
+  // --------------------------------------------------------------------------
+  // UI — presentation timings (not balance)
+  // --------------------------------------------------------------------------
+  // --------------------------------------------------------------------------
+  // TUTORIAL — Cinder's guided first run (new keepers only)
+  // --------------------------------------------------------------------------
+  tutorial: {
+    farewellGiftCoins: 800,     // Cinder's "almost forgot!" parting gift (once per save)
+    freeFusionSec: 5,           // the tutorial fusion is free and this quick
+    hatchTaps: 3,               // taps to crack an egg open (every egg, not just the tutorial)
+  },
+
+  ui: {
+    revealPops: 3,              // times the newborn reveal card pops in, then it sits still
+    revealPopMs: 500,           // length of one pop
+    brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
   },
 };
 

@@ -42,6 +42,23 @@ export function freshState() {
       daily: [],          // [{ id, kind, target, progress, done, claimed }]
       milestonesClaimed: {}, // e.g. { 'fusion_5': true }
     },
+    tutorial: {           // Cinder's guided first run (v6+)
+      done: false,        // finished or skipped
+      step: 0,            // index into the step list in ui_tutorial.js
+      base: null,         // counter snapshot when the current step began (survives reloads)
+      giftGiven: false,   // farewell coins paid (once per save, even if replayed)
+      freeEggUsed: false, // first tutorial egg is free (once per save)
+      freeFusionUsed: false, // first tutorial fusion is free and quick (once per save)
+    },
+    battle: {             // Sparring Ring record (v8+, brief 006)
+      wins: 0, losses: 0,
+      streak: 0,          // current win streak
+      bestStreak: 0,
+      dailyDate: null,    // 'YYYY-MM-DD' that dailyWins counts for
+      dailyWins: 0,       // rewarded wins today (capped by CONFIG.battle.rewards.dailyRewardedWins)
+      active: null,       // { id, creatureId, seed, startedAt } while a fight is on; that creature earns nothing
+      tour: { done: false, step: 0, base: null }, // Cinder's Ring tour (v9+): shown on the first Ring visit
+    },
     lastSeen: Date.now(), // for offline progress on load
   };
 }
@@ -84,4 +101,23 @@ export function spend(cost) {
 export function earnCoins(n) {
   S.resources.coins += n;
   S.counters.coinsEarned += n;
+}
+
+/** True while the first-run tutorial's free egg is still on offer. */
+export function tutorialFreeEgg() {
+  return !!S.tutorial && !S.tutorial.done && !S.tutorial.freeEggUsed;
+}
+
+/** True while the first-run tutorial's free, quick fusion is still on offer. */
+export function tutorialFreeFusion() {
+  return !!S.tutorial && !S.tutorial.done && !S.tutorial.freeFusionUsed;
+}
+
+/** Cinder's farewell gift: pays CONFIG.tutorial.farewellGiftCoins once per save.
+ *  Returns true if it paid just now (false if it was already given). */
+export function payFarewellGift() {
+  if (S.tutorial.giftGiven) return false;
+  S.tutorial.giftGiven = true;
+  S.resources.coins += CONFIG.tutorial.farewellGiftCoins;
+  return true;
 }

@@ -26,7 +26,7 @@ const artCache = new Map(); // identity key -> resolved ArtResult (art is determ
 
 /** Cache key = everything the art depends on. */
 function artKey(c) {
-  return `${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}`;
+  return `${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}|${c.accentElement || ""}`;
 }
 
 /**
@@ -283,23 +283,9 @@ function variantRoll(seed) {
 // from the art; re-measure if a body image changes).
 // ---------------------------------------------------------------------------
 
-// head: top-centre of the head and its width; face: between the eyes; hand: where a prop is held.
-export const BODY_ANCHORS = {
-  beast:     { head: { x: 60, y: 9,  w: 52 }, face: { x: 68, y: 33, w: 30 }, hand: { x: 79, y: 62 } },
-  avian:     { head: { x: 54, y: 22, w: 36 }, face: { x: 59, y: 37, w: 22 }, hand: { x: 82, y: 54 } },
-  crawler:   { head: { x: 65, y: 45, w: 30 }, face: { x: 68, y: 64, w: 24 }, hand: { x: 88, y: 80 } },
-  construct: { head: { x: 48, y: 7,  w: 22 }, face: { x: 50, y: 24, w: 18 }, hand: { x: 75, y: 66 } },
-  wyrm:      { head: { x: 72, y: 17, w: 30 }, face: { x: 73, y: 32, w: 16 }, hand: { x: 71, y: 74 } },
-};
-
-// Where each gear piece goes: slot, size (relative to head width, or fixed for hand props) and offset.
-const GEAR_LAYOUT = {
-  brute:     [['brute_axe', 'hand', 34], ['brute_headband', 'band', 0.8]],
-  guardian:  [['guardian_shield', 'hand', 30], ['guardian_helm', 'cap', 0.8]],
-  tender:    [['tender_basket', 'hand', 30], ['tender_sprout', 'top', 0.55]],
-  seer:      [['seer_orb', 'hand', 24], ['seer_gem', 'brow', 0.24]],
-  trickster: [['trickster_mask', 'face', 1.4], ['trickster_hat', 'cap', 0.95]],
-};
+// Brief 005: every body x class is its own hand-designed creature (ART.design), so worn gear,
+// grown-trait overlays and body anchors are gone. The plain body (ART.body) stays for creatures
+// with no class design (Cinder, cls 'none'); the procedural SVG above stays as the last fallback.
 
 const PLUM = '#2A2238';
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -334,37 +320,34 @@ export const ELEMENT_PALETTES = {
   grove: ['#B8E07A', '#6BB34A', '#2F6E3A'],
 };
 
-function gearImage(key, slot, size, A) {
-  const href = ART.gear?.[key];
-  if (!href) return '';
-  const box = (cx, cy, w) => `<image href="${href}" x="${(cx - w / 2).toFixed(1)}" y="${(cy - w / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
-  const h = A.head;
-  switch (slot) {
-    case 'hand': return box(A.hand.x, A.hand.y, size);
-    case 'band': return box(h.x, h.y + h.w * 0.16, h.w * size);
-    case 'cap':  return box(h.x, h.y - h.w * 0.04, h.w * size);
-    case 'top':  return box(h.x, h.y - h.w * size * 0.3, h.w * size);
-    case 'brow': return box(A.face.x, A.face.y - h.w * 0.3, h.w * size);
-    case 'face': return box(A.face.x, A.face.y, A.face.w * size);
-    default: return '';
-  }
+/** Accent element for two-tone legendaries/mythics (brief 005), or null.
+ *  Only drawn when it differs from the main element. */
+function accentOf(c) {
+  const a = c.accentElement;
+  return a && a !== c.element && ELEMENT_PALETTES[a] ? a : null;
 }
 
 /** Compose the vinyl creature, or return null if a required layer is missing. */
 function drawVinylSVG(c) {
-  const body = ART.body?.[c.type], A = BODY_ANCHORS[c.type];
+  // Brief 005: the hand-designed body x class creature; the plain body only for class-less Cinder.
+  const design = ART.design?.[`${c.type}_${c.cls}`];
+  const body = design || ART.body?.[c.type];
   const filter = elementFilter(`mf-${c.element}`, c.element);
-  if (!body || !A || !filter) return null;
+  if (!body || !filter) return null;
   const pal = ELEMENT_PALETTES[c.element];
   const rng = mulberry32((c.seed >>> 0) ^ 0xa47);
-  const parts = [`<defs>${filter}</defs>`];
+  const accent = design ? accentOf(c) : null;
+  const marks = accent ? ART.marks?.[`${c.type}_${c.cls}`] : null;
+  const defs = [filter];
+  if (marks) defs.push(elementFilter(`mf-acc-${accent}`, accent));
+  const parts = [`<defs>${defs.join('')}</defs>`];
 
   const aura = { common: 0, uncommon: 0.14, rare: 0.22, epic: 0.32, legendary: 0.44, mythic: 0.56 }[c.rarity] ?? 0;
   if (aura > 0) parts.push(`<circle cx="50" cy="55" r="46" fill="${pal[0]}" opacity="${aura}"/>`);
   if (ART.fx?.[c.element]) parts.push(`<image href="${ART.fx[c.element]}" x="2" y="2" width="96" height="96" opacity="0.5"/>`);
 
-  parts.push(`<image href="${body}" x="0" y="0" width="100" height="100" filter="url(#mf-${c.element})"/>`);
-  for (const [key, slot, size] of GEAR_LAYOUT[c.cls] || []) parts.push(gearImage(key, slot, size, A));
+  parts.push(`<image href="${body}"${design ? ' data-design' : ''} x="0" y="0" width="100" height="100" filter="url(#mf-${c.element})"/>`);
+  if (marks) parts.push(`<image href="${marks}" data-accent="${accent}" x="0" y="0" width="100" height="100" filter="url(#mf-acc-${accent})"/>`);
 
   if (c.rarity === 'legendary' || c.rarity === 'mythic') {
     const n = c.rarity === 'mythic' ? 6 : 4;
@@ -377,7 +360,7 @@ function drawVinylSVG(c) {
   for (let i = 0; i < Math.min(c.tier || 1, 12); i++) {
     parts.push(`<rect x="${(20 + i * 5.2).toFixed(1)}" y="96" width="3.4" height="3.4" rx="1" fill="${pal[1]}" stroke="${PLUM}" stroke-width="0.6"/>`);
   }
-  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
+  return `<svg viewBox="-7 -14 114 114" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`; // headroom for horns/antennae
 }
 
 /** Image data URI for non-creature art (eggs, icons, habitats); null if absent. */

@@ -11,7 +11,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Body type** | Beast, Wyrm, Avian, Crawler, Construct (the art body base) | `type`, `TYPES`, `TYPE_KEYS`. Legacy: `archetype` (pre-v5 saves only) |
 | **Class** | Brute, Guardian, Tender, Seer, Trickster: gear plus a tycoon role | `cls` (the creature field; `class` is a JS reserved word), `CLASSES`, `CLASS_KEYS` |
 | **Rarity** | Common, uncommon, rare, epic, legendary, mythic ("legendary+" = legendary and mythic) | `rarity`, `CONFIG.rarity.order` |
-| **Trait** | A boon or a burden. Counts per rarity are in `CONFIG.traits.countsByRarity` (uncommon/rare roll one boon; burdens start at epic) | `traits`, `TRAITS`, `rollTraits()` (`traits.js`) |
+| **Trait** | A boon or a burden. Counts per rarity are in `CONFIG.traits.countsByRarity` (uncommon/rare roll one boon; burdens start at epic); effect sizes in `CONFIG.traits.effects` | `traits`, `TRAITS`, `rollTraits()` (`traits.js`) |
 | **Boon / Burden** | A helpful / harmful trait. Legendary+ always has at least one burden | `boon`, `burden` |
 | **Gen** | Generation: 1 + the higher parent's Gen; wild-born is Gen 1 | `generationOf()` (derived from the lineage, never stored) |
 
@@ -23,7 +23,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Feeds** | Neighbouring elements on the cycle: the child takes the fed element plus a stat bonus | `feedsTarget()` |
 | **Overcomes** | Elements two apart: a volatile roll with a mutation chance | `overcomesTarget()` |
 | **Volatile** | An overcomes pairing (⚡) | `bond === 'volatile'` (`elementBond()`) |
-| **Mutation** | The child's element becomes one neither parent has | `mutated`, `mutationChance` |
+| **Mutation** | The child's element becomes one neither parent has. A small base chance applies to every pairing (same-element too), raised by volatile pairs and Trickster parents | `mutated`, `mutationChance` |
 | **Class recipe** | The 5×5 table giving the child's class | `CLASS_RECIPES` |
 | **Fusion odds** | The single source of truth for preview and roll, including rarity (`rarityStepOdds`: +2/+1/0/−1 regions of one die, `rarityOdds`: per rarity) | `fusionOdds()` |
 | **Child seed** | The seed that seals the outcome when Fuse is pressed | `childSeed` |
@@ -56,6 +56,18 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Save backup** | An unreadable save kept as `mft_save.backup.<time>` (newest `CONFIG.save.maxBackups`); a newer-version save switches saving off instead | `save.js` |
 | **Objectives** | Date-seeded dailies and lifetime milestones | `objectives.js` |
 | **Schema version / Migration** | Save format version and its forward upgrade steps | `CONFIG.save.schemaVersion`, `MIGRATIONS` |
+
+## Sparring Ring
+| Term | Meaning | In code |
+| --- | --- | --- |
+| **Sparring Ring** | The 1v1 battle mode tab (brief 006) | `ui_battle.js`, `sparring.js` |
+| **Fight / spar** | One battle: the keeper's creature vs a rival, simulated from a seed + taps | `battle.js` (`simulateBattle()`), `beginSpar()`, `finishSpar()` |
+| **Fighter / Rival** | The keeper's creature / the seeded AI opponent (same rarity and tier) | `you` / `foe` sides, `makeOpponent()` |
+| **Move** | One of a creature's 4: element builder + element special + 2 class specials (20 in all) | `movesOf()`, `CONFIG.battle.moves` |
+| **Builder / Special** | A move that fires automatically and builds energy / a move the keeper taps that spends energy | `builder: true` / `cost` |
+| **Energy** | 0..`maxEnergy` bar; builders fill it (charm speeds it up), specials spend it | `energy`, `energyGainOf()` |
+| **Tap** | The keeper firing a special; recorded per fighter action so a fight replays exactly | `taps` |
+| **Paid win** | A win that pays coins + essence; `dailyRewardedWins` a day | `paidWinsLeft()`, `S.battle.dailyWins` |
 
 ## Art
 | Term | Meaning | In code |

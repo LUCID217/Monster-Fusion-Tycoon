@@ -26,16 +26,20 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   Construct) × a **class** (Brute, Guardian, Tender, Seer, Trickster). The set
   is finite and knowable; dice, colour/pattern variants, traits and lineage
   depth keep individuals varied inside it.
-- **Breeding Den** — pick two parents, pay coins + essence, watch the ritual
-  resolve. Parents are consumed. The child resolves **one axis at a time**:
+- **Breeding Den** — pick two parents (the roster sorts by newest, tier,
+  rarity or power and filters by element), pay coins + essence, watch the
+  ritual resolve. Parents are consumed. The child resolves **one axis at a time**:
   - *Element* follows the cycle Ember → Stone → Frost → Tide → Grove → Ember.
-    Same element is kept. A **feeds** pair (neighbours) gives the fed element
+    Same element is kept, apart from the small base mutation chance
+    (`CONFIG.fusion.baseMutationChance`, 4%, plus the Trickster bonus) that
+    applies to **every** pairing, same-element included. A **feeds** pair (neighbours) gives the fed element
     plus a stat bonus. An **overcomes** pair (two apart: Ember > Frost,
     Stone > Tide, Frost > Grove, Tide > Ember, Grove > Stone) is ⚡ volatile:
     dice between the parents, a chance to mutate into a third element, a stat
     surge and a rarity bonus. (On a 5-cycle every distinct pair is one or the
     other, so the "weighted dice" fallback never fires with real elements.)
-  - *Body type*: same is kept, otherwise 60/40 for the rarer parent's.
+  - *Body type*: same is kept, otherwise 60/40 for the rarer parent's
+    (higher rarity, then higher tier; a full tie is a 50/50 coin flip).
   - *Class*: a learnable, symmetric 5×5 recipe table (`CLASS_RECIPES`).
   Rarity can spike, stats inherit with variance. The outcome is sealed the
   moment you press Fuse (seeded RNG — no save-scumming). The den previews the
@@ -53,15 +57,22 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   more via biome-match happiness and theming, but charge maintenance whether
   or not the creature earns — powerful monsters are a liability unless placed
   deliberately. A Keeper's Advisor names every money-loser and why.
-- **Traits** — epic+ creatures carry passive boons (auras, multipliers, fusion
-  perks) *and* burdens (Ravenous upkeep, Tyrant sourness). Legendary+ always
-  has a burden: the strongest creature in the game is net-negative if you just
+  🪄 **Auto-place** moves everyone out of the reserve pen, rarest first, into
+  an element-matching habitat when one has room, otherwise any open slot.
+- **Traits** — passive boons (auras, multipliers, fusion perks) and burdens
+  (Ravenous upkeep, Tyrant sourness). Commons have none, uncommon and rare
+  roll one boon, and epic+ carry boons *and* burdens
+  (`CONFIG.traits.countsByRarity`). Legendary+ always has a burden: the strongest creature in the game is net-negative if you just
   hoard it. Some boons are biome-conditional (Nightbloom/Sunborn/Tidebound
   only fire in their matching habitat), tying the trait roll to placement.
-  Full list in `traits.js` and the in-game ❓ help.
+  Effect sizes are in `CONFIG.traits.effects`; names, icons and biome locks
+  are in `traits.js`, which builds the help text from the CONFIG numbers.
+  Full list in the in-game ❓ help.
 - **Shop** — eggs hatch common/uncommon only (fusion is the rarity engine;
   price creeps up; free when you're down to <2 creatures — the anti-softlock
-  mercy rule), radiant eggs (guaranteed rare+, locked until 15 fusions), lossy
+  mercy rule), element eggs (pick the element for +50%,
+  `CONFIG.shop.elementEggSurcharge`), radiant eggs (guaranteed rare+, locked
+  until 15 fusions), lossy
   resource exchange (coins ⇄ essence ⇄ relics), and permanent staff hires
   gated behind progression. Habitats can be upgraded, decorated, re-biomed,
   and expanded; creatures can be sold/retired for coins.
@@ -81,6 +92,26 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   expanders, so the vertical layout never overflows at 390px. A creature's
   Gen number (1 + max parent gen) shows in its modal and the tree header.
   Lineage is local history — it does not travel in share strings.
+- **Sparring Ring** (🥊 tab, brief 006) — 1v1 auto-battles against seeded AI
+  rivals. Pick one of your creatures; a rival of the same rarity and tier
+  (stats copied × `opponentStatMult` ± variance, random species) steps up.
+  Each creature has **4 moves** from what it already is: its element's
+  *builder* and *special*, plus its class's two specials (Brute: Heavy Slam,
+  Armour Break · Guardian: Bulwark, Taunt · Tender: Mend, Cleanse · Seer:
+  Weaken, Foresight · Trickster: Energy Drain, Switcheroo), 20 moves in all.
+  Builders fire on their own and fill the **energy** bar (0–100, faster with
+  charm); the keeper **taps** a special to fire it on the next move. Stats:
+  vitality → HP, power → damage, charm → energy gain + crit. The element
+  cycle matters: an element that overcomes the other hits ×1.3, the reverse
+  is resisted ×0.8. Traits become ring passives (Prodigy +damage, Fragile
+  −HP…; biome traits stay habitat-only), so legendaries carry a real
+  trade-off. A **win** pays coins (`coinsBase` + `coinsPerTier` per tier) and
+  essence, for the first `dailyRewardedWins` (5) wins a day; losing costs
+  nothing. The fighter **earns nothing** in its habitat while it fights.
+  Fights are seeded: the same seed and taps replay the same fight (ADR 0009);
+  the payout re-runs the simulation from the stored seed + taps. Leaving
+  mid-fight (or reloading) walks away with no reward and no penalty. Each
+  creature's moves, HP, energy gain and crit show in its detail view.
 - **Sharing** — export any creature as an offline share string / URL; import
   and view someone else's (view-only: imports never join your game).
 
@@ -91,11 +122,39 @@ natively with layout and accessibility for free. Creature art is procedural
 **inline SVG**: deterministic geometry derived from each creature's own data
 (element, type, class, rarity, seed), composed in layers: body (5, by type) →
 element palette (5) → class gear (5) — 15 parts that cover all 125 species.
+(This procedural SVG is now the fallback only; the shipped art is 25 body ×
+class designs × 5 element palettes, see Art below.)
 The layers are independent functions in `art.js` (`BODIES`, `paletteFor`,
 `GEAR`), so a final style (vinyl toy or papercut/sticker) can replace them
 part by part. SVG scales crisply at any size, costs
 nothing to cache, and swaps trivially for real raster art later. Canvas would
 buy nothing here and cost us layout.
+
+## First run: Cinder's tutorial
+
+A new keeper starts with **500 coins** and meets **Cinder**, an Ember Beast in a
+speech bubble, who walks them through every core action by having them do it:
+Collect → the Den → the Shop → buy an egg (the first is free) → tap the egg to
+hatch it → Auto-place → pick two parents and Fuse (the first fusion is free and
+takes 5 s) → place the newborn → build a habitat → the ⚙️ menu. Each step
+spotlights the real button and blocks other taps so nobody gets lost. After the
+goodbye, Cinder "almost forgets" a parting gift of **800 coins** (peak-end
+effect). Skipping pays the gift too. Progress is saved, so a reload resumes the
+tour. ⚙️ → *Tour with Cinder* replays it as a relaxed tour (Next on every
+step, no rewards repeated). Every egg hatches by tapping it
+(`CONFIG.tutorial.hatchTaps`).
+
+**Ring tour (brief 008).** The first time a keeper opens the 🥊 Ring tab (after
+the first-run tour is over), Cinder walks them through their first fight,
+written for people who have never played a game: what the Ring is (friendly,
+losing costs nothing) → pick a fighter → the 4 moves (one automatic, three
+specials) → Spar! → the health and energy bars → the rival → elements (who
+beats whom, listed from the cycle) → the specials light up when energy is
+ready, tap them → what a win pays / rematches are free → ⚙️ replay → *Let's
+fight!*. Strict order: the fight holds completely still for the whole tour and
+only starts when the keeper taps *Let's fight!*; Cinder then steps aside for
+the fight and the result. ⚙️ → *Ring tour with Cinder* replays it any time; it
+always starts from the top.
 
 ## Folder structure
 
@@ -114,6 +173,8 @@ monster-fusion-tycoon/
     economy.js       — habitats, happiness, revenue/maintenance tick, offline
     shop.js          — eggs, resource exchange, staff logic
     objectives.js    — dailies + milestones logic
+    battle.js        — Sparring Ring simulation: pure, seeded (moves, rivals, one action per step)
+    sparring.js      — Sparring Ring state: start/settle a fight, rewards once, daily cap, record
     save.js          — schema-versioned localStorage + migrations
     legacy.js        — pre-v5 → 5/5/5 remap (shared by save migration + MFT1 import)
     share.js         — share-string encode/decode (view-only imports)
@@ -121,10 +182,14 @@ monster-fusion-tycoon/
     ui.js            — UI core: tab registry, cards, modal, toasts, formatting
     ui_menagerie.js  — Menagerie tab
     ui_den.js        — Breeding Den tab
+    ui_battle.js     — Sparring Ring tab + the fight screen (tap specials)
     ui_shop.js       — Shop tab
     ui_collection.js — Collection tab (+ import box)
     ui_objectives.js — Objectives tab (+ claimable badge)
     ui_share.js      — share/import modals, #c= URL handling
+    ui_help.js       — "How to play" guide (⚙️ menu)
+    ui_hatch.js      — tap-to-hatch reveal for every egg
+    ui_tutorial.js   — Cinder's guided first run (spotlight + speech bubble)
     main.js          — bootstrap + 1s game loop + autosave
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
   tools/build-single.mjs — bundles everything into dist/monster-fusion-tycoon.html
@@ -139,14 +204,18 @@ Everything a designer would tune, in one block, grouped:
 
 | Group | What lives there |
 |---|---|
-| `CONFIG.fusion` | fusion coin/essence costs + per-tier scaling, resolve time, stat variance (±25%), per-tier stat growth, max tier, and the per-axis rules: feeds stat bonus, volatile odds/mutation/stat/rarity bonuses, base mutation chance, the rarer-parent type weight |
+| `CONFIG.fusion` | fusion coin/essence costs + per-tier scaling, resolve time, stat variance (±25%), per-tier stat growth, max tier, and the per-axis rules: feeds stat bonus, volatile odds/mutation/stat/rarity bonuses, base mutation chance, the rarer-parent type weight and the full-tie type weight |
 | `CONFIG.classes` | Brute revenue/upkeep multipliers, Guardian happiness, Tender upkeep cuts, Seer egg luck + rarity bonus, Trickster mutation bonus |
-| `CONFIG.economy` | per-rarity revenue/sec and maintenance/sec tables, vitality upkeep discount, happiness→revenue curve, the sulk threshold (below it: zero income, full upkeep), happiness drivers (biome match, crowding, charm, decorations), collect-pool cap, offline cap, starting resources |
-| `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) — effect sizes are in `traits.js` definitions |
+| `CONFIG.economy` | per-rarity revenue/sec and maintenance/sec tables, vitality upkeep discount, happiness→revenue curve, the sulk threshold (below it: zero income, full upkeep), happiness drivers (biome match, crowding and the fill where it starts, charm, decorations), collect-pool cap, offline cap + the shortest absence reported, the longest live tick, starting resources |
+| `CONFIG.creatures` | base egg/starter stat roll (min, range, + per rarity step) and the colour-variant odds (70/22/8) |
+| `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
-| `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, biome list |
-| `CONFIG.shop` | egg price + creep rate, all exchange rates (deliberately lossy), staff prices/effects |
-| `CONFIG.objectives` | daily count + rewards, milestone thresholds, relic payout |
+| `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
+| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy), radiant egg price/gate/odds, staff prices/effects and unlock gates |
+| `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
+| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap |
+| `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
+| `CONFIG.ui` | presentation timings (fusion reveal pops, how often the empty-treasury warning may show) |
 | `CONFIG.save` | localStorage key, **schemaVersion**, autosave interval |
 
 Identity data sits below CONFIG in the same file: `ELEMENT_CYCLE` +
@@ -163,17 +232,25 @@ generateCreatureArt(creature) -> Promise<{ kind: 'svg', svg } | { kind: 'url', u
 ```
 
 It composes the **vinyl-toy art** (assets/, generated in Grok) as one SVG:
-element FX behind, the greyscale body recoloured by an SVG gradient-map filter
-to the element palette, then the class gear placed on the body's anchors
-(`BODY_ANCHORS` / `GEAR_LAYOUT` in art.js). The images are inline WebP data
+element FX behind, then the creature's **body × class design** (25 hand-designed
+greyscale creatures, `assets/designs/`, the class grown into the anatomy — no
+worn gear or props), recoloured by an SVG gradient-map filter to the element
+palette. The map's darkest stop is the dark-plum outline (#2A2238) for every
+element; only the procedural fallback outlines in each element's dark tone. **Two-tone:** a creature with an `accentElement` (legendary/mythic
+fusions of different-element parents, see Save schema) also draws its
+markings layer (`assets/markings/`, cut from the same render so it lines up)
+through a second gradient map built from the accent element. Class-less Cinder
+uses the plain Beast body. The images are inline WebP data
 URIs in `js/art_assets.js`, so there is still no network and the single-file
 bundle works over file://. If any layer is missing, the old procedural SVG is
 drawn instead. Callers always render a silhouette first and swap in the art
 when the promise resolves; the game is fully playable if art never loads.
 
 **Changing the art:** replace files in `assets/`, run
-`python3 tools/art/build_game_art.py`, then rebuild the bundle. If a body
-image changes, re-measure its anchors in `BODY_ANCHORS`.
+`python3 tools/art/build_game_art.py`, then rebuild the bundle. A body × class
+sheet from Grok (5 designs side by side, markings in flat magenta #FF00FF) is
+cut with `python3 tools/art/process_class_sheet.py <sheet.jpg> <body>`; the
+source sheets are kept in `assets/_reference/`.
 
 **To wire a real image API (e.g. xAI Grok Imagine) later:**
 1. Stand up a *server-side proxy* that holds the API key and exposes an
@@ -190,14 +267,28 @@ image changes, re-measure its anchors in `BODY_ANCHORS`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 5**.
+- Key: `mft_save`; current **schemaVersion: 9**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
   rolls); v2→v3 added the discovery/upgrade lifetime counters; v3→v4 added
   the lineage ledger (empty on migration — pre-v4 fusions were never recorded,
   so existing creatures read as Gen-1 roots); v4→v5 is the 5/5/5 restructure
-  (below). Unknown/newer versions fall back to a fresh game instead of crashing.
+  (below); v5→v6 added `tutorial` (Cinder's first run). Existing saves are
+  marked done with every new-player reward already used, so nothing about an
+  old save changes. v6→v7 (brief 005) allows an optional creature
+  `accentElement`; existing creatures get none. v7→v8 (brief 006) adds the
+  `battle` record (`wins`, `losses`, `streak`, `bestStreak`, `dailyDate`,
+  `dailyWins`, and `active`: the fight in progress, cleared on load);
+  nothing else changes. v8→v9 (brief 008) adds `battle.tour` (Cinder's Ring
+  tour: `done`, `step`, `base`), pending for every keeper so existing players
+  meet it on their next Ring visit. Unknown/newer versions fall back to a fresh game instead of crashing.
+- **Two-tone accent** (`accentElementFor()` in fusion.js): set at fusion only,
+  for `CONFIG.fusion.twoToneRarities` (legendary, mythic) when the parents'
+  elements differ. The result's element leads; the accent is the other
+  parent's element. If the element mutated away from both parents, parent A
+  (the den's first slot) supplies the accent. Pure, no dice, so it is sealed
+  with the rest of the fusion.
 - **v4→v5 remap** (`legacy.js`, maps in `config.js`). Elements: fire/light →
   Ember, earth/shadow → Stone, air/storm → Frost, water → Tide, nature → Grove;
   a multi-element creature takes its most common remapped element (ties broken
@@ -219,7 +310,9 @@ MFT2.<payload>.<checksum>
 
 - `MFT2` — format tag + version (v5 creatures).
 - `<payload>` — base64url-encoded JSON of the creature's identity fields:
-  `seed, element, type, cls, tier, rarity, stats, parents`.
+  `seed, element, type, cls, tier, rarity, stats, parents`, plus optional
+  `accentElement` (still MFT2: older readers ignore it; on import it is kept
+  only for legendary/mythic and when it differs from the element).
 - Old `MFT1` strings (`elements, archetype`) still import: they are remapped
   by the same `legacy.js` code as old saves. Malformed strings of either
   version fail with a readable reason, never an exception.
@@ -242,10 +335,14 @@ node tests/run.mjs
 A self-contained Playwright suite (starts its own static server; needs only
 the `playwright` package): smoke across every tab at 390px with zero console
 errors, the 5/5/5 fusion rules (every feeds/overcomes pair, every recipe cell,
-determinism, 125 unique names), the v4→v5 migration with lineage, share
+determinism, 125 unique names), the v4→…→v8 and v7→v8 migrations with lineage, the Sparring Ring (20 moves, same seed + taps = same fight, energy bounds, element advantage, trait passives, tapping beats idling, rewards paid once with a daily cap, fighters stop earning, the ring UI at 390px), two-tone accents (legendary/mythic only, sealed, survives save + share), Cinder's
+tutorial played through by tapping (and skipped), share
 strings (MFT2, MFT1, garbage), balance guards (no early coin bleed, radiant
 egg gate untouched, eggs never rare+ even with Seers), a 60-fusion playtest,
-and the dist bundle over `file://`. Rebuild the bundle before running it.
+and the dist bundle over `file://`. Rebuild the bundle before running it. The review-cleanup tests add a
+static scan that keeps balance numbers in CONFIG, radiant eggs unlocking at
+exactly 15 fusions, rare+ creatures in a meadow, and 390px checks on the
+creature modal, the lineage tree and the den preview.
 
 ## Security / content rules honored
 

@@ -16,12 +16,22 @@ def square_body(path, S=256):
     sq = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     sq.paste(im, ((S - im.width) // 2, S - im.height - int(S * .03)), im); return sq
 
-out = {'body': {}, 'gear': {}, 'fx': {}, 'egg': {}, 'icon': {}, 'habitat': {}}
+def has_alpha(im): return im.getchannel('A').getbbox() is not None
+
+out = {'body': {}, 'design': {}, 'marks': {}, 'fx': {}, 'egg': {}, 'icon': {}, 'habitat': {}}
 for k in ['beast', 'avian', 'crawler', 'construct', 'wyrm']:
     out['body'][k] = uri(square_body(f'assets/bodies/body_{k}.png'))
-for cls, pieces in {'brute': ['axe', 'headband'], 'guardian': ['shield', 'helm'], 'tender': ['basket', 'sprout'],
-                    'seer': ['orb', 'gem'], 'trickster': ['mask', 'hat']}.items():
-    for p in pieces: out['gear'][f'{cls}_{p}'] = uri(fit(f'assets/gear/gear_{cls}_{p}.png', 112))
+# Brief 005: hand-designed body x class creatures (class grown into the anatomy) + the accent
+# markings layer cut from the same render. Both use square_body on same-size sources, so they stay
+# registered. The old class gear (assets/gear/) is no longer packed; the plain bodies stay for Cinder.
+import os
+for t in ['beast', 'avian', 'crawler', 'construct', 'wyrm']:
+    for c in ['brute', 'guardian', 'tender', 'seer', 'trickster']:
+        d, m = f'assets/designs/design_{t}_{c}.png', f'assets/markings/marks_{t}_{c}.png'
+        if not os.path.exists(d): continue
+        out['design'][f'{t}_{c}'] = uri(square_body(d))
+        if os.path.exists(m) and has_alpha(Image.open(m).convert('RGBA')):
+            out['marks'][f'{t}_{c}'] = uri(square_body(m), 70)
 for k in ['ember', 'stone', 'frost', 'tide', 'grove']:
     out['fx'][k] = uri(fit(f'assets/fx/fx_{k}.png', 160), 70)
 for k in ['mystery', 'radiant', 'ember', 'stone', 'frost', 'tide', 'grove']:
