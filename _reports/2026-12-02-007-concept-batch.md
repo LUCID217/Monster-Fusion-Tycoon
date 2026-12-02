@@ -17,11 +17,14 @@ Branch `art/mft-style-v1`. No game code, saves or `dist/` touched.
 - **v1.2-G Wyrms are orange/gold in every element**, with element colour only in the body and accents (Frost Wyrms are mostly gold-headed). Fine for concept art; this is why game Wyrms go through Grok.
 - A few have small props or stray marks (Grove foliage, a tiny glyph in the corner of some 10101 images).
 
-## Blocked
-- `tools/check.sh` can't run: Node.js is not installed on this machine, so the Stop hook fails. Nothing the check covers changed. Installing Node + Playwright + Chromium needs Eugene's OK.
+## Check
+- `tools/check.sh` was blocked at first (Node.js not installed). With Eugene's OK: Node.js 26.14.0 LTS (winget), Playwright 1.65.2 (global) and its Chromium. **Check: OK, all green, bundle unchanged**, with Node on PATH and `NODE_PATH` = `npm root -g`. A Claude session started before the install needs a restart to see the new PATH.
+
+## Other
+
 - Git has no identity configured here; commits use the repo's earlier author (LUCID217 noreply) per command, global config untouched.
 
 ## Needs Eugene
 - Look at the sheets; pick favourites by seed (every image regenerates from its manifest entry).
 - Decide whether to drop seed 7777 (and maybe 5555) from future v1 sprite batches. Swapping seeds is allowed under the freeze.
-- Node install for the check, then merge when happy.
+- Merge when happy.
