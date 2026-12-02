@@ -3,6 +3,7 @@
 The living state of the project. `README.md` is the design reference; this file is what the last run did and what's outstanding. Each run updates it.
 
 ## State (2026-12-02, branch art/mft-style-v1)
+- **Tidy-up (evening):** the loose files on this branch are sorted. `.gitignore` added: `output/` (ComfyUI images, 47 MB, incl. the v1 provenance run `type-test-ember/`), the ComfyUI-Shared scratch scripts copied to the repo root (`comfy_client.py`, `batch_*.py`, `weight_test.py`, `make_contact_sheet.py`, `workflows/sdxl_*.json`; superseded by `tools/art/comfy_style_v1.py`) and `Anchor Art/fx_particles.zip`. Committed `Anchor Art/` (original Grok anchors), `DESIGN_THESIS.md` and brief 005 (kit sync, still **open**, not started). `tools/check.sh` all green.
 - **Approvals (Eugene, 2026-12-02 afternoon), recorded in the configs' `approved` fields:**
   - **v1.2-G is APPROVED for Wyrm concept art only** (`configs/mft_style_v1_2_g.json`, now `frozen: true`). Game Wyrm art comes from the Grok master through the Grok pipeline, not ComfyUI.
   - **v1 stays the approved style for Beast, Avian, Crawler and Construct** (`approved.scope` added to `configs/mft_style_v1.json`; metadata only, so the `derived_from.config_sha256` in the candidate configs records v1 before this note).
