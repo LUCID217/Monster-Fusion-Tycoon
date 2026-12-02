@@ -1,0 +1,36 @@
+{
+ "code": "avian_brute_baby",
+ "revision": "r05",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "r04 (run side by side)",
+ "changes": [
+  "Identical to r04 except IP-Adapter weight 0.5 -> 0.3"
+ ],
+ "why": "The avian reference has spread lilac wings. If r05 has fewer spread wings and less purple than r04, the reference is the cause and we need a new avian reference (folded wings, orange), not more prompt words.",
+ "positive": "vinyl toy figure of a single baby eagle chick, hooked orange beak, heavy brow ridge, tiny horn tufts, thick bold outline, chubby body, wings folded at sides, three-toed feet, warm orange body, white belly, big amber eyes, glossy plastic, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, owl, penguin, puffin, songbird, sparrow, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, snarling, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, fur, four legs, purple, violet, lavender, purple wings",
+ "seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  6666,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_avian.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ }
+}

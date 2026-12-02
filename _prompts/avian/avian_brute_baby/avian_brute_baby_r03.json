@@ -1,7 +1,7 @@
 {
  "code": "avian_brute_baby",
  "revision": "r03",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r02 (template-built by comfy_style_v2.py; see output/monster-fusion/brief009/avian_brute_baby_r2/manifest.json)",
@@ -33,10 +33,17 @@
   "note": "Unchanged from r02 on purpose, so this run tests only the prompt."
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
+  "date": "2026-12-03",
+  "per_seed": {
+   "1111": "heavy brow, chunky; white face disc reads owl; heavy lilac",
+   "2222": "best: hooked raptor beak, orange main, white belly, wings folded, lilac only at wing tips; side-on rather than three-quarter",
+   "3333": "strong brow (brute reads), front view, but wings spread lilac",
+   "4444": "brow ok, but lilac is the main colour: fail",
+   "5555": "two figures: fail (same seed failed in r02)",
+   "6666": "songbird look, small beak, no brute feature"
+  },
+  "verdict": "Better than r02 (brute brow on 3 of 6, raptor beak more often, wings folded on 3 of 6) but not approvable: no thick outline on any seed; lilac/purple still too strong.",
   "pick": null,
-  "notes": null
+  "notes": "The avian IP-Adapter reference (mft_ref_v1_avian.png) has big spread lilac wings and a white face: it is the likely source of the spread wings and purple. The outline did not come through from either prompt or reference."
  }
 }

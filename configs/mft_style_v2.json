@@ -35,6 +35,12 @@
   "crop_position": "pad",
   "sharpening": 0.0
  },
+ "outline": {
+  "enabled": false,
+  "px": 14,
+  "colour": "#2A2238",
+  "note": "Brief 011: outer stroke drawn in code after the BiRefNet cut-out (tools/art/outline.py). Off until Eugene picks a thickness from the 10/14/18px test; then set px and enabled true."
+ },
  "sampler": {
   "steps": 25,
   "cfg": 6.0,

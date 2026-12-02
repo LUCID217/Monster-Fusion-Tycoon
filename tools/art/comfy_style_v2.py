@@ -67,8 +67,27 @@ def set_refs(wf, cfg, refs):
     wf['27']['inputs']['image'] = last
 
 
+def load_outline(cfg):
+    """Brief 011 outline settings, or None when off. Pillow/numpy/scipy are only needed when on."""
+    o = cfg.get('outline') or {}
+    if not o.get('enabled'):
+        return None
+    global add_outline, Image
+    try:
+        from outline import add_outline  # noqa: F401
+        from PIL import Image  # noqa: F401
+    except ImportError as e:
+        sys.exit(f'The outline step is on but {e.name} is missing: run this with ComfyUI\'s venv Python.')
+    return o
+
+
 def generate(api, frozen_wf, cfg, refs, pos, neg, seeds, prefix, out, manifest, ip_inputs=None):
     """Queue one image per seed. pos/neg go into nodes 6/7 untouched."""
+    outline_cfg = load_outline(cfg)
+    manifest['outline'] = ({'enabled': True, 'px': outline_cfg['px'], 'colour': outline_cfg['colour'],
+                            'method': 'tools/art/outline.py: disc dilation of the alpha, anti-aliased edge, '
+                                      'figure on top unchanged; <name>_raw.png is the cut-out without it'}
+                           if outline_cfg else {'enabled': False})
     for ref in refs:
         upload_ref(api, os.path.join(ROOT, ref['repo_path']), ref['file'])
     os.makedirs(out, exist_ok=True)
@@ -85,10 +104,19 @@ def generate(api, frozen_wf, cfg, refs, pos, neg, seeds, prefix, out, manifest, 
         img = queue_and_wait(api, wf)
         q = urllib.parse.urlencode({'filename': img['filename'], 'subfolder': img['subfolder'], 'type': img['type']})
         dst = os.path.join(out, name + '.png')
-        with open(dst, 'wb') as f:
-            f.write(urllib.request.urlopen(f'{api}/view?{q}', timeout=120).read())
-        manifest['images'].append({'file': name + '.png', 'seed': seed, 'sha256': sha256(dst),
-                                   'comfy_output': f"{img['subfolder']}/{img['filename']}"})
+        data = urllib.request.urlopen(f'{api}/view?{q}', timeout=120).read()
+        entry = {'file': name + '.png', 'seed': seed, 'comfy_output': f"{img['subfolder']}/{img['filename']}"}
+        if outline_cfg:
+            raw = os.path.join(out, name + '_raw.png')
+            with open(raw, 'wb') as f:
+                f.write(data)
+            add_outline(Image.open(raw), outline_cfg['px'], outline_cfg['colour']).save(dst)
+            entry.update(raw_file=name + '_raw.png', raw_sha256=sha256(raw))
+        else:
+            with open(dst, 'wb') as f:
+                f.write(data)
+        entry['sha256'] = sha256(dst)
+        manifest['images'].append(entry)
         print(f'{name}: {time.time() - t:.0f}s', flush=True)
     manifest['finished'] = time.strftime('%Y-%m-%dT%H:%M:%S')
     with open(os.path.join(out, 'manifest.json'), 'w', encoding='utf8') as f:

@@ -13,3 +13,16 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 
 ## Colour
 - 2026-12-03 · avian_brute_baby r02 · "soft lilac second shading tone" became the main colour in 2 of 6 (3333, 4444). → Write "lilac only in shadows" and lead with the main colour.
+
+## References
+- 2026-12-03 · avian_brute_baby r03 · The avian IP-Adapter reference has big spread lilac wings and a white face. At 0.5 style transfer it pulls seeds toward spread wings and purple even when the prompt says "wings folded". → Check what's in the reference before blaming the prompt. A body reference should look the way we want every monster in that body to look (neutral pose, folded wings, no off-palette colour).
+
+## Outline
+- 2026-12-03 · avian_brute_baby r03 · "thick uniform dark plum outline" still gave no visible outline on any seed. SDXL base plus style-transfer IP-Adapter renders glossy 3D with no linework. → Don't rely on the prompt for the outline. Add the outer outline in code after the cut-out (brief 011).
+- 2026-12-03 · avian_brute_baby r03 · Colour words attached to the outline ("plum") may be bleeding into the body. Being tested in r04.
+
+## Seeds
+- 2026-12-03 · avian_brute_baby r02+r03 · Seed 5555 gave a two-figure sheet in both runs. → Drop 5555 from the defaults (like 7777). Use 8888 instead.
+
+## Progress
+- 2026-12-03 · avian_brute_baby r03 · Naming concrete parts worked: "heavy brow ridge" gave a visible brute brow on 3 of 6 (0 of 6 in r02). "hooked orange beak" gave raptor beaks more often.
