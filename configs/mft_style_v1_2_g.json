@@ -1,7 +1,17 @@
 {
  "style": "mft_style_v1_2_g",
- "frozen": false,
- "approved": null,
+ "frozen": true,
+ "approved": {
+  "by": "Eugene",
+  "on": "2026-12-02",
+  "scope": {
+   "types": [
+    "wyrm"
+   ],
+   "use": "concept art only",
+   "note": "Approved for concept art of the Wyrm only (any runner mode). Not for game art: game Wyrm art comes from the Grok master through the Grok pipeline. Beast/Avian/Crawler/Construct use v1, not this config. Frozen as approved: only seeds, elements and types may change."
+  }
+ },
  "freeze_rule": "Overnight/unattended runs may change only seed, element and type. Prompts, negatives, weights, model, sampler settings and references need Eugene's approval and a new style version.",
  "provenance": {
   "source_images": "ComfyUI-Shared/output/monster-fusion/type-test-ember/{type}_ember_s1111_00001_.png",
@@ -143,7 +153,7 @@
    "27 class/inputs (Wyrm only: IPAdapterStyleComposition from type_ipadapter.wyrm)"
   ]
  },
- "status": "candidate v1.2-G: F with the Wyrm's IP-Adapter in 'strong style and composition' mode (IPAdapterStyleComposition, expand_style on), to carry the master's S-curve pose. Not approved, not promoted.",
+ "status": "APPROVED 2026-12-02 for Wyrm concept art only (v1.2-G: F with the Wyrm's IP-Adapter in 'strong style and composition' mode). Other types: use v1.",
  "derived_from": {
   "style": "mft_style_v1_2_f",
   "config_sha256": "1fedc446dd8e43576fa99d5a2808a47dddebf238208e2e082aab71b7fc0545cf",

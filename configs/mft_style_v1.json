@@ -4,7 +4,20 @@
  "approved": {
   "by": "Eugene",
   "on": "2026-12-02",
-  "look": "first type-test run, ComfyUI output/monster-fusion/type-test-ember/ (before the v2 fixes)"
+  "look": "first type-test run, ComfyUI output/monster-fusion/type-test-ember/ (before the v2 fixes)",
+  "scope": {
+   "types": [
+    "beast",
+    "avian",
+    "crawler",
+    "construct"
+   ],
+   "modes": [
+    "sprite",
+    "concept"
+   ],
+   "note": "2026-12-02 (Eugene): v1 stays the approved style for Beast, Avian, Crawler and Construct. The Wyrm uses v1.2-G for concept art; game Wyrm art comes from the Grok master through the Grok pipeline, not ComfyUI. Metadata only: prompts, weights, references and workflow unchanged (candidate configs' derived_from.config_sha256 records this file before this note)."
+  }
  },
  "freeze_rule": "Overnight/unattended runs may change only seed, element and type. Prompts, negatives, weights, model, sampler settings and references need Eugene's approval and a new style version.",
  "provenance": {
