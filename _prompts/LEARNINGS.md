@@ -65,3 +65,10 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 
 ## Animal choice
 - 2026-12-03 · avian_guardian_baby r01+r02 · Goose + armour failed twice: ducks, or robot panel lines that read as Construct. → Choose animals whose class trait is part of their real anatomy (hornbill casque = helmet) instead of adding accessories.
+
+## Style pass strength (update)
+- 2026-12-03 · hen, owl r02 · 0.70 finished both. 0.75 added nothing and started shifting colours (greyer, bluer belly). → Default style denoise 0.70 for smooth/glossy designs; 0.65 when the design already has texture.
+
+## Accessories
+- 2026-12-03 · avian_seer_baby r02 · "glowing blue gem on forehead" put a blue glass blob on the belly. → Don't ask for small placed accessories in the style pass. At baby stage the class reads from anatomy (huge eyes). Try the gem at kid/teen stage.
+- 2026-12-03 · avian_guardian_baby r03 · "helmet casque" became worn helmets, goggles and visors on most seeds. That's the worn-gear look Eugene rejected. → Avoid the word "helmet". Put helmet, goggles, visor and hat in the negative for anatomy-based armour.

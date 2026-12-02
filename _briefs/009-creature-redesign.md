@@ -39,6 +39,7 @@
 Ember #FFB36B / #F2673A / #A8322A · Stone #D9C7A7 / #A88B62 / #6B5640 · Frost #E6F6FF / #9FD4F2 / #4E8FC7 · Tide #7FE0D8 / #2BA6B5 / #19607A · Grove #B8E07A / #6BB34A / #2F6E3A
 
 ## Changes on 2026-12-03 (with Eugene)
+- Hybrids 192, 202 and 222 now use hornbill (not goose) guardian features, to match the baby Guardian. The Frost Guardian teen stays a snow goose for now. `avian_tender_baby` approved and ticked.
 - Avian Guardian baby and kid change from goose to hornbill (the casque is the armour; matches the Ember Guardian teen). `avian_trickster_baby` approved and ticked.
 - Two-pass method (design txt2img, then style img2img from the pick at 0.65) approved as v2 (brief 013). Finished art lives in `_final_art/creatures/<body>/<code>.png` with INDEX.md and gallery.png. `avian_brute_baby` approved and ticked.
 - Lilac second tone dropped: the palette is the element colour, white belly and real eye colour (removed from the decisions, checks, colour-swap step and every Prompt line).
@@ -71,7 +72,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
     - Notes: 2026-12-03, goose rejected (r01, r02). Now a hornbill chick: its casque is the armour, and it matches the Ember Guardian teen (rhinoceros hornbill).
     - Prompt: tiny baby hornbill, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **3. `avian_tender_baby`** Baby Avian Tender: baby hen
+- [x] **3. `avian_tender_baby`** Baby Avian Tender: baby hen
+    - Approved: 2026-12-03 · design r01 seed 6666 · style r02 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_tender_baby.png
     - Prompt: tiny baby hen, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **4. `avian_seer_baby`** Baby Avian Seer: baby owl
@@ -712,8 +714,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_crawler.png`
 - [ ] **191. `hybrid_avian_wyrm_brute`** Avian + Wyrm Brute: feathered serpent with wings and a crest with wedge-tailed eagle / monitor lizard brute features
     - Prompt: feathered serpent with wings and a crest with wedge-tailed eagle / monitor lizard brute features, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and wyrm + the chosen `avian_brute_ember_teen` and `wyrm_brute_ember_teen`
-- [ ] **192. `hybrid_avian_wyrm_guardian`** Avian + Wyrm Guardian: feathered serpent with wings and a crest with goose / armoured lizard guardian features
-    - Prompt: feathered serpent with wings and a crest with goose / armoured lizard guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+- [ ] **192. `hybrid_avian_wyrm_guardian`** Avian + Wyrm Guardian: feathered serpent with wings and a crest with hornbill / armoured lizard guardian features
+    - Prompt: feathered serpent with wings and a crest with hornbill / armoured lizard guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and wyrm + the chosen `avian_guardian_ember_teen` and `wyrm_guardian_ember_teen`
 - [ ] **193. `hybrid_avian_wyrm_tender`** Avian + Wyrm Tender: feathered serpent with wings and a crest with hen / python tender features
     - Prompt: feathered serpent with wings and a crest with hen / python tender features, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
@@ -748,8 +750,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_crawler.png`
 - [ ] **201. `hybrid_avian_construct_brute`** Avian + Construct Brute: clockwork bird with propeller wings with wedge-tailed eagle / golem brute features
     - Prompt: clockwork bird with propeller wings with wedge-tailed eagle / golem brute features, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and construct + the chosen `avian_brute_ember_teen` and `construct_brute_ember_teen`
-- [ ] **202. `hybrid_avian_construct_guardian`** Avian + Construct Guardian: clockwork bird with propeller wings with goose / tank turret bot guardian features
-    - Prompt: clockwork bird with propeller wings with goose / tank turret bot guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+- [ ] **202. `hybrid_avian_construct_guardian`** Avian + Construct Guardian: clockwork bird with propeller wings with hornbill / tank turret bot guardian features
+    - Prompt: clockwork bird with propeller wings with hornbill / tank turret bot guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and construct + the chosen `avian_guardian_ember_teen` and `construct_guardian_ember_teen`
 - [ ] **203. `hybrid_avian_construct_tender`** Avian + Construct Tender: clockwork bird with propeller wings with hen / watering-can medic bot tender features
     - Prompt: clockwork bird with propeller wings with hen / watering-can medic bot tender features, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
@@ -820,8 +822,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_crawler.png`
 - [ ] **221. `hybrid_avian_crawler_brute`** Avian + Crawler Brute: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with wedge-tailed eagle / rhino beetle brute features
     - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with wedge-tailed eagle / rhino beetle brute features, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and crawler + the chosen `avian_brute_ember_teen` and `crawler_brute_ember_teen`
-- [ ] **222. `hybrid_avian_crawler_guardian`** Avian + Crawler Guardian: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with goose / pillbug guardian features
-    - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with goose / pillbug guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+- [ ] **222. `hybrid_avian_crawler_guardian`** Avian + Crawler Guardian: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hornbill / pillbug guardian features
+    - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hornbill / pillbug guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and crawler + the chosen `avian_guardian_ember_teen` and `crawler_guardian_ember_teen`
 - [ ] **223. `hybrid_avian_crawler_tender`** Avian + Crawler Tender: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hen / ladybug tender features
     - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hen / ladybug tender features, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly

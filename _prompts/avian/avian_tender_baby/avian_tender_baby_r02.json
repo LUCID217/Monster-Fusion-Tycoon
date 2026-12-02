@@ -1,7 +1,7 @@
 {
  "code": "avian_tender_baby",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r01 (design seed 6666 approved)",
@@ -42,11 +42,19 @@
   }
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-03",
+  "per_seed": {
+   "d0.70": "PICKED: game art (drawn wing feathers, leafy crest, cel highlights); belly slightly grey",
+   "d0.75": "no better, greyer belly"
+  },
+  "verdict": "0.70 finishes the hen.",
+  "pick": {
+   "seed": 6666,
+   "style_seed": 1111,
+   "denoise": 0.7,
+   "outline_px": 14
+  },
+  "notes": "Belly reads slightly grey instead of white; minor at 64px."
  },
  "tokens": {
   "style": 74

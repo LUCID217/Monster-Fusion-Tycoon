@@ -1,7 +1,7 @@
 {
  "code": "avian_seer_baby",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r01 (design seed 8888 approved)",
@@ -43,11 +43,14 @@
   }
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
+  "date": "2026-12-03",
+  "per_seed": {
+   "d0.70": "right style, but the gem landed on the belly as a blue glass blob",
+   "d0.75": "same, bluer belly"
+  },
+  "verdict": "0.70 is the right strength; the gem wording broke it.",
   "pick": null,
-  "notes": null
+  "notes": "r03: same at 0.70 with no gem. Seer reads from the huge eyes at baby stage."
  },
  "tokens": {
   "style": 75
