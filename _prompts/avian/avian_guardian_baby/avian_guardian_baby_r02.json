@@ -1,7 +1,7 @@
 {
  "code": "avian_guardian_baby",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r01",
@@ -37,11 +37,18 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
+  "date": "2026-12-03",
+  "per_seed": {
+   "2222": "panel-line 'armour' reads robot/Construct",
+   "8888": "most goose-like, plated body, nearest fallback",
+   "1111": "duck",
+   "3333": "duck",
+   "4444": "white duck",
+   "6666": "duck"
+  },
+  "verdict": "Fail again: ducks; armour only appears as robot panel lines.",
   "pick": null,
-  "notes": null
+  "notes": "Proposed to Eugene: swap baby Guardian animal to hornbill chick (casque = built-in helmet; matches Ember Guardian teen rhinoceros hornbill)."
  },
  "tokens": {
   "design": 69,

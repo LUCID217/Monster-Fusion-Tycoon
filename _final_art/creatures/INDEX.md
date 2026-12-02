@@ -5,3 +5,4 @@ Approved, finished art only: no tests, seeds or drafts (brief 013). Each creatur
 | Code | Title | Approved | Prompt file (revision) | Design seed | Style seed, denoise | Path |
 |---|---|---|---|---|---|---|
 | `avian_brute_baby` | Baby Avian Brute: baby wedge-tailed eagle | 2026-12-03 | `_prompts/avian/avian_brute_baby/avian_brute_baby_r05.json` (design r05), `_r07.json` (style r07) | 1111 (r05) | 1111, 0.65 (r07) | `_final_art/creatures/avian/avian_brute_baby.png` |
+| `avian_trickster_baby` | Baby Avian Trickster: baby crow | 2026-12-03 | `_prompts/avian/avian_trickster_baby/avian_trickster_baby_r01.json` (design and style r01) | 2222 (r01) | 1111, 0.65 (r01 style) | `_final_art/creatures/avian/avian_trickster_baby.png` |

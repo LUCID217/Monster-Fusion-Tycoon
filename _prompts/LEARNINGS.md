@@ -58,3 +58,10 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 
 ## Subject
 - 2026-12-03 · avian_guardian_baby r01 · "baby goose gosling" became a duckling or rubber duck on all 6 seeds. → Give the silhouette difference ("long curved neck") and put duckling/rubber duck in the negative.
+
+## Style pass strength
+- 2026-12-03 · batch 1 style passes · 0.65 worked for designs that already had texture (crow: clear game art). Smooth, glossy designs (hen, owl) stayed plastic at 0.65. → Use 0.70–0.75 for smooth designs. Being tested in hen and owl r02.
+- 2026-12-03 · avian_trickster_baby · The style pass added a mischievous eye that the design pass didn't have. The style pass can add expression traits.
+
+## Animal choice
+- 2026-12-03 · avian_guardian_baby r01+r02 · Goose + armour failed twice: ducks, or robot panel lines that read as Construct. → Choose animals whose class trait is part of their real anatomy (hornbill casque = helmet) instead of adding accessories.

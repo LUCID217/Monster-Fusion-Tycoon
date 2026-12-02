@@ -1,7 +1,7 @@
 {
  "code": "avian_seer_baby",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "none: first prompt, built on the method proven on avian_brute_baby (r05 design, r07 style)",
@@ -34,11 +34,15 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-03",
+  "per_seed": {
+   "8888": "PICKED design"
+  },
+  "verdict": "Design approved (seed 8888). Style pass at 0.65 stayed glossy plastic, still no forehead gem.",
+  "pick": {
+   "seed": 8888
+  },
+  "notes": "Style redone in r02 at 0.70 / 0.75."
  },
  "tokens": {
   "design": 67,

@@ -60,9 +60,8 @@ def style_rows(run, m):
     """Brief 013: the design pick (as shown on the design sheet) next to the style result."""
     sp = m['style_pass']
     pick = Image.open(os.path.join(ROOT, sp['design_run'], sp['design_file'])).convert('RGBA')
-    res = m['images'][0]
-    cells = [{'image': pick, 'seed': sp['pick'], 'lab': f"design seed {sp['pick']}"},
-             dict(res, lab=f"style s{res['seed']} d{res['denoise']:g}")]
+    cells = [{'image': pick, 'seed': sp['pick'], 'lab': f"design seed {sp['pick']}"}]
+    cells += [dict(res, lab=f"style s{res['seed']} d{res['denoise']:g}") for res in m['images']]
     return [(f"{label(m)[0]} style pass (pick {sp['pick']})", cells, lambda info: info['lab'])]
 
 

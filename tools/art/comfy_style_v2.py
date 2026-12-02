@@ -180,8 +180,11 @@ def check_out(out):
         sys.exit(f'{out} already has a run. A revision runs once; write a new revision instead.')
 
 
-def run_style_pass(a, cfg, path, pick):
-    """Brief 013: the file's style_pass block, img2img from the design pass's cut-out for `pick`."""
+def run_style_pass(a, cfg, path, pick=None):
+    """Brief 013: the file's style_pass block, img2img from the design pass's cut-out for `pick`.
+
+    A `style_only` file has no design pass of its own: `style_pass.init_from` names the revision and
+    seed of an earlier design pass. `style_pass.denoise` may be a list: one result per value."""
     path = os.path.abspath(path)
     # The file may already be 'reviewed' (Eugene picked from the design sheet).
     raw, pf, refs, ip_inputs = read_prompt_file(path, cfg, ('ready', 'reviewed'))
@@ -191,15 +194,25 @@ def run_style_pass(a, cfg, path, pick):
     for key in ('positive', 'negative', 'denoise', 'seed'):
         if key not in sp:
             sys.exit(f'style_pass is missing {key!r}.')
-    design = os.path.join(PROMPT_OUT, f"{pf['code']}_{pf['revision']}")
+    init_from = sp.get('init_from') or {}
+    if pf.get('style_only') and not init_from:
+        sys.exit('A style_only file needs style_pass.init_from (revision and seed).')
+    if init_from:
+        if pick is not None and pick != int(init_from['seed']):
+            sys.exit(f"--pick {pick} disagrees with style_pass.init_from seed {init_from['seed']}.")
+        pick = int(init_from['seed'])
+    if pick is None:
+        sys.exit('--style-pass needs --pick <seed> (or a style_pass.init_from in the file).')
+    design_rev = init_from.get('revision', pf['revision'])
+    design = os.path.join(PROMPT_OUT, f"{pf['code']}_{design_rev}")
     if not os.path.isfile(os.path.join(design, 'manifest.json')):
-        sys.exit(f'No design pass at {design}: run the file without --style-pass first.')
+        sys.exit(f'No design pass at {design}: run the {design_rev} file without --style-pass first.')
     dm = json.load(open(os.path.join(design, 'manifest.json'), encoding='utf8'))
     info = next((i for i in dm['images'] if i['seed'] == pick), None)
     if info is None:
         sys.exit(f"Seed {pick} is not in the design pass ({[i['seed'] for i in dm['images']]}).")
     init_path = os.path.join(design, info.get('raw_file', info['file']))  # never the outlined version
-    out = os.path.abspath(a.out) if a.out else design + '_style'
+    out = os.path.abspath(a.out) if a.out else os.path.join(PROMPT_OUT, f"{pf['code']}_{pf['revision']}_style")
     check_out(out)
     os.makedirs(out, exist_ok=True)
     init_name = f"{pf['code']}_{pf['revision']}_style_init_s{pick}.png"
@@ -208,20 +221,24 @@ def run_style_pass(a, cfg, path, pick):
     upload_ref(a.api, prepared, init_name)
     wf_i2i = load_img2img_workflow(cfg)
     manifest = base_manifest(cfg, path, raw, pf, refs, ip_inputs)
-    seed, den = int(sp['seed']), float(sp['denoise'])
+    seed = int(sp['seed'])
+    dens = [float(d) for d in (sp['denoise'] if isinstance(sp['denoise'], list) else [sp['denoise']])]
+    if not dens or any(not 0 < d <= 1 for d in dens):
+        sys.exit(f"style_pass denoise must be a number or list in (0, 1]: {sp['denoise']!r}")
     manifest.update({'pass': 'style', 'positive': sp['positive'], 'negative': sp['negative'], 'seeds': [seed],
                      'workflow': cfg['workflow_img2img']['path'],
                      'workflow_sha256': cfg['workflow_img2img']['sha256'],
                      'style_pass': {'pick': pick, 'design_run': os.path.relpath(design, ROOT).replace(os.sep, '/'),
-                                    'design_file': info['file'], 'seed': seed, 'denoise': den},
+                                    'design_file': info['file'], 'seed': seed, 'denoise': dens,
+                                    'style_only': bool(pf.get('style_only')), 'init_from': init_from or None},
                      'img2img': {'init_image_spec': f'design pass seed {pick}',
                                  'init_image': os.path.relpath(init_path, ROOT).replace(os.sep, '/'),
                                  'init_image_sha256': sha256(init_path), 'resolved_by': 'style pass --pick',
                                  'prepared_init': init_name, 'prepared_init_sha256': sha256(prepared),
                                  'prepared': 'composited onto #FFFFFF, resized to 1024x1024 (LANCZOS)',
-                                 'denoise': [den]}})
+                                 'denoise': dens}})
     element = pf.get('element', 'ember')
-    jobs = [(seed, den, f"{pf['code']}_{element}_from{pick}_s{seed}_d{round(den * 100)}")]
+    jobs = [(seed, d, f"{pf['code']}_{element}_from{pick}_s{seed}_d{round(d * 100)}") for d in dens]
     generate(a.api, wf_i2i, cfg, refs, sp['positive'], sp['negative'], jobs, out, manifest, ip_inputs, init_name)
     return out
 
@@ -277,6 +294,8 @@ def run_batch(a, cfg, frozen_wf):
     targets = []
     for f in files:  # check them all before spending GPU time on any
         _, pf, _, _ = read_prompt_file(f, cfg)
+        if pf.get('style_only'):
+            sys.exit(f'{f} is style_only: run it with --prompt-file, not --batch.')
         targets.append(os.path.join(PROMPT_OUT, f"{pf['code']}_{pf['revision']}"))
         check_out(targets[-1])
     outs = [run_prompt_file(a, cfg, frozen_wf, path=f, out=t) for f, t in zip(files, targets)]
@@ -368,9 +387,10 @@ def main():
         sys.exit('--element and --seeds do not apply to --prompt-file: the file sets the seeds.')
 
     cfg, frozen_wf = load()
-    if a.style_pass:
-        if not a.prompt_file or a.pick is None:
-            sys.exit('--style-pass needs --prompt-file and --pick <seed>.')
+    style_only = bool(a.prompt_file) and json.load(open(a.prompt_file, encoding='utf8')).get('style_only')
+    if a.style_pass or style_only:
+        if not a.prompt_file:
+            sys.exit('--style-pass needs --prompt-file.')
         make_sheet([run_style_pass(a, cfg, a.prompt_file, a.pick)])
     elif a.batch:
         if a.out and not a.out.endswith('.png'):
