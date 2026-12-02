@@ -1,7 +1,7 @@
 {
  "code": "avian_brute_baby",
  "revision": "r04",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r03",
@@ -30,10 +30,17 @@
   "weight_type": "style transfer"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
+  "date": "2026-12-03",
+  "per_seed": {
+   "1111": "brow, orange/white, wings slightly spread",
+   "2222": "eagle, side-on again",
+   "3333": "lovely eagle chick, front, but mostly white",
+   "4444": "eagle chick, mostly white",
+   "6666": "parrot drift",
+   "8888": "duck/robin drift"
+  },
+  "verdict": "No purple on any seed at the same reference weight, so the purple came from our colour words. Spread wings mostly gone. White dominates over orange.",
   "pick": null,
-  "notes": null
+  "notes": "Compared with r05 to isolate the reference weight."
  }
 }

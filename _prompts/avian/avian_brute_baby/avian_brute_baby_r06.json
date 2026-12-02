@@ -1,0 +1,39 @@
+{
+ "code": "avian_brute_baby",
+ "revision": "r06",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "r05 (seed 1111 picked)",
+ "changes": [
+  "Rendering words swapped: 'vinyl toy figure', 'glossy plastic' -> '2D game character art', 'cel shaded', 'flat colours', 'clean inner lines'",
+  "Removed 'thick bold outline' (code draws the outline now, 14px)",
+  "Negative adds 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render",
+  "Everything else as r05: subject, features, colours, seeds, reference at 0.3"
+ ],
+ "why": "Eugene: r05 1111 is the right design but looks like a fast-food promo toy, not game art. Test whether the rendering words alone move it to a game look while keeping the design. Seed 1111 is the one to compare first.",
+ "positive": "2D game character art of a single baby eagle chick, cel shaded, flat colours, hooked orange beak, heavy brow ridge, tiny horn tufts, chubby chibi body, wings folded at sides, three-toed feet, warm orange body, white belly, big amber eyes, clean inner lines, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, owl, penguin, puffin, songbird, sparrow, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, snarling, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, fur, four legs, purple, violet, lavender, purple wings",
+ "seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  6666,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_avian.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ }
+}

@@ -36,10 +36,11 @@
   "sharpening": 0.0
  },
  "outline": {
-  "enabled": false,
+  "enabled": true,
   "px": 14,
   "colour": "#2A2238",
-  "note": "Brief 011: outer stroke drawn in code after the BiRefNet cut-out (tools/art/outline.py). Off until Eugene picks a thickness from the 10/14/18px test; then set px and enabled true."
+  "approved": "Eugene, 2026-12-03: 14px on the 1024 image (brief 011 test, r03 seeds 2222/3333 at 10/14/18px)",
+  "note": "Outer stroke drawn in code after the BiRefNet cut-out (tools/art/outline.py). Prompts no longer ask for an outline. Needs ComfyUI's venv Python (Pillow, numpy, scipy)."
  },
  "sampler": {
   "steps": 25,
@@ -130,8 +131,8 @@
   2222,
   3333,
   4444,
-  5555,
-  6666
+  6666,
+  8888
  ],
  "prompt": {
   "positive_template": "cute chibi vinyl toy figure of a {subject}, {body_phrase}, {colour_phrase}, standing, front three-quarter view, calm friendly expression, oversized head, big round shiny eyes, glossy plastic, thick dark purple outline, chunky rounded forms, flat two-tone shading, single character, full body, centered, plain white background",
@@ -160,11 +161,11 @@
   }
  },
  "colours": {
-  "ember": "warm orange and red-orange main colour, white belly, soft lilac second shading tone, natural amber eyes",
-  "stone": "sandy beige and earthy brown main colour, white belly, soft lilac second shading tone, natural dark eyes",
-  "frost": "pale icy blue main colour, white belly, soft lilac second shading tone, natural dark eyes",
-  "tide": "teal and aqua main colour, white belly, soft lilac second shading tone, natural dark eyes",
-  "grove": "leaf green main colour, white belly, soft lilac second shading tone, natural dark eyes"
+  "ember": "warm orange and red-orange main colour, white belly, natural amber eyes",
+  "stone": "sandy beige and earthy brown main colour, white belly, natural dark eyes",
+  "frost": "pale icy blue main colour, white belly, natural dark eyes",
+  "tide": "teal and aqua main colour, white belly, natural dark eyes",
+  "grove": "leaf green main colour, white belly, natural dark eyes"
  },
  "monsters_file": "configs/mft_style_v2_monsters.json",
  "workflow": {
@@ -176,5 +177,12 @@
    "3.seed",
    "9.filename_prefix"
   ]
- }
+ },
+ "decisions_2026_12_03": [
+  "Lilac second tone dropped: palette is the element colour, white belly and real eye colour.",
+  "Outline drawn by code (14px, #2A2238), not asked for in the prompt.",
+  "Render style: 2D game art (cel shaded, flat colours), not vinyl toy or glossy plastic product photos; chibi/chunky proportions stay.",
+  "Default seeds: 5555 dropped (two figures in r02 and r03), 8888 instead; 7777 stays skipped.",
+  "Prompts come only from _prompts/ files (brief 010); prompt.positive_template/negative_template are used only by the deprecated --monster path."
+ ]
 }

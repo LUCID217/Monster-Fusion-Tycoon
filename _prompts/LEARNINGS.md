@@ -26,3 +26,18 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 
 ## Progress
 - 2026-12-03 · avian_brute_baby r03 · Naming concrete parts worked: "heavy brow ridge" gave a visible brute brow on 3 of 6 (0 of 6 in r02). "hooked orange beak" gave raptor beaks more often.
+
+## Colour (update)
+- 2026-12-03 · avian_brute_baby r04 vs r03 · Removing "plum" and "lilac" removed all purple at the same reference weight (0.5). → Colour words anywhere in the positive bleed into the body. Only name the colours the body should have.
+
+## References (update)
+- 2026-12-03 · avian_brute_baby r05 vs r04 · Weight 0.3 instead of 0.5 gave more orange as the main colour and stronger brows, but drifted toward realistic plastic (scale texture on one seed). Both weights still had some seeds that were mostly white, and seeds 6666 and 8888 drifted to parrot and duck at both weights.
+
+## Rendering
+- 2026-12-03 · avian_brute_baby r05 · "vinyl toy figure, glossy plastic" produces product-photo toys (studio light, specular shine). Eugene: "looks like a maccas toy", not a video game. → Keep the chibi/chunky proportions, but describe the render as 2D game art (cel shaded, flat colours). Being tested in r06.
+
+## Decisions (Eugene, 2026-12-03)
+- avian_brute_baby design = r05 seed 1111 (shape, features, colours). Final art waits for the game-style re-render.
+- Outline: code-drawn #2A2238, 14px on the 1024 image (brief 011). Prompts no longer ask for an outline.
+- Lilac second tone dropped. Palette is the element colour + white belly + real eye colour.
+- Render: video game art, not toy photography.

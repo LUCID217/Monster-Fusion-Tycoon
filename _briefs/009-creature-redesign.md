@@ -1,14 +1,19 @@
 # 009: Creature redesign, one monster at a time
 
-**Status:** open (written 2026-12-02 with Eugene). Design reference: the doc "MFT creature design flow chart" (https://claude.ai/artifact/47FZD3m4Up2Mpiwz7YZSEQ).
+**Status:** open (written 2026-12-02 with Eugene, revised 2026-12-03). Design reference: the doc "MFT creature design flow chart" (https://claude.ai/artifact/47FZD3m4Up2Mpiwz7YZSEQ). Where the doc and this brief disagree, this brief wins.
 
-**Goal:** generate the new creature art in order, top to bottom: 225 monsters. Work through the checklist below one monster at a time and tick each one off when it's done. **Art only:** no game code, saves or `dist/` changes in this brief. Wiring the art into the game is a later brief.
+**Goal:** generate the new creature art in order, top to bottom: 225 monsters. Work through the checklist below in batches of 5 and tick each monster off when it's approved. **Art only:** no game code, saves or `dist/` changes in this brief. Wiring the art into the game is a later brief.
 
 ## Decisions already made (don't reopen)
 - Each creature is built from three rules. **Body** picks the animal family, **class** picks the animal, and **element** picks the local cousin and colour.
-- **Colour:** multi-tone per element, in the "orange swap" style. The element palette is the main colour, with a white belly, a second shading tone (lilac for now) and real eye colour. It is not the old greyscale-plus-gradient-map.
+- **Every teen animal must match its element** (Ember = hot, red or desert; Stone = rock, earth, plains, mountains; Frost = snow, ice, alpine, polar; Tide = sea, river, coast; Grove = forest, jungle, leafy green). Don't swap in an animal that doesn't fit its element.
+- **Colour:** multi-tone per element, in the "orange swap" style. The element palette is the main colour, a white belly and real eye colour. No second shading tone (the lilac tone was dropped on 2026-12-03). It is not the old greyscale-plus-gradient-map.
 - **Growth stages:** Baby (levels 1-5) and Kid (levels 5-10) are drawn per body × class. Teen (levels 10-15) is the element animal. Hybrids are a single stage.
-- **Style:** vinyl toy. Thick dark-plum outline #2A2238, chunky rounded forms, glossy highlight, single figure, centred, transparent background, no ground line, no text. Original IP only (no Pokemon, Digimon or Palworld look-alikes, no BB-8).
+- **Wyrm** is snakes and lizards (turtles allowed) from anywhere in the world, not only Australian ones.
+- **Crawler** is chunky shelled bugs and crabs only: rounded shell, a few short thick legs. No spiders, no moths, no mantises, nothing with long thin legs.
+- **Construct** shows its element with the element palette, not with materials (no forged iron, clay, glass, brass or wicker). Construct teens are drawn once per class in Ember and colour-swapped like babies and kids. Element differences come from the palette and the code FX overlay (e.g. a flame effect for Ember).
+- **Class traits adapt to the animal.** Put each trait where it reads best on that animal. Guardian armour plates can go on the shoulders, chest, legs, jaw or back, wherever the silhouette is most distinct. The Trickster's curl or crest also takes the animal's own form.
+- **Style:** 2D game art: cel shaded, flat colours, not vinyl toy or glossy plastic product photos (changed 2026-12-03). Keep the chibi, chunky rounded proportions. The dark-plum outline #2A2238 is drawn by code after the cut-out (14px on the 1024 image, brief 011), not asked for in the prompt. Single figure, centred, transparent background, no ground line, no text. Original IP only (no Pokemon, Digimon or Palworld look-alikes, no BB-8).
 - Element FX are a code overlay. Don't paint flames, ice or leaves around the creature.
 
 ## Before you start (needs Eugene)
@@ -17,137 +22,153 @@
 - Consider the greyscale references (v1.1) for v2, since v1's Ember-only references leak orange into the other elements.
 - **Numbering.** This is brief 009. Reports from here start at 015. The branch's local 005/007 brief numbers clash with main, so ask Eugene whether to renumber them.
 
-## Per-monster workflow (the same for every line)
-1. Generate **6 seeds** of the same monster, all in the **same neutral pose**: standing, front three-quarter view, calm and friendly. Default seeds: 1111, 2222, 3333, 4444, 5555, 6666. Skip 7777, which makes multi-figure sheets on v1.
-2. **Don't ask for different poses or expressions in one batch.** That's what makes the model draw multi-figure sheets and drift. Expressions (smiling, serious, angry for the Ring) are a separate later pass, made from the chosen image.
-3. Build a contact sheet of the 6. Eugene picks one, or picks none and you re-roll with new seeds. Don't move on to the next monster until he has approved this one.
-4. Save the pick as `assets/creatures/<code>.png` (transparent PNG) and record its seed and settings in the manifest.
-5. **Babies, kids and hybrids:** generate in Ember, then make the other 4 elements by colour-swapping the warm hues to each element palette (keeping white, lilac and eye colours), as in `art-compare/2026-12-02-avian-colour-compare.png`. **Teens** are their own drawing per element.
-6. **Tick only on Eugene's say-so.** A box is ticked only when Eugene says he's happy with that design in the chat. Passing the checks below is not enough. When you tick it, add a line under the item: `- Approved: <date> · seed <n> · assets/creatures/<code>.png`. If he asks for changes, leave the box unticked and add a `- Notes:` line instead.
-7. **Checks before you show him:** single figure, nothing clipped, face visible, outline plum and even, no orange left in non-Ember versions, reads clearly at 64px, and it is obviously the same family as its body's siblings.
+## Workflow (the same for every batch)
+1. **Batches of 5.** A batch is 5 consecutive checklist lines: the 5 babies, the 5 kids, one class's 5 element teens, or one hybrid pair's 5 classes. A kid waits until its baby is approved, a teen until its kid is approved, and a hybrid until both parents' Ember teens are approved.
+2. Generate **6 seeds** of each monster in the batch, all in the **same neutral pose**: standing, front three-quarter view, calm and friendly. Default seeds: 1111, 2222, 3333, 4444, 6666, 8888. Skip 7777 (multi-figure sheets on v1) and 5555 (two figures in avian_brute_baby r02 and r03).
+3. **Don't ask for different poses or expressions in one batch.** That's what makes the model draw multi-figure sheets and drift. Expressions (smiling, serious, angry for the Ring) are a separate later pass, made from the chosen image.
+4. **One contact sheet per batch:** 5 rows (one per monster) × 6 seeds, each row labelled with its code. Eugene approves each monster on the sheet separately: he picks a seed, or rejects the row. Re-roll only the rejected rows with new seeds, then show those again. Don't start the next batch until every monster in this one is approved.
+5. Save each pick as `assets/creatures/<code>.png` (transparent PNG) and record its seed and settings in the manifest.
+6. **Babies, kids, Construct teens and hybrids:** generate in Ember, then make the other 4 elements by colour-swapping the warm hues to each element palette (keeping white and eye colours), as in `art-compare/2026-12-02-avian-colour-compare.png`. **All other teens** are their own drawing per element. Colour-swap lines need no seeds: show the 5-element strip for approval.
+7. **Tick only on Eugene's say-so.** A box is ticked only when Eugene says he's happy with that design in the chat. Passing the checks below is not enough. When you tick it, add a line under the item: `- Approved: <date> · seed <n> · assets/creatures/<code>.png`. If he asks for changes, leave the box unticked and add a `- Notes:` line instead.
+8. **Checks before you show him:** single figure, nothing clipped, face visible, the code outline is on (14px plum, even), no orange left in non-Ember versions, reads clearly at 64px, it is obviously the same family as its body's siblings, and it is clearly different from the other teens in its row.
 
 ## Element palettes (light / mid / dark)
 Ember #FFB36B / #F2673A / #A8322A · Stone #D9C7A7 / #A88B62 / #6B5640 · Frost #E6F6FF / #9FD4F2 / #4E8FC7 · Tide #7FE0D8 / #2BA6B5 / #19607A · Grove #B8E07A / #6BB34A / #2F6E3A
 
-## Checklist
-Order: Avian, Beast, Wyrm, Construct, Crawler, then hybrids. Within each body: 5 babies, 5 kids, then 25 teens. Finish and get sign-off on a whole body before starting the next. Class features: Brute is bulky with a strong brow or small horns, Guardian has armour or a shell, Tender is soft and leafy, Seer has big watchful eyes and a forehead gem, Trickster is small and sly with a curly tail or antennae.
+## Changes on 2026-12-03 (with Eugene)
+- Lilac second tone dropped: the palette is the element colour, white belly and real eye colour (removed from the decisions, checks, colour-swap step and every Prompt line).
+- The outline is drawn by code (14px, #2A2238, brief 011), not asked for in the prompt.
+- Render style is 2D game art (cel shaded, flat colours), not vinyl toy or glossy plastic; chibi/chunky proportions stay.
+- `avian_brute_baby` design = r05 seed 1111; final art waits for the game-style re-render (r06).
+- Default seeds: 5555 dropped, 8888 instead (7777 stays skipped).
+- Wyrm widened from Australian-only to snakes and lizards in general.
+- Crawler animals that broke the shelled-bug rule were swapped: moth → ghost crab (baby/kid seer), bogong moth → red fiddler crab, luna moth → porcelain crab, emperor gum moth → tiger beetle, glow-worm → ghost crab, firefly → ladybug, nudibranch → cowrie sea snail, honeybee → Christmas beetle, praying mantis → green shield bug, snow scorpionfly → alpine weevil, trapdoor beetle → click beetle, lava snail → strawberry hermit crab, hermit crab (Frost) → giant isopod, snow snail → alpine snail. The Avian + Crawler hybrid is now a beetle-bird instead of a moth-bird.
+- Teens re-checked against their elements. Avian: helmeted → rhinoceros hornbill, hen → red junglefowl, owl → rufous owl, penguin → snowy owl, raven → Canada jay (also too close to the crow). Beast: rhino → bighorn sheep, Cape buffalo → camel, forest elephant → Indian rhinoceros (too close to the Stone elephant), cow → wombat, Kodiak bear → sea otter, brumby → red kangaroo (Ember), zebra → Chincoteague pony, red kangaroo (Grove) → tree kangaroo. Wyrm: white python → tuatara, armadillo lizard → painted turtle, albino python → blotched blue-tongue skink, leaf-tailed gecko → marbled gecko, death adder → sidewinder.
+- Construct: materials dropped. Construct teens are now 5 Ember drawings plus colour swaps.
+- Guardian and Trickster traits now adapt to each animal.
+- Template fixed. Every prompt now carries the body description, the vinyl-toy proportions and the colour line. The cut-off Crawler baby prompts are complete. Hybrids reference the parents' Ember teens by code.
+- Approvals now use one contact sheet per batch of 5 instead of one sheet per monster.
 
-## Part 1: Avian (birds, round chick proportions (round body, big head, stubby wings, three-toed feet))
+## Checklist
+Order: Avian, Beast, Wyrm, Construct, Crawler, then hybrids. Within each body: 5 babies, 5 kids, then 25 teens. Finish and get sign-off on a whole body before starting the next.
+
+## Part 1: Avian (birds: round chick proportions (round body, big head, stubby wings, three-toed feet))
 
 Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
 
 ### Avian babies (levels 1-5), Ember colours, then colour-swap to the other 4 elements
 
 - [ ] **1. `avian_brute_baby`** Baby Avian Brute: baby wedge-tailed eagle
-    - Prompt: tiny baby wedge-tailed eagle, birds, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns
+    - Notes: 2026-12-03, design picked: r05 seed 1111 (shape, features, colours). Final art waits for the game-style re-render (r06). Not ticked yet.
+    - Prompt: tiny baby wedge-tailed eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **2. `avian_guardian_baby`** Baby Avian Guardian: baby goose
-    - Prompt: tiny baby goose, birds, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance
+    - Prompt: tiny baby goose, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **3. `avian_tender_baby`** Baby Avian Tender: baby hen
-    - Prompt: tiny baby hen, birds, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff
+    - Prompt: tiny baby hen, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **4. `avian_seer_baby`** Baby Avian Seer: baby owl
-    - Prompt: tiny baby owl, birds, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead
+    - Prompt: tiny baby owl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **5. `avian_trickster_baby`** Baby Avian Trickster: baby crow
-    - Prompt: tiny baby crow, birds, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae
+    - Prompt: tiny baby crow, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 
 ### Avian kids (levels 5-10), Ember colours, then colour-swap
 
 - [ ] **6. `avian_brute_kid`** Kid Avian Brute: young wedge-tailed eagle
-    - Prompt: young wedge-tailed eagle, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns
+    - Prompt: young wedge-tailed eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_brute_baby` + body reference
 - [ ] **7. `avian_guardian_kid`** Kid Avian Guardian: young goose
-    - Prompt: young goose, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance
+    - Prompt: young goose, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_guardian_baby` + body reference
 - [ ] **8. `avian_tender_kid`** Kid Avian Tender: young hen
-    - Prompt: young hen, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff
+    - Prompt: young hen, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_tender_baby` + body reference
 - [ ] **9. `avian_seer_kid`** Kid Avian Seer: young owl
-    - Prompt: young owl, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead
+    - Prompt: young owl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_seer_baby` + body reference
 - [ ] **10. `avian_trickster_kid`** Kid Avian Trickster: young crow
-    - Prompt: young crow, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae
+    - Prompt: young crow, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_trickster_baby` + body reference
 
 ### Avian teens (levels 10-15): the 25 element animals, each its own drawing
 
 - [ ] **11. `avian_brute_ember_teen`** Teen Ember Avian Brute: wedge-tailed eagle
-    - Prompt: wedge-tailed eagle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: wedge-tailed eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
 - [ ] **12. `avian_brute_stone_teen`** Teen Stone Avian Brute: cassowary
-    - Prompt: cassowary, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: cassowary, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
 - [ ] **13. `avian_brute_frost_teen`** Teen Frost Avian Brute: giant petrel
-    - Prompt: giant petrel, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: giant petrel, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
 - [ ] **14. `avian_brute_tide_teen`** Teen Tide Avian Brute: white-bellied sea eagle
-    - Prompt: white-bellied sea eagle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: white-bellied sea eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
 - [ ] **15. `avian_brute_grove_teen`** Teen Grove Avian Brute: harpy eagle
-    - Prompt: harpy eagle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: harpy eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
-- [ ] **16. `avian_guardian_ember_teen`** Teen Ember Avian Guardian: helmeted hornbill
-    - Prompt: helmeted hornbill, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **16. `avian_guardian_ember_teen`** Teen Ember Avian Guardian: rhinoceros hornbill
+    - Prompt: rhinoceros hornbill, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
 - [ ] **17. `avian_guardian_stone_teen`** Teen Stone Avian Guardian: emu
-    - Prompt: emu, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: emu, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
 - [ ] **18. `avian_guardian_frost_teen`** Teen Frost Avian Guardian: snow goose
-    - Prompt: snow goose, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: snow goose, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
 - [ ] **19. `avian_guardian_tide_teen`** Teen Tide Avian Guardian: pelican
-    - Prompt: pelican, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: pelican, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
 - [ ] **20. `avian_guardian_grove_teen`** Teen Grove Avian Guardian: brush turkey
-    - Prompt: brush turkey, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: brush turkey, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
-- [ ] **21. `avian_tender_ember_teen`** Teen Ember Avian Tender: hen
-    - Prompt: hen, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **21. `avian_tender_ember_teen`** Teen Ember Avian Tender: red junglefowl
+    - Prompt: red junglefowl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_tender_kid` + body reference
 - [ ] **22. `avian_tender_stone_teen`** Teen Stone Avian Tender: rock pigeon
-    - Prompt: rock pigeon, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: rock pigeon, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_tender_kid` + body reference
 - [ ] **23. `avian_tender_frost_teen`** Teen Frost Avian Tender: ptarmigan
-    - Prompt: ptarmigan, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: ptarmigan, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_tender_kid` + body reference
 - [ ] **24. `avian_tender_tide_teen`** Teen Tide Avian Tender: duck
-    - Prompt: duck, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: duck, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_tender_kid` + body reference
 - [ ] **25. `avian_tender_grove_teen`** Teen Grove Avian Tender: rainbow lorikeet
-    - Prompt: rainbow lorikeet, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: rainbow lorikeet, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_tender_kid` + body reference
-- [ ] **26. `avian_seer_ember_teen`** Teen Ember Avian Seer: owl
-    - Prompt: owl, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **26. `avian_seer_ember_teen`** Teen Ember Avian Seer: rufous owl
+    - Prompt: rufous owl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
 - [ ] **27. `avian_seer_stone_teen`** Teen Stone Avian Seer: tawny frogmouth
-    - Prompt: tawny frogmouth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: tawny frogmouth, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
-- [ ] **28. `avian_seer_frost_teen`** Teen Frost Avian Seer: penguin
-    - Prompt: penguin, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+- [ ] **28. `avian_seer_frost_teen`** Teen Frost Avian Seer: snowy owl
+    - Prompt: snowy owl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
 - [ ] **29. `avian_seer_tide_teen`** Teen Tide Avian Seer: seagull
-    - Prompt: seagull, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: seagull, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
 - [ ] **30. `avian_seer_grove_teen`** Teen Grove Avian Seer: kookaburra
-    - Prompt: kookaburra, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: kookaburra, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
 - [ ] **31. `avian_trickster_ember_teen`** Teen Ember Avian Trickster: firehawk kite
-    - Prompt: firehawk kite, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: firehawk kite, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
 - [ ] **32. `avian_trickster_stone_teen`** Teen Stone Avian Trickster: crow
-    - Prompt: crow, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: crow, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
-- [ ] **33. `avian_trickster_frost_teen`** Teen Frost Avian Trickster: raven
-    - Prompt: raven, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+- [ ] **33. `avian_trickster_frost_teen`** Teen Frost Avian Trickster: Canada jay
+    - Prompt: Canada jay, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
 - [ ] **34. `avian_trickster_tide_teen`** Teen Tide Avian Trickster: frigatebird
-    - Prompt: frigatebird, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: frigatebird, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
 - [ ] **35. `avian_trickster_grove_teen`** Teen Grove Avian Trickster: lyrebird
-    - Prompt: lyrebird, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: lyrebird, bird with a round chick body, big head, stubby wings and three-toed feet, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
 
 ## Part 2: Beast (big four-legged mammals, chubby baby-hippo proportions (oversized round head, short legs))
@@ -157,469 +178,469 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_beast.png`
 ### Beast babies (levels 1-5), Ember colours, then colour-swap to the other 4 elements
 
 - [ ] **36. `beast_brute_baby`** Baby Beast Brute: baby bull
-    - Prompt: tiny baby bull, big four-legged mammals, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns
+    - Prompt: tiny baby bull, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **37. `beast_guardian_baby`** Baby Beast Guardian: baby elephant
-    - Prompt: tiny baby elephant, big four-legged mammals, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance
+    - Prompt: tiny baby elephant, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **38. `beast_tender_baby`** Baby Beast Tender: baby cow
-    - Prompt: tiny baby cow, big four-legged mammals, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff
+    - Prompt: tiny baby cow, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **39. `beast_seer_baby`** Baby Beast Seer: baby bear
-    - Prompt: tiny baby bear, big four-legged mammals, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead
+    - Prompt: tiny baby bear, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **40. `beast_trickster_baby`** Baby Beast Trickster: baby horse
-    - Prompt: tiny baby horse, big four-legged mammals, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae
+    - Prompt: tiny baby horse, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 
 ### Beast kids (levels 5-10), Ember colours, then colour-swap
 
 - [ ] **41. `beast_brute_kid`** Kid Beast Brute: young bull
-    - Prompt: young bull, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns
+    - Prompt: young bull, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_brute_baby` + body reference
 - [ ] **42. `beast_guardian_kid`** Kid Beast Guardian: young elephant
-    - Prompt: young elephant, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance
+    - Prompt: young elephant, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_guardian_baby` + body reference
 - [ ] **43. `beast_tender_kid`** Kid Beast Tender: young cow
-    - Prompt: young cow, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff
+    - Prompt: young cow, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_tender_baby` + body reference
 - [ ] **44. `beast_seer_kid`** Kid Beast Seer: young bear
-    - Prompt: young bear, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead
+    - Prompt: young bear, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_seer_baby` + body reference
 - [ ] **45. `beast_trickster_kid`** Kid Beast Trickster: young horse
-    - Prompt: young horse, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae
+    - Prompt: young horse, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_trickster_baby` + body reference
 
 ### Beast teens (levels 10-15): the 25 element animals, each its own drawing
 
 - [ ] **46. `beast_brute_ember_teen`** Teen Ember Beast Brute: bull
-    - Prompt: bull, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: bull, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
-- [ ] **47. `beast_brute_stone_teen`** Teen Stone Beast Brute: rhino
-    - Prompt: rhino, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+- [ ] **47. `beast_brute_stone_teen`** Teen Stone Beast Brute: bighorn sheep
+    - Prompt: bighorn sheep, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
 - [ ] **48. `beast_brute_frost_teen`** Teen Frost Beast Brute: musk ox
-    - Prompt: musk ox, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: musk ox, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
 - [ ] **49. `beast_brute_tide_teen`** Teen Tide Beast Brute: hippo
-    - Prompt: hippo, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: hippo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
 - [ ] **50. `beast_brute_grove_teen`** Teen Grove Beast Brute: water buffalo
-    - Prompt: water buffalo, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: water buffalo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
-- [ ] **51. `beast_guardian_ember_teen`** Teen Ember Beast Guardian: Cape buffalo
-    - Prompt: Cape buffalo, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **51. `beast_guardian_ember_teen`** Teen Ember Beast Guardian: camel
+    - Prompt: camel, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_guardian_kid` + body reference
 - [ ] **52. `beast_guardian_stone_teen`** Teen Stone Beast Guardian: elephant
-    - Prompt: elephant, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: elephant, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_guardian_kid` + body reference
 - [ ] **53. `beast_guardian_frost_teen`** Teen Frost Beast Guardian: woolly mammoth
-    - Prompt: woolly mammoth, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: woolly mammoth, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `beast_guardian_kid` + body reference
 - [ ] **54. `beast_guardian_tide_teen`** Teen Tide Beast Guardian: walrus
-    - Prompt: walrus, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: walrus, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_guardian_kid` + body reference
-- [ ] **55. `beast_guardian_grove_teen`** Teen Grove Beast Guardian: forest elephant
-    - Prompt: forest elephant, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+- [ ] **55. `beast_guardian_grove_teen`** Teen Grove Beast Guardian: Indian rhinoceros
+    - Prompt: Indian rhinoceros, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_guardian_kid` + body reference
 - [ ] **56. `beast_tender_ember_teen`** Teen Ember Beast Tender: Highland cow
-    - Prompt: Highland cow, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: Highland cow, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
-- [ ] **57. `beast_tender_stone_teen`** Teen Stone Beast Tender: cow
-    - Prompt: cow, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+- [ ] **57. `beast_tender_stone_teen`** Teen Stone Beast Tender: wombat
+    - Prompt: wombat, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
 - [ ] **58. `beast_tender_frost_teen`** Teen Frost Beast Tender: yak
-    - Prompt: yak, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: yak, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
 - [ ] **59. `beast_tender_tide_teen`** Teen Tide Beast Tender: manatee
-    - Prompt: manatee, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: manatee, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
 - [ ] **60. `beast_tender_grove_teen`** Teen Grove Beast Tender: tapir
-    - Prompt: tapir, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: tapir, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
 - [ ] **61. `beast_seer_ember_teen`** Teen Ember Beast Seer: sun bear
-    - Prompt: sun bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: sun bear, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
 - [ ] **62. `beast_seer_stone_teen`** Teen Stone Beast Seer: grizzly bear
-    - Prompt: grizzly bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: grizzly bear, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
 - [ ] **63. `beast_seer_frost_teen`** Teen Frost Beast Seer: polar bear
-    - Prompt: polar bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: polar bear, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
-- [ ] **64. `beast_seer_tide_teen`** Teen Tide Beast Seer: Kodiak bear
-    - Prompt: Kodiak bear, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+- [ ] **64. `beast_seer_tide_teen`** Teen Tide Beast Seer: sea otter
+    - Prompt: sea otter, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
 - [ ] **65. `beast_seer_grove_teen`** Teen Grove Beast Seer: giant panda
-    - Prompt: giant panda, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: giant panda, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
-- [ ] **66. `beast_trickster_ember_teen`** Teen Ember Beast Trickster: brumby
-    - Prompt: brumby, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **66. `beast_trickster_ember_teen`** Teen Ember Beast Trickster: red kangaroo
+    - Prompt: red kangaroo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
 - [ ] **67. `beast_trickster_stone_teen`** Teen Stone Beast Trickster: donkey
-    - Prompt: donkey, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: donkey, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
 - [ ] **68. `beast_trickster_frost_teen`** Teen Frost Beast Trickster: reindeer
-    - Prompt: reindeer, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: reindeer, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
-- [ ] **69. `beast_trickster_tide_teen`** Teen Tide Beast Trickster: zebra
-    - Prompt: zebra, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+- [ ] **69. `beast_trickster_tide_teen`** Teen Tide Beast Trickster: Chincoteague pony
+    - Prompt: Chincoteague pony, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
-- [ ] **70. `beast_trickster_grove_teen`** Teen Grove Beast Trickster: red kangaroo
-    - Prompt: red kangaroo, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+- [ ] **70. `beast_trickster_grove_teen`** Teen Grove Beast Trickster: tree kangaroo
+    - Prompt: tree kangaroo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
 
-## Part 3: Wyrm (Australian snakes and lizards, long low scaly body, chibi head)
+## Part 3: Wyrm (snakes and lizards from anywhere in the world, long low scaly body, chibi head)
 
 Body reference: `assets/_reference/style_v1/mft_ref_v1_wyrm.png` (Wyrm: use the Grok master `assets/_reference/wyrm_master/wyrm_master_v1_clean.png` for shape)
 
 ### Wyrm babies (levels 1-5), Ember colours, then colour-swap to the other 4 elements
 
 - [ ] **71. `wyrm_brute_baby`** Baby Wyrm Brute: baby monitor lizard
-    - Prompt: tiny baby monitor lizard, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns
+    - Prompt: tiny baby monitor lizard, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **72. `wyrm_guardian_baby`** Baby Wyrm Guardian: baby armoured lizard
-    - Prompt: tiny baby armoured lizard, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance
+    - Prompt: tiny baby armoured lizard, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **73. `wyrm_tender_baby`** Baby Wyrm Tender: baby python
-    - Prompt: tiny baby python, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff
+    - Prompt: tiny baby python, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **74. `wyrm_seer_baby`** Baby Wyrm Seer: baby gecko
-    - Prompt: tiny baby gecko, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead
+    - Prompt: tiny baby gecko, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **75. `wyrm_trickster_baby`** Baby Wyrm Trickster: baby snake
-    - Prompt: tiny baby snake, Australian snakes and lizards, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae
+    - Prompt: tiny baby snake, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 
 ### Wyrm kids (levels 5-10), Ember colours, then colour-swap
 
 - [ ] **76. `wyrm_brute_kid`** Kid Wyrm Brute: young monitor lizard
-    - Prompt: young monitor lizard, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns
+    - Prompt: young monitor lizard, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_brute_baby` + body reference
 - [ ] **77. `wyrm_guardian_kid`** Kid Wyrm Guardian: young armoured lizard
-    - Prompt: young armoured lizard, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance
+    - Prompt: young armoured lizard, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_guardian_baby` + body reference
 - [ ] **78. `wyrm_tender_kid`** Kid Wyrm Tender: young python
-    - Prompt: young python, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff
+    - Prompt: young python, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_tender_baby` + body reference
 - [ ] **79. `wyrm_seer_kid`** Kid Wyrm Seer: young gecko
-    - Prompt: young gecko, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead
+    - Prompt: young gecko, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_seer_baby` + body reference
 - [ ] **80. `wyrm_trickster_kid`** Kid Wyrm Trickster: young snake
-    - Prompt: young snake, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae
+    - Prompt: young snake, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_trickster_baby` + body reference
 
 ### Wyrm teens (levels 10-15): the 25 element animals, each its own drawing
 
 - [ ] **81. `wyrm_brute_ember_teen`** Teen Ember Wyrm Brute: perentie
-    - Prompt: perentie, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: perentie, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_brute_kid` + body reference
 - [ ] **82. `wyrm_brute_stone_teen`** Teen Stone Wyrm Brute: Komodo dragon
-    - Prompt: Komodo dragon, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: Komodo dragon, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `wyrm_brute_kid` + body reference
-- [ ] **83. `wyrm_brute_frost_teen`** Teen Frost Wyrm Brute: white python
-    - Prompt: white python, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+- [ ] **83. `wyrm_brute_frost_teen`** Teen Frost Wyrm Brute: tuatara
+    - Prompt: tuatara, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `wyrm_brute_kid` + body reference
 - [ ] **84. `wyrm_brute_tide_teen`** Teen Tide Wyrm Brute: saltwater crocodile
-    - Prompt: saltwater crocodile, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: saltwater crocodile, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `wyrm_brute_kid` + body reference
 - [ ] **85. `wyrm_brute_grove_teen`** Teen Grove Wyrm Brute: lace monitor
-    - Prompt: lace monitor, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: lace monitor, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `wyrm_brute_kid` + body reference
 - [ ] **86. `wyrm_guardian_ember_teen`** Teen Ember Wyrm Guardian: thorny devil
-    - Prompt: thorny devil, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: thorny devil, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_guardian_kid` + body reference
 - [ ] **87. `wyrm_guardian_stone_teen`** Teen Stone Wyrm Guardian: shingleback skink
-    - Prompt: shingleback skink, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: shingleback skink, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `wyrm_guardian_kid` + body reference
-- [ ] **88. `wyrm_guardian_frost_teen`** Teen Frost Wyrm Guardian: armadillo lizard
-    - Prompt: armadillo lizard, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+- [ ] **88. `wyrm_guardian_frost_teen`** Teen Frost Wyrm Guardian: painted turtle
+    - Prompt: painted turtle, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `wyrm_guardian_kid` + body reference
 - [ ] **89. `wyrm_guardian_tide_teen`** Teen Tide Wyrm Guardian: sea turtle
-    - Prompt: sea turtle, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: sea turtle, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `wyrm_guardian_kid` + body reference
 - [ ] **90. `wyrm_guardian_grove_teen`** Teen Grove Wyrm Guardian: frill-necked lizard
-    - Prompt: frill-necked lizard, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: frill-necked lizard, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `wyrm_guardian_kid` + body reference
 - [ ] **91. `wyrm_tender_ember_teen`** Teen Ember Wyrm Tender: woma python
-    - Prompt: woma python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: woma python, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_tender_kid` + body reference
 - [ ] **92. `wyrm_tender_stone_teen`** Teen Stone Wyrm Tender: carpet python
-    - Prompt: carpet python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: carpet python, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `wyrm_tender_kid` + body reference
-- [ ] **93. `wyrm_tender_frost_teen`** Teen Frost Wyrm Tender: albino python
-    - Prompt: albino python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+- [ ] **93. `wyrm_tender_frost_teen`** Teen Frost Wyrm Tender: blotched blue-tongue skink
+    - Prompt: blotched blue-tongue skink, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `wyrm_tender_kid` + body reference
 - [ ] **94. `wyrm_tender_tide_teen`** Teen Tide Wyrm Tender: olive sea snake
-    - Prompt: olive sea snake, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: olive sea snake, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `wyrm_tender_kid` + body reference
 - [ ] **95. `wyrm_tender_grove_teen`** Teen Grove Wyrm Tender: green tree python
-    - Prompt: green tree python, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: green tree python, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `wyrm_tender_kid` + body reference
 - [ ] **96. `wyrm_seer_ember_teen`** Teen Ember Wyrm Seer: knob-tailed gecko
-    - Prompt: knob-tailed gecko, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: knob-tailed gecko, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_seer_kid` + body reference
-- [ ] **97. `wyrm_seer_stone_teen`** Teen Stone Wyrm Seer: leaf-tailed gecko
-    - Prompt: leaf-tailed gecko, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+- [ ] **97. `wyrm_seer_stone_teen`** Teen Stone Wyrm Seer: marbled gecko
+    - Prompt: marbled gecko, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `wyrm_seer_kid` + body reference
 - [ ] **98. `wyrm_seer_frost_teen`** Teen Frost Wyrm Seer: pale cave gecko
-    - Prompt: pale cave gecko, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: pale cave gecko, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `wyrm_seer_kid` + body reference
 - [ ] **99. `wyrm_seer_tide_teen`** Teen Tide Wyrm Seer: marine iguana
-    - Prompt: marine iguana, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: marine iguana, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `wyrm_seer_kid` + body reference
 - [ ] **100. `wyrm_seer_grove_teen`** Teen Grove Wyrm Seer: chameleon
-    - Prompt: chameleon, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: chameleon, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `wyrm_seer_kid` + body reference
-- [ ] **101. `wyrm_trickster_ember_teen`** Teen Ember Wyrm Trickster: death adder
-    - Prompt: death adder, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **101. `wyrm_trickster_ember_teen`** Teen Ember Wyrm Trickster: sidewinder
+    - Prompt: sidewinder, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_trickster_kid` + body reference
 - [ ] **102. `wyrm_trickster_stone_teen`** Teen Stone Wyrm Trickster: eastern brown snake
-    - Prompt: eastern brown snake, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: eastern brown snake, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `wyrm_trickster_kid` + body reference
 - [ ] **103. `wyrm_trickster_frost_teen`** Teen Frost Wyrm Trickster: white-lipped snake
-    - Prompt: white-lipped snake, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: white-lipped snake, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `wyrm_trickster_kid` + body reference
 - [ ] **104. `wyrm_trickster_tide_teen`** Teen Tide Wyrm Trickster: sea krait
-    - Prompt: sea krait, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: sea krait, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `wyrm_trickster_kid` + body reference
 - [ ] **105. `wyrm_trickster_grove_teen`** Teen Grove Wyrm Trickster: vine snake
-    - Prompt: vine snake, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: vine snake, snake or lizard with a long low scaly body and a chibi head, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `wyrm_trickster_kid` + body reference
 
-## Part 4: Construct (robot toys, chunky rounded panels and rivets; element = material (Ember forged iron, Stone clay, Frost glass, Tide brass diving gear, Grove wicker))
+## Part 4: Construct (robot toys, chunky rounded panels and rivets; element shown by the element palette, not by material)
 
 Body reference: `assets/_reference/style_v1/mft_ref_v1_construct.png`
 
 ### Construct babies (levels 1-5), Ember colours, then colour-swap to the other 4 elements
 
 - [ ] **106. `construct_brute_baby`** Baby Construct Brute: baby golem
-    - Prompt: tiny baby golem, robot toys, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns
+    - Prompt: tiny baby golem, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: body reference
 - [ ] **107. `construct_guardian_baby`** Baby Construct Guardian: baby tank turret bot
-    - Prompt: tiny baby tank turret bot, robot toys, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance
+    - Prompt: tiny baby tank turret bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: body reference
 - [ ] **108. `construct_tender_baby`** Baby Construct Tender: baby watering-can medic bot
-    - Prompt: tiny baby watering-can medic bot, robot toys, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff
+    - Prompt: tiny baby watering-can medic bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: body reference
 - [ ] **109. `construct_seer_baby`** Baby Construct Seer: baby lantern telescope bot
-    - Prompt: tiny baby lantern telescope bot, robot toys, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead
+    - Prompt: tiny baby lantern telescope bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: body reference
 - [ ] **110. `construct_trickster_baby`** Baby Construct Trickster: baby wind-up jack-in-the-box bot
-    - Prompt: tiny baby wind-up jack-in-the-box bot, robot toys, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae
+    - Prompt: tiny baby wind-up jack-in-the-box bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: body reference
 
 ### Construct kids (levels 5-10), Ember colours, then colour-swap
 
 - [ ] **111. `construct_brute_kid`** Kid Construct Brute: young golem
-    - Prompt: young golem, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns
+    - Prompt: young golem, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_brute_baby` + body reference
 - [ ] **112. `construct_guardian_kid`** Kid Construct Guardian: young tank turret bot
-    - Prompt: young tank turret bot, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance
+    - Prompt: young tank turret bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_guardian_baby` + body reference
 - [ ] **113. `construct_tender_kid`** Kid Construct Tender: young watering-can medic bot
-    - Prompt: young watering-can medic bot, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff
+    - Prompt: young watering-can medic bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_tender_baby` + body reference
 - [ ] **114. `construct_seer_kid`** Kid Construct Seer: young lantern telescope bot
-    - Prompt: young lantern telescope bot, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead
+    - Prompt: young lantern telescope bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_seer_baby` + body reference
 - [ ] **115. `construct_trickster_kid`** Kid Construct Trickster: young wind-up jack-in-the-box bot
-    - Prompt: young wind-up jack-in-the-box bot, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae
+    - Prompt: young wind-up jack-in-the-box bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_trickster_baby` + body reference
 
-### Construct teens (levels 10-15): the 25 element animals, each its own drawing
+### Construct teens (levels 10-15): 5 drawings in Ember, then colour-swapped to the other 4 elements
 
-- [ ] **116. `construct_brute_ember_teen`** Teen Ember Construct Brute: forged-iron golem
-    - Prompt: forged-iron golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **116. `construct_brute_ember_teen`** Teen Ember Construct Brute: grown golem
+    - Prompt: grown golem, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_brute_kid` + body reference
-- [ ] **117. `construct_brute_stone_teen`** Teen Stone Construct Brute: clay golem
-    - Prompt: clay golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_brute_kid` + body reference
-- [ ] **118. `construct_brute_frost_teen`** Teen Frost Construct Brute: glass golem
-    - Prompt: glass golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_brute_kid` + body reference
-- [ ] **119. `construct_brute_tide_teen`** Teen Tide Construct Brute: brass diving-suit golem
-    - Prompt: brass diving-suit golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_brute_kid` + body reference
-- [ ] **120. `construct_brute_grove_teen`** Teen Grove Construct Brute: wicker golem
-    - Prompt: wicker golem, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_brute_kid` + body reference
-- [ ] **121. `construct_guardian_ember_teen`** Teen Ember Construct Guardian: forged-iron tank bot
-    - Prompt: forged-iron tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **117. `construct_brute_stone_teen`** Teen Stone Construct Brute: colour swap of #116
+    - Prompt: no new drawing; colour-swap the approved `construct_brute_ember_teen` to Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white faceplate
+    - Reference: the approved `construct_brute_ember_teen`
+- [ ] **118. `construct_brute_frost_teen`** Teen Frost Construct Brute: colour swap of #116
+    - Prompt: no new drawing; colour-swap the approved `construct_brute_ember_teen` to Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white faceplate
+    - Reference: the approved `construct_brute_ember_teen`
+- [ ] **119. `construct_brute_tide_teen`** Teen Tide Construct Brute: colour swap of #116
+    - Prompt: no new drawing; colour-swap the approved `construct_brute_ember_teen` to Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white faceplate
+    - Reference: the approved `construct_brute_ember_teen`
+- [ ] **120. `construct_brute_grove_teen`** Teen Grove Construct Brute: colour swap of #116
+    - Prompt: no new drawing; colour-swap the approved `construct_brute_ember_teen` to Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white faceplate
+    - Reference: the approved `construct_brute_ember_teen`
+- [ ] **121. `construct_guardian_ember_teen`** Teen Ember Construct Guardian: grown tank turret bot
+    - Prompt: grown tank turret bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_guardian_kid` + body reference
-- [ ] **122. `construct_guardian_stone_teen`** Teen Stone Construct Guardian: clay tank bot
-    - Prompt: clay tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_guardian_kid` + body reference
-- [ ] **123. `construct_guardian_frost_teen`** Teen Frost Construct Guardian: glass tank bot
-    - Prompt: glass tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_guardian_kid` + body reference
-- [ ] **124. `construct_guardian_tide_teen`** Teen Tide Construct Guardian: brass tank bot
-    - Prompt: brass tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_guardian_kid` + body reference
-- [ ] **125. `construct_guardian_grove_teen`** Teen Grove Construct Guardian: wicker tank bot
-    - Prompt: wicker tank bot, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_guardian_kid` + body reference
-- [ ] **126. `construct_tender_ember_teen`** Teen Ember Construct Tender: forged-iron medic bot
-    - Prompt: forged-iron medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **122. `construct_guardian_stone_teen`** Teen Stone Construct Guardian: colour swap of #121
+    - Prompt: no new drawing; colour-swap the approved `construct_guardian_ember_teen` to Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white faceplate
+    - Reference: the approved `construct_guardian_ember_teen`
+- [ ] **123. `construct_guardian_frost_teen`** Teen Frost Construct Guardian: colour swap of #121
+    - Prompt: no new drawing; colour-swap the approved `construct_guardian_ember_teen` to Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white faceplate
+    - Reference: the approved `construct_guardian_ember_teen`
+- [ ] **124. `construct_guardian_tide_teen`** Teen Tide Construct Guardian: colour swap of #121
+    - Prompt: no new drawing; colour-swap the approved `construct_guardian_ember_teen` to Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white faceplate
+    - Reference: the approved `construct_guardian_ember_teen`
+- [ ] **125. `construct_guardian_grove_teen`** Teen Grove Construct Guardian: colour swap of #121
+    - Prompt: no new drawing; colour-swap the approved `construct_guardian_ember_teen` to Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white faceplate
+    - Reference: the approved `construct_guardian_ember_teen`
+- [ ] **126. `construct_tender_ember_teen`** Teen Ember Construct Tender: grown watering-can medic bot
+    - Prompt: grown watering-can medic bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_tender_kid` + body reference
-- [ ] **127. `construct_tender_stone_teen`** Teen Stone Construct Tender: clay medic bot
-    - Prompt: clay medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_tender_kid` + body reference
-- [ ] **128. `construct_tender_frost_teen`** Teen Frost Construct Tender: glass medic bot
-    - Prompt: glass medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_tender_kid` + body reference
-- [ ] **129. `construct_tender_tide_teen`** Teen Tide Construct Tender: brass medic bot
-    - Prompt: brass medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_tender_kid` + body reference
-- [ ] **130. `construct_tender_grove_teen`** Teen Grove Construct Tender: wicker medic bot
-    - Prompt: wicker medic bot, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_tender_kid` + body reference
-- [ ] **131. `construct_seer_ember_teen`** Teen Ember Construct Seer: forged-iron lantern bot
-    - Prompt: forged-iron lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **127. `construct_tender_stone_teen`** Teen Stone Construct Tender: colour swap of #126
+    - Prompt: no new drawing; colour-swap the approved `construct_tender_ember_teen` to Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white faceplate
+    - Reference: the approved `construct_tender_ember_teen`
+- [ ] **128. `construct_tender_frost_teen`** Teen Frost Construct Tender: colour swap of #126
+    - Prompt: no new drawing; colour-swap the approved `construct_tender_ember_teen` to Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white faceplate
+    - Reference: the approved `construct_tender_ember_teen`
+- [ ] **129. `construct_tender_tide_teen`** Teen Tide Construct Tender: colour swap of #126
+    - Prompt: no new drawing; colour-swap the approved `construct_tender_ember_teen` to Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white faceplate
+    - Reference: the approved `construct_tender_ember_teen`
+- [ ] **130. `construct_tender_grove_teen`** Teen Grove Construct Tender: colour swap of #126
+    - Prompt: no new drawing; colour-swap the approved `construct_tender_ember_teen` to Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white faceplate
+    - Reference: the approved `construct_tender_ember_teen`
+- [ ] **131. `construct_seer_ember_teen`** Teen Ember Construct Seer: grown lantern telescope bot
+    - Prompt: grown lantern telescope bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_seer_kid` + body reference
-- [ ] **132. `construct_seer_stone_teen`** Teen Stone Construct Seer: clay lantern bot
-    - Prompt: clay lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_seer_kid` + body reference
-- [ ] **133. `construct_seer_frost_teen`** Teen Frost Construct Seer: glass lantern bot
-    - Prompt: glass lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_seer_kid` + body reference
-- [ ] **134. `construct_seer_tide_teen`** Teen Tide Construct Seer: brass telescope bot
-    - Prompt: brass telescope bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_seer_kid` + body reference
-- [ ] **135. `construct_seer_grove_teen`** Teen Grove Construct Seer: wicker lantern bot
-    - Prompt: wicker lantern bot, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_seer_kid` + body reference
-- [ ] **136. `construct_trickster_ember_teen`** Teen Ember Construct Trickster: forged-iron jack-in-the-box
-    - Prompt: forged-iron jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **132. `construct_seer_stone_teen`** Teen Stone Construct Seer: colour swap of #131
+    - Prompt: no new drawing; colour-swap the approved `construct_seer_ember_teen` to Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white faceplate
+    - Reference: the approved `construct_seer_ember_teen`
+- [ ] **133. `construct_seer_frost_teen`** Teen Frost Construct Seer: colour swap of #131
+    - Prompt: no new drawing; colour-swap the approved `construct_seer_ember_teen` to Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white faceplate
+    - Reference: the approved `construct_seer_ember_teen`
+- [ ] **134. `construct_seer_tide_teen`** Teen Tide Construct Seer: colour swap of #131
+    - Prompt: no new drawing; colour-swap the approved `construct_seer_ember_teen` to Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white faceplate
+    - Reference: the approved `construct_seer_ember_teen`
+- [ ] **135. `construct_seer_grove_teen`** Teen Grove Construct Seer: colour swap of #131
+    - Prompt: no new drawing; colour-swap the approved `construct_seer_ember_teen` to Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white faceplate
+    - Reference: the approved `construct_seer_ember_teen`
+- [ ] **136. `construct_trickster_ember_teen`** Teen Ember Construct Trickster: grown wind-up jack-in-the-box bot
+    - Prompt: grown wind-up jack-in-the-box bot, robot toy with chunky rounded panels and rivets, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_trickster_kid` + body reference
-- [ ] **137. `construct_trickster_stone_teen`** Teen Stone Construct Trickster: clay jack-in-the-box
-    - Prompt: clay jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_trickster_kid` + body reference
-- [ ] **138. `construct_trickster_frost_teen`** Teen Frost Construct Trickster: glass jack-in-the-box
-    - Prompt: glass jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_trickster_kid` + body reference
-- [ ] **139. `construct_trickster_tide_teen`** Teen Tide Construct Trickster: brass jack-in-the-box
-    - Prompt: brass jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_trickster_kid` + body reference
-- [ ] **140. `construct_trickster_grove_teen`** Teen Grove Construct Trickster: wicker jack-in-the-box
-    - Prompt: wicker jack-in-the-box, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
-    - Reference: the chosen `construct_trickster_kid` + body reference
+- [ ] **137. `construct_trickster_stone_teen`** Teen Stone Construct Trickster: colour swap of #136
+    - Prompt: no new drawing; colour-swap the approved `construct_trickster_ember_teen` to Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white faceplate
+    - Reference: the approved `construct_trickster_ember_teen`
+- [ ] **138. `construct_trickster_frost_teen`** Teen Frost Construct Trickster: colour swap of #136
+    - Prompt: no new drawing; colour-swap the approved `construct_trickster_ember_teen` to Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white faceplate
+    - Reference: the approved `construct_trickster_ember_teen`
+- [ ] **139. `construct_trickster_tide_teen`** Teen Tide Construct Trickster: colour swap of #136
+    - Prompt: no new drawing; colour-swap the approved `construct_trickster_ember_teen` to Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white faceplate
+    - Reference: the approved `construct_trickster_ember_teen`
+- [ ] **140. `construct_trickster_grove_teen`** Teen Grove Construct Trickster: colour swap of #136
+    - Prompt: no new drawing; colour-swap the approved `construct_trickster_ember_teen` to Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white faceplate
+    - Reference: the approved `construct_trickster_ember_teen`
 
-## Part 5: Crawler (chunky shelled bugs and crabs ONLY: rounded shell, few short thick legs, no spiders, no long thin legs)
+## Part 5: Crawler (chunky shelled bugs and crabs ONLY: rounded shell, few short thick legs, no spiders, no moths, no long thin legs)
 
 Body reference: `assets/_reference/style_v1/mft_ref_v1_crawler.png`
 
 ### Crawler babies (levels 1-5), Ember colours, then colour-swap to the other 4 elements
 
 - [ ] **141. `crawler_brute_baby`** Baby Crawler Brute: baby rhino beetle
-    - Prompt: tiny baby rhino beetle, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns
+    - Prompt: tiny baby rhino beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **142. `crawler_guardian_baby`** Baby Crawler Guardian: baby pillbug
-    - Prompt: tiny baby pillbug, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates or a shell on the back, sturdy stance
+    - Prompt: tiny baby pillbug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **143. `crawler_tender_baby`** Baby Crawler Tender: baby ladybug
-    - Prompt: tiny baby ladybug, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff
+    - Prompt: tiny baby ladybug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **144. `crawler_seer_baby`** Baby Crawler Seer: baby moth
-    - Prompt: tiny baby moth, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead
+- [ ] **144. `crawler_seer_baby`** Baby Crawler Seer: baby ghost crab
+    - Prompt: tiny baby ghost crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **145. `crawler_trickster_baby`** Baby Crawler Trickster: baby scorpion
-    - Prompt: tiny baby scorpion, chunky shelled bugs and crabs ONLY: rounded shell, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, curly tail or long antennae
+    - Prompt: tiny baby scorpion, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 
 ### Crawler kids (levels 5-10), Ember colours, then colour-swap
 
 - [ ] **146. `crawler_brute_kid`** Kid Crawler Brute: young rhino beetle
-    - Prompt: young rhino beetle, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns
+    - Prompt: young rhino beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_brute_baby` + body reference
 - [ ] **147. `crawler_guardian_kid`** Kid Crawler Guardian: young pillbug
-    - Prompt: young pillbug, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates or a shell on the back, sturdy stance
+    - Prompt: young pillbug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_guardian_baby` + body reference
 - [ ] **148. `crawler_tender_kid`** Kid Crawler Tender: young ladybug
-    - Prompt: young ladybug, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, leafy sprout or soft ruff
+    - Prompt: young ladybug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_tender_baby` + body reference
-- [ ] **149. `crawler_seer_kid`** Kid Crawler Seer: young moth
-    - Prompt: young moth, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead
+- [ ] **149. `crawler_seer_kid`** Kid Crawler Seer: young ghost crab
+    - Prompt: young ghost crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_seer_baby` + body reference
 - [ ] **150. `crawler_trickster_kid`** Kid Crawler Trickster: young scorpion
-    - Prompt: young scorpion, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, curly tail or long antennae
+    - Prompt: young scorpion, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_trickster_baby` + body reference
 
 ### Crawler teens (levels 10-15): the 25 element animals, each its own drawing
 
 - [ ] **151. `crawler_brute_ember_teen`** Teen Ember Crawler Brute: bombardier beetle
-    - Prompt: bombardier beetle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: bombardier beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_brute_kid` + body reference
 - [ ] **152. `crawler_brute_stone_teen`** Teen Stone Crawler Brute: rhino beetle
-    - Prompt: rhino beetle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: rhino beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `crawler_brute_kid` + body reference
 - [ ] **153. `crawler_brute_frost_teen`** Teen Frost Crawler Brute: king crab
-    - Prompt: king crab, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+    - Prompt: king crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `crawler_brute_kid` + body reference
 - [ ] **154. `crawler_brute_tide_teen`** Teen Tide Crawler Brute: coconut crab
-    - Prompt: coconut crab, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: coconut crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `crawler_brute_kid` + body reference
 - [ ] **155. `crawler_brute_grove_teen`** Teen Grove Crawler Brute: stag beetle
-    - Prompt: stag beetle, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: stag beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `crawler_brute_kid` + body reference
-- [ ] **156. `crawler_guardian_ember_teen`** Teen Ember Crawler Guardian: lava snail
-    - Prompt: lava snail, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **156. `crawler_guardian_ember_teen`** Teen Ember Crawler Guardian: strawberry hermit crab
+    - Prompt: strawberry hermit crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_guardian_kid` + body reference
 - [ ] **157. `crawler_guardian_stone_teen`** Teen Stone Crawler Guardian: pillbug
-    - Prompt: pillbug, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: pillbug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `crawler_guardian_kid` + body reference
-- [ ] **158. `crawler_guardian_frost_teen`** Teen Frost Crawler Guardian: hermit crab
-    - Prompt: hermit crab, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+- [ ] **158. `crawler_guardian_frost_teen`** Teen Frost Crawler Guardian: giant isopod
+    - Prompt: giant isopod, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `crawler_guardian_kid` + body reference
 - [ ] **159. `crawler_guardian_tide_teen`** Teen Tide Crawler Guardian: horseshoe crab
-    - Prompt: horseshoe crab, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: horseshoe crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `crawler_guardian_kid` + body reference
 - [ ] **160. `crawler_guardian_grove_teen`** Teen Grove Crawler Guardian: tortoise beetle
-    - Prompt: tortoise beetle, chibi vinyl-toy proportions, guardian feature: armour plates or a shell on the back, sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+    - Prompt: tortoise beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `crawler_guardian_kid` + body reference
-- [ ] **161. `crawler_tender_ember_teen`** Teen Ember Crawler Tender: firefly
-    - Prompt: firefly, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **161. `crawler_tender_ember_teen`** Teen Ember Crawler Tender: ladybug
+    - Prompt: ladybug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_tender_kid` + body reference
 - [ ] **162. `crawler_tender_stone_teen`** Teen Stone Crawler Tender: dung beetle
-    - Prompt: dung beetle, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+    - Prompt: dung beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `crawler_tender_kid` + body reference
-- [ ] **163. `crawler_tender_frost_teen`** Teen Frost Crawler Tender: snow snail
-    - Prompt: snow snail, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+- [ ] **163. `crawler_tender_frost_teen`** Teen Frost Crawler Tender: alpine snail
+    - Prompt: alpine snail, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `crawler_tender_kid` + body reference
-- [ ] **164. `crawler_tender_tide_teen`** Teen Tide Crawler Tender: nudibranch
-    - Prompt: nudibranch, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+- [ ] **164. `crawler_tender_tide_teen`** Teen Tide Crawler Tender: cowrie sea snail
+    - Prompt: cowrie sea snail, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `crawler_tender_kid` + body reference
-- [ ] **165. `crawler_tender_grove_teen`** Teen Grove Crawler Tender: honeybee
-    - Prompt: honeybee, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+- [ ] **165. `crawler_tender_grove_teen`** Teen Grove Crawler Tender: Christmas beetle
+    - Prompt: Christmas beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `crawler_tender_kid` + body reference
-- [ ] **166. `crawler_seer_ember_teen`** Teen Ember Crawler Seer: bogong moth
-    - Prompt: bogong moth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+- [ ] **166. `crawler_seer_ember_teen`** Teen Ember Crawler Seer: red fiddler crab
+    - Prompt: red fiddler crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_seer_kid` + body reference
-- [ ] **167. `crawler_seer_stone_teen`** Teen Stone Crawler Seer: glow-worm
-    - Prompt: glow-worm, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+- [ ] **167. `crawler_seer_stone_teen`** Teen Stone Crawler Seer: ghost crab
+    - Prompt: ghost crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `crawler_seer_kid` + body reference
-- [ ] **168. `crawler_seer_frost_teen`** Teen Frost Crawler Seer: luna moth
-    - Prompt: luna moth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+- [ ] **168. `crawler_seer_frost_teen`** Teen Frost Crawler Seer: porcelain crab
+    - Prompt: porcelain crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `crawler_seer_kid` + body reference
 - [ ] **169. `crawler_seer_tide_teen`** Teen Tide Crawler Seer: mantis shrimp
-    - Prompt: mantis shrimp, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: mantis shrimp, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `crawler_seer_kid` + body reference
-- [ ] **170. `crawler_seer_grove_teen`** Teen Grove Crawler Seer: emperor gum moth
-    - Prompt: emperor gum moth, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+- [ ] **170. `crawler_seer_grove_teen`** Teen Grove Crawler Seer: tiger beetle
+    - Prompt: tiger beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `crawler_seer_kid` + body reference
 - [ ] **171. `crawler_trickster_ember_teen`** Teen Ember Crawler Trickster: scorpion
-    - Prompt: scorpion, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly, lilac second tone
+    - Prompt: scorpion, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_trickster_kid` + body reference
-- [ ] **172. `crawler_trickster_stone_teen`** Teen Stone Crawler Trickster: trapdoor beetle
-    - Prompt: trapdoor beetle, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly, lilac second tone
+- [ ] **172. `crawler_trickster_stone_teen`** Teen Stone Crawler Trickster: click beetle
+    - Prompt: click beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `crawler_trickster_kid` + body reference
-- [ ] **173. `crawler_trickster_frost_teen`** Teen Frost Crawler Trickster: snow scorpionfly
-    - Prompt: snow scorpionfly, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly, lilac second tone
+- [ ] **173. `crawler_trickster_frost_teen`** Teen Frost Crawler Trickster: alpine weevil
+    - Prompt: alpine weevil, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `crawler_trickster_kid` + body reference
 - [ ] **174. `crawler_trickster_tide_teen`** Teen Tide Crawler Trickster: decorator crab
-    - Prompt: decorator crab, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly, lilac second tone
+    - Prompt: decorator crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `crawler_trickster_kid` + body reference
-- [ ] **175. `crawler_trickster_grove_teen`** Teen Grove Crawler Trickster: praying mantis
-    - Prompt: praying mantis, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, curly tail or long antennae; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly, lilac second tone
+- [ ] **175. `crawler_trickster_grove_teen`** Teen Grove Crawler Trickster: green shield bug
+    - Prompt: green shield bug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `crawler_trickster_kid` + body reference
 
 ## Part 6: Hybrids (single stage, Ember colours, then colour-swap)
@@ -628,179 +649,179 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_crawler.png`
 ### Avian + Beast: winged hoofed beast (griffin/pegasus family)
 
 - [ ] **176. `hybrid_avian_beast_brute`** Avian + Beast Brute: winged bull
-    - Prompt: winged bull; bulky, heavy-set, strong brow or small horns
-    - Reference: body references for avian and beast + the chosen avian and beast brute teens
+    - Prompt: winged bull, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and beast + the chosen `avian_brute_ember_teen` and `beast_brute_ember_teen`
 - [ ] **177. `hybrid_avian_beast_guardian`** Avian + Beast Guardian: armoured griffin
-    - Prompt: armoured griffin; armour plates or a shell on the back, sturdy stance
-    - Reference: body references for avian and beast + the chosen avian and beast guardian teens
+    - Prompt: armoured griffin, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and beast + the chosen `avian_guardian_ember_teen` and `beast_guardian_ember_teen`
 - [ ] **178. `hybrid_avian_beast_tender`** Avian + Beast Tender: winged cow
-    - Prompt: winged cow; soft round shape, gentle eyes, leafy sprout or soft ruff
-    - Reference: body references for avian and beast + the chosen avian and beast tender teens
+    - Prompt: winged cow, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and beast + the chosen `avian_tender_ember_teen` and `beast_tender_ember_teen`
 - [ ] **179. `hybrid_avian_beast_seer`** Avian + Beast Seer: owl-faced griffin
-    - Prompt: owl-faced griffin; very large watchful eyes, calm expression, a small gem mark on the forehead
-    - Reference: body references for avian and beast + the chosen avian and beast seer teens
+    - Prompt: owl-faced griffin, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and beast + the chosen `avian_seer_ember_teen` and `beast_seer_ember_teen`
 - [ ] **180. `hybrid_avian_beast_trickster`** Avian + Beast Trickster: pegasus (winged horse)
-    - Prompt: pegasus (winged horse); small and nimble, sly grin, curly tail or long antennae
-    - Reference: body references for avian and beast + the chosen avian and beast trickster teens
+    - Prompt: pegasus (winged horse), chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and beast + the chosen `avian_trickster_ember_teen` and `beast_trickster_ember_teen`
 
 ### Wyrm + Beast: scaly beast (basilisk/hydra family)
 
 - [ ] **181. `hybrid_wyrm_beast_brute`** Wyrm + Beast Brute: scaly beast with monitor lizard / bull brute features
-    - Prompt: scaly beast with monitor lizard / bull brute features; bulky, heavy-set, strong brow or small horns
-    - Reference: body references for wyrm and beast + the chosen wyrm and beast brute teens
+    - Prompt: scaly beast with monitor lizard / bull brute features, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and beast + the chosen `wyrm_brute_ember_teen` and `beast_brute_ember_teen`
 - [ ] **182. `hybrid_wyrm_beast_guardian`** Wyrm + Beast Guardian: scaly beast with armoured lizard / elephant guardian features
-    - Prompt: scaly beast with armoured lizard / elephant guardian features; armour plates or a shell on the back, sturdy stance
-    - Reference: body references for wyrm and beast + the chosen wyrm and beast guardian teens
+    - Prompt: scaly beast with armoured lizard / elephant guardian features, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and beast + the chosen `wyrm_guardian_ember_teen` and `beast_guardian_ember_teen`
 - [ ] **183. `hybrid_wyrm_beast_tender`** Wyrm + Beast Tender: scaly beast with python / cow tender features
-    - Prompt: scaly beast with python / cow tender features; soft round shape, gentle eyes, leafy sprout or soft ruff
-    - Reference: body references for wyrm and beast + the chosen wyrm and beast tender teens
+    - Prompt: scaly beast with python / cow tender features, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and beast + the chosen `wyrm_tender_ember_teen` and `beast_tender_ember_teen`
 - [ ] **184. `hybrid_wyrm_beast_seer`** Wyrm + Beast Seer: scaly beast with gecko / bear seer features
-    - Prompt: scaly beast with gecko / bear seer features; very large watchful eyes, calm expression, a small gem mark on the forehead
-    - Reference: body references for wyrm and beast + the chosen wyrm and beast seer teens
+    - Prompt: scaly beast with gecko / bear seer features, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and beast + the chosen `wyrm_seer_ember_teen` and `beast_seer_ember_teen`
 - [ ] **185. `hybrid_wyrm_beast_trickster`** Wyrm + Beast Trickster: scaly beast with snake / horse trickster features
-    - Prompt: scaly beast with snake / horse trickster features; small and nimble, sly grin, curly tail or long antennae
-    - Reference: body references for wyrm and beast + the chosen wyrm and beast trickster teens
+    - Prompt: scaly beast with snake / horse trickster features, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and beast + the chosen `wyrm_trickster_ember_teen` and `beast_trickster_ember_teen`
 
 ### Crawler + Construct: rolling ball droid with bug legs or antennae (original design, not BB-8)
 
-- [ ] **186. `hybrid_crawler_construct_brute`** Crawler + Construct Brute: rolling ball droid with bug legs or antennae with rhino beetle / golem brute features
-    - Prompt: rolling ball droid with bug legs or antennae with rhino beetle / golem brute features; bulky, heavy-set, strong brow or small horns
-    - Reference: body references for crawler and construct + the chosen crawler and construct brute teens
-- [ ] **187. `hybrid_crawler_construct_guardian`** Crawler + Construct Guardian: rolling ball droid with bug legs or antennae with pillbug / tank turret bot guardian features
-    - Prompt: rolling ball droid with bug legs or antennae with pillbug / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance
-    - Reference: body references for crawler and construct + the chosen crawler and construct guardian teens
-- [ ] **188. `hybrid_crawler_construct_tender`** Crawler + Construct Tender: rolling ball droid with bug legs or antennae with ladybug / watering-can medic bot tender features
-    - Prompt: rolling ball droid with bug legs or antennae with ladybug / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff
-    - Reference: body references for crawler and construct + the chosen crawler and construct tender teens
-- [ ] **189. `hybrid_crawler_construct_seer`** Crawler + Construct Seer: rolling ball droid with bug legs or antennae with moth / lantern telescope bot seer features
-    - Prompt: rolling ball droid with bug legs or antennae with moth / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead
-    - Reference: body references for crawler and construct + the chosen crawler and construct seer teens
-- [ ] **190. `hybrid_crawler_construct_trickster`** Crawler + Construct Trickster: rolling ball droid with bug legs or antennae with scorpion / wind-up jack-in-the-box bot trickster features
-    - Prompt: rolling ball droid with bug legs or antennae with scorpion / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae
-    - Reference: body references for crawler and construct + the chosen crawler and construct trickster teens
+- [ ] **186. `hybrid_crawler_construct_brute`** Crawler + Construct Brute: rolling ball droid with short bug legs or antennae (original design, not BB-8) with rhino beetle / golem brute features
+    - Prompt: rolling ball droid with short bug legs or antennae (original design, not BB-8) with rhino beetle / golem brute features, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for crawler and construct + the chosen `crawler_brute_ember_teen` and `construct_brute_ember_teen`
+- [ ] **187. `hybrid_crawler_construct_guardian`** Crawler + Construct Guardian: rolling ball droid with short bug legs or antennae (original design, not BB-8) with pillbug / tank turret bot guardian features
+    - Prompt: rolling ball droid with short bug legs or antennae (original design, not BB-8) with pillbug / tank turret bot guardian features, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for crawler and construct + the chosen `crawler_guardian_ember_teen` and `construct_guardian_ember_teen`
+- [ ] **188. `hybrid_crawler_construct_tender`** Crawler + Construct Tender: rolling ball droid with short bug legs or antennae (original design, not BB-8) with ladybug / watering-can medic bot tender features
+    - Prompt: rolling ball droid with short bug legs or antennae (original design, not BB-8) with ladybug / watering-can medic bot tender features, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for crawler and construct + the chosen `crawler_tender_ember_teen` and `construct_tender_ember_teen`
+- [ ] **189. `hybrid_crawler_construct_seer`** Crawler + Construct Seer: rolling ball droid with short bug legs or antennae (original design, not BB-8) with ghost crab / lantern telescope bot seer features
+    - Prompt: rolling ball droid with short bug legs or antennae (original design, not BB-8) with ghost crab / lantern telescope bot seer features, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for crawler and construct + the chosen `crawler_seer_ember_teen` and `construct_seer_ember_teen`
+- [ ] **190. `hybrid_crawler_construct_trickster`** Crawler + Construct Trickster: rolling ball droid with short bug legs or antennae (original design, not BB-8) with scorpion / wind-up jack-in-the-box bot trickster features
+    - Prompt: rolling ball droid with short bug legs or antennae (original design, not BB-8) with scorpion / wind-up jack-in-the-box bot trickster features, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for crawler and construct + the chosen `crawler_trickster_ember_teen` and `construct_trickster_ember_teen`
 
 ### Avian + Wyrm: feathered serpent with wings and a crest
 
 - [ ] **191. `hybrid_avian_wyrm_brute`** Avian + Wyrm Brute: feathered serpent with wings and a crest with wedge-tailed eagle / monitor lizard brute features
-    - Prompt: feathered serpent with wings and a crest with wedge-tailed eagle / monitor lizard brute features; bulky, heavy-set, strong brow or small horns
-    - Reference: body references for avian and wyrm + the chosen avian and wyrm brute teens
+    - Prompt: feathered serpent with wings and a crest with wedge-tailed eagle / monitor lizard brute features, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and wyrm + the chosen `avian_brute_ember_teen` and `wyrm_brute_ember_teen`
 - [ ] **192. `hybrid_avian_wyrm_guardian`** Avian + Wyrm Guardian: feathered serpent with wings and a crest with goose / armoured lizard guardian features
-    - Prompt: feathered serpent with wings and a crest with goose / armoured lizard guardian features; armour plates or a shell on the back, sturdy stance
-    - Reference: body references for avian and wyrm + the chosen avian and wyrm guardian teens
+    - Prompt: feathered serpent with wings and a crest with goose / armoured lizard guardian features, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and wyrm + the chosen `avian_guardian_ember_teen` and `wyrm_guardian_ember_teen`
 - [ ] **193. `hybrid_avian_wyrm_tender`** Avian + Wyrm Tender: feathered serpent with wings and a crest with hen / python tender features
-    - Prompt: feathered serpent with wings and a crest with hen / python tender features; soft round shape, gentle eyes, leafy sprout or soft ruff
-    - Reference: body references for avian and wyrm + the chosen avian and wyrm tender teens
+    - Prompt: feathered serpent with wings and a crest with hen / python tender features, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and wyrm + the chosen `avian_tender_ember_teen` and `wyrm_tender_ember_teen`
 - [ ] **194. `hybrid_avian_wyrm_seer`** Avian + Wyrm Seer: feathered serpent with wings and a crest with owl / gecko seer features
-    - Prompt: feathered serpent with wings and a crest with owl / gecko seer features; very large watchful eyes, calm expression, a small gem mark on the forehead
-    - Reference: body references for avian and wyrm + the chosen avian and wyrm seer teens
+    - Prompt: feathered serpent with wings and a crest with owl / gecko seer features, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and wyrm + the chosen `avian_seer_ember_teen` and `wyrm_seer_ember_teen`
 - [ ] **195. `hybrid_avian_wyrm_trickster`** Avian + Wyrm Trickster: feathered serpent with wings and a crest with crow / snake trickster features
-    - Prompt: feathered serpent with wings and a crest with crow / snake trickster features; small and nimble, sly grin, curly tail or long antennae
-    - Reference: body references for avian and wyrm + the chosen avian and wyrm trickster teens
+    - Prompt: feathered serpent with wings and a crest with crow / snake trickster features, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and wyrm + the chosen `avian_trickster_ember_teen` and `wyrm_trickster_ember_teen`
 
 ### Beast + Crawler: manticore: beast with a scorpion tail
 
-- [ ] **196. `hybrid_beast_crawler_brute`** Beast + Crawler Brute: manticore with bull / rhino beetle brute features
-    - Prompt: manticore with bull / rhino beetle brute features; bulky, heavy-set, strong brow or small horns
-    - Reference: body references for beast and crawler + the chosen beast and crawler brute teens
-- [ ] **197. `hybrid_beast_crawler_guardian`** Beast + Crawler Guardian: manticore with elephant / pillbug guardian features
-    - Prompt: manticore with elephant / pillbug guardian features; armour plates or a shell on the back, sturdy stance
-    - Reference: body references for beast and crawler + the chosen beast and crawler guardian teens
-- [ ] **198. `hybrid_beast_crawler_tender`** Beast + Crawler Tender: manticore with cow / ladybug tender features
-    - Prompt: manticore with cow / ladybug tender features; soft round shape, gentle eyes, leafy sprout or soft ruff
-    - Reference: body references for beast and crawler + the chosen beast and crawler tender teens
-- [ ] **199. `hybrid_beast_crawler_seer`** Beast + Crawler Seer: manticore with bear / moth seer features
-    - Prompt: manticore with bear / moth seer features; very large watchful eyes, calm expression, a small gem mark on the forehead
-    - Reference: body references for beast and crawler + the chosen beast and crawler seer teens
-- [ ] **200. `hybrid_beast_crawler_trickster`** Beast + Crawler Trickster: manticore with horse / scorpion trickster features
-    - Prompt: manticore with horse / scorpion trickster features; small and nimble, sly grin, curly tail or long antennae
-    - Reference: body references for beast and crawler + the chosen beast and crawler trickster teens
+- [ ] **196. `hybrid_beast_crawler_brute`** Beast + Crawler Brute: manticore (beast with a scorpion tail) with bull / rhino beetle brute features
+    - Prompt: manticore (beast with a scorpion tail) with bull / rhino beetle brute features, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for beast and crawler + the chosen `beast_brute_ember_teen` and `crawler_brute_ember_teen`
+- [ ] **197. `hybrid_beast_crawler_guardian`** Beast + Crawler Guardian: manticore (beast with a scorpion tail) with elephant / pillbug guardian features
+    - Prompt: manticore (beast with a scorpion tail) with elephant / pillbug guardian features, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for beast and crawler + the chosen `beast_guardian_ember_teen` and `crawler_guardian_ember_teen`
+- [ ] **198. `hybrid_beast_crawler_tender`** Beast + Crawler Tender: manticore (beast with a scorpion tail) with cow / ladybug tender features
+    - Prompt: manticore (beast with a scorpion tail) with cow / ladybug tender features, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for beast and crawler + the chosen `beast_tender_ember_teen` and `crawler_tender_ember_teen`
+- [ ] **199. `hybrid_beast_crawler_seer`** Beast + Crawler Seer: manticore (beast with a scorpion tail) with bear / ghost crab seer features
+    - Prompt: manticore (beast with a scorpion tail) with bear / ghost crab seer features, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for beast and crawler + the chosen `beast_seer_ember_teen` and `crawler_seer_ember_teen`
+- [ ] **200. `hybrid_beast_crawler_trickster`** Beast + Crawler Trickster: manticore (beast with a scorpion tail) with horse / scorpion trickster features
+    - Prompt: manticore (beast with a scorpion tail) with horse / scorpion trickster features, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for beast and crawler + the chosen `beast_trickster_ember_teen` and `crawler_trickster_ember_teen`
 
 ### Avian + Construct: clockwork bird with propeller wings
 
 - [ ] **201. `hybrid_avian_construct_brute`** Avian + Construct Brute: clockwork bird with propeller wings with wedge-tailed eagle / golem brute features
-    - Prompt: clockwork bird with propeller wings with wedge-tailed eagle / golem brute features; bulky, heavy-set, strong brow or small horns
-    - Reference: body references for avian and construct + the chosen avian and construct brute teens
+    - Prompt: clockwork bird with propeller wings with wedge-tailed eagle / golem brute features, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and construct + the chosen `avian_brute_ember_teen` and `construct_brute_ember_teen`
 - [ ] **202. `hybrid_avian_construct_guardian`** Avian + Construct Guardian: clockwork bird with propeller wings with goose / tank turret bot guardian features
-    - Prompt: clockwork bird with propeller wings with goose / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance
-    - Reference: body references for avian and construct + the chosen avian and construct guardian teens
+    - Prompt: clockwork bird with propeller wings with goose / tank turret bot guardian features, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and construct + the chosen `avian_guardian_ember_teen` and `construct_guardian_ember_teen`
 - [ ] **203. `hybrid_avian_construct_tender`** Avian + Construct Tender: clockwork bird with propeller wings with hen / watering-can medic bot tender features
-    - Prompt: clockwork bird with propeller wings with hen / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff
-    - Reference: body references for avian and construct + the chosen avian and construct tender teens
+    - Prompt: clockwork bird with propeller wings with hen / watering-can medic bot tender features, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and construct + the chosen `avian_tender_ember_teen` and `construct_tender_ember_teen`
 - [ ] **204. `hybrid_avian_construct_seer`** Avian + Construct Seer: clockwork bird with propeller wings with owl / lantern telescope bot seer features
-    - Prompt: clockwork bird with propeller wings with owl / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead
-    - Reference: body references for avian and construct + the chosen avian and construct seer teens
+    - Prompt: clockwork bird with propeller wings with owl / lantern telescope bot seer features, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and construct + the chosen `avian_seer_ember_teen` and `construct_seer_ember_teen`
 - [ ] **205. `hybrid_avian_construct_trickster`** Avian + Construct Trickster: clockwork bird with propeller wings with crow / wind-up jack-in-the-box bot trickster features
-    - Prompt: clockwork bird with propeller wings with crow / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae
-    - Reference: body references for avian and construct + the chosen avian and construct trickster teens
+    - Prompt: clockwork bird with propeller wings with crow / wind-up jack-in-the-box bot trickster features, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and construct + the chosen `avian_trickster_ember_teen` and `construct_trickster_ember_teen`
 
 ### Beast + Construct: mech beast in armour plates and rivets
 
 - [ ] **206. `hybrid_beast_construct_brute`** Beast + Construct Brute: mech beast in armour plates and rivets with bull / golem brute features
-    - Prompt: mech beast in armour plates and rivets with bull / golem brute features; bulky, heavy-set, strong brow or small horns
-    - Reference: body references for beast and construct + the chosen beast and construct brute teens
+    - Prompt: mech beast in armour plates and rivets with bull / golem brute features, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for beast and construct + the chosen `beast_brute_ember_teen` and `construct_brute_ember_teen`
 - [ ] **207. `hybrid_beast_construct_guardian`** Beast + Construct Guardian: mech beast in armour plates and rivets with elephant / tank turret bot guardian features
-    - Prompt: mech beast in armour plates and rivets with elephant / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance
-    - Reference: body references for beast and construct + the chosen beast and construct guardian teens
+    - Prompt: mech beast in armour plates and rivets with elephant / tank turret bot guardian features, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for beast and construct + the chosen `beast_guardian_ember_teen` and `construct_guardian_ember_teen`
 - [ ] **208. `hybrid_beast_construct_tender`** Beast + Construct Tender: mech beast in armour plates and rivets with cow / watering-can medic bot tender features
-    - Prompt: mech beast in armour plates and rivets with cow / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff
-    - Reference: body references for beast and construct + the chosen beast and construct tender teens
+    - Prompt: mech beast in armour plates and rivets with cow / watering-can medic bot tender features, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for beast and construct + the chosen `beast_tender_ember_teen` and `construct_tender_ember_teen`
 - [ ] **209. `hybrid_beast_construct_seer`** Beast + Construct Seer: mech beast in armour plates and rivets with bear / lantern telescope bot seer features
-    - Prompt: mech beast in armour plates and rivets with bear / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead
-    - Reference: body references for beast and construct + the chosen beast and construct seer teens
+    - Prompt: mech beast in armour plates and rivets with bear / lantern telescope bot seer features, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for beast and construct + the chosen `beast_seer_ember_teen` and `construct_seer_ember_teen`
 - [ ] **210. `hybrid_beast_construct_trickster`** Beast + Construct Trickster: mech beast in armour plates and rivets with horse / wind-up jack-in-the-box bot trickster features
-    - Prompt: mech beast in armour plates and rivets with horse / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae
-    - Reference: body references for beast and construct + the chosen beast and construct trickster teens
+    - Prompt: mech beast in armour plates and rivets with horse / wind-up jack-in-the-box bot trickster features, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for beast and construct + the chosen `beast_trickster_ember_teen` and `construct_trickster_ember_teen`
 
 ### Wyrm + Crawler: sandworm: segmented serpent with pincers
 
-- [ ] **211. `hybrid_wyrm_crawler_brute`** Wyrm + Crawler Brute: sandworm with monitor lizard / rhino beetle brute features
-    - Prompt: sandworm with monitor lizard / rhino beetle brute features; bulky, heavy-set, strong brow or small horns
-    - Reference: body references for wyrm and crawler + the chosen wyrm and crawler brute teens
-- [ ] **212. `hybrid_wyrm_crawler_guardian`** Wyrm + Crawler Guardian: sandworm with armoured lizard / pillbug guardian features
-    - Prompt: sandworm with armoured lizard / pillbug guardian features; armour plates or a shell on the back, sturdy stance
-    - Reference: body references for wyrm and crawler + the chosen wyrm and crawler guardian teens
-- [ ] **213. `hybrid_wyrm_crawler_tender`** Wyrm + Crawler Tender: sandworm with python / ladybug tender features
-    - Prompt: sandworm with python / ladybug tender features; soft round shape, gentle eyes, leafy sprout or soft ruff
-    - Reference: body references for wyrm and crawler + the chosen wyrm and crawler tender teens
-- [ ] **214. `hybrid_wyrm_crawler_seer`** Wyrm + Crawler Seer: sandworm with gecko / moth seer features
-    - Prompt: sandworm with gecko / moth seer features; very large watchful eyes, calm expression, a small gem mark on the forehead
-    - Reference: body references for wyrm and crawler + the chosen wyrm and crawler seer teens
-- [ ] **215. `hybrid_wyrm_crawler_trickster`** Wyrm + Crawler Trickster: sandworm with snake / scorpion trickster features
-    - Prompt: sandworm with snake / scorpion trickster features; small and nimble, sly grin, curly tail or long antennae
-    - Reference: body references for wyrm and crawler + the chosen wyrm and crawler trickster teens
+- [ ] **211. `hybrid_wyrm_crawler_brute`** Wyrm + Crawler Brute: sandworm (segmented serpent with pincers) with monitor lizard / rhino beetle brute features
+    - Prompt: sandworm (segmented serpent with pincers) with monitor lizard / rhino beetle brute features, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and crawler + the chosen `wyrm_brute_ember_teen` and `crawler_brute_ember_teen`
+- [ ] **212. `hybrid_wyrm_crawler_guardian`** Wyrm + Crawler Guardian: sandworm (segmented serpent with pincers) with armoured lizard / pillbug guardian features
+    - Prompt: sandworm (segmented serpent with pincers) with armoured lizard / pillbug guardian features, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and crawler + the chosen `wyrm_guardian_ember_teen` and `crawler_guardian_ember_teen`
+- [ ] **213. `hybrid_wyrm_crawler_tender`** Wyrm + Crawler Tender: sandworm (segmented serpent with pincers) with python / ladybug tender features
+    - Prompt: sandworm (segmented serpent with pincers) with python / ladybug tender features, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and crawler + the chosen `wyrm_tender_ember_teen` and `crawler_tender_ember_teen`
+- [ ] **214. `hybrid_wyrm_crawler_seer`** Wyrm + Crawler Seer: sandworm (segmented serpent with pincers) with gecko / ghost crab seer features
+    - Prompt: sandworm (segmented serpent with pincers) with gecko / ghost crab seer features, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and crawler + the chosen `wyrm_seer_ember_teen` and `crawler_seer_ember_teen`
+- [ ] **215. `hybrid_wyrm_crawler_trickster`** Wyrm + Crawler Trickster: sandworm (segmented serpent with pincers) with snake / scorpion trickster features
+    - Prompt: sandworm (segmented serpent with pincers) with snake / scorpion trickster features, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and crawler + the chosen `wyrm_trickster_ember_teen` and `crawler_trickster_ember_teen`
 
 ### Wyrm + Construct: steam-train serpent made of carriages
 
 - [ ] **216. `hybrid_wyrm_construct_brute`** Wyrm + Construct Brute: steam-train serpent made of carriages with monitor lizard / golem brute features
-    - Prompt: steam-train serpent made of carriages with monitor lizard / golem brute features; bulky, heavy-set, strong brow or small horns
-    - Reference: body references for wyrm and construct + the chosen wyrm and construct brute teens
+    - Prompt: steam-train serpent made of carriages with monitor lizard / golem brute features, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and construct + the chosen `wyrm_brute_ember_teen` and `construct_brute_ember_teen`
 - [ ] **217. `hybrid_wyrm_construct_guardian`** Wyrm + Construct Guardian: steam-train serpent made of carriages with armoured lizard / tank turret bot guardian features
-    - Prompt: steam-train serpent made of carriages with armoured lizard / tank turret bot guardian features; armour plates or a shell on the back, sturdy stance
-    - Reference: body references for wyrm and construct + the chosen wyrm and construct guardian teens
+    - Prompt: steam-train serpent made of carriages with armoured lizard / tank turret bot guardian features, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and construct + the chosen `wyrm_guardian_ember_teen` and `construct_guardian_ember_teen`
 - [ ] **218. `hybrid_wyrm_construct_tender`** Wyrm + Construct Tender: steam-train serpent made of carriages with python / watering-can medic bot tender features
-    - Prompt: steam-train serpent made of carriages with python / watering-can medic bot tender features; soft round shape, gentle eyes, leafy sprout or soft ruff
-    - Reference: body references for wyrm and construct + the chosen wyrm and construct tender teens
+    - Prompt: steam-train serpent made of carriages with python / watering-can medic bot tender features, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and construct + the chosen `wyrm_tender_ember_teen` and `construct_tender_ember_teen`
 - [ ] **219. `hybrid_wyrm_construct_seer`** Wyrm + Construct Seer: steam-train serpent made of carriages with gecko / lantern telescope bot seer features
-    - Prompt: steam-train serpent made of carriages with gecko / lantern telescope bot seer features; very large watchful eyes, calm expression, a small gem mark on the forehead
-    - Reference: body references for wyrm and construct + the chosen wyrm and construct seer teens
+    - Prompt: steam-train serpent made of carriages with gecko / lantern telescope bot seer features, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and construct + the chosen `wyrm_seer_ember_teen` and `construct_seer_ember_teen`
 - [ ] **220. `hybrid_wyrm_construct_trickster`** Wyrm + Construct Trickster: steam-train serpent made of carriages with snake / wind-up jack-in-the-box bot trickster features
-    - Prompt: steam-train serpent made of carriages with snake / wind-up jack-in-the-box bot trickster features; small and nimble, sly grin, curly tail or long antennae
-    - Reference: body references for wyrm and construct + the chosen wyrm and construct trickster teens
+    - Prompt: steam-train serpent made of carriages with snake / wind-up jack-in-the-box bot trickster features, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for wyrm and construct + the chosen `wyrm_trickster_ember_teen` and `construct_trickster_ember_teen`
 
-### Avian + Crawler: moth-bird: bird with moth wings and antennae
+### Avian + Crawler: beetle-bird: bird with a shiny beetle shell over its wings and short antennae
 
-- [ ] **221. `hybrid_avian_crawler_brute`** Avian + Crawler Brute: moth-bird with wedge-tailed eagle / rhino beetle brute features
-    - Prompt: moth-bird with wedge-tailed eagle / rhino beetle brute features; bulky, heavy-set, strong brow or small horns
-    - Reference: body references for avian and crawler + the chosen avian and crawler brute teens
-- [ ] **222. `hybrid_avian_crawler_guardian`** Avian + Crawler Guardian: moth-bird with goose / pillbug guardian features
-    - Prompt: moth-bird with goose / pillbug guardian features; armour plates or a shell on the back, sturdy stance
-    - Reference: body references for avian and crawler + the chosen avian and crawler guardian teens
-- [ ] **223. `hybrid_avian_crawler_tender`** Avian + Crawler Tender: moth-bird with hen / ladybug tender features
-    - Prompt: moth-bird with hen / ladybug tender features; soft round shape, gentle eyes, leafy sprout or soft ruff
-    - Reference: body references for avian and crawler + the chosen avian and crawler tender teens
-- [ ] **224. `hybrid_avian_crawler_seer`** Avian + Crawler Seer: moth-bird with owl / moth seer features
-    - Prompt: moth-bird with owl / moth seer features; very large watchful eyes, calm expression, a small gem mark on the forehead
-    - Reference: body references for avian and crawler + the chosen avian and crawler seer teens
-- [ ] **225. `hybrid_avian_crawler_trickster`** Avian + Crawler Trickster: moth-bird with crow / scorpion trickster features
-    - Prompt: moth-bird with crow / scorpion trickster features; small and nimble, sly grin, curly tail or long antennae
-    - Reference: body references for avian and crawler + the chosen avian and crawler trickster teens
+- [ ] **221. `hybrid_avian_crawler_brute`** Avian + Crawler Brute: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with wedge-tailed eagle / rhino beetle brute features
+    - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with wedge-tailed eagle / rhino beetle brute features, chibi vinyl-toy proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and crawler + the chosen `avian_brute_ember_teen` and `crawler_brute_ember_teen`
+- [ ] **222. `hybrid_avian_crawler_guardian`** Avian + Crawler Guardian: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with goose / pillbug guardian features
+    - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with goose / pillbug guardian features, chibi vinyl-toy proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and crawler + the chosen `avian_guardian_ember_teen` and `crawler_guardian_ember_teen`
+- [ ] **223. `hybrid_avian_crawler_tender`** Avian + Crawler Tender: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hen / ladybug tender features
+    - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hen / ladybug tender features, chibi vinyl-toy proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and crawler + the chosen `avian_tender_ember_teen` and `crawler_tender_ember_teen`
+- [ ] **224. `hybrid_avian_crawler_seer`** Avian + Crawler Seer: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with owl / ghost crab seer features
+    - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with owl / ghost crab seer features, chibi vinyl-toy proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and crawler + the chosen `avian_seer_ember_teen` and `crawler_seer_ember_teen`
+- [ ] **225. `hybrid_avian_crawler_trickster`** Avian + Crawler Trickster: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with crow / scorpion trickster features
+    - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with crow / scorpion trickster features, chibi vinyl-toy proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
+    - Reference: body references for avian and crawler + the chosen `avian_trickster_ember_teen` and `crawler_trickster_ember_teen`

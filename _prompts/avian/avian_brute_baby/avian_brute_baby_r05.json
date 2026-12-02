@@ -1,7 +1,7 @@
 {
  "code": "avian_brute_baby",
  "revision": "r05",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r04 (run side by side)",
@@ -27,10 +27,20 @@
   "weight_type": "style transfer"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-03",
+  "per_seed": {
+   "1111": "PICKED: front three-quarter, orange main colour, white chest, hooked beak, heavy brow, chunky brute, single figure, reads at 64px",
+   "2222": "eagle, side-on",
+   "3333": "mostly white chick",
+   "4444": "mostly white chick",
+   "6666": "scale texture, parrot-ish",
+   "8888": "duck drift"
+  },
+  "verdict": "Weight 0.3 gives orange as the main colour and stronger brows, but a more realistic plastic look. Eugene picked seed 1111 for the design.",
+  "pick": {
+   "seed": 1111,
+   "outline_px": 14
+  },
+  "notes": "Eugene approved the design (shape, features, colours) but said the render looks like a fast-food promo toy rather than video game art. Re-render the same design in a game style (r06) before it's ticked in brief 009."
  }
 }
