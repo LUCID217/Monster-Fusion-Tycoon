@@ -145,9 +145,15 @@ def read_prompt_file(path, cfg, statuses=('ready',)):
     known = {r['repo_path']: r for r in all_refs(cfg)}
     refs = []
     for rp in pf['ipadapter'].get('refs', []):
-        if rp not in known:
-            sys.exit(f'Unknown IP-Adapter reference {rp}: add it (with its sha256) to configs/mft_style_v2.json first.')
-        refs.append(known[rp])
+        if rp in known:
+            refs.append(known[rp])  # config reference: its sha256 was checked in load()
+        elif rp.replace(os.sep, '/').startswith('_final_art/') and os.path.isfile(os.path.join(ROOT, rp)):
+            # An approved final image as the reference (e.g. a kid from its baby). Hashed and recorded.
+            refs.append({'repo_path': rp, 'file': os.path.basename(rp),
+                         'sha256': sha256(os.path.join(ROOT, rp)), 'source': '_final_art'})
+        else:
+            sys.exit(f'Unknown IP-Adapter reference {rp}: use a config reference (with its sha256) '
+                     'or an approved image under _final_art/.')
     if not refs:
         sys.exit('The prompt file lists no IP-Adapter refs.')
 
@@ -168,6 +174,8 @@ def base_manifest(cfg, path, raw, pf, refs, ip_inputs):
             'positive': pf['positive'], 'negative': pf['negative'],
             'seeds': [int(s) for s in pf['seeds']],
             'ipadapter_refs': [r['repo_path'] for r in refs],
+            'ipadapter_ref_details': [{'path': r['repo_path'], 'sha256': r['sha256'],
+                                       'source': r.get('source', 'config')} for r in refs],
             'ipadapter_weight': ip.get('weight', cfg['ipadapter']['weight']),
             'ipadapter_weight_type': ip.get('weight_type', cfg['ipadapter']['weight_type']),
             'ipadapter_overrides': {k: {'config': cfg['ipadapter'][k], 'prompt_file': v}

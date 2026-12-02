@@ -76,3 +76,6 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 ## Avian babies done (2026-12-03)
 - All 5 approved: brute (eagle), guardian (hornbill), tender (hen), seer (owl), trickster (crow). The style pass needed 0.65 for textured designs and 0.70 for smooth ones.
 - Kids test a single pass: img2img from the finished baby's raw image with the game-art prompt plus "taller with longer legs", at denoise 0.55 and 0.65, seeds 1111/2222/3333.
+
+## Growth stages
+- 2026-12-03 · Avian kids r01 · img2img from the finished baby at 0.55/0.65 with "taller with longer legs" kept the baby's silhouette on all 30 images. Eugene: "they just look like the babies". → img2img locks shape. Use it to restyle, never to change proportions. For a new growth stage, put the previous stage in as an IP-Adapter content reference and run a fresh design pass. The prompt sets explicit proportions ("head one third of body height") and silhouette-changing growth markers (horn tufts, comb, ear tufts, long tail).

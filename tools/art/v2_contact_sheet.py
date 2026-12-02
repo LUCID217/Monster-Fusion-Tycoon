@@ -93,6 +93,19 @@ def single_row(run, m):
     return [(f"{label(m)[0]}  from {os.path.basename(i2i['init_image'])}", cells, lambda info: info['lab'])]
 
 
+def with_final_ref(m):
+    """A design run whose IP-Adapter ref is an approved _final_art image (e.g. a kid from its baby)
+    starts its row with that final, outlined image for comparison."""
+    cells = []
+    for ref in m.get('ipadapter_ref_details', []):
+        if ref.get('source') == '_final_art':
+            final = os.path.join(ROOT, ref['path'].replace('_raw.png', '.png'))
+            if os.path.isfile(final):
+                code = os.path.splitext(os.path.basename(final))[0]
+                cells.append({'image': Image.open(final).convert('RGBA'), 'seed': None, 'lab': f'{code} (final)'})
+    return cells + m['images']
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('runs', nargs='+', help='run folders, each with manifest.json')
@@ -120,11 +133,12 @@ def main():
     if len(rows) > 1 and not a.out:
         raise SystemExit('A batch sheet needs --out.')
     out = a.out or os.path.join(rows[0][0], label(rows[0][1])[1] + '_sheet.png')
-    W = max(len(m['images']) for _, m in rows) * CELL
+    W = max(len(with_final_ref(m)) for _, m in rows) * CELL
     sheet = Image.new('RGB', (W, ROW_H * len(rows)), PLUM)
     d = ImageDraw.Draw(sheet)
     for n, (run, m) in enumerate(rows):
-        draw_row(sheet, d, run, m, n * ROW_H)
+        draw_row(sheet, d, run, m, n * ROW_H, images=with_final_ref(m),
+                 cell_label=lambda info: info.get('lab') or f"seed {info['seed']}")
     sheet.save(out)
     print(out, sheet.size)
 

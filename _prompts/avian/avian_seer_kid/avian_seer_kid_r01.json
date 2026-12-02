@@ -1,7 +1,7 @@
 {
  "code": "avian_seer_kid",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "none: grown from the approved avian_seer_baby",
@@ -32,11 +32,11 @@
   "weight_type": "style transfer"
  },
  "review": {
-  "date": null,
+  "date": "2026-12-03",
   "per_seed": {},
-  "verdict": null,
+  "verdict": "Rejected (Eugene): all 6 well made but read as the baby again. img2img at 0.55-0.65 keeps the baby's silhouette and proportions; prompt can't change shape.",
   "pick": null,
-  "notes": null
+  "notes": "r02: baby as IP-Adapter content reference, fresh design pass with explicit half-grown proportions and growth markers."
  },
  "tokens": {
   "single": 74

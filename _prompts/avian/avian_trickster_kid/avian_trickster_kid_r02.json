@@ -1,0 +1,51 @@
+{
+ "code": "avian_trickster_kid",
+ "revision": "r02",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "r01 (rejected: too close to the baby)",
+ "changes": [
+  "Back to two passes: fresh design pass (txt2img) + style pass",
+  "IP-Adapter ref = the approved baby's raw PNG, weight 0.35, weight_type 'linear' (carries face, colours, markings), instead of the avian body ref with style transfer",
+  "Explicit proportions: lanky, half-grown, head one third of body height, long legs",
+  "Growth markers that change the silhouette: black hood, sly grin, long curly tail feathers, slim body",
+  "Negative adds baby, chick, newborn, egg, round ball body, oversized head"
+ ],
+ "why": "Eugene: r01 kids not distinct from babies. img2img keeps the init's shape. The baby goes in as a reference for identity, and the prompt is free to set new proportions. Weight kept moderate (0.35) so it doesn't copy the baby's shape back in.",
+ "positive": "vinyl toy figure of a single lanky young crow, half-grown, head one third of body height, long legs, black hood, sly grin, long curly tail feathers, slim body, wings folded at sides, warm orange body, white belly, dark eyes, glossy plastic, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, four legs, purple, violet, lavender, helmet, goggles, visor, hat, baby, chick, newborn, egg, round ball body, oversized head",
+ "seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  6666,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/creatures/avian/avian_trickster_baby_raw.png"
+  ],
+  "weight": 0.35,
+  "weight_type": "linear"
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single lanky young crow, half-grown, cel shaded, flat colours, black hood, sly grin, long curly tail feathers, slim body, long legs, wings folded at sides, warm orange body, white belly, dark eyes, clean inner lines, standing, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, four legs, purple, violet, lavender, helmet, goggles, visor, hat, baby, chick, newborn, egg, round ball body, oversized head",
+  "denoise": 0.65,
+  "seed": 1111,
+  "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 69,
+  "style": 68
+ }
+}
