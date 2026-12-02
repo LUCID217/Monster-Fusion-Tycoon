@@ -46,3 +46,9 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 - 2026-12-03 · avian_brute_baby r06 · "2D game character art, cel shaded, flat colours, clean inner lines" plus negatives for 3d render, plastic toy, figurine, product photo, studio lighting and specular highlights gave a clear mobile-game look on every seed. → Keep this render block for all monsters.
 - 2026-12-03 · avian_brute_baby r06 · Changing the render words changed the design on every seed, even the same seed (1111 went from chunky brute to spread-wing griffin chick). → Once a design is approved, lock it with img2img from the approved image rather than re-rolling txt2img. Being tested in r07.
 - 2026-12-03 · avian_brute_baby r06 · Spread wings came back on 3 of 6, despite "wings folded" and "spread wings" in the negative. Likely cause: the output is now 2D like the spread-winged 2D avian reference, so the reference pulls harder. → A new avian reference with folded wings is needed before the other birds.
+
+## The method (proven on avian_brute_baby, 2026-12-03)
+- **Pass 1, design (txt2img):** vinyl-toy wording, 6 seeds, avian reference at 0.3. Gets clean, readable shapes. Eugene picks the design (shape, pose, features, colours).
+- **Pass 2, style (img2img):** start from the picked image (no outline, on white), use the 2D game-art render block, denoise 0.65, seed 1111. It keeps the design and turns it into game art. Eugene confirms.
+- Then the code adds the 14px #2A2238 outline and the result goes to `_final_art/`.
+- 2026-12-03 · avian_brute_baby r07 · Denoise 0.45 and 0.55 stayed glossy toy. 0.65 gave game art with the design intact. Try 0.70 only if a monster still looks plastic.

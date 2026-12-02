@@ -127,12 +127,12 @@ def generate(api, frozen_wf, cfg, refs, pos, neg, jobs, out, manifest, ip_inputs
     print(os.path.join(out, 'manifest.json'))
 
 
-def read_prompt_file(path, cfg):
+def read_prompt_file(path, cfg, statuses=('ready',)):
     """Load and check a _prompts/ file. Returns (raw bytes, parsed file, refs, node-27 overrides)."""
     raw = open(path, 'rb').read()
     pf = json.loads(raw.decode('utf8'))
-    if pf.get('status') != 'ready':
-        sys.exit(f"Refusing to run {path}: status is {pf.get('status')!r}, not 'ready'.")
+    if pf.get('status') not in statuses:
+        sys.exit(f"Refusing to run {path}: status is {pf.get('status')!r}, not {' or '.join(map(repr, statuses))}.")
     for key in ('code', 'revision', 'positive', 'negative', 'seeds', 'ipadapter'):
         if key not in pf:
             sys.exit(f'Prompt file is missing {key!r}: {path}')
@@ -157,34 +157,89 @@ def read_prompt_file(path, cfg):
     return raw, pf, refs, ip_inputs
 
 
-def run_prompt_file(a, cfg, frozen_wf):
-    """Brief 010: run a _prompts/ file exactly as written."""
-    path = os.path.abspath(a.prompt_file)
-    raw, pf, refs, ip_inputs = read_prompt_file(path, cfg)
-    out = os.path.abspath(a.out) if a.out else os.path.join(PROMPT_OUT, f"{pf['code']}_{pf['revision']}")
+def base_manifest(cfg, path, raw, pf, refs, ip_inputs):
+    ip = pf['ipadapter']
+    return {'style': cfg['style'], 'status': cfg['status'], 'config_sha256': sha256(CONFIG),
+            'workflow_sha256': cfg['workflow']['sha256'],
+            'code': pf['code'], 'revision': pf['revision'], 'monster': pf['code'],
+            'prompt_file': os.path.relpath(path, ROOT).replace(os.sep, '/'),
+            'prompt_file_sha256': hashlib.sha256(raw).hexdigest(),
+            'prompt_file_contents': pf,
+            'positive': pf['positive'], 'negative': pf['negative'],
+            'seeds': [int(s) for s in pf['seeds']],
+            'ipadapter_refs': [r['repo_path'] for r in refs],
+            'ipadapter_weight': ip.get('weight', cfg['ipadapter']['weight']),
+            'ipadapter_weight_type': ip.get('weight_type', cfg['ipadapter']['weight_type']),
+            'ipadapter_overrides': {k: {'config': cfg['ipadapter'][k], 'prompt_file': v}
+                                    for k, v in ip_inputs.items()},
+            'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'images': []}
+
+
+def check_out(out):
     if os.path.exists(os.path.join(out, 'manifest.json')):
         sys.exit(f'{out} already has a run. A revision runs once; write a new revision instead.')
-    ip = pf['ipadapter']
-    manifest = {'style': cfg['style'], 'status': cfg['status'], 'config_sha256': sha256(CONFIG),
-                'workflow_sha256': cfg['workflow']['sha256'],
-                'code': pf['code'], 'revision': pf['revision'], 'monster': pf['code'],
-                'prompt_file': os.path.relpath(path, ROOT).replace(os.sep, '/'),
-                'prompt_file_sha256': hashlib.sha256(raw).hexdigest(),
-                'prompt_file_contents': pf,
-                'positive': pf['positive'], 'negative': pf['negative'],
-                'seeds': [int(s) for s in pf['seeds']],
-                'ipadapter_refs': [r['repo_path'] for r in refs],
-                'ipadapter_weight': ip.get('weight', cfg['ipadapter']['weight']),
-                'ipadapter_weight_type': ip.get('weight_type', cfg['ipadapter']['weight_type']),
-                'ipadapter_overrides': {k: {'config': cfg['ipadapter'][k], 'prompt_file': v}
-                                        for k, v in ip_inputs.items()},
-                'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'images': []}
+
+
+def run_style_pass(a, cfg, path, pick):
+    """Brief 013: the file's style_pass block, img2img from the design pass's cut-out for `pick`."""
+    path = os.path.abspath(path)
+    # The file may already be 'reviewed' (Eugene picked from the design sheet).
+    raw, pf, refs, ip_inputs = read_prompt_file(path, cfg, ('ready', 'reviewed'))
+    sp = pf.get('style_pass')
+    if not sp:
+        sys.exit(f'{path} has no style_pass block.')
+    for key in ('positive', 'negative', 'denoise', 'seed'):
+        if key not in sp:
+            sys.exit(f'style_pass is missing {key!r}.')
+    design = os.path.join(PROMPT_OUT, f"{pf['code']}_{pf['revision']}")
+    if not os.path.isfile(os.path.join(design, 'manifest.json')):
+        sys.exit(f'No design pass at {design}: run the file without --style-pass first.')
+    dm = json.load(open(os.path.join(design, 'manifest.json'), encoding='utf8'))
+    info = next((i for i in dm['images'] if i['seed'] == pick), None)
+    if info is None:
+        sys.exit(f"Seed {pick} is not in the design pass ({[i['seed'] for i in dm['images']]}).")
+    init_path = os.path.join(design, info.get('raw_file', info['file']))  # never the outlined version
+    out = os.path.abspath(a.out) if a.out else design + '_style'
+    check_out(out)
+    os.makedirs(out, exist_ok=True)
+    init_name = f"{pf['code']}_{pf['revision']}_style_init_s{pick}.png"
+    prepared = os.path.join(out, init_name)
+    prepare_init(init_path, prepared)
+    upload_ref(a.api, prepared, init_name)
+    wf_i2i = load_img2img_workflow(cfg)
+    manifest = base_manifest(cfg, path, raw, pf, refs, ip_inputs)
+    seed, den = int(sp['seed']), float(sp['denoise'])
+    manifest.update({'pass': 'style', 'positive': sp['positive'], 'negative': sp['negative'], 'seeds': [seed],
+                     'workflow': cfg['workflow_img2img']['path'],
+                     'workflow_sha256': cfg['workflow_img2img']['sha256'],
+                     'style_pass': {'pick': pick, 'design_run': os.path.relpath(design, ROOT).replace(os.sep, '/'),
+                                    'design_file': info['file'], 'seed': seed, 'denoise': den},
+                     'img2img': {'init_image_spec': f'design pass seed {pick}',
+                                 'init_image': os.path.relpath(init_path, ROOT).replace(os.sep, '/'),
+                                 'init_image_sha256': sha256(init_path), 'resolved_by': 'style pass --pick',
+                                 'prepared_init': init_name, 'prepared_init_sha256': sha256(prepared),
+                                 'prepared': 'composited onto #FFFFFF, resized to 1024x1024 (LANCZOS)',
+                                 'denoise': [den]}})
+    element = pf.get('element', 'ember')
+    jobs = [(seed, den, f"{pf['code']}_{element}_from{pick}_s{seed}_d{round(den * 100)}")]
+    generate(a.api, wf_i2i, cfg, refs, sp['positive'], sp['negative'], jobs, out, manifest, ip_inputs, init_name)
+    return out
+
+
+def run_prompt_file(a, cfg, frozen_wf, path=None, out=None):
+    """Brief 010: run a _prompts/ file exactly as written (the design pass)."""
+    path = os.path.abspath(path or a.prompt_file)
+    raw, pf, refs, ip_inputs = read_prompt_file(path, cfg)
+    out = out or (os.path.abspath(a.out) if a.out else os.path.join(PROMPT_OUT, f"{pf['code']}_{pf['revision']}"))
+    check_out(out)
+    manifest = base_manifest(cfg, path, raw, pf, refs, ip_inputs)
+    manifest['pass'] = 'design'
     if ip_inputs:
         print(f'IP-Adapter differs from the config, set on node 27: {ip_inputs}', flush=True)
     if 'img2img' not in pf:
         jobs = [(s, None, f"{pf['code']}_{pf['revision']}_s{s}") for s in manifest['seeds']]
         generate(a.api, frozen_wf, cfg, refs, pf['positive'], pf['negative'], jobs, out, manifest, ip_inputs)
-        return
+        return out
     # Brief 012: img2img from an init image, every seed at every denoise.
     wf_i2i = load_img2img_workflow(cfg)
     init_path, how = resolve_init_image(pf['img2img']['init_image'])
@@ -207,6 +262,27 @@ def run_prompt_file(a, cfg, frozen_wf):
                              'denoise': denoises})
     jobs = [(s, d, f"{pf['code']}_{element}_s{s}_d{round(d * 100)}") for d in denoises for s in manifest['seeds']]
     generate(a.api, wf_i2i, cfg, refs, pf['positive'], pf['negative'], jobs, out, manifest, ip_inputs, init_name)
+    return out
+
+
+def make_sheet(runs, out=None):
+    import v2_contact_sheet
+    sys.argv = ['v2_contact_sheet.py', *runs] + (['--out', out] if out else [])
+    v2_contact_sheet.main()
+
+
+def run_batch(a, cfg, frozen_wf):
+    """Brief 013: several design passes, then one contact sheet (one row per monster)."""
+    files = [os.path.abspath(f) for f in a.batch]
+    targets = []
+    for f in files:  # check them all before spending GPU time on any
+        _, pf, _, _ = read_prompt_file(f, cfg)
+        targets.append(os.path.join(PROMPT_OUT, f"{pf['code']}_{pf['revision']}"))
+        check_out(targets[-1])
+    outs = [run_prompt_file(a, cfg, frozen_wf, path=f, out=t) for f, t in zip(files, targets)]
+    names = [os.path.basename(o) for o in outs]
+    sheet = a.out or os.path.join(PROMPT_OUT, f"batch_{time.strftime('%Y%m%d-%H%M')}_{names[0]}_to_{names[-1]}.png")
+    make_sheet(outs, sheet)
 
 
 def load_img2img_workflow(cfg):
@@ -279,7 +355,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument('--prompt-file', help='a _prompts/<body>/<code>/<code>_rNN.json file with status "ready"')
+    src.add_argument('--batch', nargs='+', metavar='FILE', help='several prompt files: design passes + one batch sheet')
     src.add_argument('--monster', help='DEPRECATED: template-built prompt for a code from the brief')
+    ap.add_argument('--style-pass', action='store_true', help="with --prompt-file: run the file's style_pass block")
+    ap.add_argument('--pick', type=int, help='with --style-pass: the design-pass seed Eugene picked')
     ap.add_argument('--element', help='--monster only: override the colour')
     ap.add_argument('--seeds', help='--monster only: comma list (default 1111..6666)')
     ap.add_argument('--out', help='output folder (--prompt-file default: output/monster-fusion/brief009/<code>_<revision>)')
@@ -289,7 +368,15 @@ def main():
         sys.exit('--element and --seeds do not apply to --prompt-file: the file sets the seeds.')
 
     cfg, frozen_wf = load()
-    if a.prompt_file:
+    if a.style_pass:
+        if not a.prompt_file or a.pick is None:
+            sys.exit('--style-pass needs --prompt-file and --pick <seed>.')
+        make_sheet([run_style_pass(a, cfg, a.prompt_file, a.pick)])
+    elif a.batch:
+        if a.out and not a.out.endswith('.png'):
+            sys.exit('With --batch, --out is the batch sheet path (.png).')
+        run_batch(a, cfg, frozen_wf)
+    elif a.prompt_file:
         run_prompt_file(a, cfg, frozen_wf)
     else:
         run_monster(a, cfg, frozen_wf)

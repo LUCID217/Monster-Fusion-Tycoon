@@ -26,16 +26,20 @@
 1. **Batches of 5.** A batch is 5 consecutive checklist lines: the 5 babies, the 5 kids, one class's 5 element teens, or one hybrid pair's 5 classes. A kid waits until its baby is approved, a teen until its kid is approved, and a hybrid until both parents' Ember teens are approved.
 2. Generate **6 seeds** of each monster in the batch, all in the **same neutral pose**: standing, front three-quarter view, calm and friendly. Default seeds: 1111, 2222, 3333, 4444, 6666, 8888. Skip 7777 (multi-figure sheets on v1) and 5555 (two figures in avian_brute_baby r02 and r03).
 3. **Don't ask for different poses or expressions in one batch.** That's what makes the model draw multi-figure sheets and drift. Expressions (smiling, serious, angry for the Ring) are a separate later pass, made from the chosen image.
-4. **One contact sheet per batch:** 5 rows (one per monster) × 6 seeds, each row labelled with its code. Eugene approves each monster on the sheet separately: he picks a seed, or rejects the row. Re-roll only the rejected rows with new seeds, then show those again. Don't start the next batch until every monster in this one is approved.
-5. Save each pick as `assets/creatures/<code>.png` (transparent PNG) and record its seed and settings in the manifest.
+4. **Two passes per monster** (brief 013, the approved v2 method). Prompts come only from `_prompts/` files, as before.
+   - **Design pass (txt2img):** one design sheet per batch, run with `tools/art/comfy_style_v2.py --batch <files>`: one row per monster × 6 seeds, each row labelled with its code. Eugene picks a seed for each monster, or rejects the row. Re-roll only the rejected rows (a new revision written in the chat), then show those again.
+   - **Style pass (img2img):** only on the picks, with each file's `style_pass` block: `--prompt-file <file> --style-pass --pick <seed>` (from the picked cut-out without outline, on white, denoise 0.65). Show a style sheet with the design pick next to the style result. Eugene confirms each one.
+   - Don't start the next batch until every monster in this one is confirmed.
+5. **On confirmation:** copy the outlined style result to `_final_art/creatures/<body>/<code>.png` and its `_raw.png` beside it, add a row to `_final_art/creatures/INDEX.md`, rebuild `_final_art/creatures/gallery.png` (`tools/art/build_final_gallery.py`), then tick the box (step 7). Wiring the art into the game (a later brief) copies from `_final_art`.
 6. **Babies, kids, Construct teens and hybrids:** generate in Ember, then make the other 4 elements by colour-swapping the warm hues to each element palette (keeping white and eye colours), as in `art-compare/2026-12-02-avian-colour-compare.png`. **All other teens** are their own drawing per element. Colour-swap lines need no seeds: show the 5-element strip for approval.
-7. **Tick only on Eugene's say-so.** A box is ticked only when Eugene says he's happy with that design in the chat. Passing the checks below is not enough. When you tick it, add a line under the item: `- Approved: <date> · seed <n> · assets/creatures/<code>.png`. If he asks for changes, leave the box unticked and add a `- Notes:` line instead.
+7. **Tick only on Eugene's say-so.** A box is ticked only when Eugene says he's happy with that design in the chat. Passing the checks below is not enough. When you tick it, add a line under the item: `- Approved: <date> · design <rev> seed <n> · style <rev> seed <n> denoise <d> · _final_art/creatures/<body>/<code>.png`. If he asks for changes, leave the box unticked and add a `- Notes:` line instead.
 8. **Checks before you show him:** single figure, nothing clipped, face visible, the code outline is on (14px plum, even), no orange left in non-Ember versions, reads clearly at 64px, it is obviously the same family as its body's siblings, and it is clearly different from the other teens in its row.
 
 ## Element palettes (light / mid / dark)
 Ember #FFB36B / #F2673A / #A8322A · Stone #D9C7A7 / #A88B62 / #6B5640 · Frost #E6F6FF / #9FD4F2 / #4E8FC7 · Tide #7FE0D8 / #2BA6B5 / #19607A · Grove #B8E07A / #6BB34A / #2F6E3A
 
 ## Changes on 2026-12-03 (with Eugene)
+- Two-pass method (design txt2img, then style img2img from the pick at 0.65) approved as v2 (brief 013). Finished art lives in `_final_art/creatures/<body>/<code>.png` with INDEX.md and gallery.png. `avian_brute_baby` approved and ticked.
 - Lilac second tone dropped: the palette is the element colour, white belly and real eye colour (removed from the decisions, checks, colour-swap step and every Prompt line).
 - The outline is drawn by code (14px, #2A2238, brief 011), not asked for in the prompt.
 - Render style is 2D game art (cel shaded, flat colours), not vinyl toy or glossy plastic; chibi/chunky proportions stay.
@@ -58,8 +62,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
 
 ### Avian babies (levels 1-5), Ember colours, then colour-swap to the other 4 elements
 
-- [ ] **1. `avian_brute_baby`** Baby Avian Brute: baby wedge-tailed eagle
-    - Notes: 2026-12-03, design picked: r05 seed 1111 (shape, features, colours). Final art waits for the game-style re-render (r06). Not ticked yet.
+- [x] **1. `avian_brute_baby`** Baby Avian Brute: baby wedge-tailed eagle
+    - Approved: 2026-12-03 · design r05 seed 1111 · style r07 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_brute_baby.png
     - Prompt: tiny baby wedge-tailed eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 - [ ] **2. `avian_guardian_baby`** Baby Avian Guardian: baby goose

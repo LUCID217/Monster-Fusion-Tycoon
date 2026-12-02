@@ -13,6 +13,9 @@ Every image prompt sent to ComfyUI lives here as a file. **Claude (chat) writes 
 - `parent`, `changes`, `why`: what changed since the last revision and the reason for each change. Change only a few things per revision, so we can tell which one helped.
 - `review`: filled in after Eugene looks at the contact sheet. It records the result for each seed, the verdict and the pick.
 
+## Two passes per monster
+Each prompt file has a design pass (`positive`/`negative`, txt2img, 6 seeds) and a `style_pass` block (img2img from the picked seed at denoise 0.65). Eugene picks a seed from the design sheet. Claude Code then runs the style pass on that seed only. Finished art goes to `_final_art/` (see brief 013).
+
 ## Loop
 1. Claude writes `<code>_rNN.json` with `status: ready`.
 2. Claude Code runs it: `python tools/art/comfy_style_v2.py --prompt-file _prompts/.../<code>_rNN.json`. Output goes to `output/monster-fusion/brief009/<code>_rNN/`, with a labelled contact sheet.

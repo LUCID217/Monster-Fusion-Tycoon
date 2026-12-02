@@ -1,8 +1,17 @@
 {
  "style": "mft_style_v2",
  "frozen": false,
- "status": "candidate for brief 009: not approved. Show Eugene the test monster (avian_brute_baby) first.",
- "approved": null,
+ "status": "APPROVED by Eugene on 2026-12-03 as the two-pass method (brief 013).",
+ "approved": {
+  "by": "Eugene",
+  "date": "2026-12-03",
+  "method": "two-pass",
+  "design_pass": "txt2img from the prompt file, 6 seeds, avian v1 reference at IP-Adapter weight 0.3 (style transfer); Eugene picks a seed",
+  "style_pass": "img2img from the picked design cut-out (no outline, on white) with the file's style_pass block, denoise 0.65",
+  "outline": "14px #2A2238, drawn by code after the cut-out",
+  "proven_on": "avian_brute_baby: design r05 seed 1111, style r07 seed 1111 denoise 0.65",
+  "runner": "tools/art/comfy_style_v2.py --prompt-file <file> | --batch <files> | --prompt-file <file> --style-pass --pick <seed>"
+ },
  "derived_from": {
   "style": "mft_style_v1",
   "config_sha256": "edd3fb152574c03fcb03b3df24ce365d3eea7646e2be0329ffe1ad1ce7b7a22e",

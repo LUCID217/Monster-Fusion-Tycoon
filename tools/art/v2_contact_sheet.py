@@ -56,6 +56,16 @@ def draw_row(sheet, d, run, m, y0, title=None, images=None, cell_label=None):
         sheet.paste(sbg, (x + (CELL - SMALL) // 2, y0 + HEAD + CELL + SEED_H))
 
 
+def style_rows(run, m):
+    """Brief 013: the design pick (as shown on the design sheet) next to the style result."""
+    sp = m['style_pass']
+    pick = Image.open(os.path.join(ROOT, sp['design_run'], sp['design_file'])).convert('RGBA')
+    res = m['images'][0]
+    cells = [{'image': pick, 'seed': sp['pick'], 'lab': f"design seed {sp['pick']}"},
+             dict(res, lab=f"style s{res['seed']} d{res['denoise']:g}")]
+    return [(f"{label(m)[0]} style pass (pick {sp['pick']})", cells, lambda info: info['lab'])]
+
+
 def img2img_rows(run, m):
     """Brief 012: the outlined init image first, then one row per denoise value."""
     from outline import add_outline
@@ -81,7 +91,7 @@ def main():
         if len(rows) > 1:
             raise SystemExit('img2img runs get a sheet of their own: pass one run folder.')
         run, m = rows[0]
-        parts = img2img_rows(run, m)
+        parts = style_rows(run, m) if m.get('pass') == 'style' else img2img_rows(run, m)
         out = a.out or os.path.join(run, label(m)[1] + '_sheet.png')
         sheet = Image.new('RGB', (max(len(p[1]) for p in parts) * CELL, ROW_H * len(parts)), PLUM)
         d = ImageDraw.Draw(sheet)

@@ -1,0 +1,7 @@
+# Final creature art
+
+Approved, finished art only: no tests, seeds or drafts (brief 013). Each creature is `<body>/<code>.png` (14px #2A2238 code outline, ready for the game) with `<code>_raw.png` beside it (cut-out, no outline). `gallery.png` shows them all; rebuild it with `tools/art/build_final_gallery.py` (ComfyUI's venv Python) every time a row is added here. Wiring into the game copies from this folder.
+
+| Code | Title | Approved | Prompt file (revision) | Design seed | Style seed, denoise | Path |
+|---|---|---|---|---|---|---|
+| `avian_brute_baby` | Baby Avian Brute: baby wedge-tailed eagle | 2026-12-03 | `_prompts/avian/avian_brute_baby/avian_brute_baby_r05.json` (design r05), `_r07.json` (style r07) | 1111 (r05) | 1111, 0.65 (r07) | `_final_art/creatures/avian/avian_brute_baby.png` |

@@ -1,7 +1,7 @@
 {
  "code": "avian_brute_baby",
  "revision": "r07",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r06 (style) + r05 seed 1111 (design)",
@@ -34,10 +34,23 @@
   "weight_type": "style transfer"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-03",
+  "per_seed": {
+   "1111_d0.45": "design kept, still glossy toy",
+   "2222_d0.45": "design kept, still glossy toy",
+   "1111_d0.55": "some linework, mostly plastic",
+   "2222_d0.55": "softer, mostly plastic",
+   "1111_d0.65": "APPROVED: r05 design kept (brow, hooked beak, folded wings, chunky brute) with inner linework, cel highlights, drawn feathers; reads at 64px",
+   "2222_d0.65": "cute softer chick, less brute"
+  },
+  "verdict": "img2img from the approved design locks the shape while the prompt sets the render. 0.65 is the right strength.",
+  "pick": {
+   "seed": 1111,
+   "denoise": 0.65,
+   "outline_px": 14,
+   "approved_by": "Eugene",
+   "approved": "2026-12-03"
+  },
+  "notes": "Final avian_brute_baby. Becomes the two-pass method for every monster."
  }
 }
