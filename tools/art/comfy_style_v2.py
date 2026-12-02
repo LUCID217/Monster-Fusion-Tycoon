@@ -200,6 +200,17 @@ def base_manifest(cfg, path, raw, pf, refs, ip_inputs):
             'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'images': []}
 
 
+ELEMENTS = ('ember', 'stone', 'frost', 'tide', 'grove')
+
+
+def file_element(pf):
+    """For file names: the file's `element`, else the element in its code (avian_brute_stone_teen),
+    else ember (babies, kids and Construct teens are drawn in Ember)."""
+    if pf.get('element'):
+        return pf['element']
+    return next((e for e in ELEMENTS if e in pf['code'].split('_')), 'ember')
+
+
 def check_out(out):
     if os.path.exists(os.path.join(out, 'manifest.json')):
         sys.exit(f'{out} already has a run. A revision runs once; write a new revision instead.')
@@ -262,7 +273,7 @@ def run_style_pass(a, cfg, path, pick=None):
                                  'prepared_init': init_name, 'prepared_init_sha256': sha256(prepared),
                                  'prepared': 'composited onto #FFFFFF, resized to 1024x1024 (LANCZOS)',
                                  'denoise': dens}})
-    element = pf.get('element', 'ember')
+    element = file_element(pf)
     jobs = [(seed, d, f"{pf['code']}_{element}_from{pick}_s{seed}_d{round(d * 100)}") for d in dens]
     generate(a.api, wf_i2i, cfg, refs, sp['positive'], sp['negative'], jobs, out, manifest, ip_inputs, init_name)
     return out
@@ -294,7 +305,7 @@ def run_prompt_file(a, cfg, frozen_wf, path=None, out=None):
     prepared = os.path.join(out, init_name)
     prepare_init(init_path, prepared)
     upload_ref(a.api, prepared, init_name)
-    element = pf.get('element', 'ember')
+    element = file_element(pf)
     manifest.update(workflow=cfg['workflow_img2img']['path'], workflow_sha256=cfg['workflow_img2img']['sha256'],
                     img2img={'init_image_spec': pf['img2img']['init_image'],
                              'init_image': os.path.relpath(init_path, ROOT).replace(os.sep, '/'),

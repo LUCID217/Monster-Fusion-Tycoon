@@ -1,7 +1,7 @@
 {
  "code": "avian_brute_frost_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "none: grown from the approved avian_brute_kid",
@@ -35,11 +35,23 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-03",
+  "per_seed": {
+   "2222": "PICKED: heavy brow, chunky, clear icy blue"
+  },
+  "verdict": "No orange leak on any non-Ember seed (greyscale ref worked).",
+  "pick": {
+   "seed": 2222,
+   "style_seed": 1111,
+   "denoise": 0.65,
+   "outline_px": 14
+  },
+  "notes": null,
+  "style_result": {
+   "date": "2026-12-03",
+   "denoise": 0.65,
+   "verdict": "Confirmed by Eugene"
+  }
  },
  "tokens": {
   "design": 74,

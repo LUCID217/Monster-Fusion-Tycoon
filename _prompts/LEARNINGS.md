@@ -85,3 +85,8 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 ## Avian kids done (2026-12-03)
 - All 5 confirmed at their style-pass denoise (brute/trickster 0.65, others 0.70).
 - Teens: same growth method (kid raw as linear IP-Adapter ref at 0.3, fresh design pass, "head one quarter of body height"). For non-Ember teens the kid ref goes in as greyscale and orange goes in the negative, so the orange kid doesn't leak into the element colour. Being tested on the 5 Brute teens.
+
+- 2026-12-03 · Avian Brute teens r01 · The greyscale kid ref left no orange on any non-Ember seed, and each element colour came through. White-bodied species (sea eagle, harpy) carry the element colour mainly on the wings. Acceptable, and it reads at 64px.
+- 2026-12-03 · avian_brute_stone_teen r01 · "cassowary" came out as vultures on every seed (no casque). Shaggy vulture accepted as the Stone Brute (proposed rename: lappet-faced vulture).
+- 2026-12-03 · Speed: seeds cut to 4 (2222, 3333, 4444, 8888; 1111 had the most two-figure sheets). The remaining 20 Avian teens are queued as files so Code can chain them.
+- Seer forehead gem: left out of the teens too (fails as a prompt accessory). Proposal: draw the gem as a code overlay like the element FX.

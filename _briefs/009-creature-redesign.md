@@ -39,6 +39,8 @@
 Ember #FFB36B / #F2673A / #A8322A · Stone #D9C7A7 / #A88B62 / #6B5640 · Frost #E6F6FF / #9FD4F2 / #4E8FC7 · Tide #7FE0D8 / #2BA6B5 / #19607A · Grove #B8E07A / #6BB34A / #2F6E3A
 
 ## Changes on 2026-12-03 (with Eugene)
+- All 5 Avian Brute teens approved (r01 design with the brute kid as IP-Adapter ref, greyscale for non-Ember; style at 0.65) and in `_final_art`.
+- Stone Avian Brute teen (item 12) is now a lappet-faced vulture, not a cassowary (the picked r01 design is a vulture).
 - All 5 Avian kids approved (r02: design pass with the baby final as IP-Adapter ref, then style pass) and in `_final_art`. All 10 Avian babies and kids are done.
 - All 5 Avian babies approved and in `_final_art`. Avian kids (batch 2) are single-pass img2img from each baby's final raw PNG.
 - Hybrids 192, 202 and 222 now use hornbill (not goose) guardian features, to match the baby Guardian. The Frost Guardian teen stays a snow goose for now. `avian_tender_baby` approved and ticked.
@@ -113,19 +115,24 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
 
 ### Avian teens (levels 10-15): the 25 element animals, each its own drawing
 
-- [ ] **11. `avian_brute_ember_teen`** Teen Ember Avian Brute: wedge-tailed eagle
+- [x] **11. `avian_brute_ember_teen`** Teen Ember Avian Brute: wedge-tailed eagle
+    - Approved: 2026-12-03 · design r01 seed 3333 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_brute_ember_teen.png
     - Prompt: wedge-tailed eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
-- [ ] **12. `avian_brute_stone_teen`** Teen Stone Avian Brute: cassowary
-    - Prompt: cassowary, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
+- [x] **12. `avian_brute_stone_teen`** Teen Stone Avian Brute: lappet-faced vulture
+    - Approved: 2026-12-03 · design r01 seed 3333 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_brute_stone_teen.png
+    - Prompt: lappet-faced vulture, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
-- [ ] **13. `avian_brute_frost_teen`** Teen Frost Avian Brute: giant petrel
+- [x] **13. `avian_brute_frost_teen`** Teen Frost Avian Brute: giant petrel
+    - Approved: 2026-12-03 · design r01 seed 2222 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_brute_frost_teen.png
     - Prompt: giant petrel, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
-- [ ] **14. `avian_brute_tide_teen`** Teen Tide Avian Brute: white-bellied sea eagle
+- [x] **14. `avian_brute_tide_teen`** Teen Tide Avian Brute: white-bellied sea eagle
+    - Approved: 2026-12-03 · design r01 seed 2222 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_brute_tide_teen.png
     - Prompt: white-bellied sea eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
-- [ ] **15. `avian_brute_grove_teen`** Teen Grove Avian Brute: harpy eagle
+- [x] **15. `avian_brute_grove_teen`** Teen Grove Avian Brute: harpy eagle
+    - Approved: 2026-12-03 · design r01 seed 4444 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_brute_grove_teen.png
     - Prompt: harpy eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
 - [ ] **16. `avian_guardian_ember_teen`** Teen Ember Avian Guardian: rhinoceros hornbill
