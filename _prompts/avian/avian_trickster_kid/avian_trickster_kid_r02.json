@@ -38,11 +38,15 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-03",
+  "per_seed": {
+   "8888": "PICKED: lanky, same black eye mask as the baby; no curly tail on any seed"
+  },
+  "verdict": "Clear age step from the baby with identity kept.",
+  "pick": {
+   "seed": 8888
+  },
+  "notes": "Style pass next."
  },
  "tokens": {
   "design": 69,

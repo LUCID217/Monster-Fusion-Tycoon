@@ -38,11 +38,15 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-03",
+  "per_seed": {
+   "6666": "PICKED: tall ear tufts, slimmer body; others slid back to baby roundness"
+  },
+  "verdict": "Clear age step from the baby with identity kept.",
+  "pick": {
+   "seed": 6666
+  },
+  "notes": "Style pass next."
  },
  "tokens": {
   "design": 71,

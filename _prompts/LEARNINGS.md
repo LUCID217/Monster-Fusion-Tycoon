@@ -79,3 +79,5 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 
 ## Growth stages
 - 2026-12-03 · Avian kids r01 · img2img from the finished baby at 0.55/0.65 with "taller with longer legs" kept the baby's silhouette on all 30 images. Eugene: "they just look like the babies". → img2img locks shape. Use it to restyle, never to change proportions. For a new growth stage, put the previous stage in as an IP-Adapter content reference and run a fresh design pass. The prompt sets explicit proportions ("head one third of body height") and silhouette-changing growth markers (horn tufts, comb, ear tufts, long tail).
+
+- 2026-12-03 · Avian kids r02 · Baby raw as IP-Adapter ref (linear, 0.35) + fresh design pass + "lanky, half-grown, head one third of body height" + growth markers gave a clear age step that's still the same bird, on most seeds in all 5 rows. → This is the method for every growth stage. Still missing: the curly tail (trickster). Small tail/accessory features stay weak.

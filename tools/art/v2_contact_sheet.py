@@ -60,7 +60,7 @@ def style_rows(run, m):
     """Brief 013: the design pick (as shown on the design sheet) next to the style result."""
     sp = m['style_pass']
     pick = Image.open(os.path.join(ROOT, sp['design_run'], sp['design_file'])).convert('RGBA')
-    cells = [{'image': pick, 'seed': sp['pick'], 'lab': f"design seed {sp['pick']}"}]
+    cells = final_ref_cells(m) + [{'image': pick, 'seed': sp['pick'], 'lab': f"design seed {sp['pick']}"}]
     cells += [dict(res, lab=f"style s{res['seed']} d{res['denoise']:g}") for res in m['images']]
     return [(f"{label(m)[0]} style pass (pick {sp['pick']})", cells, lambda info: info['lab'])]
 
@@ -96,6 +96,10 @@ def single_row(run, m):
 def with_final_ref(m):
     """A design run whose IP-Adapter ref is an approved _final_art image (e.g. a kid from its baby)
     starts its row with that final, outlined image for comparison."""
+    return final_ref_cells(m) + m['images']
+
+
+def final_ref_cells(m):
     cells = []
     for ref in m.get('ipadapter_ref_details', []):
         if ref.get('source') == '_final_art':
@@ -103,7 +107,7 @@ def with_final_ref(m):
             if os.path.isfile(final):
                 code = os.path.splitext(os.path.basename(final))[0]
                 cells.append({'image': Image.open(final).convert('RGBA'), 'seed': None, 'lab': f'{code} (final)'})
-    return cells + m['images']
+    return cells
 
 
 def main():
