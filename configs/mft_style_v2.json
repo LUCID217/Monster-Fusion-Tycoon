@@ -178,6 +178,19 @@
    "9.filename_prefix"
   ]
  },
+ "workflow_img2img": {
+  "path": "workflows/mft_style_v2_img2img_api.json",
+  "sha256": "e35c868c4230ae0f613242c610ef80767307d6c20145fa6f238e25c4f02c12f9",
+  "derived_from": "workflows/mft_style_v1_api.json: EmptyLatentImage (5) replaced by LoadImage (100) -> VAEEncode (101) -> KSampler latent_image (brief 012)",
+  "runner_sets_only": [
+   "6.text (positive)",
+   "7.text (negative)",
+   "3.seed",
+   "3.denoise",
+   "100.image (init on white, 1024x1024)",
+   "9.filename_prefix"
+  ]
+ },
  "decisions_2026_12_03": [
   "Lilac second tone dropped: palette is the element colour, white belly and real eye colour.",
   "Outline drawn by code (14px, #2A2238), not asked for in the prompt.",

@@ -41,3 +41,8 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 - Outline: code-drawn #2A2238, 14px on the 1024 image (brief 011). Prompts no longer ask for an outline.
 - Lilac second tone dropped. Palette is the element colour + white belly + real eye colour.
 - Render: video game art, not toy photography.
+
+## Rendering (update)
+- 2026-12-03 · avian_brute_baby r06 · "2D game character art, cel shaded, flat colours, clean inner lines" plus negatives for 3d render, plastic toy, figurine, product photo, studio lighting and specular highlights gave a clear mobile-game look on every seed. → Keep this render block for all monsters.
+- 2026-12-03 · avian_brute_baby r06 · Changing the render words changed the design on every seed, even the same seed (1111 went from chunky brute to spread-wing griffin chick). → Once a design is approved, lock it with img2img from the approved image rather than re-rolling txt2img. Being tested in r07.
+- 2026-12-03 · avian_brute_baby r06 · Spread wings came back on 3 of 6, despite "wings folded" and "spread wings" in the negative. Likely cause: the output is now 2D like the spread-winged 2D avian reference, so the reference pulls harder. → A new avian reference with folded wings is needed before the other birds.

@@ -16,7 +16,7 @@ The runner refuses to start if the workflow or any reference image has changed (
 Writes each image plus manifest.json (prompt, negative, seeds and hashes) to the output folder.
 Standard library only; needs ComfyUI running with the models named in the config.
 """
-import argparse, copy, hashlib, json, os, sys, time, urllib.parse, urllib.request
+import argparse, copy, hashlib, json, os, re, sys, time, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(__file__))
 from comfy_style_v1 import ROOT, sha256, upload_ref, queue_and_wait  # noqa: E402
@@ -81,8 +81,9 @@ def load_outline(cfg):
     return o
 
 
-def generate(api, frozen_wf, cfg, refs, pos, neg, seeds, prefix, out, manifest, ip_inputs=None):
-    """Queue one image per seed. pos/neg go into nodes 6/7 untouched."""
+def generate(api, frozen_wf, cfg, refs, pos, neg, jobs, out, manifest, ip_inputs=None, init_name=None):
+    """Queue one image per job (seed, denoise, file name). pos/neg go into nodes 6/7 untouched.
+    With init_name (img2img), node 100 loads that uploaded image and node 3 gets the job's denoise."""
     outline_cfg = load_outline(cfg)
     manifest['outline'] = ({'enabled': True, 'px': outline_cfg['px'], 'colour': outline_cfg['colour'],
                             'method': 'tools/art/outline.py: disc dilation of the alpha, anti-aliased edge, '
@@ -91,21 +92,23 @@ def generate(api, frozen_wf, cfg, refs, pos, neg, seeds, prefix, out, manifest, 
     for ref in refs:
         upload_ref(api, os.path.join(ROOT, ref['repo_path']), ref['file'])
     os.makedirs(out, exist_ok=True)
-    for seed in seeds:
+    for seed, denoise, name in jobs:
         wf = copy.deepcopy(frozen_wf)
+        if init_name:
+            wf['100']['inputs']['image'] = init_name
+            wf['3']['inputs']['denoise'] = denoise
         wf['6']['inputs']['text'], wf['7']['inputs']['text'] = pos, neg
         wf['3']['inputs']['seed'] = seed
         if ip_inputs:
             wf['27']['inputs'].update(ip_inputs)
         set_refs(wf, cfg, refs)
-        name = f'{prefix}_s{seed}'
         wf['9']['inputs']['filename_prefix'] = f'monster-fusion/style-v2/{name}'
         t = time.time()
         img = queue_and_wait(api, wf)
         q = urllib.parse.urlencode({'filename': img['filename'], 'subfolder': img['subfolder'], 'type': img['type']})
         dst = os.path.join(out, name + '.png')
         data = urllib.request.urlopen(f'{api}/view?{q}', timeout=120).read()
-        entry = {'file': name + '.png', 'seed': seed, 'comfy_output': f"{img['subfolder']}/{img['filename']}"}
+        entry = {'file': name + '.png', 'seed': seed, 'denoise': denoise if init_name else 1.0, 'comfy_output': f"{img['subfolder']}/{img['filename']}"}
         if outline_cfg:
             raw = os.path.join(out, name + '_raw.png')
             with open(raw, 'wb') as f:
@@ -178,8 +181,76 @@ def run_prompt_file(a, cfg, frozen_wf):
                 'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'images': []}
     if ip_inputs:
         print(f'IP-Adapter differs from the config, set on node 27: {ip_inputs}', flush=True)
-    generate(a.api, frozen_wf, cfg, refs, pf['positive'], pf['negative'], manifest['seeds'],
-             f"{pf['code']}_{pf['revision']}", out, manifest, ip_inputs)
+    if 'img2img' not in pf:
+        jobs = [(s, None, f"{pf['code']}_{pf['revision']}_s{s}") for s in manifest['seeds']]
+        generate(a.api, frozen_wf, cfg, refs, pf['positive'], pf['negative'], jobs, out, manifest, ip_inputs)
+        return
+    # Brief 012: img2img from an init image, every seed at every denoise.
+    wf_i2i = load_img2img_workflow(cfg)
+    init_path, how = resolve_init_image(pf['img2img']['init_image'])
+    den = pf['img2img'].get('denoise')
+    denoises = [float(d) for d in (den if isinstance(den, list) else [den])]
+    if not denoises or any(not 0 < d <= 1 for d in denoises):
+        sys.exit(f'img2img denoise must be a number or list of numbers in (0, 1]: {den!r}')
+    os.makedirs(out, exist_ok=True)
+    init_name = f"{pf['code']}_{pf['revision']}_init.png"
+    prepared = os.path.join(out, init_name)
+    prepare_init(init_path, prepared)
+    upload_ref(a.api, prepared, init_name)
+    element = pf.get('element', 'ember')
+    manifest.update(workflow=cfg['workflow_img2img']['path'], workflow_sha256=cfg['workflow_img2img']['sha256'],
+                    img2img={'init_image_spec': pf['img2img']['init_image'],
+                             'init_image': os.path.relpath(init_path, ROOT).replace(os.sep, '/'),
+                             'init_image_sha256': sha256(init_path), 'resolved_by': how,
+                             'prepared_init': init_name, 'prepared_init_sha256': sha256(prepared),
+                             'prepared': 'composited onto #FFFFFF, resized to 1024x1024 (LANCZOS)',
+                             'denoise': denoises})
+    jobs = [(s, d, f"{pf['code']}_{element}_s{s}_d{round(d * 100)}") for d in denoises for s in manifest['seeds']]
+    generate(a.api, wf_i2i, cfg, refs, pf['positive'], pf['negative'], jobs, out, manifest, ip_inputs, init_name)
+
+
+def load_img2img_workflow(cfg):
+    w = cfg.get('workflow_img2img')
+    if not w:
+        sys.exit('configs/mft_style_v2.json has no workflow_img2img.')
+    path = os.path.join(ROOT, w['path'])
+    if sha256(path) != w['sha256']:
+        sys.exit(f'img2img workflow changed: {path}.')
+    return json.load(open(path, encoding='utf8'))
+
+
+def resolve_init_image(spec):
+    """An image path, or a run folder plus 'seed NNNN' (the run's un-outlined cut-out for that seed)."""
+    direct = os.path.join(ROOT, spec)
+    if os.path.isfile(direct):
+        return direct, 'path'
+    m_dir = re.match(r'\s*(\S+)', spec)
+    m_seed = re.search(r'seed\s+(\d+)', spec)
+    run = os.path.join(ROOT, m_dir.group(1)) if m_dir else ''
+    if not (m_seed and os.path.isfile(os.path.join(run, 'manifest.json'))):
+        sys.exit(f'Cannot work out the init image from {spec!r}: give a file path, or a run folder and "seed NNNN".')
+    seed = int(m_seed.group(1))
+    m = json.load(open(os.path.join(run, 'manifest.json'), encoding='utf8'))
+    info = next((i for i in m['images'] if i['seed'] == seed), None)
+    if info is None:
+        sys.exit(f'Run {m_dir.group(1)} has no seed {seed}.')
+    fn = info.get('raw_file', info['file'])  # never the outlined version
+    return os.path.join(run, fn), f'run folder + seed {seed}: {fn} (no code outline)'
+
+
+def prepare_init(src, dst):
+    """Composite onto plain white and resize to 1024x1024, the size the workflow samples at."""
+    try:
+        from PIL import Image as PILImage
+    except ImportError:
+        sys.exit("img2img needs Pillow: run this with ComfyUI's venv Python.")
+    im = PILImage.open(src).convert('RGBA')
+    bg = PILImage.new('RGBA', im.size, (255, 255, 255, 255))
+    bg.alpha_composite(im)
+    bg = bg.convert('RGB')
+    if bg.size != (1024, 1024):
+        bg = bg.resize((1024, 1024), PILImage.LANCZOS)
+    bg.save(dst)
 
 
 def run_monster(a, cfg, frozen_wf):
@@ -200,7 +271,8 @@ def run_monster(a, cfg, frozen_wf):
                 'element': element, 'positive': pos, 'negative': neg,
                 'ipadapter_refs': [r['file'] for r in refs],
                 'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'images': []}
-    generate(a.api, frozen_wf, cfg, refs, pos, neg, seeds, f'{a.monster}_{element}', os.path.abspath(a.out), manifest)
+    jobs = [(s, None, f'{a.monster}_{element}_s{s}') for s in seeds]
+    generate(a.api, frozen_wf, cfg, refs, pos, neg, jobs, os.path.abspath(a.out), manifest)
 
 
 def main():

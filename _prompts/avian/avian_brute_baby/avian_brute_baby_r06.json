@@ -1,7 +1,7 @@
 {
  "code": "avian_brute_baby",
  "revision": "r06",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r05 (seed 1111 picked)",
@@ -30,10 +30,17 @@
   "weight_type": "style transfer"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
+  "date": "2026-12-03",
+  "per_seed": {
+   "1111": "game look achieved, but wings spread wide and brute build lost; reads as griffin chick, not the r05 1111 design",
+   "2222": "realistic eagle proportions, long legs: not chibi",
+   "3333": "wings spread, mostly white",
+   "4444": "brow present but owl drift",
+   "6666": "wings spread",
+   "8888": "best: chunky, wings folded, hooked beak, orange over white belly; different bird from the pick"
+  },
+  "verdict": "Rendering words worked: clearly 2D game art, no longer a toy photo. Design drifted: spread wings back on 3 of 6, brute chunkiness and brow mostly lost.",
   "pick": null,
-  "notes": null
+  "notes": "Next: r07 redraws the approved r05 1111 image in this style (img2img), so the design stays locked."
  }
 }

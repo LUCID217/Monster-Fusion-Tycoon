@@ -1,0 +1,43 @@
+{
+ "code": "avian_brute_baby",
+ "revision": "r07",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "r06 (style) + r05 seed 1111 (design)",
+ "changes": [
+  "img2img: start from the approved r05 seed 1111 image instead of noise",
+  "Sweep denoise 0.45 / 0.55 / 0.65: lower keeps more of the r05 design, higher gives more of the r06 game style",
+  "Prompt, negative and reference exactly as r06",
+  "Two seeds per denoise (1111, 2222) to see how much the seed matters at each strength"
+ ],
+ "why": "r06 got the game look but lost the design. Eugene approved r05 1111 as the design. Redrawing that image keeps its shape (folded wings, brow, chunky build) while the prompt changes the render.",
+ "img2img": {
+  "init_image": "output/monster-fusion/brief009/avian_brute_baby_r05/ \u2014 the seed 1111 cut-out WITHOUT the code outline, composited onto plain white before encoding",
+  "denoise": [
+   0.45,
+   0.55,
+   0.65
+  ]
+ },
+ "positive": "2D game character art of a single baby eagle chick, cel shaded, flat colours, hooked orange beak, heavy brow ridge, tiny horn tufts, chubby chibi body, wings folded at sides, three-toed feet, warm orange body, white belly, big amber eyes, clean inner lines, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, owl, penguin, puffin, songbird, sparrow, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, snarling, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, fur, four legs, purple, violet, lavender, purple wings",
+ "seeds": [
+  1111,
+  2222
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_avian.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ }
+}

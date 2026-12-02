@@ -7,8 +7,11 @@ underneath (the in-game size check).
 One folder: the sheet goes into it as <code>_<revision>_sheet.png. A batch of 5: pass all 5
 folders (rows in the order given) and --out.
 """
-import argparse, json, os
+import argparse, json, os, sys
 from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(__file__))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
 CELL, SMALL, PAD, HEAD, SEED_H = 300, 64, 6, 28, 22
 ROW_H = HEAD + CELL + SEED_H + SMALL + 16
@@ -32,10 +35,10 @@ def label(m):
     return f"{m['monster']} ({m.get('element', '')}, template prompt)", m['monster']
 
 
-def draw_row(sheet, d, run, m, y0):
-    d.text((8, y0 + 8), label(m)[0], fill='white')
-    for i, info in enumerate(m['images']):
-        im = Image.open(os.path.join(run, info['file'])).convert('RGBA')
+def draw_row(sheet, d, run, m, y0, title=None, images=None, cell_label=None):
+    d.text((8, y0 + 8), title or label(m)[0], fill='white')
+    for i, info in enumerate(images if images is not None else m['images']):
+        im = info['image'] if 'image' in info else Image.open(os.path.join(run, info['file'])).convert('RGBA')
         bbox = im.getbbox()
         if bbox:
             im = im.crop(bbox)
@@ -45,12 +48,27 @@ def draw_row(sheet, d, run, m, y0):
         big.thumbnail((CELL - 4 * PAD, CELL - 4 * PAD))
         bg.paste(big, ((bg.width - big.width) // 2, (bg.height - big.height) // 2), big)
         sheet.paste(bg, (x + PAD, y0 + HEAD))
-        d.text((x + CELL // 2 - 24, y0 + HEAD + CELL - PAD + 6), f"seed {info['seed']}", fill='white')
+        d.text((x + CELL // 2 - 24, y0 + HEAD + CELL - PAD + 6), cell_label(info) if cell_label else f"seed {info['seed']}", fill='white')
         sm = im.copy()
         sm.thumbnail((SMALL, SMALL))
         sbg = checker(SMALL, SMALL, 8)
         sbg.paste(sm, ((SMALL - sm.width) // 2, (SMALL - sm.height) // 2), sm)
         sheet.paste(sbg, (x + (CELL - SMALL) // 2, y0 + HEAD + CELL + SEED_H))
+
+
+def img2img_rows(run, m):
+    """Brief 012: the outlined init image first, then one row per denoise value."""
+    from outline import add_outline
+    i2i, o = m['img2img'], m['outline']
+    src = Image.open(os.path.join(ROOT, i2i['init_image'])).convert('RGBA')
+    init = add_outline(src, o['px'], o['colour']) if o.get('enabled') else src
+    code = label(m)[0]
+    rows = [(f"{code}  init: {os.path.basename(i2i['init_image'])}" + (' (outline added)' if o.get('enabled') else ''),
+             [{'image': init, 'seed': None}], lambda info: 'init image')]
+    for den in i2i['denoise']:
+        imgs = [i for i in m['images'] if abs(i['denoise'] - den) < 1e-9]
+        rows.append((f'{code}  denoise {den:g}', imgs, None))
+    return rows
 
 
 def main():
@@ -59,6 +77,19 @@ def main():
     ap.add_argument('--out')
     a = ap.parse_args()
     rows = [(r, json.load(open(os.path.join(r, 'manifest.json'), encoding='utf8'))) for r in a.runs]
+    if any('img2img' in m for _, m in rows):
+        if len(rows) > 1:
+            raise SystemExit('img2img runs get a sheet of their own: pass one run folder.')
+        run, m = rows[0]
+        parts = img2img_rows(run, m)
+        out = a.out or os.path.join(run, label(m)[1] + '_sheet.png')
+        sheet = Image.new('RGB', (max(len(p[1]) for p in parts) * CELL, ROW_H * len(parts)), PLUM)
+        d = ImageDraw.Draw(sheet)
+        for n, (title, imgs, cl) in enumerate(parts):
+            draw_row(sheet, d, run, m, n * ROW_H, title, imgs, cl)
+        sheet.save(out)
+        print(out, sheet.size)
+        return
     if len(rows) > 1 and not a.out:
         raise SystemExit('A batch sheet needs --out.')
     out = a.out or os.path.join(rows[0][0], label(rows[0][1])[1] + '_sheet.png')
