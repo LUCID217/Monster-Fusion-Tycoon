@@ -129,3 +129,4 @@ The living state of the project. `README.md` is the design reference; this file 
 - Avian kids r02 style passes ran on the picks; sheet `output/monster-fusion/brief009/batch2_avian_kids_r02_style.png` with Eugene. Known flaky test: tutorial walk-through (intermittent). Report 025.
 - All 10 Avian babies and kids final. Runner: ipadapter.greyscale refs. Avian Brute teens r01 design pass; sheet `output/monster-fusion/brief009/teen1_avian_brute_teens.png` with Eugene. Brief 014 logged (flaky tutorial test, after the art session). Report 026.
 - Avian Brute teens final (items 11-15 ticked; item 12 now lappet-faced vulture). Design passes for the Guardian/Tender/Seer/Trickster teens chained, sheets `output/monster-fusion/brief009/teen2_avian_<class>_teens.png`. Report 027.
+- All 20 remaining Avian teen design passes ran (sheets teen2_avian_{guardian,tender,seer,trickster}_teens.png); waiting on Eugene's picks.
