@@ -1,0 +1,150 @@
+{
+ "style": "mft_style_v1_wyrm_c",
+ "frozen": false,
+ "status": "candidate: Wyrm-only variant C on v1 = variant A (S-curve) without \"four legs\" in the Wyrm negatives. Not approved, not promoted.",
+ "approved": null,
+ "derived_from": {
+  "style": "mft_style_v1",
+  "config_sha256": "62944450f290b40677b68236ded30f77a72a21f7963c8193a6d2d68030d4eb52",
+  "only_change": "types.wyrm: Eugene's Chinese-dragon (lóng) S-curve wording and added Wyrm negatives (as variant A), with \"four legs\" removed from the Wyrm negatives because it fights \"four small short legs\". Everything else is v1's own."
+ },
+ "freeze_rule": "Overnight/unattended runs may change only seed, element and type. Prompts, negatives, weights, model, sampler settings and references need Eugene's approval and a new style version.",
+ "provenance": {
+  "source_images": "ComfyUI-Shared/output/monster-fusion/type-test-ember/{type}_ember_s1111_00001_.png",
+  "recovered_from": "the workflow ComfyUI embeds in each PNG (tEXt 'prompt'), cross-checked identical to ComfyUI /history runs 16-20 (2026-12-02 09:02-09:03). There was no run manifest.json and no git history for these runs.",
+  "original_references": [
+   "mft_ref_fit_brute.jpg",
+   "mft_ref_beast_alt.jpg"
+  ],
+  "element_wording": "ember is the v1 run's own wording; stone/frost/tide/grove use the wording of the earlier mft-elements runs (/history 2,4,6,8, same session)."
+ },
+ "model": {
+  "checkpoint": "sd_xl_base_1.0.safetensors",
+  "ipadapter": "ip-adapter-plus_sdxl_vit-h.safetensors",
+  "clip_vision": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+  "bg_removal": "birefnet.safetensors"
+ },
+ "ipadapter": {
+  "weight": 0.5,
+  "weight_type": "style transfer",
+  "combine_embeds": "average",
+  "start_at": 0.0,
+  "end_at": 1.0,
+  "embeds_scaling": "V only"
+ },
+ "ref_prep": {
+  "interpolation": "LANCZOS",
+  "crop_position": "pad",
+  "sharpening": 0.0
+ },
+ "sampler": {
+  "steps": 25,
+  "cfg": 6.0,
+  "sampler_name": "dpmpp_2m",
+  "scheduler": "karras",
+  "denoise": 1.0,
+  "width": 1024,
+  "height": 1024,
+  "default_seed": 1111
+ },
+ "references": [
+  {
+   "file": "mft_ref_v1_beast.png",
+   "repo_path": "assets/_reference/style_v1/mft_ref_v1_beast.png",
+   "sha256": "61fb37fa3cec28436abc2ca06d8a50cebdff3e431109740a18c52d25b344870c",
+   "source": "type-test-ember/beast_ember_s1111_00001_.png"
+  },
+  {
+   "file": "mft_ref_v1_wyrm.png",
+   "repo_path": "assets/_reference/style_v1/mft_ref_v1_wyrm.png",
+   "sha256": "53b9d97064646280fedbea503d8ef3b6cab166e43590fde7bd22eb9420af2c85",
+   "source": "type-test-ember/wyrm_ember_s1111_00001_.png (single figure #2, top-left of the 6-view sheet)"
+  },
+  {
+   "file": "mft_ref_v1_avian.png",
+   "repo_path": "assets/_reference/style_v1/mft_ref_v1_avian.png",
+   "sha256": "0c0c816f6616cee6d71b721bab8fbf30a0c576a53ef546e01e489f2df9b8892e",
+   "source": "type-test-ember/avian_ember_s1111_00001_.png"
+  },
+  {
+   "file": "mft_ref_v1_crawler.png",
+   "repo_path": "assets/_reference/style_v1/mft_ref_v1_crawler.png",
+   "sha256": "40931e006682b41accf30521fcba20cbf90f21f4e9227cc2630217aefa8790ff",
+   "source": "type-test-ember/crawler_ember_s1111_00001_.png"
+  },
+  {
+   "file": "mft_ref_v1_construct.png",
+   "repo_path": "assets/_reference/style_v1/mft_ref_v1_construct.png",
+   "sha256": "cc607aab6a29dd2d72a9de4044dd1627e77488c66c2865a829c198af37d154e4",
+   "source": "type-test-ember/construct_ember_s1111_00001_.png (front figure of the 3-view sheet)"
+  }
+ ],
+ "prompt": {
+  "positive_template": "cute chibi {element_adjective} {type_description}, {element_phrase}, oversized head, big round shiny eyes, friendly smile, vinyl toy figure, glossy plastic, thick dark purple outline, chunky rounded forms, flat two-tone shading, full body, centered, plain white background",
+  "negative_template": "scary, menacing, angry, evil, demon, aggressive, snarling, sharp teeth, fangs, spikes, realistic, gritty, photo, blurry, lowres, jpeg artifacts, watermark, text, signature, deformed, extra limbs, cropped, scenery, busy background, cast shadow, grey, monochrome, {type_negative_extra}{mode_negative_extra}"
+ },
+ "modes": {
+  "concept": {
+   "about": "Concept sheet: the v1 prompts exactly as run; multi-view sheets allowed.",
+   "negative_extra": ""
+  },
+  "sprite": {
+   "about": "Single game-ready figure: the v1 prompts plus the single-figure negatives.",
+   "negative_extra": ", multiple characters, character sheet, multiple views, turnaround, collage, sticker border"
+  }
+ },
+ "types": {
+  "beast": {
+   "description": "chubby four-legged beast, sturdy quadruped standing on all fours, rounded hippo-like snout, small rounded ears, short thick legs, little stub tail",
+   "negative_extra": "wings, standing upright, bipedal"
+  },
+  "wyrm": {
+   "description": "chibi baby Chinese dragon (lóng), long sinuous serpentine body curved in an S-shape, four small short legs with tiny claws, antler-like branching horns, long flowing whiskers, soft flowing mane along the spine, fluffy flame-shaped tail tuft, big cute eyes, holding a small glowing pearl",
+   "negative_extra": "bear, teddy bear, round ears, wings, western dragon, wings, bat wings, chunky body, plain snake, cobra, lanterns, clouds, background scenery, chinese characters, text"
+  },
+  "avian": {
+   "description": "round baby bird, plump egg-shaped body, two small feathered wings spread out, short beak, two little bird feet",
+   "negative_extra": "bear, teddy bear, round ears, paws, fur, four legs"
+  },
+  "crawler": {
+   "description": "round armored bug, wide body with segmented shell plates on its back, six short jointed legs, two small crab pincers at the front, two curly feelers, low to the ground",
+   "negative_extra": "bear, teddy bear, round ears, standing upright, wings"
+  },
+  "construct": {
+   "description": "small chibi robot golem, chunky armor plates, rounded helmet head, short blocky arms and legs, big round hands, visible panel seams",
+   "negative_extra": "bear, teddy bear, round ears, fur, animal, wings"
+  }
+ },
+ "elements": {
+  "ember": {
+   "adjective": "fire",
+   "phrase": "warm orange and red body, small flickering flame tuft on its head, glowing ember belly"
+  },
+  "stone": {
+   "adjective": "stone",
+   "phrase": "sandy beige and earthy brown body, smooth pebble plates on its back"
+  },
+  "frost": {
+   "adjective": "ice",
+   "phrase": "pale icy blue and white body, little rounded ice crystals on its head, frosty cheeks"
+  },
+  "tide": {
+   "adjective": "water",
+   "phrase": "teal and aqua body, small fins, a water droplet curl on its head"
+  },
+  "grove": {
+   "adjective": "forest",
+   "phrase": "leaf green body, two small leaves sprouting from its head, mossy belly"
+  }
+ },
+ "workflow": {
+  "path": "workflows/mft_style_v1_api.json",
+  "sha256": "9bf091ac18556dd6de1734fd4a101b7c54b4fa25714dcf0698f1e91c8f2e1bdf",
+  "runner_sets_only": [
+   "6.text (positive)",
+   "7.text (negative)",
+   "3.seed",
+   "9.filename_prefix"
+  ]
+ }
+}

@@ -16,7 +16,37 @@ import argparse, copy, hashlib, json, os, sys, time, urllib.parse, urllib.reques
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 STYLES = {'v1': 'mft_style_v1.json',        # frozen, approved
-          'v1_1': 'mft_style_v1_1.json'}    # candidate: greyscale references, otherwise identical to v1
+          'v1_1': 'mft_style_v1_1.json',    # candidate: greyscale references, otherwise identical to v1
+          'v1_wyrm_a': 'mft_style_v1_wyrm_a.json',  # candidate: v1 + Chinese-dragon Wyrm, S-curve
+          'v1_wyrm_b': 'mft_style_v1_wyrm_b.json',  # candidate: v1 + Chinese-dragon Wyrm, coiled
+          'v1_wyrm_c': 'mft_style_v1_wyrm_c.json',  # candidate: A without "four legs" in the Wyrm negatives
+          'v1_wyrm_d': 'mft_style_v1_wyrm_d.json',  # candidate: A with the body phrase first, weighted 1.3
+          'v1_wyrm_e': 'mft_style_v1_wyrm_e.json',  # candidate: D with the body phrase weighted 1.5
+          'v1_2_e': 'mft_style_v1_2_e.json',  # candidate v1.2-E: Wyrm IP-Adapter ref = Wyrm master alone
+          'v1_2_f': 'mft_style_v1_2_f.json'}  # candidate v1.2-F: Wyrm IP-Adapter ref = master + v1 Wyrm ref
+
+
+def type_refs(cfg, typ):
+    """References for one type: a per-type override (candidates only) or the style's shared set."""
+    return cfg.get('type_references', {}).get(typ, cfg['references'])
+
+
+def apply_type_refs(wf, cfg, typ):
+    """If this type has its own references, feed node 27 a batch of just those (new nodes 70+)."""
+    if typ not in cfg.get('type_references', {}):
+        return
+    prep, last = cfg['ref_prep'], None
+    for i, ref in enumerate(type_refs(cfg, typ)):
+        wf[str(70 + i)] = {'class_type': 'LoadImage', 'inputs': {'image': ref['file']}}
+        wf[str(80 + i)] = {'class_type': 'PrepImageForClipVision',
+                           'inputs': {'image': [str(70 + i), 0], 'interpolation': prep['interpolation'],
+                                      'crop_position': prep['crop_position'], 'sharpening': prep['sharpening']}}
+        if last is None:
+            last = [str(80 + i), 0]
+        else:
+            wf[str(90 + i)] = {'class_type': 'ImageBatch', 'inputs': {'image1': last, 'image2': [str(80 + i), 0]}}
+            last = [str(90 + i), 0]
+    wf['27']['inputs']['image'] = last
 
 
 def sha256(path):
@@ -31,7 +61,8 @@ def load_frozen(style):
     wf_path = os.path.join(ROOT, cfg['workflow']['path'])
     if sha256(wf_path) != cfg['workflow']['sha256']:
         sys.exit(f"Workflow changed: {wf_path}. {cfg['style']} is locked; changes need Eugene's approval and a new style version.")
-    for ref in cfg['references']:
+    extra = [r for k, v in cfg.get('type_references', {}).items() if k != 'about' for r in v]
+    for ref in cfg['references'] + extra:
         if sha256(os.path.join(ROOT, ref['repo_path'])) != ref['sha256']:
             sys.exit(f"Reference changed: {ref['repo_path']}. {cfg['style']} is locked.")
     return config, cfg, json.load(open(wf_path, encoding='utf8'))
@@ -94,7 +125,8 @@ def main():
         if bad:
             sys.exit(f'Unknown: {bad}')
 
-    for ref in cfg['references']:
+    extra = [r for k, v in cfg.get('type_references', {}).items() if k != 'about' for r in v]
+    for ref in cfg['references'] + extra:
         upload_ref(a.api, os.path.join(ROOT, ref['repo_path']), ref['file'])
 
     os.makedirs(a.out, exist_ok=True)
@@ -107,6 +139,7 @@ def main():
                 wf = copy.deepcopy(frozen_wf)  # only these four inputs ever change
                 wf['6']['inputs']['text'], wf['7']['inputs']['text'] = pos, neg
                 wf['3']['inputs']['seed'] = seed
+                apply_type_refs(wf, cfg, typ)  # no-op unless the style has per-type references
                 name = f'{typ}_{el}_s{seed}'
                 wf['9']['inputs']['filename_prefix'] = f'monster-fusion/style-{style}-{a.mode}/{name}'
                 t = time.time()
@@ -117,7 +150,8 @@ def main():
                     f.write(urllib.request.urlopen(f'{a.api}/view?{q}', timeout=120).read())
                 manifest['images'].append({'file': name + '.png', 'type': typ, 'element': el, 'seed': seed,
                                            'comfy_output': f"{img['subfolder']}/{img['filename']}",
-                                           'positive': pos, 'negative': neg, 'sha256': sha256(dst)})
+                                           'positive': pos, 'negative': neg, 'sha256': sha256(dst),
+                                           'ipadapter_refs': [r['file'] for r in type_refs(cfg, typ)]})
                 print(f'{name}: {time.time() - t:.0f}s', flush=True)
     with open(os.path.join(a.out, 'manifest.json'), 'w', encoding='utf8') as f:
         json.dump(manifest, f, indent=1)
