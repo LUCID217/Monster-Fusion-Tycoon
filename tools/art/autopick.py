@@ -30,7 +30,7 @@ EDGE_PX = 8
 AREA_MIN, AREA_MAX = 0.12, 0.75
 ORANGE_PENALTY = 40.0   # score points per 100% orange: 10% orange costs 4 points
 CLIP_MODEL = 'openai/clip-vit-base-patch32'
-CLIP_LOCAL = os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')), 'mft-clip', 'clip-vit-base-patch32')
+CLIP_LOCAL = os.path.join(os.path.dirname(__file__), '..', '..', 'output', 'clip', 'clip-vit-base-patch32')  # git-ignored
 FALLBACK_SEEDS = (1212, 3434, 5656, 7878)
 
 _clip = None
