@@ -39,6 +39,7 @@
 Ember #FFB36B / #F2673A / #A8322A · Stone #D9C7A7 / #A88B62 / #6B5640 · Frost #E6F6FF / #9FD4F2 / #4E8FC7 · Tide #7FE0D8 / #2BA6B5 / #19607A · Grove #B8E07A / #6BB34A / #2F6E3A
 
 ## Changes on 2026-12-03 (with Eugene)
+- All 35 Avian creatures approved and in `_final_art` (Avian close-out).
 - Frost Avian Guardian teen (item 18) is now an emperor penguin, not a snow goose (r02 pick).
 - All 5 Avian Brute teens approved (r01 design with the brute kid as IP-Adapter ref, greyscale for non-Ember; style at 0.65) and in `_final_art`.
 - Stone Avian Brute teen (item 12) is now a lappet-faced vulture, not a cassowary (the picked r01 design is a vulture).
@@ -136,43 +137,56 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
     - Approved: 2026-12-03 · design r01 seed 4444 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_brute_grove_teen.png
     - Prompt: harpy eagle, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_brute_kid` + body reference
-- [ ] **16. `avian_guardian_ember_teen`** Teen Ember Avian Guardian: rhinoceros hornbill
+- [x] **16. `avian_guardian_ember_teen`** Teen Ember Avian Guardian: rhinoceros hornbill
+    - Approved: 2026-12-03 · design r01 seed 4444 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_guardian_ember_teen.png
     - Prompt: rhinoceros hornbill, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
-- [ ] **17. `avian_guardian_stone_teen`** Teen Stone Avian Guardian: emu
+- [x] **17. `avian_guardian_stone_teen`** Teen Stone Avian Guardian: emu
+    - Approved: 2026-12-03 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_guardian_stone_teen.png
     - Prompt: emu, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
-- [ ] **18. `avian_guardian_frost_teen`** Teen Frost Avian Guardian: emperor penguin
+- [x] **18. `avian_guardian_frost_teen`** Teen Frost Avian Guardian: emperor penguin
+    - Approved: 2026-12-03 · design r02 seed 3333 · style r03 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_guardian_frost_teen.png
     - Prompt: emperor penguin, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
-- [ ] **19. `avian_guardian_tide_teen`** Teen Tide Avian Guardian: pelican
+- [x] **19. `avian_guardian_tide_teen`** Teen Tide Avian Guardian: pelican
+    - Approved: 2026-12-03 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_guardian_tide_teen.png
     - Prompt: pelican, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
-- [ ] **20. `avian_guardian_grove_teen`** Teen Grove Avian Guardian: brush turkey
+- [x] **20. `avian_guardian_grove_teen`** Teen Grove Avian Guardian: brush turkey
+    - Approved: 2026-12-03 · design r01 seed 4444 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_guardian_grove_teen.png
     - Prompt: brush turkey, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
-- [ ] **21. `avian_tender_ember_teen`** Teen Ember Avian Tender: red junglefowl
+- [x] **21. `avian_tender_ember_teen`** Teen Ember Avian Tender: red junglefowl
+    - Approved: 2026-12-03 · design r01 seed 3333 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_tender_ember_teen.png
     - Prompt: red junglefowl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_tender_kid` + body reference
-- [ ] **22. `avian_tender_stone_teen`** Teen Stone Avian Tender: rock pigeon
+- [x] **22. `avian_tender_stone_teen`** Teen Stone Avian Tender: rock pigeon
+    - Approved: 2026-12-03 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_tender_stone_teen.png
     - Prompt: rock pigeon, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_tender_kid` + body reference
-- [ ] **23. `avian_tender_frost_teen`** Teen Frost Avian Tender: ptarmigan
+- [x] **23. `avian_tender_frost_teen`** Teen Frost Avian Tender: ptarmigan
+    - Approved: 2026-12-03 · design r01 seed 2222 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_tender_frost_teen.png
     - Prompt: ptarmigan, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_tender_kid` + body reference
-- [ ] **24. `avian_tender_tide_teen`** Teen Tide Avian Tender: duck
+- [x] **24. `avian_tender_tide_teen`** Teen Tide Avian Tender: duck
+    - Approved: 2026-12-03 · design r01 seed 3333 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_tender_tide_teen.png
     - Prompt: duck, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_tender_kid` + body reference
-- [ ] **25. `avian_tender_grove_teen`** Teen Grove Avian Tender: rainbow lorikeet
+- [x] **25. `avian_tender_grove_teen`** Teen Grove Avian Tender: rainbow lorikeet
+    - Approved: 2026-12-03 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_tender_grove_teen.png
     - Prompt: rainbow lorikeet, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_tender_kid` + body reference
-- [ ] **26. `avian_seer_ember_teen`** Teen Ember Avian Seer: rufous owl
+- [x] **26. `avian_seer_ember_teen`** Teen Ember Avian Seer: rufous owl
+    - Approved: 2026-12-03 · design r01 seed 3333 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_seer_ember_teen.png
     - Prompt: rufous owl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
-- [ ] **27. `avian_seer_stone_teen`** Teen Stone Avian Seer: tawny frogmouth
+- [x] **27. `avian_seer_stone_teen`** Teen Stone Avian Seer: tawny frogmouth
+    - Approved: 2026-12-03 · design r02 seed 8888 · style r03 seed 1111 denoise 0.60 · _final_art/creatures/avian/avian_seer_stone_teen.png
     - Prompt: tawny frogmouth, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
-- [ ] **28. `avian_seer_frost_teen`** Teen Frost Avian Seer: snowy owl
+- [x] **28. `avian_seer_frost_teen`** Teen Frost Avian Seer: snowy owl
+    - Approved: 2026-12-03 · design r01 seed 2222 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_seer_frost_teen.png
     - Prompt: snowy owl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
 - [x] **29. `avian_seer_tide_teen`** Teen Tide Avian Seer: seagull
@@ -183,16 +197,20 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
     - Approved: 2026-12-03 · design r02 seed 3333 · style r02 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_seer_grove_teen.png
     - Prompt: kookaburra, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
-- [ ] **31. `avian_trickster_ember_teen`** Teen Ember Avian Trickster: firehawk kite
+- [x] **31. `avian_trickster_ember_teen`** Teen Ember Avian Trickster: firehawk kite
+    - Approved: 2026-12-03 · design r01 seed 2222 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_trickster_ember_teen.png
     - Prompt: firehawk kite, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
-- [ ] **32. `avian_trickster_stone_teen`** Teen Stone Avian Trickster: crow
+- [x] **32. `avian_trickster_stone_teen`** Teen Stone Avian Trickster: crow
+    - Approved: 2026-12-03 · design r01 seed 4444 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_trickster_stone_teen.png
     - Prompt: crow, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
-- [ ] **33. `avian_trickster_frost_teen`** Teen Frost Avian Trickster: Canada jay
+- [x] **33. `avian_trickster_frost_teen`** Teen Frost Avian Trickster: Canada jay
+    - Approved: 2026-12-03 · design r01 seed 4444 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_trickster_frost_teen.png
     - Prompt: Canada jay, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
-- [ ] **34. `avian_trickster_tide_teen`** Teen Tide Avian Trickster: frigatebird
+- [x] **34. `avian_trickster_tide_teen`** Teen Tide Avian Trickster: frigatebird
+    - Approved: 2026-12-03 · design r01 seed 8888 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_trickster_tide_teen.png
     - Prompt: frigatebird, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
 - [x] **35. `avian_trickster_grove_teen`** Teen Grove Avian Trickster: lyrebird
