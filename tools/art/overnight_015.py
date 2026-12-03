@@ -260,7 +260,7 @@ def creature(code, cfg, wf, st):
         rec.update(status='done', style_run=os.path.relpath(os.path.dirname(out_png), ROOT).replace(os.sep, '/'),
                    denoise=pf['style_pass']['denoise'])
     except SystemExit as e:
-        if e.code == 2:
+        if e.code in (2, 3):
             raise
         rec['status'] = 'failed'
         rec['flags'].append(f'file error: {e}')
@@ -274,6 +274,26 @@ def creature(code, cfg, wf, st):
     rec['seconds'] = round(time.time() - t0)
     save_state(st)
     write_index(st)
+    guard_failures(rec)
+
+
+MAX_FAILS_IN_A_ROW = 3
+_fails = []
+
+
+def guard_failures(rec):
+    """Stop the chain when several creatures in a row fail for a reason other than a missing parent
+    ref: that is a broken setup (scoring, ComfyUI), and racing on would only waste the night."""
+    if rec['status'] != 'failed':
+        _fails.clear()
+        return
+    if any('missing ref' in f for f in rec['flags']):
+        return
+    _fails.append(rec['code'])
+    if len(_fails) >= MAX_FAILS_IN_A_ROW:
+        log(f'STOPPING: {len(_fails)} creatures failed in a row ({", ".join(_fails)}). Fix the cause in the '
+            'traceback above, then run tools/art/run_015.cmd again to resume.')
+        sys.exit(3)
 
 
 # ---------- index, swaps, sheets, report ----------
@@ -602,6 +622,9 @@ def main():
     wait_for_comfy()
     cfg, wf = v2.load()
     v2.load_outline(cfg)
+    import autopick
+    autopick.clip_model()  # fail now, not after every design pass, if the scorer can't load
+    log('CLIP scorer loaded')
 
     def end_session():
         st['sessions'][-1]['seconds'] = round(time.time() - t_session)

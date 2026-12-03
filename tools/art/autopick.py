@@ -30,6 +30,7 @@ EDGE_PX = 8
 AREA_MIN, AREA_MAX = 0.12, 0.75
 ORANGE_PENALTY = 40.0   # score points per 100% orange: 10% orange costs 4 points
 CLIP_MODEL = 'openai/clip-vit-base-patch32'
+CLIP_LOCAL = os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')), 'mft-clip', 'clip-vit-base-patch32')
 FALLBACK_SEEDS = (1212, 3434, 5656, 7878)
 
 _clip = None
@@ -65,8 +66,10 @@ def clip_model():
         import torch
         from transformers import CLIPModel, CLIPProcessor
         torch.set_grad_enabled(False)
-        _clip = (CLIPModel.from_pretrained(CLIP_MODEL, use_safetensors=True).eval(),
-                 CLIPProcessor.from_pretrained(CLIP_MODEL))
+        # A local copy (save_pretrained) loads offline; the Hub cache alone does not, because the
+        # safetensors weights sit on a conversion branch (HF_HUB_OFFLINE=1 in run_015.cmd).
+        src = CLIP_LOCAL if os.path.isfile(os.path.join(CLIP_LOCAL, 'model.safetensors')) else CLIP_MODEL
+        _clip = (CLIPModel.from_pretrained(src, use_safetensors=True).eval(), CLIPProcessor.from_pretrained(src))
     return _clip
 
 
