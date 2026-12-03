@@ -1,7 +1,7 @@
 {
  "code": "avian_guardian_frost_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "none: grown from the approved avian_guardian_kid",
@@ -33,11 +33,13 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
+  "date": "2026-12-03",
+  "per_seed": {
+   "2222": "clearly a snow goose, but Guardian trait weak"
+  },
+  "verdict": "Rejected by Eugene: re-roll. Goose + armour has failed 3 times (baby r01, r02, teen r01).",
   "pick": null,
-  "notes": null
+  "notes": "r02 swaps to emperor penguin."
  },
  "tokens": {
   "design": 73,

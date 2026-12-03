@@ -90,3 +90,6 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 - 2026-12-03 · avian_brute_stone_teen r01 · "cassowary" came out as vultures on every seed (no casque). Shaggy vulture accepted as the Stone Brute (proposed rename: lappet-faced vulture).
 - 2026-12-03 · Speed: seeds cut to 4 (2222, 3333, 4444, 8888; 1111 had the most two-figure sheets). The remaining 20 Avian teens are queued as files so Code can chain them.
 - Seer forehead gem: left out of the teens too (fails as a prompt accessory). Proposal: draw the gem as a code overlay like the element FX.
+
+- 2026-12-03 · Avian teens r01 (Guardian/Tender/Seer/Trickster) · When the teen is a different species from the kid, a kid ref at 0.3 linear can override the prompt and even the negative. Frogmouth, seagull and kookaburra all came out as owls, and the lyrebird got the crow's long beak. It worked when the species is close (owl→owl, crow→crow, hen→rooster). → Use ref 0.3 when the teen's species is close to the kid's, and 0.15 when it's a different body plan. Being tested in r02.
+- 2026-12-03 · 16 of 20 Avian teens picked first try with 4 seeds. 4 seeds are enough.

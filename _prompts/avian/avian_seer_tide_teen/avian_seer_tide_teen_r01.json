@@ -1,7 +1,7 @@
 {
  "code": "avian_seer_tide_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "none: grown from the approved avian_seer_kid",
@@ -33,11 +33,11 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
+  "date": "2026-12-03",
   "per_seed": {},
-  "verdict": null,
+  "verdict": "Rejected: the kid reference (0.3 linear) pulled every seed to the kid's species (owl / crow-beak); the requested animal didn't come through.",
   "pick": null,
-  "notes": null
+  "notes": "r02: kid ref 0.15, stronger anatomy words."
  },
  "tokens": {
   "design": 71,

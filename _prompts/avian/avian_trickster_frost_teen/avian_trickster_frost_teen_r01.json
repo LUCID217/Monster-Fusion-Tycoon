@@ -33,10 +33,14 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
+  "date": "2026-12-03",
+  "per_seed": {
+   "4444": "PICKED"
+  },
+  "verdict": "Design picked.",
+  "pick": {
+   "seed": 4444
+  },
   "notes": null
  },
  "tokens": {
