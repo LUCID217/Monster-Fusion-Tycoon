@@ -1,7 +1,7 @@
 {
  "code": "wyrm_brute_grove_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "stage": "teen",
@@ -35,11 +35,14 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-04",
+  "per_seed": {
+   "8888": "auto-pick, rejected",
+   "2222": "picked by Eugene"
+  },
+  "verdict": "re-pick",
+  "pick": 2222,
+  "notes": "Pick 8888 was a big-headed sitting gecko. 2222 has a proper long monitor snout and neck."
  },
  "tokens": {
   "design": 57,

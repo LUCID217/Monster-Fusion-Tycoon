@@ -50,13 +50,13 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `wyrm_seer_kid` | 3333 | 38.15 |  | `creatures/wyrm/wyrm_seer_kid.png` |
 | `wyrm_trickster_kid` | 8888 | 36.07 |  | `creatures/wyrm/wyrm_trickster_kid.png` |
 | `wyrm_brute_ember_teen` | 3333 | 34.85 |  | `creatures/wyrm/wyrm_brute_ember_teen.png` |
-| `wyrm_brute_stone_teen` | 8888 | 36.01 |  | `creatures/wyrm/wyrm_brute_stone_teen.png` |
+| `wyrm_brute_stone_teen` | 3333 | 35.22 | Eugene re-pick (brief 021) | `creatures/wyrm/wyrm_brute_stone_teen.png` |
 | `wyrm_brute_frost_teen` | 3333 | 39.13 |  | `creatures/wyrm/wyrm_brute_frost_teen.png` |
 | `wyrm_brute_tide_teen` | 2222 | 38.58 |  | `creatures/wyrm/wyrm_brute_tide_teen.png` |
-| `wyrm_brute_grove_teen` | 8888 | 37.79 |  | `creatures/wyrm/wyrm_brute_grove_teen.png` |
+| `wyrm_brute_grove_teen` | 2222 | 34.47 | Eugene re-pick (brief 021) | `creatures/wyrm/wyrm_brute_grove_teen.png` |
 | `wyrm_guardian_ember_teen` | 4444 | 39.35 |  | `creatures/wyrm/wyrm_guardian_ember_teen.png` |
 | `wyrm_guardian_stone_teen` | 4444 | 35.45 |  | `creatures/wyrm/wyrm_guardian_stone_teen.png` |
-| `wyrm_guardian_frost_teen` | 2222 | 36.28 |  | `creatures/wyrm/wyrm_guardian_frost_teen.png` |
+| `wyrm_guardian_frost_teen` | 4444 | 34.62 | Eugene re-pick (brief 021) | `creatures/wyrm/wyrm_guardian_frost_teen.png` |
 | `wyrm_guardian_tide_teen` | 8888 | 36.23 |  | `creatures/wyrm/wyrm_guardian_tide_teen.png` |
 | `wyrm_guardian_grove_teen` | 8888 | 33.48 |  | `creatures/wyrm/wyrm_guardian_grove_teen.png` |
 | `wyrm_tender_ember_teen` | 3333 | 36.00 |  | `creatures/wyrm/wyrm_tender_ember_teen.png` |

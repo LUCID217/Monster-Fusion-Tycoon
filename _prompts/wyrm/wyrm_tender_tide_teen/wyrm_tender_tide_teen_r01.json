@@ -1,7 +1,7 @@
 {
  "code": "wyrm_tender_tide_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "stage": "teen",
@@ -35,11 +35,11 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
+  "date": "2026-12-04",
   "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "verdict": "approved",
+  "pick": 8888,
+  "notes": "Approved. Came out properly legless. Kept even though the tender kid is being rewritten."
  },
  "tokens": {
   "design": 57,

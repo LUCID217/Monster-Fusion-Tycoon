@@ -1,7 +1,7 @@
 {
  "code": "wyrm_guardian_grove_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "stage": "teen",
@@ -35,11 +35,11 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
+  "date": "2026-12-04",
   "per_seed": {},
-  "verdict": null,
+  "verdict": "rewrite",
   "pick": null,
-  "notes": null
+  "notes": "No seed had a frill; all had spiky crests (pulled from the spiky guardian kid ref at 0.3)."
  },
  "tokens": {
   "design": 60,
