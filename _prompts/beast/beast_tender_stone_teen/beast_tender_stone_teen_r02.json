@@ -1,7 +1,7 @@
 {
  "code": "beast_tender_stone_teen",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-04",
  "stage": "teen",
@@ -37,11 +37,16 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-04",
+  "per_seed": {
+   "2222": "on all fours, but rounded capybara face",
+   "3333": "best wombat: low barrel body, blunt nose, small ears",
+   "4444": "good wombat body, face slightly bear-like",
+   "8888": "capybara/quokka head, tall ears"
+  },
+  "verdict": "pick",
+  "pick": 3333,
+  "notes": "The r02 fix worked: all 4 seeds are on all fours (0 of 4 in r01). Style pass goes ahead on 3333 at denoise 0.70, as written."
  },
  "tokens": {
   "design": 62,

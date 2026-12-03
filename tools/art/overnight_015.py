@@ -22,6 +22,7 @@ import argparse, glob, json, os, shutil, subprocess, sys, time, traceback, urlli
 sys.path.insert(0, os.path.dirname(__file__))
 import comfy_style_v2 as v2  # noqa: E402
 from comfy_style_v1 import ROOT, sha256, upload_ref  # noqa: E402
+from comfy_url import comfy_url  # noqa: E402
 
 BASE = os.path.join(ROOT, 'output', 'monster-fusion', 'brief015')
 RUNS = os.path.join(BASE, 'runs')
@@ -30,7 +31,7 @@ LOG = os.path.join(BASE, 'run.log')
 STATE = os.path.join(BASE, 'state.json')
 PROV = os.path.join(ROOT, '_final_art', '_provisional')
 PROMPTS = os.path.join(ROOT, '_prompts')
-API = 'http://127.0.0.1:8188'
+API = comfy_url()  # COMFY_URL env, else configs/mft_style_v2.json comfy_url
 
 BODIES = ['beast', 'wyrm', 'crawler', 'construct']
 CLASSES = ['brute', 'guardian', 'tender', 'seer', 'trickster']

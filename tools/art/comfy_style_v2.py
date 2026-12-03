@@ -16,6 +16,7 @@ The runner refuses to start if the workflow or any reference image has changed (
 Writes each image plus manifest.json (prompt, negative, seeds and hashes) to the output folder.
 Standard library only; needs ComfyUI running with the models named in the config.
 """
+from comfy_url import comfy_url  # noqa: E402
 import argparse, copy, hashlib, json, os, re, sys, time, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -432,7 +433,7 @@ def main():
     ap.add_argument('--element', help='--monster only: override the colour')
     ap.add_argument('--seeds', help='--monster only: comma list (default 1111..6666)')
     ap.add_argument('--out', help='output folder (--prompt-file default: output/monster-fusion/brief009/<code>_<revision>)')
-    ap.add_argument('--api', default='http://127.0.0.1:8188')
+    ap.add_argument('--api', default=comfy_url())
     a = ap.parse_args()
     if a.prompt_file and (a.element or a.seeds):
         sys.exit('--element and --seeds do not apply to --prompt-file: the file sets the seeds.')

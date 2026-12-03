@@ -286,7 +286,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_beast.png`
     - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_brute_tide_teen.png
     - Prompt: hippo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
-- [ ] **50. `beast_brute_grove_teen`** Teen Grove Beast Brute: water buffalo
+- [x] **50. `beast_brute_grove_teen`** Teen Grove Beast Brute: water buffalo
+    - Approved: 2026-12-04 · design r01 seed 4444 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_brute_grove_teen.png
     - Prompt: water buffalo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
 - [x] **51. `beast_guardian_ember_teen`** Teen Ember Beast Guardian: camel
@@ -348,7 +349,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_beast.png`
     - Approved: 2026-12-04 · design r01 seed 2222 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_seer_grove_teen.png
     - Prompt: giant panda, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
-- [ ] **66. `beast_trickster_ember_teen`** Teen Ember Beast Trickster: red kangaroo
+- [x] **66. `beast_trickster_ember_teen`** Teen Ember Beast Trickster: red kangaroo
+    - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_trickster_ember_teen.png
     - Prompt: red kangaroo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
 - [x] **67. `beast_trickster_stone_teen`** Teen Stone Beast Trickster: donkey

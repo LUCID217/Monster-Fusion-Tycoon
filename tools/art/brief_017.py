@@ -5,7 +5,7 @@ as a parent ref), the wombat r02 design pass, and the review sheets.
   <ComfyUI venv python> tools/art/brief_017.py gpu         steps 2-3 (needs ComfyUI), then sheets
   <ComfyUI venv python> tools/art/brief_017.py sheets      step 4 only
 
-Set COMFY_API if ComfyUI is not on http://127.0.0.1:8189. Prompt files are never edited.
+ComfyUI address: COMFY_URL env, else configs/mft_style_v2.json comfy_url. Prompt files are never edited.
 """
 import json, os, re, shutil, subprocess, sys, time
 
@@ -14,7 +14,6 @@ import overnight_015 as ov  # noqa: E402
 import comfy_style_v2 as v2  # noqa: E402
 from comfy_style_v1 import ROOT, sha256  # noqa: E402
 
-ov.API = os.environ.get('COMFY_API', 'http://127.0.0.1:8189')
 TODAY = '2026-12-04'
 SHEETS = os.path.join(ROOT, '_final_art', '_provisional', '_REVIEW_SHEETS')
 PROV_BEAST = os.path.join(ov.PROV, 'creatures', 'beast')

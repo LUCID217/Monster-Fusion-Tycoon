@@ -12,6 +12,7 @@ Modes: sprite  = v1 prompts + single-figure negatives (game sprites)
 Writes each image plus manifest.json (every prompt, negative, seed and hash) to --out.
 Standard library only; needs ComfyUI running with the models named in the config.
 """
+from comfy_url import comfy_url  # noqa: E402
 import argparse, copy, hashlib, json, os, sys, time, urllib.parse, urllib.request, uuid
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -128,7 +129,7 @@ def main():
     ap.add_argument('--types', default='all', help=f"comma list or all: {','.join(cfg['types'])}")
     ap.add_argument('--seeds', default=str(cfg['sampler']['default_seed']), help='comma list of integer seeds')
     ap.add_argument('--out', required=True, help='folder for the images and manifest.json')
-    ap.add_argument('--api', default='http://127.0.0.1:8188')
+    ap.add_argument('--api', default=comfy_url())
     a = ap.parse_args()
 
     pick = lambda s, allv: list(allv) if s == 'all' else s.split(',')

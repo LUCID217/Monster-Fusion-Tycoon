@@ -14,6 +14,7 @@ image: a rerun skips images already done (file present, hash matches) and retrie
 A failed image is logged (manifest 'failures' + batch.log) and the batch carries on.
 Ends by writing <out>/summary.md (counts, failures, runtime). Standard library only.
 """
+from comfy_url import comfy_url  # noqa: E402
 import argparse, copy, json, os, sys, time, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -65,7 +66,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', required=True)
     ap.add_argument('--mode', default='sprite', choices=['sprite', 'concept'])
-    ap.add_argument('--api', default='http://127.0.0.1:8188')
+    ap.add_argument('--api', default=comfy_url())
     ap.add_argument('--dry-run', action='store_true', help='list the jobs and the runtime estimate, generate nothing')
     a = ap.parse_args()
 

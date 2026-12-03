@@ -1,6 +1,6 @@
 @echo off
 rem Brief 015: start (or resume) the overnight auto-pick chain. Safe to run again: finished work is skipped,
-rem and a second copy exits if one is already running. Needs ComfyUI running on 127.0.0.1:8188.
+rem and a second copy exits if one is already running. Needs ComfyUI running (address: COMFY_URL or configs/mft_style_v2.json comfy_url).
 cd /d "%~dp0..\.."
 set HF_HUB_OFFLINE=1
 set PYTHONUNBUFFERED=1
