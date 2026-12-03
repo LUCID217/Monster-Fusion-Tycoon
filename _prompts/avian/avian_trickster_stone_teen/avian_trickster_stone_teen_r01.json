@@ -1,7 +1,7 @@
 {
  "code": "avian_trickster_stone_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "none: grown from the approved avian_trickster_kid",
@@ -39,9 +39,17 @@
   },
   "verdict": "Design picked.",
   "pick": {
-   "seed": 4444
+   "seed": 4444,
+   "style_seed": 1111,
+   "denoise": 0.65,
+   "outline_px": 14
   },
-  "notes": null
+  "notes": null,
+  "style_result": {
+   "date": "2026-12-03",
+   "denoise": 0.65,
+   "verdict": "Confirmed by Eugene"
+  }
  },
  "tokens": {
   "design": 67,

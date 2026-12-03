@@ -39,6 +39,7 @@
 Ember #FFB36B / #F2673A / #A8322A · Stone #D9C7A7 / #A88B62 / #6B5640 · Frost #E6F6FF / #9FD4F2 / #4E8FC7 · Tide #7FE0D8 / #2BA6B5 / #19607A · Grove #B8E07A / #6BB34A / #2F6E3A
 
 ## Changes on 2026-12-03 (with Eugene)
+- Frost Avian Guardian teen (item 18) is now an emperor penguin, not a snow goose (r02 pick).
 - All 5 Avian Brute teens approved (r01 design with the brute kid as IP-Adapter ref, greyscale for non-Ember; style at 0.65) and in `_final_art`.
 - Stone Avian Brute teen (item 12) is now a lappet-faced vulture, not a cassowary (the picked r01 design is a vulture).
 - All 5 Avian kids approved (r02: design pass with the baby final as IP-Adapter ref, then style pass) and in `_final_art`. All 10 Avian babies and kids are done.
@@ -141,8 +142,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
 - [ ] **17. `avian_guardian_stone_teen`** Teen Stone Avian Guardian: emu
     - Prompt: emu, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
-- [ ] **18. `avian_guardian_frost_teen`** Teen Frost Avian Guardian: snow goose
-    - Prompt: snow goose, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
+- [ ] **18. `avian_guardian_frost_teen`** Teen Frost Avian Guardian: emperor penguin
+    - Prompt: emperor penguin, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_guardian_kid` + body reference
 - [ ] **19. `avian_guardian_tide_teen`** Teen Tide Avian Guardian: pelican
     - Prompt: pelican, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly

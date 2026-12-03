@@ -35,10 +35,14 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
+  "date": "2026-12-03",
+  "per_seed": {
+   "3333": "PICKED: plumes fanned up over its back, short beak, sly look"
+  },
+  "verdict": "Lower kid ref (0.15) let the named species through.",
+  "pick": {
+   "seed": 3333
+  },
   "notes": null
  },
  "tokens": {

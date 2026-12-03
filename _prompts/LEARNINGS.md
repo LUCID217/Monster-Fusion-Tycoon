@@ -93,3 +93,5 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 
 - 2026-12-03 · Avian teens r01 (Guardian/Tender/Seer/Trickster) · When the teen is a different species from the kid, a kid ref at 0.3 linear can override the prompt and even the negative. Frogmouth, seagull and kookaburra all came out as owls, and the lyrebird got the crow's long beak. It worked when the species is close (owl→owl, crow→crow, hen→rooster). → Use ref 0.3 when the teen's species is close to the kid's, and 0.15 when it's a different body plan. Being tested in r02.
 - 2026-12-03 · 16 of 20 Avian teens picked first try with 4 seeds. 4 seeds are enough.
+
+- 2026-12-03 · Avian teen r02 re-rolls · Kid ref at 0.15 let the named species through on all 5 (frogmouth, seagull, kookaburra, lyrebird, emperor penguin), with the family palette and style intact. Confirms the rule: 0.3 for the same species, 0.15 for a different body plan.

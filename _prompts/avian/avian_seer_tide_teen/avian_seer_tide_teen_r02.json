@@ -35,10 +35,14 @@
   "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
+  "date": "2026-12-03",
+  "per_seed": {
+   "2222": "PICKED: clear seagull: yellow beak, white head, teal wings"
+  },
+  "verdict": "Lower kid ref (0.15) let the named species through.",
+  "pick": {
+   "seed": 2222
+  },
   "notes": null
  },
  "tokens": {

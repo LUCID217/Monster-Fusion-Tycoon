@@ -131,3 +131,4 @@ The living state of the project. `README.md` is the design reference; this file 
 - Avian Brute teens final (items 11-15 ticked; item 12 now lappet-faced vulture). Design passes for the Guardian/Tender/Seer/Trickster teens chained, sheets `output/monster-fusion/brief009/teen2_avian_<class>_teens.png`. Report 027.
 - All 20 remaining Avian teen design passes ran (sheets teen2_avian_{guardian,tender,seer,trickster}_teens.png); waiting on Eugene's picks.
 - Avian teens: 15 style passes (r01 picks) and 5 r02 re-rolls ran; sheets teen3_* with Eugene. Item 18 (guardian frost) goes to emperor penguin once picked. Report 028.
+- Avian teen r02 re-roll style passes ran (sheet teen3_avian_teens_r02_style.png); item 18 now emperor penguin. Waiting on Eugene.
