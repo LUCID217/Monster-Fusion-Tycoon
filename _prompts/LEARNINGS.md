@@ -95,3 +95,5 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 - 2026-12-03 · 16 of 20 Avian teens picked first try with 4 seeds. 4 seeds are enough.
 
 - 2026-12-03 · Avian teen r02 re-rolls · Kid ref at 0.15 let the named species through on all 5 (frogmouth, seagull, kookaburra, lyrebird, emperor penguin), with the family palette and style intact. Confirms the rule: 0.3 for the same species, 0.15 for a different body plan.
+
+- 2026-12-03 · Avian teen r02 style passes · At 0.70 the style pass can pull a design back toward the kid's species (frogmouth → owl) or invent worn gear (penguin's head colour became a hood). → For designs that only just escaped the kid's species, use a lighter style pass (0.60). Block hood/scarf/beanie/cap when a head colour differs from the body.

@@ -1,7 +1,7 @@
 {
  "code": "avian_seer_tide_teen",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r01 (rejected: species overridden by kid ref)",
@@ -41,9 +41,17 @@
   },
   "verdict": "Lower kid ref (0.15) let the named species through.",
   "pick": {
-   "seed": 2222
+   "seed": 2222,
+   "style_seed": 1111,
+   "denoise": 0.7,
+   "outline_px": 14
   },
-  "notes": null
+  "notes": null,
+  "style_result": {
+   "date": "2026-12-03",
+   "denoise": 0.7,
+   "verdict": "Confirmed by Eugene"
+  }
  },
  "tokens": {
   "design": 71,

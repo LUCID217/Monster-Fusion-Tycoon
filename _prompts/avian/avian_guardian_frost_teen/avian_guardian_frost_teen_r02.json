@@ -1,7 +1,7 @@
 {
  "code": "avian_guardian_frost_teen",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "parent": "r01 (rejected by Eugene)",
@@ -43,7 +43,12 @@
   "pick": {
    "seed": 3333
   },
-  "notes": null
+  "notes": null,
+  "style_result": {
+   "date": "2026-12-03",
+   "denoise": 0.7,
+   "verdict": "Rejected: Style at 0"
+  }
  },
  "tokens": {
   "design": 67,

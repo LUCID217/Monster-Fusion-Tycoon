@@ -175,10 +175,12 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
 - [ ] **28. `avian_seer_frost_teen`** Teen Frost Avian Seer: snowy owl
     - Prompt: snowy owl, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
-- [ ] **29. `avian_seer_tide_teen`** Teen Tide Avian Seer: seagull
+- [x] **29. `avian_seer_tide_teen`** Teen Tide Avian Seer: seagull
+    - Approved: 2026-12-03 · design r02 seed 2222 · style r02 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_seer_tide_teen.png
     - Prompt: seagull, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
-- [ ] **30. `avian_seer_grove_teen`** Teen Grove Avian Seer: kookaburra
+- [x] **30. `avian_seer_grove_teen`** Teen Grove Avian Seer: kookaburra
+    - Approved: 2026-12-03 · design r02 seed 3333 · style r02 seed 1111 denoise 0.70 · _final_art/creatures/avian/avian_seer_grove_teen.png
     - Prompt: kookaburra, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_seer_kid` + body reference
 - [ ] **31. `avian_trickster_ember_teen`** Teen Ember Avian Trickster: firehawk kite
@@ -193,7 +195,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_avian.png`
 - [ ] **34. `avian_trickster_tide_teen`** Teen Tide Avian Trickster: frigatebird
     - Prompt: frigatebird, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
-- [ ] **35. `avian_trickster_grove_teen`** Teen Grove Avian Trickster: lyrebird
+- [x] **35. `avian_trickster_grove_teen`** Teen Grove Avian Trickster: lyrebird
+    - Approved: 2026-12-03 · design r02 seed 3333 · style r02 seed 1111 denoise 0.65 · _final_art/creatures/avian/avian_trickster_grove_teen.png
     - Prompt: lyrebird, bird with a round chick body, big head, stubby wings and three-toed feet, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `avian_trickster_kid` + body reference
 
