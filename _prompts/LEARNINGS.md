@@ -97,3 +97,7 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 - 2026-12-03 · Avian teen r02 re-rolls · Kid ref at 0.15 let the named species through on all 5 (frogmouth, seagull, kookaburra, lyrebird, emperor penguin), with the family palette and style intact. Confirms the rule: 0.3 for the same species, 0.15 for a different body plan.
 
 - 2026-12-03 · Avian teen r02 style passes · At 0.70 the style pass can pull a design back toward the kid's species (frogmouth → owl) or invent worn gear (penguin's head colour became a hood). → For designs that only just escaped the kid's species, use a lighter style pass (0.60). Block hood/scarf/beanie/cap when a head colour differs from the body.
+
+## Avian complete (2026-12-03)
+- All 35 Avian creatures approved and in `_final_art`.
+- Overnight run (brief 015): 170 prompt files for Beast, Wyrm, Crawler, Construct and hybrids, all written with the Avian rules: class trait as anatomy, 4 seeds, kid/baby ref 0.3 linear for the same species and 0.15 for a different body plan, greyscale ref for non-Ember teens, hood/scarf/clothing in the negative, style denoise 0.65 (brute/trickster) or 0.70 (others). The runner auto-picks (hard checks + CLIP score). Eugene reviews in the morning.

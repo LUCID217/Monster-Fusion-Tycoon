@@ -1,0 +1,48 @@
+{
+ "code": "wyrm_tender_stone_teen",
+ "revision": "r01",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "stage": "teen",
+ "batch": "overnight-autopick",
+ "parent": "none: overnight auto-pick chain (brief 015)",
+ "changes": [
+  "Written for the overnight auto-pick run using the Avian method"
+ ],
+ "why": "Brief 009 line. Class trait as anatomy; ref weight 0.3 same species / 0.15 different body plan; greyscale ref for non-Ember.",
+ "positive": "vinyl toy figure of a single young adult carpet python, chibi scaly, head one quarter of body height, soft coiled body, patterned scales, gentle eyes, sandy beige and earthy brown body, pale belly, glossy plastic, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, fur, mammal ears, dragon wings, baby, newborn, egg, orange, red-orange",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/_provisional/creatures/wyrm/wyrm_tender_kid_raw.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "linear",
+  "greyscale": true
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single young adult carpet python, chibi scaly, chibi proportions, cel shaded, flat colours, head one quarter of body height, soft coiled body, patterned scales, gentle eyes, sandy beige and earthy brown body, pale belly, clean inner lines, standing, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, fur, mammal ears, dragon wings, baby, newborn, egg, orange, red-orange",
+  "denoise": 0.7,
+  "seed": 1111,
+  "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 58,
+  "style": 67
+ }
+}

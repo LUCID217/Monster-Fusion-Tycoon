@@ -1,0 +1,50 @@
+{
+ "code": "hybrid_avian_construct_trickster",
+ "revision": "r01",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "stage": "hybrid",
+ "batch": "overnight-autopick",
+ "parent": "none: overnight auto-pick chain (brief 015)",
+ "changes": [
+  "Hybrid: both parents' Ember teens as linear refs at 0.2 each"
+ ],
+ "why": "Brief 009 hybrid line, single stage, Ember.",
+ "positive": "vinyl toy figure of a single clockwork bird with propeller wings, part crow part jack-in-the-box bot, chibi proportions, sly grin, curly tail, nimble build, warm orange body, white faceplate, glossy plastic, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, baby, newborn",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/creatures/avian/avian_trickster_ember_teen_raw.png",
+   "_final_art/_provisional/creatures/construct/construct_trickster_ember_teen_raw.png"
+  ],
+  "weight": 0.2,
+  "weight_type": "linear",
+  "greyscale": false,
+  "note": "two refs, 0.2 each"
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single clockwork bird with propeller wings, part crow part jack-in-the-box bot, chibi proportions, cel shaded, flat colours, sly grin, curly tail, nimble build, warm orange body, white faceplate, clean inner lines, standing, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, baby, newborn",
+  "denoise": 0.65,
+  "seed": 1111,
+  "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 60,
+  "style": 66
+ }
+}

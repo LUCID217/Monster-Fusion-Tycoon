@@ -1,0 +1,48 @@
+{
+ "code": "crawler_brute_baby",
+ "revision": "r01",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "stage": "baby",
+ "batch": "overnight-autopick",
+ "parent": "none: overnight auto-pick chain (brief 015)",
+ "changes": [
+  "Written for the overnight auto-pick run using the Avian method"
+ ],
+ "why": "Brief 009 line. Class trait as anatomy; ref weight 0.3 same species / 0.15 different body plan; greyscale ref for non-Ember.",
+ "positive": "vinyl toy figure of a single baby rhino beetle, chunky shelled, newborn proportions, huge head, tiny body, small horn, chunky domed shell, short thick legs, warm orange body, pale underside, glossy plastic, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, spider, long thin legs, moth, butterfly, wings spread, fur, feathers, insect realism",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_crawler.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer",
+  "greyscale": false
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single baby rhino beetle, chunky shelled, chibi proportions, cel shaded, flat colours, newborn proportions, huge head, tiny body, small horn, chunky domed shell, short thick legs, warm orange body, pale underside, clean inner lines, standing, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, spider, long thin legs, moth, butterfly, wings spread, fur, feathers, insect realism",
+  "denoise": 0.65,
+  "seed": 1111,
+  "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 58,
+  "style": 67
+ }
+}
