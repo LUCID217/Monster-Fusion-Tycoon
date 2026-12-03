@@ -1,7 +1,7 @@
 {
  "code": "beast_brute_grove_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "stage": "teen",
@@ -35,11 +35,14 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-04",
+  "per_seed": {
+   "8888": "auto-pick, rejected",
+   "4444": "picked by Eugene"
+  },
+  "verdict": "re-pick",
+  "pick": 4444,
+  "notes": "Auto-pick 8888 had a white cow face with a green muzzle and looked messy. 4444 is a solid dark water buffalo with swept-back horns."
  },
  "tokens": {
   "design": 58,

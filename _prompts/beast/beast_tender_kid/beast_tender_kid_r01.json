@@ -1,7 +1,7 @@
 {
  "code": "beast_tender_kid",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "stage": "kid",
@@ -35,11 +35,11 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
+  "date": "2026-12-04",
   "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "verdict": "approved",
+  "pick": 2222,
+  "notes": "Approved (Eugene kept the auto-pick). Head is large for a kid; 4444 was the lankier alternative."
  },
  "tokens": {
   "design": 68,

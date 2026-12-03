@@ -1,7 +1,7 @@
 {
  "code": "beast_trickster_ember_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "stage": "teen",
@@ -35,11 +35,14 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-04",
+  "per_seed": {
+   "8888": "auto-pick, rejected",
+   "3333": "picked by Eugene"
+  },
+  "verdict": "re-pick",
+  "pick": 3333,
+  "notes": "Auto-pick 8888 read as a deer, not a kangaroo. 3333 is an upright red kangaroo with a proper tail. 2222 and 4444 were also kangaroos."
  },
  "tokens": {
   "design": 58,

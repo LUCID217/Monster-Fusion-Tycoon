@@ -1,0 +1,51 @@
+{
+ "code": "beast_tender_stone_teen",
+ "revision": "r02",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-04",
+ "stage": "teen",
+ "batch": "beast-review-fixes",
+ "parent": "beast_tender_stone_teen_r01",
+ "changes": [
+  "'standing' → 'on all fours, walking'",
+  "dropped 'white belly' and 'small rounded ears' (teddy cues); added 'blunt square nose, low wide body, short stout legs'",
+  "negative adds: standing upright, sitting, bipedal, bear, teddy bear, quokka, hamster, capybara"
+ ],
+ "why": "r01: all 4 seeds were upright quokka/teddy shapes. 'standing' read as upright on hind legs; a white belly plus round ears is the teddy-bear template.",
+ "positive": "vinyl toy figure of a single young adult wombat on all fours, walking, low wide barrel body, short stout legs, blunt square nose, small ears, gentle eyes, head one quarter of body height, sandy beige and earthy brown fur, glossy plastic, three-quarter side view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, beak, bird, baby, newborn, egg, orange, red-orange, standing upright, sitting, bipedal, bear, teddy bear, quokka, hamster, capybara",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/_provisional/creatures/beast/beast_tender_kid_raw.png"
+  ],
+  "weight": 0.15,
+  "weight_type": "linear",
+  "greyscale": true
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single young adult wombat on all fours, walking, chibi proportions, cel shaded, flat colours, low wide barrel body, short stout legs, blunt square nose, small ears, gentle eyes, sandy beige and earthy brown fur, clean inner lines, three-quarter side view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, beak, bird, baby, newborn, egg, orange, red-orange, standing upright, sitting, bipedal, bear, teddy bear, quokka, hamster, capybara",
+  "denoise": 0.7,
+  "seed": 1111,
+  "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 62,
+  "style": 63,
+  "note": "estimated (words + punctuation); r01 estimates were 60/69"
+ }
+}

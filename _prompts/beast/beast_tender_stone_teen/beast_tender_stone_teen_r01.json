@@ -1,7 +1,7 @@
 {
  "code": "beast_tender_stone_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "stage": "teen",
@@ -35,11 +35,16 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
+  "date": "2026-12-04",
+  "per_seed": {
+   "2222": "upright quokka/teddy, not a wombat",
+   "3333": "upright quokka/teddy, not a wombat",
+   "4444": "upright quokka/teddy, not a wombat",
+   "8888": "upright quokka/teddy, not a wombat"
+  },
+  "verdict": "rewrite",
   "pick": null,
-  "notes": null
+  "notes": "All 4 seeds sat up on their haunches like a quokka or teddy. Likely causes: 'standing' read as upright, and 'white belly' pushed it toward a teddy. Rewritten as r02."
  },
  "tokens": {
   "design": 60,

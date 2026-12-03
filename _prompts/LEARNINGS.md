@@ -101,3 +101,10 @@ Add one line per finding: date · monster/rev · finding. Newest at the bottom.
 ## Avian complete (2026-12-03)
 - All 35 Avian creatures approved and in `_final_art`.
 - Overnight run (brief 015): 170 prompt files for Beast, Wyrm, Crawler, Construct and hybrids, all written with the Avian rules: class trait as anatomy, 4 seeds, kid/baby ref 0.3 linear for the same species and 0.15 for a different body plan, greyscale ref for non-Ember teens, hood/scarf/clothing in the negative, style denoise 0.65 (brute/trickster) or 0.70 (others). The runner auto-picks (hard checks + CLIP score). Eugene reviews in the morning.
+
+## Beast review (2026-12-04, overnight auto-picks)
+- 2026-12-04 · Beast overall · 32 of 35 auto-picks approved first time. CLIP auto-pick is reliable when the named animal is common; the 3 misses were a species swap (kangaroo → deer), a muddled colour split (water buffalo) and a pose problem (wombat).
+- 2026-12-04 · beast_tender_stone_teen r01 · "four-legged ... standing" still gave upright quokka/teddy shapes on all 4 seeds. "standing" reads as upright on hind legs, and "white belly" + round ears is the teddy template. → For quadrupeds say "on all fours, walking", not "standing", and put "standing upright, sitting, bipedal" in the negative. Testing in r02.
+- 2026-12-04 · beast_trickster_ember_teen r01 · 3 of 4 seeds were proper kangaroos; CLIP still preferred the four-legged deer-like one (8888). → CLIP score doesn't check species. Low-ish scores aren't the only bad picks; scan every row by eye.
+- 2026-12-04 · Beast babies/kids · Bear and elephant kids barely change from their babies (all bear seeds were seated teddies). The "lanky, half-grown" growth markers are weaker on round-bodied species. Accepted for Beast. For future round species, add a pose change at kid stage ("standing on all fours").
+- 2026-12-04 · Beast babies · Brute (bull) and Tender (cow) babies came out as near-twins. Accepted because they split by the kid stage. When two classes use related animals, give the babies a contrasting marker (horn nubs vs none, stocky vs dainty).

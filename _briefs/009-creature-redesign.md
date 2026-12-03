@@ -224,115 +224,147 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_beast.png`
 
 ### Beast babies (levels 1-5), Ember colours, then colour-swap to the other 4 elements
 
-- [ ] **36. `beast_brute_baby`** Baby Beast Brute: baby bull
+- [x] **36. `beast_brute_baby`** Baby Beast Brute: baby bull
+    - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_brute_baby.png
     - Prompt: tiny baby bull, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **37. `beast_guardian_baby`** Baby Beast Guardian: baby elephant
+- [x] **37. `beast_guardian_baby`** Baby Beast Guardian: baby elephant
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_guardian_baby.png
     - Prompt: tiny baby elephant, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **38. `beast_tender_baby`** Baby Beast Tender: baby cow
+- [x] **38. `beast_tender_baby`** Baby Beast Tender: baby cow
+    - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_tender_baby.png
     - Prompt: tiny baby cow, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **39. `beast_seer_baby`** Baby Beast Seer: baby bear
+- [x] **39. `beast_seer_baby`** Baby Beast Seer: baby bear
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_seer_baby.png
     - Prompt: tiny baby bear, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **40. `beast_trickster_baby`** Baby Beast Trickster: baby horse
+- [x] **40. `beast_trickster_baby`** Baby Beast Trickster: baby horse
+    - Approved: 2026-12-04 · design r01 seed 2222 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_trickster_baby.png
     - Prompt: tiny baby horse, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 
 ### Beast kids (levels 5-10), Ember colours, then colour-swap
 
-- [ ] **41. `beast_brute_kid`** Kid Beast Brute: young bull
+- [x] **41. `beast_brute_kid`** Kid Beast Brute: young bull
+    - Approved: 2026-12-04 · design r01 seed 4444 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_brute_kid.png
     - Prompt: young bull, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_brute_baby` + body reference
-- [ ] **42. `beast_guardian_kid`** Kid Beast Guardian: young elephant
+- [x] **42. `beast_guardian_kid`** Kid Beast Guardian: young elephant
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_guardian_kid.png
     - Prompt: young elephant, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_guardian_baby` + body reference
-- [ ] **43. `beast_tender_kid`** Kid Beast Tender: young cow
+- [x] **43. `beast_tender_kid`** Kid Beast Tender: young cow
+    - Approved: 2026-12-04 · design r01 seed 2222 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_tender_kid.png
     - Prompt: young cow, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_tender_baby` + body reference
-- [ ] **44. `beast_seer_kid`** Kid Beast Seer: young bear
+- [x] **44. `beast_seer_kid`** Kid Beast Seer: young bear
+    - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_seer_kid.png
     - Prompt: young bear, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_seer_baby` + body reference
-- [ ] **45. `beast_trickster_kid`** Kid Beast Trickster: young horse
+- [x] **45. `beast_trickster_kid`** Kid Beast Trickster: young horse
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_trickster_kid.png
     - Prompt: young horse, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_trickster_baby` + body reference
 
 ### Beast teens (levels 10-15): the 25 element animals, each its own drawing
 
-- [ ] **46. `beast_brute_ember_teen`** Teen Ember Beast Brute: bull
+- [x] **46. `beast_brute_ember_teen`** Teen Ember Beast Brute: bull
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_brute_ember_teen.png
     - Prompt: bull, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
-- [ ] **47. `beast_brute_stone_teen`** Teen Stone Beast Brute: bighorn sheep
+- [x] **47. `beast_brute_stone_teen`** Teen Stone Beast Brute: bighorn sheep
+    - Approved: 2026-12-04 · design r01 seed 4444 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_brute_stone_teen.png
     - Prompt: bighorn sheep, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
-- [ ] **48. `beast_brute_frost_teen`** Teen Frost Beast Brute: musk ox
+- [x] **48. `beast_brute_frost_teen`** Teen Frost Beast Brute: musk ox
+    - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_brute_frost_teen.png
     - Prompt: musk ox, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
-- [ ] **49. `beast_brute_tide_teen`** Teen Tide Beast Brute: hippo
+- [x] **49. `beast_brute_tide_teen`** Teen Tide Beast Brute: hippo
+    - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_brute_tide_teen.png
     - Prompt: hippo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
 - [ ] **50. `beast_brute_grove_teen`** Teen Grove Beast Brute: water buffalo
     - Prompt: water buffalo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_brute_kid` + body reference
-- [ ] **51. `beast_guardian_ember_teen`** Teen Ember Beast Guardian: camel
+- [x] **51. `beast_guardian_ember_teen`** Teen Ember Beast Guardian: camel
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_guardian_ember_teen.png
     - Prompt: camel, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_guardian_kid` + body reference
-- [ ] **52. `beast_guardian_stone_teen`** Teen Stone Beast Guardian: elephant
+- [x] **52. `beast_guardian_stone_teen`** Teen Stone Beast Guardian: elephant
+    - Approved: 2026-12-04 · design r01 seed 2222 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_guardian_stone_teen.png
     - Prompt: elephant, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_guardian_kid` + body reference
-- [ ] **53. `beast_guardian_frost_teen`** Teen Frost Beast Guardian: woolly mammoth
+- [x] **53. `beast_guardian_frost_teen`** Teen Frost Beast Guardian: woolly mammoth
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_guardian_frost_teen.png
     - Prompt: woolly mammoth, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `beast_guardian_kid` + body reference
-- [ ] **54. `beast_guardian_tide_teen`** Teen Tide Beast Guardian: walrus
+- [x] **54. `beast_guardian_tide_teen`** Teen Tide Beast Guardian: walrus
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_guardian_tide_teen.png
     - Prompt: walrus, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_guardian_kid` + body reference
-- [ ] **55. `beast_guardian_grove_teen`** Teen Grove Beast Guardian: Indian rhinoceros
+- [x] **55. `beast_guardian_grove_teen`** Teen Grove Beast Guardian: Indian rhinoceros
+    - Approved: 2026-12-04 · design r01 seed 4444 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_guardian_grove_teen.png
     - Prompt: Indian rhinoceros, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_guardian_kid` + body reference
-- [ ] **56. `beast_tender_ember_teen`** Teen Ember Beast Tender: Highland cow
+- [x] **56. `beast_tender_ember_teen`** Teen Ember Beast Tender: Highland cow
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_tender_ember_teen.png
     - Prompt: Highland cow, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
 - [ ] **57. `beast_tender_stone_teen`** Teen Stone Beast Tender: wombat
     - Prompt: wombat, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
-- [ ] **58. `beast_tender_frost_teen`** Teen Frost Beast Tender: yak
+- [x] **58. `beast_tender_frost_teen`** Teen Frost Beast Tender: yak
+    - Approved: 2026-12-04 · design r01 seed 2222 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_tender_frost_teen.png
     - Prompt: yak, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
-- [ ] **59. `beast_tender_tide_teen`** Teen Tide Beast Tender: manatee
+- [x] **59. `beast_tender_tide_teen`** Teen Tide Beast Tender: manatee
+    - Approved: 2026-12-04 · design r01 seed 2222 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_tender_tide_teen.png
     - Prompt: manatee, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
-- [ ] **60. `beast_tender_grove_teen`** Teen Grove Beast Tender: tapir
+- [x] **60. `beast_tender_grove_teen`** Teen Grove Beast Tender: tapir
+    - Approved: 2026-12-04 · design r01 seed 2222 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_tender_grove_teen.png
     - Prompt: tapir, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
-- [ ] **61. `beast_seer_ember_teen`** Teen Ember Beast Seer: sun bear
+- [x] **61. `beast_seer_ember_teen`** Teen Ember Beast Seer: sun bear
+    - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_seer_ember_teen.png
     - Prompt: sun bear, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
-- [ ] **62. `beast_seer_stone_teen`** Teen Stone Beast Seer: grizzly bear
+- [x] **62. `beast_seer_stone_teen`** Teen Stone Beast Seer: grizzly bear
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_seer_stone_teen.png
     - Prompt: grizzly bear, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
-- [ ] **63. `beast_seer_frost_teen`** Teen Frost Beast Seer: polar bear
+- [x] **63. `beast_seer_frost_teen`** Teen Frost Beast Seer: polar bear
+    - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_seer_frost_teen.png
     - Prompt: polar bear, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
-- [ ] **64. `beast_seer_tide_teen`** Teen Tide Beast Seer: sea otter
+- [x] **64. `beast_seer_tide_teen`** Teen Tide Beast Seer: sea otter
+    - Approved: 2026-12-04 · design r01 seed 4444 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_seer_tide_teen.png
     - Prompt: sea otter, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
-- [ ] **65. `beast_seer_grove_teen`** Teen Grove Beast Seer: giant panda
+- [x] **65. `beast_seer_grove_teen`** Teen Grove Beast Seer: giant panda
+    - Approved: 2026-12-04 · design r01 seed 2222 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_seer_grove_teen.png
     - Prompt: giant panda, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_seer_kid` + body reference
 - [ ] **66. `beast_trickster_ember_teen`** Teen Ember Beast Trickster: red kangaroo
     - Prompt: red kangaroo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
-- [ ] **67. `beast_trickster_stone_teen`** Teen Stone Beast Trickster: donkey
+- [x] **67. `beast_trickster_stone_teen`** Teen Stone Beast Trickster: donkey
+    - Approved: 2026-12-04 · design r01 seed 4444 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_trickster_stone_teen.png
     - Prompt: donkey, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
-- [ ] **68. `beast_trickster_frost_teen`** Teen Frost Beast Trickster: reindeer
+- [x] **68. `beast_trickster_frost_teen`** Teen Frost Beast Trickster: reindeer
+    - Approved: 2026-12-04 · design r01 seed 2222 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_trickster_frost_teen.png
     - Prompt: reindeer, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
-- [ ] **69. `beast_trickster_tide_teen`** Teen Tide Beast Trickster: Chincoteague pony
+- [x] **69. `beast_trickster_tide_teen`** Teen Tide Beast Trickster: Chincoteague pony
+    - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_trickster_tide_teen.png
     - Prompt: Chincoteague pony, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
-- [ ] **70. `beast_trickster_grove_teen`** Teen Grove Beast Trickster: tree kangaroo
+- [x] **70. `beast_trickster_grove_teen`** Teen Grove Beast Trickster: tree kangaroo
+    - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/beast/beast_trickster_grove_teen.png
     - Prompt: tree kangaroo, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `beast_trickster_kid` + body reference
 

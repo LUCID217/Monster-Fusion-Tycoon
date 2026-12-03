@@ -8,6 +8,11 @@ The living state of the project. `README.md` is the design reference; this file 
 - Sparring Ring element bonus ×1.3 is swingy; ×1.15 offered, Eugene undecided. Barcode-scanner monsters still wanted, needs its own brief.
 - Hybrid classes (parked with the secret recipes). Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
 
+## State (2026-12-04, branch claude/project-thread-nejp24, not pushed)
+- Brief 017 done (report 031): 32 Beast creatures approved into `_final_art/creatures/beast/` (brief 009: 67 ticked). Re-picks `beast_trickster_ember_teen` (3333) and `beast_brute_grove_teen` (4444) are provisional, waiting for confirmation; the 4 Beast Trickster hybrids were rerun from the new kangaroo. Wombat r02 design seeds are waiting on a pick. Sheet: `_final_art/_provisional/_REVIEW_SHEETS/beast_fixes.png`.
+- Review sheets now go straight into `_final_art/_provisional/_REVIEW_SHEETS/` (untracked, about 55 MB). ComfyUI Desktop is on port 8189 today.
+- Next: Wyrm review (brief 016 step 2).
+
 ## State (2026-12-02, branch art/mft-style-v1)
 - **Numbering clash after merging main:** main already has brief 005 (class designs, done), brief 007 (review cleanup) and reports 006/007 dated 2026-11-28. This branch's `_briefs/005-kit-sync.md` (open), `_briefs/007-concept-batch.md` and reports `2026-12-02-006/007` reuse those numbers. Eugene to say whether to renumber them (next free: brief 009, report 015).
 - **Tidy-up (evening):** the loose files on this branch are sorted. `.gitignore` added: `output/` (ComfyUI images, 47 MB, incl. the v1 provenance run `type-test-ember/`), the ComfyUI-Shared scratch scripts copied to the repo root (`comfy_client.py`, `batch_*.py`, `weight_test.py`, `make_contact_sheet.py`, `workflows/sdxl_*.json`; superseded by `tools/art/comfy_style_v1.py`) and `Anchor Art/fx_particles.zip`. Committed `Anchor Art/` (original Grok anchors), `DESIGN_THESIS.md` and brief 005 (kit sync, still **open**, not started). `tools/check.sh` all green.
