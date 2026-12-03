@@ -86,8 +86,13 @@ def generate(api, frozen_wf, cfg, refs, pos, neg, jobs, out, manifest, ip_inputs
     """Queue one image per job (seed, denoise, file name). pos/neg go into nodes 6/7 untouched.
     With init_name (img2img), node 100 loads that uploaded image and node 3 gets the job's denoise."""
     outline_cfg = load_outline(cfg)
+    if outline_cfg:  # brief 020: a prompt file's optional "outline": {"trim_px": N} overrides the config
+        override = (manifest.get('prompt_file_contents') or {}).get('outline') or {}
+        outline_cfg = dict(outline_cfg, trim_px=int(override.get('trim_px', outline_cfg.get('trim_px', 0))),
+                           trim_source='prompt file' if 'trim_px' in override else 'config')
     manifest['outline'] = ({'enabled': True, 'px': outline_cfg['px'], 'colour': outline_cfg['colour'],
-                            'trim_px': outline_cfg.get('trim_px', 9), 'trim_keep_px': outline_cfg.get('trim_keep_px', 2),
+                            'trim_px': outline_cfg['trim_px'], 'trim_source': outline_cfg['trim_source'],
+                            'trim_keep_px': outline_cfg.get('trim_keep_px', 2),
                             'method': 'tools/art/outline.py: thin-bit trim (opening), disc dilation of the alpha, anti-aliased edge, '
                                       'figure on top unchanged; <name>_raw.png is the cut-out without it'}
                            if outline_cfg else {'enabled': False})
@@ -129,7 +134,7 @@ def generate(api, frozen_wf, cfg, refs, pos, neg, jobs, out, manifest, ip_inputs
             with open(raw, 'wb') as f:
                 f.write(data)
             add_outline(Image.open(raw), outline_cfg['px'], outline_cfg['colour'],
-                        outline_cfg.get('trim_px', 9), outline_cfg.get('trim_keep_px', 2)).save(dst)
+                        outline_cfg['trim_px'], outline_cfg.get('trim_keep_px', 2)).save(dst)
             entry.update(raw_file=name + '_raw.png', raw_sha256=sha256(raw))
         else:
             with open(dst, 'wb') as f:

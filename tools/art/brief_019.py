@@ -74,7 +74,7 @@ def trimdiff():
                 continue
             code = f[:-8]
             old = Image.open(os.path.join(d, code + '.png')).convert('RGBA')
-            new = add_outline(Image.open(os.path.join(d, f)), PX, COLOUR)
+            new = add_outline(Image.open(os.path.join(d, f)), PX, COLOUR, TRIM_PX)
             os.makedirs(os.path.join(out_dir, body), exist_ok=True)
             new.save(os.path.join(out_dir, body, code + '.png'))
             a0, a1 = np.asarray(old)[..., 3].astype(int), np.asarray(new)[..., 3].astype(int)
@@ -208,7 +208,7 @@ def wombat():
     arr = np.asarray(trimmed).copy()
     mask = stroke_mask(arr)
     clean = Image.fromarray(inpaint(arr, mask), 'RGBA')
-    outlined = add_outline(clean, PX, COLOUR)
+    outlined = add_outline(clean, PX, COLOUR, TRIM_PX)
     final = draw_whiskers(outlined)
     Image.fromarray((mask * 255).astype(np.uint8)).save(os.path.join(run, 'inpaint_mask.png'))
     clean.save(os.path.join(run, 'clean_raw.png'))

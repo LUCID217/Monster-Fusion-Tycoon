@@ -314,7 +314,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_beast.png`
     - Approved: 2026-12-04 · design r01 seed 8888 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/beast/beast_tender_ember_teen.png
     - Prompt: Highland cow, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
-- [ ] **57. `beast_tender_stone_teen`** Teen Stone Beast Tender: wombat
+- [x] **57. `beast_tender_stone_teen`** Teen Stone Beast Tender: wombat
+    - Approved: 2026-12-04 · design r02 seed 3333 · style r02 seed 1111 denoise 0.70 · whiskers code-drawn after the outline (brief 019, settings in beast_tender_stone_teen_whiskers.json) · _final_art/creatures/beast/beast_tender_stone_teen.png
     - Prompt: wombat, chubby four-legged mammal with an oversized round head and short sturdy legs, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `beast_tender_kid` + body reference
 - [x] **58. `beast_tender_frost_teen`** Teen Frost Beast Tender: yak

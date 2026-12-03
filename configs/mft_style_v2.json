@@ -48,9 +48,9 @@
  "outline": {
   "enabled": true,
   "px": 14,
-  "trim_px": 9,
+  "trim_px": 0,
   "trim_keep_px": 2,
-  "trim_note": "Brief 019 (Eugene, 2026-12-04): before the stroke, an opening of the alpha with a 9px disc; pixels further than 2px from the opened mask are removed. Stops whiskers and stray strands becoming thick outlined spikes.",
+  "trim_note": "Brief 019 (Eugene, 2026-12-04): before the stroke, an opening of the alpha with a 9px disc; pixels further than 2px from the opened mask are removed. Stops whiskers and stray strands becoming thick outlined spikes. Brief 020: OFF by default (0) because it also blunts real horn/crest/tail tips; a prompt file switches it on with \"outline\": {\"trim_px\": 9}.",
   "colour": "#2A2238",
   "approved": "Eugene, 2026-12-03: 14px on the 1024 image (brief 011 test, r03 seeds 2222/3333 at 10/14/18px)",
   "note": "Outer stroke drawn in code after the BiRefNet cut-out (tools/art/outline.py). Prompts no longer ask for an outline. Needs ComfyUI's venv Python (Pillow, numpy, scipy)."

@@ -7,7 +7,9 @@ back on top, so no pixel inside the figure changes. No inner linework.
 Brief 019: before the stroke, hair-thin bits that stick out of the silhouette (whiskers, stray
 strands) are trimmed: a morphological opening of the alpha mask with a ~9px disc, keeping only
 pixels that survive it or lie within 2px of it. Trimmed pixels are removed (alpha 0), not redrawn,
-so they no longer turn into thick outlined spikes. `trim=0` turns it off.
+so they no longer turn into thick outlined spikes. Brief 020: OFF by default (trim=0), because a 9px
+opening also blunts real horn, crest and tail tips. It is switched on per creature by an
+`"outline": {"trim_px": N}` block in that creature's prompt file (read by comfy_style_v2.generate).
 
   python tools/art/outline.py <in.png> <out.png> [--px 14] [--colour #2A2238]
 
@@ -50,8 +52,8 @@ def trim_thin(im, trim=TRIM_PX, keep=TRIM_KEEP_PX):
     return Image.fromarray(arr, 'RGBA'), removed
 
 
-def add_outline(im, px, colour='#2A2238', trim=TRIM_PX, keep=TRIM_KEEP_PX):
-    """Return a new RGBA image: `im` (thin bits trimmed unless trim=0) with an outer stroke `px` wide."""
+def add_outline(im, px, colour='#2A2238', trim=0, keep=TRIM_KEEP_PX):
+    """Return a new RGBA image: `im` with an outer stroke `px` wide (thin bits trimmed first if trim > 0)."""
     im = im.convert('RGBA')
     if trim:
         im, _ = trim_thin(im, trim, keep)
@@ -79,7 +81,7 @@ def main():
     ap.add_argument('dst')
     ap.add_argument('--px', type=float, default=14)
     ap.add_argument('--colour', default='#2A2238')
-    ap.add_argument('--trim', type=int, default=TRIM_PX, help='thin-bit trim kernel px (0 = off)')
+    ap.add_argument('--trim', type=int, default=0, help='thin-bit trim kernel px (0 = off, the default; 9 in brief 019)')
     a = ap.parse_args()
     add_outline(Image.open(a.src), a.px, a.colour, a.trim).save(a.dst)
 
