@@ -16,7 +16,7 @@ from v2_contact_sheet import checker, PLUM  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 CREATURES = os.path.join(ROOT, '_final_art', 'creatures')
 BODIES = ['avian', 'beast', 'wyrm', 'crawler', 'construct', 'hybrid']  # brief 009 order; others after
-CELL, SMALL, PAD, HEAD, LAB, PER_ROW = 220, 64, 6, 26, 20, 6
+CELL, SMALL, PAD, HEAD, LAB, PER_ROW = 220, 64, 6, 26, 20, 7
 
 
 def fit(im, box):
@@ -26,14 +26,26 @@ def fit(im, box):
     return im
 
 
+CLASSES = ['brute', 'guardian', 'tender', 'seer', 'trickster']
+ORDER = ['baby', 'kid', 'ember', 'stone', 'frost', 'tide', 'grove']
+
+
+def brief_order(filename):
+    """Brief 009 order within a body: by class, then baby, kid, then the teens by element."""
+    parts = os.path.splitext(filename)[0].split('_')
+    cls = next((CLASSES.index(p) for p in parts if p in CLASSES), len(CLASSES))
+    stage = next((ORDER.index(p) for p in parts if p in ORDER), len(ORDER))
+    return (cls, stage, filename)
+
+
 def collect():
     groups = []
     if not os.path.isdir(CREATURES):
         return groups
     found = sorted(d for d in os.listdir(CREATURES) if os.path.isdir(os.path.join(CREATURES, d)))
     for body in [b for b in BODIES if b in found] + [b for b in found if b not in BODIES]:
-        files = sorted(f for f in os.listdir(os.path.join(CREATURES, body))
-                       if f.endswith('.png') and not f.endswith('_raw.png'))
+        files = sorted((f for f in os.listdir(os.path.join(CREATURES, body))
+                        if f.endswith('.png') and not f.endswith('_raw.png')), key=brief_order)
         if files:
             groups.append((body, [os.path.join(CREATURES, body, f) for f in files]))
     return groups
