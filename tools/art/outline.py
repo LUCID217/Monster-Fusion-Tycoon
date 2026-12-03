@@ -4,6 +4,11 @@ An outer stroke only: the alpha mask is dilated with a disc (rounded joins), the
 stroke is anti-aliased from the exact distance to the figure, and the original figure is put
 back on top, so no pixel inside the figure changes. No inner linework.
 
+Brief 019: before the stroke, hair-thin bits that stick out of the silhouette (whiskers, stray
+strands) are trimmed: a morphological opening of the alpha mask with a ~9px disc, keeping only
+pixels that survive it or lie within 2px of it. Trimmed pixels are removed (alpha 0), not redrawn,
+so they no longer turn into thick outlined spikes. `trim=0` turns it off.
+
   python tools/art/outline.py <in.png> <out.png> [--px 14] [--colour #2A2238]
 
 Needs Pillow, numpy and scipy: run it with ComfyUI's venv Python.
@@ -12,14 +17,44 @@ import argparse
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import binary_opening, distance_transform_edt
 
 ALPHA_CUT = 128  # alpha at or above this counts as figure when measuring the stroke
+TRIM_PX = 9      # brief 019: opening kernel (disc diameter) at 1024
+TRIM_KEEP_PX = 2  # pixels within this distance of the opened mask are kept
 
 
-def add_outline(im, px, colour='#2A2238'):
-    """Return a new RGBA image: `im` with an outer stroke `px` pixels wide."""
+def disc(d):
+    r = (d - 1) / 2.0
+    y, x = np.mgrid[:d, :d] - r
+    return x * x + y * y <= r * r + 0.5
+
+
+def trim_mask(alpha, trim=TRIM_PX, keep=TRIM_KEEP_PX):
+    """Boolean keep-mask for an alpha array (0..1): the opened silhouette plus `keep` px around it."""
+    inside = alpha >= ALPHA_CUT / 255.0
+    pad = int(trim) + 2
+    opened = binary_opening(np.pad(inside, pad), structure=disc(int(trim)))[pad:-pad, pad:-pad]
+    if not opened.any():
+        return np.ones_like(inside)
+    return distance_transform_edt(~opened) <= keep
+
+
+def trim_thin(im, trim=TRIM_PX, keep=TRIM_KEEP_PX):
+    """Return (trimmed RGBA image, boolean mask of the pixels whose alpha was removed)."""
     im = im.convert('RGBA')
+    arr = np.asarray(im).copy()
+    k = trim_mask(arr[..., 3].astype(np.float32) / 255.0, trim, keep)
+    removed = (~k) & (arr[..., 3] > 0)
+    arr[..., 3][~k] = 0
+    return Image.fromarray(arr, 'RGBA'), removed
+
+
+def add_outline(im, px, colour='#2A2238', trim=TRIM_PX, keep=TRIM_KEEP_PX):
+    """Return a new RGBA image: `im` (thin bits trimmed unless trim=0) with an outer stroke `px` wide."""
+    im = im.convert('RGBA')
+    if trim:
+        im, _ = trim_thin(im, trim, keep)
     rgba = np.asarray(im).astype(np.float32) / 255.0
     a = rgba[..., 3]
     inside = a >= ALPHA_CUT / 255.0
@@ -44,8 +79,9 @@ def main():
     ap.add_argument('dst')
     ap.add_argument('--px', type=float, default=14)
     ap.add_argument('--colour', default='#2A2238')
+    ap.add_argument('--trim', type=int, default=TRIM_PX, help='thin-bit trim kernel px (0 = off)')
     a = ap.parse_args()
-    add_outline(Image.open(a.src), a.px, a.colour).save(a.dst)
+    add_outline(Image.open(a.src), a.px, a.colour, a.trim).save(a.dst)
 
 
 if __name__ == '__main__':

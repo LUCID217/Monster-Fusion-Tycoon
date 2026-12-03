@@ -25,7 +25,7 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `beast_guardian_tide_teen` | 8888 | 36.20 |  | `creatures/beast/beast_guardian_tide_teen.png` |
 | `beast_guardian_grove_teen` | 4444 | 36.68 |  | `creatures/beast/beast_guardian_grove_teen.png` |
 | `beast_tender_ember_teen` | 8888 | 35.69 |  | `creatures/beast/beast_tender_ember_teen.png` |
-| `beast_tender_stone_teen` | 3333 | 0.00 | r02 style, chat pick (brief 018): awaiting approval | `creatures/beast/beast_tender_stone_teen.png` |
+| `beast_tender_stone_teen` | 3333 | 0.00 | r02 style + code whiskers (brief 019): awaiting approval | `creatures/beast/beast_tender_stone_teen.png` |
 | `beast_tender_frost_teen` | 2222 | 37.91 |  | `creatures/beast/beast_tender_frost_teen.png` |
 | `beast_tender_tide_teen` | 2222 | 35.18 |  | `creatures/beast/beast_tender_tide_teen.png` |
 | `beast_tender_grove_teen` | 2222 | 36.37 |  | `creatures/beast/beast_tender_grove_teen.png` |

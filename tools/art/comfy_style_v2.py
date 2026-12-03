@@ -87,7 +87,8 @@ def generate(api, frozen_wf, cfg, refs, pos, neg, jobs, out, manifest, ip_inputs
     With init_name (img2img), node 100 loads that uploaded image and node 3 gets the job's denoise."""
     outline_cfg = load_outline(cfg)
     manifest['outline'] = ({'enabled': True, 'px': outline_cfg['px'], 'colour': outline_cfg['colour'],
-                            'method': 'tools/art/outline.py: disc dilation of the alpha, anti-aliased edge, '
+                            'trim_px': outline_cfg.get('trim_px', 9), 'trim_keep_px': outline_cfg.get('trim_keep_px', 2),
+                            'method': 'tools/art/outline.py: thin-bit trim (opening), disc dilation of the alpha, anti-aliased edge, '
                                       'figure on top unchanged; <name>_raw.png is the cut-out without it'}
                            if outline_cfg else {'enabled': False})
     os.makedirs(out, exist_ok=True)
@@ -127,7 +128,8 @@ def generate(api, frozen_wf, cfg, refs, pos, neg, jobs, out, manifest, ip_inputs
             raw = os.path.join(out, name + '_raw.png')
             with open(raw, 'wb') as f:
                 f.write(data)
-            add_outline(Image.open(raw), outline_cfg['px'], outline_cfg['colour']).save(dst)
+            add_outline(Image.open(raw), outline_cfg['px'], outline_cfg['colour'],
+                        outline_cfg.get('trim_px', 9), outline_cfg.get('trim_keep_px', 2)).save(dst)
             entry.update(raw_file=name + '_raw.png', raw_sha256=sha256(raw))
         else:
             with open(dst, 'wb') as f:
