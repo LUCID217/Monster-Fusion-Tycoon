@@ -719,7 +719,7 @@ for (const [label, raw] of [
   });
 }
 
-await test('art: a designed creature for all 125 species, plain body for Cinder, procedural fallback if a part is missing', async () => {
+await test('art: a designed creature for all 100 non-Pouncer species (Pouncer: placeholder), plain body for Cinder, procedural fallback if a part is missing', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const C = await import('/js/config.js');
@@ -729,6 +729,8 @@ await test('art: a designed creature for all 125 species, plain body for Cinder,
     let seed = 1;
     for (const element of C.ELEMENT_CYCLE) for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) {
       const r = await generateCreatureArt({ ...makeBaseCreature({ element, seed: seed++ }), type, cls });
+      // Brief 025: Pouncer (key wyrm) has no old-style design; it draws the neutral placeholder, never a snake or a beast.
+      if (type === 'wyrm') { if (!r.svg.includes('data-placeholder')) fails.push(`${element}/wyrm/${cls}: no placeholder`); continue; }
       const imgs = (r.svg.match(/<image /g) || []).length;
       // Brief 005: fx + one hand-designed body x class creature, recoloured by the element filter.
       const tinted = (r.svg.match(/<image [^>]*filter="url\(#mf-/g) || []).length;
@@ -741,6 +743,41 @@ await test('art: a designed creature for all 125 species, plain body for Cinder,
     return fails.slice(0, 8);
   });
   assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('body switch (brief 025): Pouncer off: never hatched, fused or a rival; old ones load and draw a placeholder', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { computeChild, fusionOdds } = await import('/js/fusion.js');
+    const { makeOpponent } = await import('/js/battle.js');
+    const { generateCreatureArt } = await import('/js/art.js');
+    const fails = [];
+    if (C.BODY_ENABLED.wyrm !== false) return ['this test is for the switch off; part D turns it on'];
+    if (C.activeTypeKeys().includes('wyrm') || C.activeTypeKeys().length !== 4) fails.push('activeTypeKeys ' + C.activeTypeKeys());
+    const seen = new Set();
+    for (let s = 1; s <= 3000; s++) seen.add(makeBaseCreature({ seed: s }).type);
+    if (seen.has('wyrm')) fails.push('a new creature was a wyrm');
+    if (seen.size !== 4) fails.push('new creatures should cover the 4 enabled bodies: ' + [...seen]);
+    const mk = (type, rarity = 'common', seed = 7) => ({ ...makeBaseCreature({ element: 'ember', rarity, seed }), type, cls: 'brute', traits: [] });
+    for (const [a, b] of [[mk('wyrm', 'rare'), mk('beast')], [mk('beast', 'rare'), mk('wyrm')], [mk('wyrm'), mk('wyrm', 'common', 9)]]) {
+      const o = fusionOdds(a, b);
+      if ('wyrm' in o.typeOdds) fails.push('wyrm in fusion odds ' + JSON.stringify(o.typeOdds));
+      const sum = Object.values(o.typeOdds).reduce((n, p) => n + p, 0);
+      if (Math.abs(sum - 1) > 1e-9) fails.push('type odds do not sum to 1: ' + JSON.stringify(o.typeOdds));
+      for (let s = 0; s < 300; s++) if (computeChild(a, b, s).type === 'wyrm') { fails.push('fusion made a wyrm'); break; }
+    }
+    if (JSON.stringify(fusionOdds(mk('wyrm', 'rare'), mk('beast')).typeOdds) !== '{"beast":1}') fails.push('wyrm + beast should always give beast');
+    for (let s = 0; s < 500; s++) if (makeOpponent(mk('beast'), s).type === 'wyrm') { fails.push('a Ring rival was a wyrm'); break; }
+    const old = { ...mk('wyrm', 'epic', 11), cls: 'seer', accentElement: 'tide' };
+    const art = await generateCreatureArt(old);
+    if (!art.svg.includes('data-placeholder') || art.svg.includes('<image ')) fails.push('an old wyrm should draw the placeholder only');
+    return fails;
+  });
+  assert(out.length === 0, out.join(' | '));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

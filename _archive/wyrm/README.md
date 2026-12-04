@@ -14,6 +14,7 @@
 | `provisional/INDEX.md` | The 55 Wyrm and Wyrm-hybrid rows from `_final_art/_provisional/INDEX.md`, word for word. |
 | `prompts/` | `_prompts/wyrm/`, moved as is, with no edits. |
 | `sheets/` | The Wyrm review sheets (`wyrm_*`, `00_wyrm_overview.png`, `hybrid_*wyrm*`) from `_final_art/_provisional/_REVIEW_SHEETS/`. These are untracked like every review sheet (gitignored, brief 018). |
+| `game_assets/` | Brief 025: the game's snake art, moved out of the game. `bodies/body_wyrm.png`, `designs/design_wyrm_*.png` (5) and `markings/marks_wyrm_*.png` (5), moved with `git mv` from `assets/` (same folder names). `art_wyrm_fallback.js` is the procedural snake body (`BODIES.wyrm`) copied word for word from `js/art.js`. Nothing imports it. |
 | `009-part3-wyrm.md` | Brief 009 Part 3 (Wyrm) with its ticks and Approved lines, word for word. It also keeps the old Part 6 concepts for the Wyrm hybrids and the old "Wyrm is snakes and lizards" decision line. |
 
 ## Hybrids
@@ -22,4 +23,5 @@ The Wyrm pairings were brief 009 items **181-185** (Wyrm + Beast), **191-195** (
 ## Left where they were
 - `assets/_reference/wyrm_master/` (the Grok Wyrm master) and the `mft_ref_v1(_1)_wyrm.png` style references, because configs hash them.
 - `output/monster-fusion/` (all ComfyUI runs, including the Wyrm design and style runs, which hold the manifests).
-- The game still has a `wyrm` body type in code. The rename was held back because it touches saves (see report 037).
+- The game keeps the `wyrm` key: players see **Pouncer** (ADR 0010).
+- **Brief 025:** the game makes no new `wyrm` creatures while `BODY_ENABLED.wyrm` is `false` in `js/config.js`. Creatures already in saves load fine and draw a grey "?" placeholder (`placeholderSVG()` in `js/art.js`), never snake art. `js/art_assets.js` no longer holds any Wyrm art.

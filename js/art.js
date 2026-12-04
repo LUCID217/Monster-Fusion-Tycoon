@@ -18,7 +18,7 @@
 //   //       NEVER put an API key in this file or anywhere client-side.
 // ============================================================================
 
-import { ELEMENTS } from './config.js';
+import { ELEMENTS, TYPES } from './config.js';
 import { mulberry32 } from './rng.js';
 import { ART } from './art_assets.js';
 
@@ -49,6 +49,16 @@ export function generateCreatureArt(creature) {
       resolve(result);
     }, 60);
   });
+}
+
+/** Brief 025: a neutral stand-in for a body that has no art yet (Pouncer before its art is wired):
+ *  a grey silhouette with a "?". Never another body's art. */
+export function placeholderSVG() {
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" data-placeholder="no-art">
+    <ellipse cx="50" cy="64" rx="28" ry="22" fill="#8a8f99" stroke="#2A2238" stroke-width="3"/>
+    <circle cx="50" cy="34" r="17" fill="#8a8f99" stroke="#2A2238" stroke-width="3"/>
+    <text x="50" y="72" text-anchor="middle" font-size="26" font-weight="bold" fill="#2A2238">?</text>
+  </svg>`;
 }
 
 /** Placeholder shown while art is pending (or if it never resolves). */
@@ -112,17 +122,8 @@ export const BODIES = {
     head: { x: 35, y: 36, r: 15 }, hand: { x: 74, y: 70 }, top: { x: 36, y: 22 },
     belly: { cx: 54, cy: 60, rx: 22, ry: 14 },
   }),
-  wyrm: p => ({
-    svg: `
-      <path d="M18 84 Q50 98 80 82 Q90 72 76 66 Q50 76 30 66 Q16 70 18 84 Z" fill="${p.shade}" ${st(p)}/>
-      <path d="M28 66 Q50 76 74 64 Q80 52 68 48 Q50 56 36 48 Q24 52 28 66 Z" fill="${p.base}" ${st(p)}/>
-      <path d="M38 50 Q50 54 64 46 Q66 38 58 34 L44 36 Q36 40 38 50 Z" fill="${p.base}" ${st(p)}/>
-      <path d="M40 22 L36 8 L46 18 Z M60 22 L64 8 L54 18 Z" fill="${p.accent}" ${st(p)}/>
-      <ellipse cx="50" cy="28" rx="15" ry="12" fill="${p.base}" ${st(p)}/>
-      <path d="M40 60 Q50 64 62 58" fill="none" stroke="${p.hi}" stroke-width="2.5" stroke-linecap="round"/>`,
-    head: { x: 50, y: 27, r: 13 }, hand: { x: 80, y: 62 }, top: { x: 50, y: 15 },
-    belly: { cx: 50, cy: 64, rx: 22, ry: 10 },
-  }),
+  // wyrm (Pouncer): no procedural body. The old snake is in _archive/wyrm/game_assets/ (brief 025);
+  // a wyrm creature without art draws placeholderSVG().
   avian: p => ({
     svg: `
       <path d="M40 82 L34 92 M58 82 L64 92" ${st(p)} stroke="${p.accent}" stroke-width="4"/>
@@ -205,6 +206,8 @@ function drawCreatureSVG(c) {
   const rng = mulberry32((c.seed >>> 0) ^ 0xa47);
   const variant = variantRoll(c.seed);
   const p = paletteFor(c.element, variant);
+  // A known body with no procedural drawing (Pouncer) gets the placeholder, never a beast.
+  if (TYPES[c.type] && !BODIES[c.type]) return placeholderSVG();
   const body = (BODIES[c.type] || BODIES.beast)(p);
   const parts = [];
 

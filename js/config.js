@@ -431,6 +431,14 @@ export const TYPES = {
 };
 export const TYPE_KEYS = Object.keys(TYPES);
 
+// BODY SWITCH (brief 025). A disabled body is never made new: not hatched, not bought, not a
+// fusion result, not a Ring rival. Creatures of it already in a save still load and play, and
+// draw a neutral placeholder until the body has art. The key, dex slots and saves are untouched.
+// Pouncer ('wyrm', ADR 0010) is off until its art is wired in.
+export const BODY_ENABLED = { beast: true, wyrm: false, avian: true, crawler: true, construct: true };
+/** The body keys new creatures may have, in TYPES order. Read at call time, so the switch is live. */
+export const activeTypeKeys = () => TYPE_KEYS.filter(k => BODY_ENABLED[k] !== false);
+
 // ----------------------------------------------------------------------------
 // CLASSES — gear set + tycoon role (numbers live in CONFIG.classes).
 // ----------------------------------------------------------------------------

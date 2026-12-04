@@ -5,7 +5,7 @@
 // data, so two copies of the same creature always agree.
 // ============================================================================
 
-import { CONFIG, ELEMENTS, TYPE_KEYS, CLASS_KEYS, CLASSES, BODY_NAMES } from './config.js';
+import { CONFIG, ELEMENTS, activeTypeKeys, CLASS_KEYS, CLASSES, BODY_NAMES } from './config.js';
 import { mulberry32, pick, weightedPick, freshSeed } from './rng.js';
 import { rollTraits } from './traits.js';
 
@@ -62,7 +62,7 @@ export function makeBaseCreature({ element = null, rarity = null, seed = null, r
     id: nextCreatureId(),
     seed: s,
     element: el,
-    type: pick(rng, TYPE_KEYS),
+    type: pick(rng, activeTypeKeys()),  // brief 025: disabled bodies are never made new
     cls: pick(rng, CLASS_KEYS),
     tier: 1,
     rarity: rar,

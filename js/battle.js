@@ -12,7 +12,7 @@
 // All numbers live in CONFIG.battle.
 // ============================================================================
 
-import { CONFIG, ELEMENT_CYCLE, TYPE_KEYS, CLASS_KEYS, overcomesTarget } from './config.js';
+import { CONFIG, ELEMENT_CYCLE, activeTypeKeys, CLASS_KEYS, overcomesTarget } from './config.js';
 import { mulberry32, pick } from './rng.js';
 import { rollTraits } from './traits.js';
 import { speciesName } from './creature.js';
@@ -119,7 +119,7 @@ export function makeOpponent(fighter, seed) {
     id: 'rival',
     seed: (seed ^ 0x51a7) >>> 0,
     element: pick(rng, ELEMENT_CYCLE),
-    type: pick(rng, TYPE_KEYS),
+    type: pick(rng, activeTypeKeys()),
     cls: pick(rng, CLASS_KEYS),
     tier: fighter.tier,
     rarity: fighter.rarity,

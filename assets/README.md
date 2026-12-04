@@ -10,7 +10,7 @@ Generated in Grok (project "Monster fusion tycoon", 24–28 Nov 2026) from the l
 
 | Folder | Files | Format | Notes |
 |---|---|---|---|
-| `bodies/` | `body_{beast,avian,crawler,construct,wyrm}.png` | transparent PNG, ≤512px | Greyscale bases. Recolour per element with a gradient map using the element palette below. |
+| `bodies/` | `body_{beast,avian,crawler,construct}.png` (Wyrm archived, brief 025) | transparent PNG, ≤512px | Greyscale bases. Recolour per element with a gradient map using the element palette below. |
 | `gear/` | `gear_{class}_{piece}.png` ×10 | transparent PNG, ≤384px | Hand prop + head piece per class. Mid-grey areas are the recolour zones. |
 | `fx/` | `fx_{element}.png` ×5 | transparent PNG, ≤512px | Element overlays that sit on top of the body. |
 | `habitats/` | `habitat_{meadow,ember,stone,frost,tide,grove}.jpg` | 1280×720 JPG | Backgrounds for habitat cards. Lower-middle is left open for creatures. |
