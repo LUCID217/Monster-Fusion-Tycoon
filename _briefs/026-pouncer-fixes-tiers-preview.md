@@ -1,5 +1,7 @@
 # 026: Pouncer fixes, earlier teen art, hybrid colour swaps, preview deploy
 
+**Status:** done (2026-12-05, see report `_reports/2026-12-05-040-pouncer-fixes-tiers-preview.md`; the preview needs Eugene to push and open a PR)
+
 **Written:** 2026-12-04 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 **Context:** `_reports/2026-12-04-039-pouncer-overnight-wiring.md` and the Pouncer/hybrid sheets. The verdicts are in the `review` blocks of the r01 files. Nothing in this brief is approved; Eugene checks it in the game first.
 

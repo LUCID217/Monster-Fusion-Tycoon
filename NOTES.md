@@ -23,7 +23,13 @@ The living state of the project. `README.md` is the design reference; this file 
   - **New art in the game:** one image per creature (`js/art_creatures.js`, built by `tools/art/build_creature_art.py`, inline, 160px). Stage comes from the tier (`CONFIG.art`: 1-4 baby, 5-9 kid, 10+ teen). Hybrids are read from the lineage ledger.
   - **Test build:** `ART_ALLOW_PROVISIONAL = true` + TEST ART badge. **Turn it off before a real release.** The dist is now 6.6 MB.
   - **Switch:** `BODY_ENABLED` in config; Pouncer is back on. Snake game art is archived in `_archive/wyrm/game_assets/`.
-- Next: chat reviews the Pouncer sheets (hybrids are weakest: missing wings/horns/shells). Eugene: deploy decision, stage-by-tier OK?, swaps for the other 30 hybrids?
+- **Brief 026 done (report 040).**
+  - 6 re-picks (scarf gone, sabre teeth, wings, no stray bug) and 7 hybrid r02 rewrites (auto-pick skips seeds with more than one blob > 2% of the figure). All provisional. Sheet `_REVIEW_SHEETS/pouncer_fixes.png`.
+  - Colour swaps for all 50 hybrids. Art pack 625 images; dist 8.2 MB.
+  - `STAGE_TIERS` in config.js: 1-3 baby, 4-6 kid, 7+ teen (Eugene's final call pending).
+  - `tools/release_guard.sh` (run by check.sh) fails on `main` while `ART_ALLOW_PROVISIONAL` is true.
+  - Preview: not done. Eugene pushes the branch and opens a draft PR; Netlify deploy previews give `deploy-preview-<PR>--monster-fusion-0125bf.netlify.app`.
+- Next: Eugene's phone test on the preview. Chat: beast seer/trickster still have no horns, crawler tender no shell. Brief 027 (dev kit) is written but not run.
 
 ## State (2026-12-02, branch art/mft-style-v1)
 - **Numbering clash after merging main:** main already has brief 005 (class designs, done), brief 007 (review cleanup) and reports 006/007 dated 2026-11-28. This branch's `_briefs/005-kit-sync.md` (open), `_briefs/007-concept-batch.md` and reports `2026-12-02-006/007` reuse those numbers. Eugene to say whether to renumber them (next free: brief 009, report 015).
