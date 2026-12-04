@@ -29,7 +29,8 @@ The living state of the project. `README.md` is the design reference; this file 
   - `STAGE_TIERS` in config.js: 1-3 baby, 4-6 kid, 7+ teen (Eugene's final call pending).
   - `tools/release_guard.sh` (run by check.sh) fails on `main` while `ART_ALLOW_PROVISIONAL` is true.
   - 2026-12-05: branch pushed, draft PR 19 (do not merge), preview `https://deploy-preview-19--monster-fusion-0125bf.netlify.app`. Beast guardian hybrid re-picked to r02 seed 4444.
-- Next: Eugene's phone test on the preview. Chat: beast seer/trickster still have no horns, crawler tender no shell. Brief 027 (dev kit) is written but not run.
+- **Brief 027 done (report 041): dev kit.** Open with `?dev=1` (remembered; `?dev=0` clears). It plays a separate dev save (`mft_dev_save`); the real save is never touched. Gallery (625 images with status), spawn (incl. hybrids), fusion tester + "run all pairs", resources, time, progress, save tools, toggles, 🐞 bug note. `DEV_KIT_BUILD` in config.js; the release guard fails on `main` while it is true. See `DEVKIT.md`.
+- Next: Eugene's phone test on the preview (`?dev=1` for the kit). Chat: beast seer/trickster still have no horns, crawler tender no shell. Before any release: `DEV_KIT_BUILD` and `ART_ALLOW_PROVISIONAL` to false.
 
 ## State (2026-12-02, branch art/mft-style-v1)
 - **Numbering clash after merging main:** main already has brief 005 (class designs, done), brief 007 (review cleanup) and reports 006/007 dated 2026-11-28. This branch's `_briefs/005-kit-sync.md` (open), `_briefs/007-concept-batch.md` and reports `2026-12-02-006/007` reuse those numbers. Eugene to say whether to renumber them (next free: brief 009, report 015).
