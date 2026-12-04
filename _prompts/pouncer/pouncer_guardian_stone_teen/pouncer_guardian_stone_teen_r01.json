@@ -1,0 +1,49 @@
+{
+ "code": "pouncer_guardian_stone_teen",
+ "revision": "r01",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-04",
+ "stage": "teen",
+ "batch": "pouncer-overnight",
+ "parent": "none: Pouncer overnight chain (brief 025)",
+ "changes": [
+  "Real teen r01 (after the t01 species test): kid ref added"
+ ],
+ "why": "Teen from the chosen kid; ref 0.15 (different species); greyscale ref for non-Ember.",
+ "positive": "vinyl toy figure of a single young adult Pallas's cat, chubby four-legged cat, head one quarter of body height, fluffy round body, flat wide face, small round ears, sandy beige and earthy brown body, white belly, glossy plastic, on all fours, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, beak, bird, two heads, two faces, extra eyes, extra tail, extra legs, standing upright, bipedal, human, collar, bell, necklace, ribbon, baby, newborn, kitten, egg, orange, red-orange",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/_provisional/creatures/pouncer/pouncer_guardian_kid_raw.png"
+  ],
+  "weight": 0.15,
+  "weight_type": "linear",
+  "greyscale": true
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single young adult Pallas's cat, chubby four-legged cat, head one quarter of body height, fluffy round body, flat wide face, small round ears, sandy beige and earthy brown body, white belly, cel shaded, flat colours, clean inner lines, on all fours, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, beak, bird, two heads, two faces, extra eyes, extra tail, extra legs, standing upright, bipedal, human, collar, bell, necklace, ribbon, baby, newborn, kitten, egg, orange, red-orange",
+  "denoise": 0.7,
+  "seed": 1111,
+  "init_image": "the picked design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 65,
+  "style": 70,
+  "note": "estimated (words + punctuation)"
+ }
+}
