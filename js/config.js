@@ -388,13 +388,14 @@ export const CONFIG = {
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
   },
 
-  // Brief 025: one image per creature (js/art_creatures.js). The game has no creature level, so the
-  // growth stage comes from the tier (1-12). Brief 009 says baby 1-5, kid 5-10, teen 10-15 (levels);
-  // read as tiers, the shared ends go to the lower stage and teens cap at the max tier, 12.
-  art: {
-    babyMaxTier: 4,             // tiers 1-4 draw the baby
-    kidMaxTier: 9,              // tiers 5-9 draw the kid; 10+ the teen
-  },
+};
+
+// STAGE_TIERS (brief 026): which growth-stage picture a creature shows, by fusion tier (the game has no
+// creature level). Tiers 1-3 baby, 4-6 kid, 7+ teen. Eugene's final call is pending: change it here only.
+// (Brief 025 had 1-4 / 5-9 / 10-12.) Display only: nothing saved depends on it.
+export const STAGE_TIERS = {
+  babyMaxTier: 3,               // tiers 1-3 draw the baby
+  kidMaxTier: 6,                // tiers 4-6 draw the kid; 7 and up the teen
 };
 
 // TEST BUILD ONLY (brief 025): also show provisional (not yet approved) creature art, and the

@@ -765,8 +765,12 @@ await test('creature images (brief 025): every body/class/element/stage and hybr
     const { makeBaseCreature } = await import('/js/creature.js');
     const { S } = await import('/js/state.js');
     const fails = [], missing = [];
-    const A = C.CONFIG.art;
+    const A = C.STAGE_TIERS;
     const tiers = { baby: [1, A.babyMaxTier], kid: [A.babyMaxTier + 1, A.kidMaxTier], teen: [A.kidMaxTier + 1, C.CONFIG.fusion.maxTier] };
+    // Brief 026: tiers 1-3 baby, 4-6 kid, 7+ teen (one constant; Eugene's call pending).
+    if (A.babyMaxTier !== 3 || A.kidMaxTier !== 6) fails.push('STAGE_TIERS should be 1-3 / 4-6 / 7+: ' + JSON.stringify(A));
+    for (const [t, want] of [[1, 'baby'], [3, 'baby'], [4, 'kid'], [6, 'kid'], [7, 'teen'], [12, 'teen']])
+      if (stageOf({ tier: t }) !== want) fails.push(`tier ${t} should draw the ${want}`);
     for (const [st, [lo, hi]] of Object.entries(tiers)) for (let t = lo; t <= hi; t++)
       if (stageOf({ tier: t }) !== st) fails.push(`tier ${t} should be ${st}`);
     // The generated table only uses known keys.
@@ -827,6 +831,22 @@ await test('creature images (brief 025): every body/class/element/stage and hybr
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   results.push(`    (creature images: ${out.images} of ${out.n} drawn; ${out.missing} keys fall back with provisional on; ${out.hyb} hybrid images)`);
   await ctx.close();
+});
+
+await test('release guard (brief 026): check.sh fails on main while ART_ALLOW_PROVISIONAL is true', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { writeFileSync, mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const cfg = await readFile(join(ROOT, 'js', 'config.js'), 'utf8');
+  const dir = mkdtempSync(join(tmpdir(), 'mft-guard-'));
+  const on = join(dir, 'on.js'), off = join(dir, 'off.js');
+  writeFileSync(on, cfg.replace(/^export const ART_ALLOW_PROVISIONAL = (true|false);/m, 'export const ART_ALLOW_PROVISIONAL = true;'));
+  writeFileSync(off, cfg.replace(/^export const ART_ALLOW_PROVISIONAL = (true|false);/m, 'export const ART_ALLOW_PROVISIONAL = false;'));
+  const run = (branch, config) => spawnSync('bash', ['tools/release_guard.sh'], { cwd: ROOT, env: { ...process.env, MFT_CHECK_BRANCH: branch, MFT_CONFIG: config } }).status;
+  assert(/^export const ART_ALLOW_PROVISIONAL = (true|false);/m.test(cfg), 'config.js no longer has the ART_ALLOW_PROVISIONAL line the guard reads');
+  assert(run('main', on) === 1, 'guard should fail on main with provisional art on');
+  assert(run('main', off) === 0, 'guard should pass on main with provisional art off');
+  assert(run('claude/some-branch', on) === 0, 'guard should pass on a working branch');
 });
 
 await test('body switch (brief 025): a body switched off is never hatched, fused or a rival; old ones load and draw a placeholder', async () => {

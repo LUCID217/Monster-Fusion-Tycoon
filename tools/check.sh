@@ -8,6 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DIST=dist/monster-fusion-tycoon.html
+bash tools/release_guard.sh   # brief 026: no provisional art on main
 SOURCES=(js css index.html tools/build-single.mjs)
 before=$(git hash-object "$DIST" 2>/dev/null || echo none)
 node tools/build-single.mjs >/dev/null

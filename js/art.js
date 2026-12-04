@@ -18,7 +18,7 @@
 //   //       NEVER put an API key in this file or anywhere client-side.
 // ============================================================================
 
-import { CONFIG, ELEMENTS, TYPES, ART_ALLOW_PROVISIONAL } from './config.js';
+import { STAGE_TIERS, ELEMENTS, TYPES, ART_ALLOW_PROVISIONAL } from './config.js';
 import { mulberry32 } from './rng.js';
 import { ART } from './art_assets.js';
 import { CREATURE_ART } from './art_creatures.js';
@@ -37,10 +37,10 @@ function artKey(c) {
 // provisional art only while ART_ALLOW_PROVISIONAL is on; otherwise the older layered design below.
 // ---------------------------------------------------------------------------
 
-/** Growth stage from the tier (the game has no creature level; see CONFIG.art). */
+/** Growth stage from the tier (the game has no creature level; see STAGE_TIERS in config.js). */
 export function stageOf(c) {
   const t = c.tier || 1;
-  return t <= CONFIG.art.babyMaxTier ? 'baby' : t <= CONFIG.art.kidMaxTier ? 'kid' : 'teen';
+  return t <= STAGE_TIERS.babyMaxTier ? 'baby' : t <= STAGE_TIERS.kidMaxTier ? 'kid' : 'teen';
 }
 
 /** 'avian_wyrm'-style pair (sorted game keys) when this creature was fused from two different bodies,
