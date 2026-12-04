@@ -28,7 +28,7 @@ The living state of the project. `README.md` is the design reference; this file 
   - Colour swaps for all 50 hybrids. Art pack 625 images; dist 8.2 MB.
   - `STAGE_TIERS` in config.js: 1-3 baby, 4-6 kid, 7+ teen (Eugene's final call pending).
   - `tools/release_guard.sh` (run by check.sh) fails on `main` while `ART_ALLOW_PROVISIONAL` is true.
-  - Preview: not done. Eugene pushes the branch and opens a draft PR; Netlify deploy previews give `deploy-preview-<PR>--monster-fusion-0125bf.netlify.app`.
+  - 2026-12-05: branch pushed, draft PR 19 (do not merge), preview `https://deploy-preview-19--monster-fusion-0125bf.netlify.app`. Beast guardian hybrid re-picked to r02 seed 4444.
 - Next: Eugene's phone test on the preview. Chat: beast seer/trickster still have no horns, crawler tender no shell. Brief 027 (dev kit) is written but not run.
 
 ## State (2026-12-02, branch art/mft-style-v1)

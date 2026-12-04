@@ -215,7 +215,7 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `hybrid_avian_pouncer_seer` | 8888 | 42.08 |  | `creatures/hybrid/hybrid_avian_pouncer_seer.png` |
 | `hybrid_avian_pouncer_trickster` | 2222 | 36.00 | re-pick (brief 026) | `creatures/hybrid/hybrid_avian_pouncer_trickster.png` |
 | `hybrid_pouncer_beast_brute` | 2222 | 36.22 | re-pick (brief 026) | `creatures/hybrid/hybrid_pouncer_beast_brute.png` |
-| `hybrid_pouncer_beast_guardian` | 8888 | 36.90 |  | `creatures/hybrid/hybrid_pouncer_beast_guardian.png` |
+| `hybrid_pouncer_beast_guardian` | 4444 | 35.39 | r02 pick (brief 026) | `creatures/hybrid/hybrid_pouncer_beast_guardian.png` |
 | `hybrid_pouncer_beast_tender` | 8888 | 38.73 |  | `creatures/hybrid/hybrid_pouncer_beast_tender.png` |
 | `hybrid_pouncer_beast_seer` | 3333 | 38.97 |  | `creatures/hybrid/hybrid_pouncer_beast_seer.png` |
 | `hybrid_pouncer_beast_trickster` | 2222 | 37.60 |  | `creatures/hybrid/hybrid_pouncer_beast_trickster.png` |

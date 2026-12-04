@@ -106,3 +106,10 @@ Their colour swaps were redone.
 - **STAGE_TIERS:** is 1-3 / 4-6 / 7+ right after playing?
 - **Bundle size** (8.2 MB): OK on the phones?
 - **Chat:** review `pouncer_fixes.png`. Beast seer and trickster still lack horns, and the crawler tender lacks a shell.
+
+## Addendum (2026-12-05 morning, Eugene's go-ahead)
+- **Pushed** `claude/project-thread-nejp24` and opened **draft PR 19**, "Test build: new art + Pouncer (do not merge)": https://github.com/LUCID217/Monster-Fusion-Tycoon/pull/19. Not merged.
+- **Re-picked** `hybrid_pouncer_beast_guardian` to r02 seed **4444**: style pass, outline, and its 4 colour swaps redone. Still provisional.
+  - New runner mode: `brief_026.py repick <code> <seed> <revision>`.
+  - Art pack rebuilt; `check.sh` green.
+- **Preview link:** https://deploy-preview-19--monster-fusion-0125bf.netlify.app. It updates on every push to the branch.
