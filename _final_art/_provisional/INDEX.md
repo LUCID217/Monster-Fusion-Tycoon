@@ -186,7 +186,7 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `pouncer_trickster_kid` | 2222 | 37.69 |  | `creatures/pouncer/pouncer_trickster_kid.png` |
 | `pouncer_brute_ember_teen` | 8888 | 33.91 |  | `creatures/pouncer/pouncer_brute_ember_teen.png` |
 | `pouncer_brute_stone_teen` | 8888 | 34.32 |  | `creatures/pouncer/pouncer_brute_stone_teen.png` |
-| `pouncer_brute_frost_teen` | 4444 | 39.37 |  | `creatures/pouncer/pouncer_brute_frost_teen.png` |
+| `pouncer_brute_frost_teen` | 3333 | 38.79 | re-pick (brief 026) | `creatures/pouncer/pouncer_brute_frost_teen.png` |
 | `pouncer_brute_tide_teen` | 3333 | 40.64 |  | `creatures/pouncer/pouncer_brute_tide_teen.png` |
 | `pouncer_brute_grove_teen` | 4444 | 39.53 |  | `creatures/pouncer/pouncer_brute_grove_teen.png` |
 | `pouncer_guardian_ember_teen` | 8888 | 35.32 |  | `creatures/pouncer/pouncer_guardian_ember_teen.png` |
@@ -196,7 +196,7 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `pouncer_guardian_grove_teen` | 2222 | 37.92 |  | `creatures/pouncer/pouncer_guardian_grove_teen.png` |
 | `pouncer_tender_ember_teen` | 4444 | 37.49 |  | `creatures/pouncer/pouncer_tender_ember_teen.png` |
 | `pouncer_tender_stone_teen` | 8888 | 36.50 |  | `creatures/pouncer/pouncer_tender_stone_teen.png` |
-| `pouncer_tender_frost_teen` | 2222 | 38.12 |  | `creatures/pouncer/pouncer_tender_frost_teen.png` |
+| `pouncer_tender_frost_teen` | 3333 | 36.82 | re-pick (brief 026) | `creatures/pouncer/pouncer_tender_frost_teen.png` |
 | `pouncer_tender_tide_teen` | 8888 | 37.22 |  | `creatures/pouncer/pouncer_tender_tide_teen.png` |
 | `pouncer_tender_grove_teen` | 3333 | 38.73 |  | `creatures/pouncer/pouncer_tender_grove_teen.png` |
 | `pouncer_seer_ember_teen` | 4444 | 37.04 |  | `creatures/pouncer/pouncer_seer_ember_teen.png` |
@@ -211,19 +211,19 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `pouncer_trickster_grove_teen` | 2222 | 38.52 |  | `creatures/pouncer/pouncer_trickster_grove_teen.png` |
 | `hybrid_avian_pouncer_brute` | 2222 | 41.46 |  | `creatures/hybrid/hybrid_avian_pouncer_brute.png` |
 | `hybrid_avian_pouncer_guardian` | 2222 | 38.15 |  | `creatures/hybrid/hybrid_avian_pouncer_guardian.png` |
-| `hybrid_avian_pouncer_tender` | 4444 | 37.71 |  | `creatures/hybrid/hybrid_avian_pouncer_tender.png` |
-| `hybrid_avian_pouncer_seer` | 4444 | 40.94 |  | `creatures/hybrid/hybrid_avian_pouncer_seer.png` |
-| `hybrid_avian_pouncer_trickster` | 4444 | 36.49 |  | `creatures/hybrid/hybrid_avian_pouncer_trickster.png` |
-| `hybrid_pouncer_beast_brute` | 8888 | 36.28 |  | `creatures/hybrid/hybrid_pouncer_beast_brute.png` |
-| `hybrid_pouncer_beast_guardian` | 4444 | 37.40 |  | `creatures/hybrid/hybrid_pouncer_beast_guardian.png` |
-| `hybrid_pouncer_beast_tender` | 8888 | 37.97 |  | `creatures/hybrid/hybrid_pouncer_beast_tender.png` |
-| `hybrid_pouncer_beast_seer` | 3333 | 39.97 |  | `creatures/hybrid/hybrid_pouncer_beast_seer.png` |
-| `hybrid_pouncer_beast_trickster` | 3333 | 38.39 |  | `creatures/hybrid/hybrid_pouncer_beast_trickster.png` |
+| `hybrid_avian_pouncer_tender` | 2222 | 37.46 | re-pick (brief 026) | `creatures/hybrid/hybrid_avian_pouncer_tender.png` |
+| `hybrid_avian_pouncer_seer` | 8888 | 42.08 |  | `creatures/hybrid/hybrid_avian_pouncer_seer.png` |
+| `hybrid_avian_pouncer_trickster` | 2222 | 36.00 | re-pick (brief 026) | `creatures/hybrid/hybrid_avian_pouncer_trickster.png` |
+| `hybrid_pouncer_beast_brute` | 2222 | 36.22 | re-pick (brief 026) | `creatures/hybrid/hybrid_pouncer_beast_brute.png` |
+| `hybrid_pouncer_beast_guardian` | 8888 | 36.90 |  | `creatures/hybrid/hybrid_pouncer_beast_guardian.png` |
+| `hybrid_pouncer_beast_tender` | 8888 | 38.73 |  | `creatures/hybrid/hybrid_pouncer_beast_tender.png` |
+| `hybrid_pouncer_beast_seer` | 3333 | 38.97 |  | `creatures/hybrid/hybrid_pouncer_beast_seer.png` |
+| `hybrid_pouncer_beast_trickster` | 2222 | 37.60 |  | `creatures/hybrid/hybrid_pouncer_beast_trickster.png` |
 | `hybrid_pouncer_crawler_brute` | 4444 | 39.61 |  | `creatures/hybrid/hybrid_pouncer_crawler_brute.png` |
 | `hybrid_pouncer_crawler_guardian` | 3333 | 36.46 |  | `creatures/hybrid/hybrid_pouncer_crawler_guardian.png` |
-| `hybrid_pouncer_crawler_tender` | 8888 | 35.84 |  | `creatures/hybrid/hybrid_pouncer_crawler_tender.png` |
-| `hybrid_pouncer_crawler_seer` | 4444 | 39.15 |  | `creatures/hybrid/hybrid_pouncer_crawler_seer.png` |
-| `hybrid_pouncer_crawler_trickster` | 2222 | 35.29 |  | `creatures/hybrid/hybrid_pouncer_crawler_trickster.png` |
+| `hybrid_pouncer_crawler_tender` | 8888 | 37.87 |  | `creatures/hybrid/hybrid_pouncer_crawler_tender.png` |
+| `hybrid_pouncer_crawler_seer` | 2222 | 36.83 | re-pick (brief 026) | `creatures/hybrid/hybrid_pouncer_crawler_seer.png` |
+| `hybrid_pouncer_crawler_trickster` | 8888 | 37.91 |  | `creatures/hybrid/hybrid_pouncer_crawler_trickster.png` |
 | `hybrid_pouncer_construct_brute` | 3333 | 38.00 |  | `creatures/hybrid/hybrid_pouncer_construct_brute.png` |
 | `hybrid_pouncer_construct_guardian` | 8888 | 41.41 |  | `creatures/hybrid/hybrid_pouncer_construct_guardian.png` |
 | `hybrid_pouncer_construct_tender` | 8888 | 36.52 |  | `creatures/hybrid/hybrid_pouncer_construct_tender.png` |
