@@ -833,20 +833,145 @@ await test('creature images (brief 025): every body/class/element/stage and hybr
   await ctx.close();
 });
 
-await test('release guard (brief 026): check.sh fails on main while ART_ALLOW_PROVISIONAL is true', async () => {
+await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const cfg = await readFile(join(ROOT, 'js', 'config.js'), 'utf8');
   const dir = mkdtempSync(join(tmpdir(), 'mft-guard-'));
-  const on = join(dir, 'on.js'), off = join(dir, 'off.js');
-  writeFileSync(on, cfg.replace(/^export const ART_ALLOW_PROVISIONAL = (true|false);/m, 'export const ART_ALLOW_PROVISIONAL = true;'));
-  writeFileSync(off, cfg.replace(/^export const ART_ALLOW_PROVISIONAL = (true|false);/m, 'export const ART_ALLOW_PROVISIONAL = false;'));
+  const LINES = { art: /^export const ART_ALLOW_PROVISIONAL = (true|false);/m, dev: /^export const DEV_KIT_BUILD = (true|false);/m };
+  for (const [k, re] of Object.entries(LINES)) assert(re.test(cfg), `config.js no longer has the ${k} flag line the guard reads`);
+  const make = (name, art, dev) => {
+    const f = join(dir, `${name}.js`);
+    writeFileSync(f, cfg.replace(LINES.art, `export const ART_ALLOW_PROVISIONAL = ${art};`).replace(LINES.dev, `export const DEV_KIT_BUILD = ${dev};`));
+    return f;
+  };
   const run = (branch, config) => spawnSync('bash', ['tools/release_guard.sh'], { cwd: ROOT, env: { ...process.env, MFT_CHECK_BRANCH: branch, MFT_CONFIG: config } }).status;
-  assert(/^export const ART_ALLOW_PROVISIONAL = (true|false);/m.test(cfg), 'config.js no longer has the ART_ALLOW_PROVISIONAL line the guard reads');
-  assert(run('main', on) === 1, 'guard should fail on main with provisional art on');
-  assert(run('main', off) === 0, 'guard should pass on main with provisional art off');
-  assert(run('claude/some-branch', on) === 0, 'guard should pass on a working branch');
+  assert(run('main', make('art', true, false)) === 1, 'guard should fail on main with provisional art on');
+  assert(run('main', make('dev', false, true)) === 1, 'guard should fail on main with the dev kit on');
+  assert(run('main', make('off', false, false)) === 0, 'guard should pass on main with both off');
+  assert(run('claude/some-branch', make('both', true, true)) === 0, 'guard should pass on a working branch');
+});
+
+await test('dev kit (brief 027): hidden without ?dev=1, remembered once opened, ?dev=0 turns it off', async () => {
+  const { page, ctx, errors } = await openPage();
+  assert(!(await page.$('#devkit-btn')) && !(await page.$('#devkit')), 'the dev kit is reachable without the flag');
+  assert(await page.evaluate(() => localStorage.getItem('mft_dev')) === null, 'a dev flag was stored without ?dev=1');
+  await page.goto(BASE + '?dev=1'); await page.waitForSelector('#devkit-btn');
+  await page.goto(BASE); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(200);
+  assert(await page.$('#devkit-btn'), 'the dev flag set through ?dev=1 was not remembered');
+  await page.goto(BASE + '?dev=0'); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(200);
+  assert(!(await page.$('#devkit-btn')), '?dev=0 did not turn the dev kit off');
+  await page.goto(BASE); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(200);
+  assert(!(await page.$('#devkit-btn')), 'the dev kit came back after ?dev=0');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('dev kit (brief 027): spawned creatures are valid and survive a save + reload; the panel fits 390px', async () => {
+  const { page, ctx, errors } = await openPage(BASE + '?dev=1');
+  const res = await page.evaluate(async () => {
+    const dk = await import('/js/devkit.js');
+    const { TYPE_KEYS, CLASS_KEYS, ELEMENT_CYCLE, CONFIG } = await import('/js/config.js');
+    const { S } = await import('/js/state.js');
+    const { saveGame } = await import('/js/save.js');
+    const { hybridPairOf } = await import('/js/art.js');
+    const made = [], bad = [];
+    TYPE_KEYS.forEach((type, i) => CLASS_KEYS.forEach((cls, j) => {
+      const c = dk.spawnCreature({ type, cls, element: ELEMENT_CYCLE[(i + j) % ELEMENT_CYCLE.length],
+        tier: 1 + ((i * 5 + j) % CONFIG.fusion.maxTier), rarity: CONFIG.rarity.order[(i + j) % CONFIG.rarity.order.length],
+        partner: TYPE_KEYS[(i + 1) % TYPE_KEYS.length] });
+      made.push(c.id);
+      const p = dk.creatureProblems(c);
+      if (p.length) bad.push(`${c.id}: ${p.join(',')}`);
+      if (hybridPairOf(c) === null) bad.push(`${c.id}: spawned with a partner but is not a hybrid`);
+    }));
+    saveGame();
+    return { made, bad, snap: JSON.stringify(made.map(id => S.creatures[id])) };
+  });
+  assert(!res.bad.length, `invalid spawns: ${res.bad.join(' | ')}`);
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  const after = await page.evaluate(async made => {
+    const dk = await import('/js/devkit.js');
+    const { S } = await import('/js/state.js');
+    return { snap: JSON.stringify(made.map(id => S.creatures[id])), bad: made.filter(id => !S.creatures[id] || dk.creatureProblems(S.creatures[id]).length) };
+  }, res.made);
+  assert(!after.bad.length, `spawns broken after reload: ${after.bad.join(', ')}`);
+  assert(after.snap === res.snap, 'spawned creatures changed across a save + reload');
+  // The panel and its busiest sections fit a phone.
+  await page.click('#devkit-btn'); await page.waitForTimeout(250);
+  for (const sec of ['gallery', 'spawn', 'fusion', 'res', 'time', 'progress', 'save', 'toggles']) {
+    await page.click(`[data-sec="${sec}"] summary`); await page.waitForTimeout(sec === 'gallery' ? 400 : 60);
+  }
+  await page.click('#ft-go'); await page.click('#pr-go'); await page.waitForTimeout(200);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(over <= 0, `horizontal overflow of ${over}px with the dev kit open`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('dev kit (brief 027): dev and real saves stay separate', async () => {
+  const { page, ctx, errors } = await openPage();
+  const real = await page.evaluate(async () => {
+    const { saveGame } = await import('/js/save.js'); saveGame();
+    return localStorage.getItem('mft_save');
+  });
+  assert(real, 'no real save was written');
+  await page.goto(BASE + '?dev=1'); await page.waitForSelector('#devkit-btn');
+  const skip = await page.$('#tut-skip'); if (skip) await skip.click();
+  const devId = await page.evaluate(async () => {
+    const dk = await import('/js/devkit.js'); const { saveGame } = await import('/js/save.js');
+    const c = dk.spawnCreature({ type: 'beast', cls: 'brute', element: 'ember', tier: 7, rarity: 'mythic' });
+    dk.fastForward(3600);
+    const { S } = await import('/js/state.js'); S.resources.coins = 123456789;
+    saveGame();
+    return c.id;
+  });
+  const keys = await page.evaluate(() => ({ real: localStorage.getItem('mft_save'), dev: localStorage.getItem('mft_dev_save') }));
+  assert(keys.dev && keys.dev.includes(devId), 'the dev save did not get the spawned creature');
+  assert(!keys.real.includes(devId) && !keys.real.includes('123456789'), 'the real save was changed by the dev kit');
+  // Switch to the real save: the game loads it, and the kit's tools that change the game are off.
+  await page.evaluate(async () => { const { setDevSlot } = await import('/js/devflags.js'); setDevSlot('real'); });
+  await page.reload(); await page.waitForSelector('#devkit-btn'); await page.waitForTimeout(300);
+  const onReal = await page.evaluate(async id => {
+    const { S } = await import('/js/state.js');
+    document.getElementById('devkit-btn').click();
+    return { has: !!S.creatures[id], coins: S.resources.coins, spawnOff: document.getElementById('sp-one').disabled };
+  }, devId);
+  assert(!onReal.has && onReal.coins !== 123456789, 'switching to the real save still shows dev save data');
+  assert(onReal.spawnOff, 'spawning is not switched off on the real save');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('dev kit (brief 027): "run all pairs" covers every body pair, and no hybrid falls back', async () => {
+  const { page, ctx, errors } = await openPage(BASE + '?dev=1');
+  const out = await page.evaluate(async () => {
+    const dk = await import('/js/devkit.js');
+    const { TYPE_KEYS, CLASS_KEYS, ELEMENT_CYCLE } = await import('/js/config.js');
+    const fails = [];
+    let tables = 0;
+    for (const cls of CLASS_KEYS) for (const el of ELEMENT_CYCLE) {
+      const rows = dk.allPairsTable(cls, el);
+      tables++;
+      const seen = new Set(rows.map(r => `${r.a}|${r.b}`));
+      for (const a of TYPE_KEYS) for (const b of TYPE_KEYS) if (!seen.has(`${a}|${b}`)) fails.push(`${cls}/${el}: no row ${a} x ${b}`);
+      if (rows.length !== TYPE_KEYS.length ** 2) fails.push(`${cls}/${el}: ${rows.length} rows`);
+      for (const r of rows) {
+        if ((r.a !== r.b) !== (r.pair !== null)) fails.push(`${cls}/${el} ${r.a}x${r.b}: pair ${r.pair}`);
+        if (r.pair && !r.intended.startsWith(`hybrid_${r.pair}_`)) fails.push(`${r.a}x${r.b}: intended ${r.intended}`);
+        if (r.fallback) fails.push(`${r.a}x${r.b} ${cls}/${el}: ${r.intended} draws ${r.drawnKey}`);
+      }
+    }
+    const keys = dk.allArtKeys();
+    return { fails, tables, keys: keys.length, missing: keys.filter(k => k.status === 'missing').map(k => k.key) };
+  });
+  assert(out.tables === 25, `ran ${out.tables} tables`);
+  assert(!out.fails.length, out.fails.slice(0, 8).join(' | '));
+  assert(out.keys === 625, `the gallery lists ${out.keys} images, expected 625 (375 stage + 250 hybrid)`);
+  assert(!out.missing.length, `missing art: ${out.missing.slice(0, 8).join(', ')}`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
 });
 
 await test('body switch (brief 025): a body switched off is never hatched, fused or a rival; old ones load and draw a placeholder', async () => {

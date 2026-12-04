@@ -523,3 +523,56 @@ h3 { font-size: 1rem; }
   font: 700 9px/1 system-ui, sans-serif; letter-spacing: .04em;
   color: #fff; background: #c2185b; padding: 2px 4px; border-radius: 4px; opacity: .85;
 }
+
+/* ============ DEV KIT (brief 027): only mounted with ?dev=1 in a DEV_KIT_BUILD ============ */
+#devkit-btns { position: fixed; right: 8px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 44;
+  display: flex; flex-direction: column; gap: 8px; }
+#devkit-btns button { width: 46px; height: 46px; border-radius: 50%; font-size: 1.3rem; padding: 0;
+  background: #2A2238; color: #fff; border: 2px solid #f0b429; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+#devkit { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 45;
+  background: var(--bg-panel); border-left: 2px solid #f0b429; box-shadow: -4px 0 18px rgba(0,0,0,.35);
+  transform: translateX(105%); transition: transform .2s ease; display: flex; flex-direction: column; }
+#devkit.open { transform: none; }
+.dk-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.dk-head button { margin-left: auto; min-width: 44px; min-height: 44px; }
+.dk-content { overflow-y: auto; padding: 8px 10px calc(90px + env(safe-area-inset-bottom)); }
+.dk-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: 10px;
+  border: 1px solid var(--border); margin-bottom: 8px; font-size: .82rem; }
+.dk-sec { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
+.dk-sec > summary { padding: 12px; font-weight: 700; cursor: pointer; }
+.dk-body { padding: 0 10px 10px; }
+.dk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.dk-row button, .dk-form button, #devkit .primary { min-height: 44px; }
+.dk-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin: 6px 0; }
+.dk-form label { display: flex; flex-direction: column; font-size: .74rem; gap: 2px; }
+#devkit select, .dk-num { min-height: 40px; max-width: 100%; }
+.dk-num { width: 90px; }
+.dk-check { display: flex; align-items: center; gap: 8px; margin: 8px 0; min-height: 36px; }
+.dk-check input { width: 22px; height: 22px; }
+.dk-small { font-size: .76rem; }
+.dk-parent { border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 6px; }
+.dk-text { width: 100%; box-sizing: border-box; font: .74rem/1.3 monospace; margin: 8px 0; }
+.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.dk-tile { display: flex; flex-direction: column; align-items: center; padding: 4px; min-width: 0;
+  border: 2px solid var(--border); border-radius: 10px; background: var(--bg); }
+.dk-tile img { width: 72px; height: 72px; object-fit: contain; }
+.dk-tile .dk-key { font-size: .56rem; word-break: break-all; line-height: 1.1; }
+.dk-tag { font-size: .6rem; font-weight: 700; padding: 1px 5px; border-radius: 6px; background: #8a8f99; color: #fff; }
+.approved .dk-tag, .dk-tag.approved { background: #2e8b57; }
+.provisional .dk-tag, .dk-tag.provisional { background: #c07a10; }
+.missing .dk-tag, .dk-tag.missing { background: #b23a3a; }
+.dk-tile.missing { border-color: #b23a3a; }
+.dk-miss { display: flex; width: 72px; height: 72px; align-items: center; justify-content: center; font-size: 2rem; color: #8a8f99; }
+.dk-art { display: flex; align-items: center; justify-content: center; background: var(--bg) center/cover;
+  border-radius: 10px; border: 1px solid var(--border); }
+.dk-art img { width: 86%; height: 86%; object-fit: contain; }
+.dk-hab { display: flex; flex-direction: column; align-items: center; }
+.dk-scroll { overflow-x: auto; max-width: 100%; }
+.dk-pairs { border-collapse: collapse; }
+.dk-pairs td, .dk-pairs th { border: 1px solid var(--border); padding: 2px; text-align: center; font-size: .56rem; }
+.dk-pairs td img { width: 52px; height: 52px; display: block; margin: 0 auto; }
+.dk-pairs td.approved { background: rgba(46,139,87,.18); }
+.dk-pairs td.provisional { background: rgba(192,122,16,.18); }
+.dk-pairs td.missing { background: rgba(178,58,58,.3); }
+body.dk-codes .creature-card::after { content: attr(data-code); display: block; font: .56rem/1.1 monospace;
+  word-break: break-all; color: var(--text-dim); margin-top: 3px; }

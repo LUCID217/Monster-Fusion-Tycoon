@@ -169,6 +169,7 @@ monster-fusion-tycoon/
     traits.js        — passive boons/burdens + aggregated effect queries
     art.js           — generateCreatureArt() async boundary (vinyl-toy art; procedural SVG fallback)
     art_assets.js    — GENERATED: the art in assets/ as inline WebP (tools/art/build_game_art.py)
+    art_creatures.js — GENERATED: one image per creature from _final_art/ (tools/art/build_creature_art.py)
     fusion.js        — deterministic fusion + discovery log registration
     economy.js       — habitats, happiness, revenue/maintenance tick, offline
     shop.js          — eggs, resource exchange, staff logic
@@ -191,6 +192,8 @@ monster-fusion-tycoon/
     ui_hatch.js      — tap-to-hatch reveal for every egg
     ui_tutorial.js   — Cinder's guided first run (spotlight + speech bubble)
     main.js          — bootstrap + 1s game loop + autosave
+    devflags.js      — dev kit on/off (?dev=1) and which save slot is live (brief 027)
+    devkit.js        — the dev kit panel: gallery, spawn, fusion tester, time, saves (see DEVKIT.md)
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
   tools/build-single.mjs — bundles everything into dist/monster-fusion-tycoon.html
 ```

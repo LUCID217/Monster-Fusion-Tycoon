@@ -56,6 +56,8 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Save backup** | An unreadable save kept as `mft_save.backup.<time>` (newest `CONFIG.save.maxBackups`); a newer-version save switches saving off instead | `save.js` |
 | **Objectives** | Date-seeded dailies and lifetime milestones | `objectives.js` |
 | **Schema version / Migration** | Save format version and its forward upgrade steps | `CONFIG.save.schemaVersion`, `MIGRATIONS` |
+| **Dev kit** | In-game testing tools, only with `?dev=1` in a `DEV_KIT_BUILD` (brief 027, `DEVKIT.md`) | `devkit.js`, `devKitOn()` |
+| **Dev save / real save** | The dev kit's separate save slot (`mft_dev_save`) vs the keeper's normal save (`mft_save`) | `devSlot()`, `saveKey()` |
 
 ## Sparring Ring
 | Term | Meaning | In code |

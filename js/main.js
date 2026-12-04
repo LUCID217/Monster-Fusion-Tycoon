@@ -8,7 +8,7 @@ import { CONFIG, ART_ALLOW_PROVISIONAL } from './config.js';
 import { S } from './state.js';
 import { loadGame, saveGame, wipeSave, storageOk } from './save.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
-import { ensureStarterHabitat, applyOfflineProgress, economyTick, placeCreature, totalPerSec } from './economy.js';
+import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
   wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons,
@@ -26,6 +26,7 @@ import { startTutorial, replayTutorial, tutorialRunning, startRingTour } from '.
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
+import { initDevKit, tickEconomy } from './devkit.js'; // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
 
 // --- New-game setup ----------------------------------------------------------
 
@@ -127,6 +128,7 @@ function boot() {
   }
 
   mountCurrencyIcons();
+  initDevKit();
   renderResources();
   switchTab('menagerie');
   startLoop();
@@ -148,7 +150,7 @@ function startLoop() {
     const dt = Math.min(CONFIG.economy.maxTickGapSeconds, (now - lastTick) / 1000); // clamp huge gaps (tab slept)
     lastTick = now;
 
-    economyTick(dt);
+    tickEconomy(dt); // economyTick, plus the dev kit's "pause upkeep" when that is on
 
     // Broke + still paying upkeep? Nudge the keeper toward the fix.
     if (S.resources.coins <= 0 && Date.now() - lastBrokeWarn > CONFIG.ui.brokeWarnEveryMs) {

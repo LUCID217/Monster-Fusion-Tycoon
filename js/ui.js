@@ -6,7 +6,7 @@
 
 import { CONFIG, ELEMENTS, TYPES, CLASSES } from './config.js';
 import { S } from './state.js';
-import { generateCreatureArt, silhouetteSVG, artImage as artImageFn } from './art.js';
+import { generateCreatureArt, silhouetteSVG, artImage as artImageFn, intendedArtKey } from './art.js';
 import { rarityColor } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
@@ -22,6 +22,12 @@ import { movesOf, moveInfo, moveDesc, moveCostOf, maxHpOf, energyGainOf, critCha
 
 const tabRenderers = {}; // name -> render(panelEl)
 let activeTab = 'menagerie';
+
+/** The visible tab's name (the dev kit's bug note reads it). */
+export function currentTab() { return activeTab; }
+
+/** The creature whose detail view was opened last (the dev kit's bug note reads it). Not saved. */
+export let lastShownCreature = null;
 
 export function registerTab(name, renderFn) { tabRenderers[name] = renderFn; }
 
@@ -129,6 +135,7 @@ export function creatureCard(c, opts = {}) {
   const card = document.createElement('div');
   card.className = 'creature-card' + (opts.selected ? ' selected' : '');
   card.style.setProperty('--rarity', rarityColor(c));
+  card.dataset.code = intendedArtKey(c); // shown under the card only with the dev kit's "show codes" switch
   const { net } = incomeBreakdown(c);
   const netHtml = opts.showNet
     ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</div>` : '';
@@ -201,6 +208,7 @@ export function confirmModal(messageHtml, onYes, yesLabel = 'Yes, do it') {
 
 /** Detail modal for a creature: art, stats, income breakdown, actions. */
 export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
+  lastShownCreature = c;
   const { revenue, maintenance, net } = incomeBreakdown(c);
   const hb = happinessBreakdown(c);
   const hp = hb.total;

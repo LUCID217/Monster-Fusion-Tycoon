@@ -63,11 +63,22 @@ function artEntry(key) {
 
 /** The per-creature image for this creature, or null (then the older art is drawn).
  *  Fused cross-body hybrids use their hybrid image; if that is missing, the body's stage image. */
-export function resolveCreatureArt(c) {
+export function resolveCreatureArt(c, pair = hybridPairOf(c)) {
   if (!artOptions.creatureImages || !TYPES[c.type] || !ELEMENTS[c.element] || !c.cls || c.cls === 'none') return null;
-  const pair = hybridPairOf(c);
   return (pair && artEntry(`hybrid_${pair}_${c.cls}_${c.element}`))
     || artEntry(`${c.type}_${c.cls}_${stageOf(c)}_${c.element}`);
+}
+
+/** The image key this creature is meant to draw (its hybrid key when fused from two bodies), whether
+ *  or not the image exists. Pass `pair` to ask about a creature that has no lineage record yet. */
+export function intendedArtKey(c, pair = hybridPairOf(c)) {
+  return pair ? `hybrid_${pair}_${c.cls}_${c.element}` : `${c.type}_${c.cls}_${stageOf(c)}_${c.element}`;
+}
+
+/** 'approved' | 'provisional' | 'missing' for an image key (ignores the provisional switch). */
+export function artStatus(key) {
+  const e = CREATURE_ART[key];
+  return !e ? 'missing' : e[0] === 'a' ? 'approved' : 'provisional';
 }
 
 /**
