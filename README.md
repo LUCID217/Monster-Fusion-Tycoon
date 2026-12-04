@@ -22,7 +22,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
 ## The game
 
 - **Species: 5 × 5 × 5 = 125.** Every creature is an **element** (Ember,
-  Stone, Frost, Tide, Grove) × a **body type** (Beast, Wyrm, Avian, Crawler,
+  Stone, Frost, Tide, Grove) × a **body type** (Beast, Pouncer, Avian, Crawler,
   Construct) × a **class** (Brute, Guardian, Tender, Seer, Trickster). The set
   is finite and knowable; dice, colour/pattern variants, traits and lineage
   depth keep individuals varied inside it.

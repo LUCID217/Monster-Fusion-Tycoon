@@ -11,7 +11,7 @@ Fusion/breeding creature tycoon. Own IP, no Cinderwrought tie-in. Vanilla JS mod
 Teaches running a big network of art assets that have to combine coherently, and the first Grok art pipeline.
 
 ## How the playbook applies
-- **Locked design (ADR):** 5 elements (Ember → Stone → Frost → Tide → Grove, each feeds the next, overcomes the one two ahead) × 5 body types (Beast, Wyrm, Avian, Crawler, Construct) × 5 classes (Brute, Guardian, Tender, Seer, Trickster) = 125 species. Feels limitless without being limitless. Secret recipes come later, on top.
+- **Locked design (ADR):** 5 elements (Ember → Stone → Frost → Tide → Grove, each feeds the next, overcomes the one two ahead) × 5 body types (Beast, Pouncer, Avian, Crawler, Construct; Pouncer replaced Wyrm on 2026-12-04) × 5 classes (Brute, Guardian, Tender, Seer, Trickster) = 125 species. Feels limitless without being limitless. Secret recipes come later, on top.
 - **Data, not hard-coding:** every tuning number in `CONFIG`; element, type and class lists from `ELEMENT_CYCLE`, `TYPE_KEYS`, `CLASS_KEYS`.
 - **Fair and deterministic:** fusion is sealed when Fuse is pressed (seeded `rng.js`, `childSeed`). The den preview and the roll both use `fusionOdds()`. No `Math.random()` in game logic.
 - **Saves never break:** any save change bumps the schema version and adds a migration plus a test. The lineage ledger is append-only. One-way door: Eugene signs off.

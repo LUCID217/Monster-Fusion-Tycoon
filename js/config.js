@@ -424,7 +424,7 @@ export function overcomesTarget(el) {
 // ----------------------------------------------------------------------------
 export const TYPES = {
   beast:     { icon: '🐾', label: 'Beast' },
-  wyrm:      { icon: '🐉', label: 'Wyrm' },
+  wyrm:      { icon: '🐈', label: 'Pouncer' },  // key stays 'wyrm' (saved data); shown as Pouncer, ADR 0010
   avian:     { icon: '🪶', label: 'Avian' },
   crawler:   { icon: '🦂', label: 'Crawler' },
   construct: { icon: '🗿', label: 'Construct' },

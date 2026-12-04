@@ -1,6 +1,6 @@
 # 023: Archive Wyrm, add the Pouncer (cats) body, first test run
 
-**Status:** done except step 3 (2026-12-04, see report `_reports/2026-12-04-037-wyrm-to-pouncer.md`). Step 3, the game rename, is held for Eugene because it touches saves.
+**Status:** done (2026-12-04, see report `_reports/2026-12-04-037-wyrm-to-pouncer.md`). Step 3 was done as option A, label only (ADR 0010).
 
 **Written:** 2026-12-04 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 **Eugene's decisions (2026-12-04):**
