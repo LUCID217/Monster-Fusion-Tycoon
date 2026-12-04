@@ -19,6 +19,7 @@ import {
 import { saveGame } from './save.js';
 import { artImage } from './art.js';
 import { showShareModal } from './ui_share.js';
+import { displayName } from './creature.js';
 
 registerTab('menagerie', render);
 
@@ -53,7 +54,7 @@ function render(panel) {
     <div class="section warn-box">
       <h3 style="margin-bottom:4px">🩺 Keeper's Advisor: you're losing coins</h3>
       ${issues.slice(0, 3).map(({ c, why }) =>
-        `<div class="wline"><b>${esc(c.name)}</b> ${why}</div>`).join('')}
+        `<div class="wline"><b>${esc(displayName(c))}</b> ${why}</div>`).join('')}
       ${issues.length > 3 ? `<div class="dim" style="font-size:.8rem">…and ${issues.length - 3} more.</div>` : ''}
       <div class="dim" style="font-size:.76rem;margin-top:4px">Tap a creature for its full breakdown.</div>
     </div>`;
@@ -271,17 +272,17 @@ function openCreature(c) {
       const target = e.target.value === '' ? null : e.target.value;
       const res = placeCreature(c, target);
       if (!res.ok) return toast(res.why, 'bad');
-      toast(target ? `${esc(c.name)} moved in.` : `${esc(c.name)} sent to reserve.`);
+      toast(target ? `${esc(displayName(c))} moved in.` : `${esc(displayName(c))} sent to reserve.`);
       saveGame(); closeModal();
     });
     m.querySelector('#btn-share').addEventListener('click', () => showShareModal(c));
     m.querySelector('#btn-release').addEventListener('click', () => {
       confirmModal(
-        `Sell <b>${esc(c.name)}</b> for <b class="gold">${fmt(sellValue(c))}</b> 🪙? This is permanent.`,
+        `Sell <b>${esc(displayName(c))}</b> for <b class="gold">${fmt(sellValue(c))}</b> 🪙? This is permanent.`,
         () => {
           const res = sellCreature(c);
           if (!res.ok) return toast(res.why, 'bad');
-          toast(`${esc(c.name)} retired to a loving farm. <b class="gold">+${fmt(res.value)}</b> 🪙`, 'gold');
+          toast(`${esc(displayName(c))} retired to a loving farm. <b class="gold">+${fmt(res.value)}</b> 🪙`, 'gold');
           saveGame(); renderResources();
         },
         '💰 Sell');

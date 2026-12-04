@@ -11,7 +11,7 @@ import { spend } from './state.js';
 import {
   registerTab, creatureCard, mountArt, fmt, esc, toast, renderResources,
 } from './ui.js';
-import { rarityColor } from './creature.js';
+import { rarityColor, displayName, hybridFamily, pairOfTypes } from './creature.js';
 import { saveGame } from './save.js';
 
 registerTab('den', render);
@@ -158,9 +158,11 @@ export function previewHtml(a, b) {
     ? `Same body: stays ${ty(a.type)}`
     : Object.entries(o.typeOdds).map(([k, p]) => `${ty(k)} ${pct(p)}`).join(' / ') + ' <span class="dim">(rarer parent favoured)</span>';
   const k = CLASSES[o.cls];
+  const family = hybridFamily(pairOfTypes(a.type, b.type)); // brief 029: the name follows the hybrid art
   return `<div class="den-preview">
     <div><b>Element</b> · ${elLine} <span class="dim">(${pct(o.mutationChance)} mutation)</span></div>
     <div><b>Body</b> · ${typeLine}</div>
+    ${family ? `<div><b>Hybrid</b> · a ${family}, whatever body it takes</div>` : ''}
     <div><b>Class</b> · ${k.icon} ${k.label} <span class="dim">(${k.role})</span></div>
     <div><b>Tier</b> ${tier} · <b>Rarity</b> ${R.order.filter(r => o.rarityOdds[r] > 0.0005)
       .map(r => `<span style="color:${R.colors[r]}">${r} ${pct(o.rarityOdds[r])}</span>`).join(' / ')}</div>
@@ -176,7 +178,7 @@ function renderPending(panel) {
   panel.innerHTML = `
     <div class="section fusion-progress">
       <h2>🔮 Fusion in progress…</h2>
-      <div class="dim">${esc(p.parentSnapshotA.name)} × ${esc(p.parentSnapshotB.name)}</div>
+      <div class="dim">${esc(displayName(p.parentSnapshotA))} × ${esc(displayName(p.parentSnapshotB))}</div>
       <div class="fusion-bar"><div style="width:${pct.toFixed(1)}%"></div></div>
       <div class="num dim">${Math.ceil(remaining / 1000)}s remaining</div>
     </div>`;
@@ -196,7 +198,7 @@ function revealHtml(c) {
     <div class="section${popping ? ' reveal' : ''}" style="${animStyle}text-align:center;border-color:${rarityColor(c)}">
       <div class="dim">A new creature emerges!</div>
       <div class="art-big" id="reveal-art" style="width:120px;height:120px;margin:6px auto"></div>
-      <h2 style="color:${rarityColor(c)}">${esc(c.name)}</h2>
+      <h2 style="color:${rarityColor(c)}">${esc(displayName(c))}</h2>
       <div class="dim">Tier ${c.tier} · ${c.rarity}${c.mutated ? ' · <span class="gold">⚡ unexpected mutation!</span>'
         : c.bond === 'feeds' ? ' · 🌱 a nurtured birth' : c.bond === 'volatile' ? ' · ⚡ born of a volatile pairing' : ''}</div>
     </div>`;
@@ -206,7 +208,7 @@ function revealHtml(c) {
 export function onFusionResolved(child, isNewSpecies) {
   lastRevealId = child.id;
   revealStartedAt = Date.now();
-  toast(`🧬 <b style="color:${rarityColor(child)}">${esc(child.name)}</b> is born!` +
+  toast(`🧬 <b style="color:${rarityColor(child)}">${esc(displayName(child))}</b> is born!` +
     (isNewSpecies ? ' <span class="gold">✦ New species discovered!</span>' : ''), 'gold');
 }
 

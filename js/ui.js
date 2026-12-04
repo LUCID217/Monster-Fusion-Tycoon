@@ -4,10 +4,10 @@
 // themselves via registerTab(), so tabs can ship incrementally.
 // ============================================================================
 
-import { CONFIG, ELEMENTS, TYPES, CLASSES } from './config.js';
+import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
-import { generateCreatureArt, silhouetteSVG, artImage as artImageFn, intendedArtKey } from './art.js';
-import { rarityColor } from './creature.js';
+import { generateCreatureArt, silhouetteSVG, artImage as artImageFn, intendedArtKey, shownCode } from './art.js';
+import { rarityColor, displayName, freshName, bodyLabel } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
 
@@ -84,8 +84,9 @@ export function elementIcons(c) {
 
 /** One-line species identity: "🔥 Ember · 🐾 Beast · 🪓 Brute". */
 export function speciesLine(c) {
-  const e = ELEMENTS[c.element], t = TYPES[c.type], k = CLASSES[c.cls];
-  return [e && `${e.icon} ${e.label}`, t && `${t.icon} ${t.label}`, k && `${k.icon} ${k.label}`].filter(Boolean).join(' · ');
+  const e = ELEMENTS[c.element], k = CLASSES[c.cls];
+  // Body from the same pair the art uses: a fused cross-body creature reads "🪶 Avian × 🐈 Pouncer" (brief 029).
+  return [e && `${e.icon} ${e.label}`, bodyLabel(c), k && `${k.icon} ${k.label}`].filter(Boolean).join(' · ');
 }
 
 export function esc(s) {
@@ -135,13 +136,13 @@ export function creatureCard(c, opts = {}) {
   const card = document.createElement('div');
   card.className = 'creature-card' + (opts.selected ? ' selected' : '');
   card.style.setProperty('--rarity', rarityColor(c));
-  card.dataset.code = intendedArtKey(c); // shown under the card only with the dev kit's "show codes" switch
+  card.dataset.code = shownCode(intendedArtKey(c)); // shown under the card only with the dev kit's "show codes" switch
   const { net } = incomeBreakdown(c);
   const netHtml = opts.showNet
     ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</div>` : '';
   card.innerHTML = `
     <div class="art"></div>
-    <div class="cname">${esc(c.name)}</div>
+    <div class="cname">${esc(displayName(c))}</div>
     <div class="cmeta">${elementIcons(c)} T${c.tier} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> ${traitChips(c)}</div>
     ${netHtml}`;
   mountArt(card.querySelector('.art'), c);
@@ -219,18 +220,18 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
   const m = openModal(`
     <div style="text-align:center">
       <div class="art-big"></div>
-      <h2 style="margin-bottom:2px">${esc(c.name)}</h2>
+      <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
       <div class="cmeta dim">${elementIcons(c)} Tier ${c.tier} ·
         <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span>
         ${c.mutated ? ' · <span class="gold">⚡ mutant</span>' : ''}</div>
       <div class="dim" style="font-size:.8rem;margin-top:3px">${speciesLine(c)}</div>
       ${CLASSES[c.cls] ? `<div class="dim" style="font-size:.76rem">${CLASSES[c.cls].icon} ${CLASSES[c.cls].label}: ${CLASSES[c.cls].role}</div>` : ''}
-      ${c.legacyName ? `<div class="dim" style="font-size:.72rem">Formerly known as ${esc(c.legacyName)}</div>` : ''}
+      ${c.legacyName && c.type !== 'wyrm' ? `<div class="dim" style="font-size:.72rem">Formerly known as ${esc(freshName(c.legacyName))}</div>` : ''}
       ${(() => {
         // Prefer the lineage ledger (authoritative); fall back to the legacy
         // parents-names field for pre-v4 creatures whose fusions predate it.
         const rec = lineageRecord(c.id);
-        const from = rec ? [rec.a.name, rec.b.name] : c.parents;
+        const from = rec ? [displayName(rec.a), displayName(rec.b)] : c.parents?.map(freshName);
         return from
           ? `<div class="dim" style="margin-top:4px">Fused from ${esc(from[0])} × ${esc(from[1])} · Gen ${generationOf(c.id)}</div>`
           : '<div class="dim" style="margin-top:4px">Wild-born</div>';

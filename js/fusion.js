@@ -17,7 +17,7 @@ import {
 } from './config.js';
 import { S, tutorialFreeFusion } from './state.js';
 import { mulberry32, hashStr, pick } from './rng.js';
-import { nextCreatureId, speciesName, speciesSignature } from './creature.js';
+import { nextCreatureId, creatureName, pairOfTypes, speciesSignature } from './creature.js';
 import { rollTraits, fusionMods } from './traits.js';
 import { recordFusion } from './lineage.js';
 
@@ -226,7 +226,7 @@ export function computeChild(a, b, childSeed) {
   const accent = accentElementFor(a, b, element, rarity);
   if (accent) child.accentElement = accent;
   child.traits = rollTraits(child);
-  child.name = speciesName(child);
+  child.name = creatureName(child, pairOfTypes(a.type, b.type)); // brief 029: hybrid family names follow the art
   return child;
 }
 

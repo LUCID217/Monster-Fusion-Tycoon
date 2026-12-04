@@ -15,14 +15,14 @@ import {
 import { S, freshState } from './state.js';
 import { saveGame, loadGame, wipeSave, storageOk, storeSet } from './save.js';
 import { devKitOn, devSlot, setDevSlot, saveKey, devRuntime } from './devflags.js';
-import { makeBaseCreature, speciesName, speciesSignature } from './creature.js';
+import { makeBaseCreature, speciesName, speciesSignature, creatureName, pairOfTypes, displayName } from './creature.js';
 import { rollTraits } from './traits.js';
 import { computeChild, childSeedFor, fusionOdds, registerDiscovery } from './fusion.js';
 import { recordFusion } from './lineage.js';
 import { economyTick, totalPerSec, makeHabitat } from './economy.js';
 import { hashStr } from './rng.js';
 import { CREATURE_ART } from './art_creatures.js';
-import { artOptions, artStatus, intendedArtKey, resolveCreatureArt, stageOf, artImage } from './art.js';
+import { artOptions, artStatus, intendedArtKey, resolveCreatureArt, stageOf, artImage, hybridPairOf, shownCode } from './art.js';
 import {
   openModal, closeModal, confirmModal, toast, renderResources, renderActiveTab, currentTab,
   lastShownCreature, esc,
@@ -96,7 +96,7 @@ export function creatureProblems(c) {
     if (!Number.isFinite(c.stats?.[k]) || c.stats[k] < 1 || c.stats[k] > F.statCap) p.push(`stats.${k}`);
   }
   if (!Array.isArray(c.traits)) p.push('traits');
-  if (c.name !== speciesName(c)) p.push('name');
+  if (c.name !== speciesName(c) && c.name !== creatureName(c, hybridPairOf(c))) p.push('name');
   if (c.habitatId !== null && !S.habitats[c.habitatId]) p.push('habitatId');
   return p;
 }
@@ -111,6 +111,7 @@ export function spawnCreature(opts) {
     const a = buildCreature({ ...opts, tier: parentTier });
     const b = buildCreature({ ...opts, type: opts.partner, tier: parentTier });
     recordFusion(c, a, b);
+    c.name = creatureName(c, pairOfTypes(c.type, opts.partner)); // named like a real fusion (brief 029)
   }
   registerDiscovery(c);
   return c;
@@ -208,8 +209,8 @@ export function bugNote() {
   ];
   if (c) {
     const drawn = resolveCreatureArt(c);
-    lines.push(`creature: ${c.name} · ${c.rarity} · tier ${c.tier} (${stageOf(c)}) · id ${c.id}`);
-    lines.push(`code: ${intendedArtKey(c)} · draws ${drawn ? `${drawn.key} (${artStatus(drawn.key)})` : 'the older layered design (no image)'}`);
+    lines.push(`creature: ${displayName(c)} · ${c.rarity} · tier ${c.tier} (${stageOf(c)}) · id ${c.id}`);
+    lines.push(`code: ${shownCode(intendedArtKey(c))} · draws ${drawn ? `${shownCode(drawn.key)} (${artStatus(drawn.key)})` : 'the older layered design (no image)'}`);
   } else {
     lines.push('creature: none selected (open a creature first to include it)');
   }
@@ -291,7 +292,7 @@ function renderPanel() {
     ${section('fusion', '🧬 Fusion tester', `
       <div class="dim dk-small">Nothing is spent or consumed. Pick from your den or build a parent.</div>
       ${['a', 'b'].map(s => `<div class="dk-parent"><b>Parent ${s.toUpperCase()}</b>
-        <select id="ft-${s}-roster">${opt('', 'custom (below)', '')}${Object.values(S.creatures).map(c => opt(c.id, `${c.name} · T${c.tier} · ${c.rarity}`, '')).join('')}</select>
+        <select id="ft-${s}-roster">${opt('', 'custom (below)', '')}${Object.values(S.creatures).map(c => opt(c.id, `${displayName(c)} · T${c.tier} · ${c.rarity}`, '')).join('')}</select>
         <div class="dk-form"><select id="ft-${s}-type">${typeOpts(s === 'a' ? TYPE_KEYS[0] : TYPE_KEYS[1])}</select>
           <select id="ft-${s}-cls">${clsOpts(CLASS_KEYS[0])}</select><select id="ft-${s}-el">${elOpts(ELEMENT_CYCLE[0])}</select>
           <select id="ft-${s}-tier">${tierOpts(1)}</select><select id="ft-${s}-rar">${rarOpts('common')}</select></div></div>`).join('')}
@@ -337,7 +338,7 @@ function wirePanel() {
     type: $('#sp-type').value, cls: $('#sp-cls').value, element: $('#sp-el').value,
     tier: +$('#sp-tier').value, rarity: $('#sp-rar').value, partner: $('#sp-partner').value || null,
   });
-  on('#sp-one', () => { const c = spawnCreature(spawnOpts()); refreshGame(); toast(`🥚 Spawned ${esc(c.name)} (T${c.tier}, ${intendedArtKey(c)}).`); });
+  on('#sp-one', () => { const c = spawnCreature(spawnOpts()); refreshGame(); toast(`🥚 Spawned ${esc(displayName(c))} (T${c.tier}, ${shownCode(intendedArtKey(c))}).`); });
   on('#sp-stages', () => {
     const o = spawnOpts();
     for (const t of Object.values(stageTiers())) spawnCreature({ ...o, tier: t });
@@ -413,8 +414,8 @@ function wirePanel() {
 
 function keepOpen(sec) { const d = panel.querySelector(`[data-sec="${sec}"]`); if (d) d.open = true; }
 
-function tile(key, uri, status, label = key) {
-  return `<button class="dk-tile ${status}" data-key="${esc(key)}" title="${esc(key)}">
+function tile(key, uri, status, label = shownCode(key)) {
+  return `<button class="dk-tile ${status}" data-key="${esc(key)}" title="${esc(shownCode(key))}">
     ${uri ? `<img src="${uri}" alt="" loading="lazy">` : '<span class="dk-miss">?</span>'}
     <span class="dk-tag">${STATUS_LABEL[status]}</span><span class="dk-key">${esc(label)}</span></button>`;
 }
@@ -446,7 +447,7 @@ function showArt(key) {
   const img = (px, bg = '') => uri
     ? `<div class="dk-art" style="width:${px}px;height:${px}px${bg ? `;background-image:url('${bg}')` : ''}"><img src="${uri}" alt=""></div>`
     : `<div class="dk-art dk-miss" style="width:${px}px;height:${px}px">?</div>`;
-  const m = openModal(`<h3 style="margin-top:0;word-break:break-all">${esc(key)}</h3>
+  const m = openModal(`<h3 style="margin-top:0;word-break:break-all">${esc(shownCode(key))}</h3>
     <div class="dk-small"><span class="dk-tag ${status}">${STATUS_LABEL[status]}</span>
       ${status === 'missing' ? ' The game draws the fallback (the body\'s stage image, or the older design).' : ''}
       ${status === 'provisional' && !artOptions.allowProvisional ? ' Provisional art is switched off, so the game draws the fallback.' : ''}</div>
@@ -454,7 +455,7 @@ function showArt(key) {
     <div class="dk-grid">${BIOMES.map(b => `<div class="dk-hab">${img(96, artImage('habitat', b))}<span class="dim dk-small">${b}</span></div>`).join('')}</div>
     <div class="row" style="justify-content:flex-end;gap:10px"><button id="dk-art-close">Close</button><button id="dk-art-copy" class="primary">📋 Copy code</button></div>`);
   m.querySelector('#dk-art-close').addEventListener('click', closeModal);
-  m.querySelector('#dk-art-copy').addEventListener('click', () => copyText(`${key} (${STATUS_LABEL[status]})`));
+  m.querySelector('#dk-art-copy').addEventListener('click', () => copyText(`${shownCode(key)} (${STATUS_LABEL[status]})`));
 }
 
 function parentFrom(s) {
@@ -477,10 +478,10 @@ function renderFusionPreview() {
   const drawn = resolveCreatureArt(child, pair);
   const pct = o => Object.entries(o).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(', ');
   out.innerHTML = `<div class="dk-row" style="align-items:flex-start">
-      ${tile(intended, drawn?.uri, artStatus(intended), drawn && drawn.key !== intended ? `fallback: ${drawn.key}` : intended)}
-      <div class="dk-small"><b>${esc(child.name)}</b><br>${child.rarity} · tier ${child.tier} (${stageOf(child)})${child.mutated ? ' · mutated' : ''}<br>
+      ${tile(intended, drawn?.uri, artStatus(intended), drawn && drawn.key !== intended ? `fallback: ${shownCode(drawn.key)}` : shownCode(intended))}
+      <div class="dk-small"><b>${esc(creatureName(child, pair))}</b><br>${child.rarity} · tier ${child.tier} (${stageOf(child)})${child.mutated ? ' · mutated' : ''}<br>
         Body odds: ${esc(pct(odds.typeOdds))}<br>Element odds: ${esc(pct(odds.elementOdds))}<br>
-        Image: <code>${esc(intended)}</code>${drawn ? (drawn.key === intended ? '' : ` <span class="bad">missing, draws ${esc(drawn.key)}</span>`) : ' <span class="bad">no image, draws the older design</span>'}<br>
+        Image: <code>${esc(shownCode(intended))}</code>${drawn ? (drawn.key === intended ? '' : ` <span class="bad">missing, draws ${esc(shownCode(drawn.key))}</span>`) : ' <span class="bad">no image, draws the older design</span>'}<br>
         <span class="dim">This roll uses the seed a real fusion would use right now.</span></div></div>`;
   out.querySelector('.dk-tile')?.addEventListener('click', () => showArt(intended));
 }
@@ -493,7 +494,7 @@ function renderPairs() {
     <div class="dk-scroll"><table class="dk-pairs"><tr><th></th>${TYPE_KEYS.map(t => `<th>${TYPES[t].icon}</th>`).join('')}</tr>
     ${TYPE_KEYS.map(ta => `<tr><th>${TYPES[ta].icon}</th>${TYPE_KEYS.map(tb => {
       const r = rows.find(x => x.a === ta && x.b === tb);
-      return `<td class="${r.fallback ? 'missing' : r.status}" data-key="${esc(r.intended)}" title="${esc(r.intended)}${r.fallback ? ` (draws ${r.drawnKey || 'older design'})` : ''}">
+      return `<td class="${r.fallback ? 'missing' : r.status}" data-key="${esc(r.intended)}" title="${esc(shownCode(r.intended))}${r.fallback ? ` (draws ${shownCode(r.drawnKey) || 'older design'})` : ''}">
         ${r.uri ? `<img src="${r.uri}" alt="">` : '?'}<span>${r.fallback ? 'MISSING' : STATUS_LABEL[r.status]}</span></td>`;
     }).join('')}</tr>`).join('')}</table></div>
     <div class="dim dk-small">Rows are parent A's body, columns parent B's. Tap a cell for its image.</div>`;

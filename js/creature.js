@@ -5,7 +5,8 @@
 // data, so two copies of the same creature always agree.
 // ============================================================================
 
-import { CONFIG, ELEMENTS, activeTypeKeys, CLASS_KEYS, CLASSES, BODY_NAMES } from './config.js';
+import { CONFIG, ELEMENTS, TYPES, activeTypeKeys, CLASS_KEYS, CLASSES, BODY_NAMES, HYBRID_FAMILY_NAMES, RETIRED_BODY_NAMES } from './config.js';
+import { hybridPairOf } from './art.js';
 import { mulberry32, pick, weightedPick, freshSeed } from './rng.js';
 import { rollTraits } from './traits.js';
 
@@ -26,6 +27,47 @@ export function syncIdCounter(n) { idCounter = Math.max(idCounter, n); }
 export function speciesName(c) {
   const body = BODY_NAMES[c.element]?.[c.type] || 'Oddling';
   return `${body} ${CLASSES[c.cls]?.label || ''}`.trim();
+}
+
+// --- Names that follow the art (brief 029) ------------------------------------
+// The art resolver (art.js) draws a fused cross-body creature from its hybrid pair, read from
+// the lineage ledger. Names use the same pair, so a Griffkit is always drawn as a winged cat.
+
+/** Sorted 'a_b' pair for two different known bodies, else null (same keys as art.js hybridPairOf). */
+export function pairOfTypes(a, b) {
+  return a && b && a !== b && TYPES[a] && TYPES[b] ? [a, b].sort().join('_') : null;
+}
+
+/** The hybrid family name for a pair ('avian_wyrm' → 'Griffkit'), or null. */
+export function hybridFamily(pair) {
+  return (pair && HYBRID_FAMILY_NAMES[pair]) || null;
+}
+
+/** The name a creature is given: "<family> <class>" for a family pair, else the species name. */
+export function creatureName(c, pair = null) {
+  const family = hybridFamily(pair);
+  return family ? `${family} ${CLASSES[c.cls]?.label || ''}`.trim() : speciesName(c);
+}
+
+/** Swap Wyrm-era Pouncer names in a stored string for the current ones (display only). */
+export function freshName(s) {
+  return String(s ?? '').replace(/\b[A-Z][a-z]+\b/g, w => RETIRED_BODY_NAMES[w] || w);
+}
+
+/** The name to SHOW for a creature or a lineage snapshot. Computed at render time from config and
+ *  the art's hybrid pair, so creatures saved before a rename show the current name. The stored
+ *  name is never changed (no save change; ADR 0010). */
+export function displayName(c) {
+  if (!c) return '';
+  if (BODY_NAMES[c.element]?.[c.type] && CLASSES[c.cls]) return creatureName(c, hybridPairOf(c));
+  return freshName(c.name || speciesName(c)); // unknown shape (hand-edited save): the stored name
+}
+
+/** Body label to show: "🪶 Avian × 🐈 Pouncer" for a cross-body hybrid (what its art shows), else "🐈 Pouncer". */
+export function bodyLabel(c) {
+  const lbl = k => TYPES[k] ? `${TYPES[k].icon} ${TYPES[k].label}` : '';
+  const pair = hybridPairOf(c);
+  return pair ? pair.split('_').map(lbl).join(' × ') : lbl(c?.type);
 }
 
 /** Species signature — the collection/dex key: "element|type|cls". */

@@ -75,6 +75,12 @@ export function intendedArtKey(c, pair = hybridPairOf(c)) {
   return pair ? `hybrid_${pair}_${c.cls}_${c.element}` : `${c.type}_${c.cls}_${stageOf(c)}_${c.element}`;
 }
 
+/** An image key as people see it (dev kit, creature codes, bug notes): the Pouncer's internal `wyrm`
+ *  key reads `pouncer`, as in the art pipeline's file names (brief 029). Lookups keep the real key. */
+export function shownCode(key) {
+  return String(key ?? '').replace(/wyrm/g, 'pouncer');
+}
+
 /** 'approved' | 'provisional' | 'missing' for an image key (ignores the provisional switch). */
 export function artStatus(key) {
   const e = CREATURE_ART[key];

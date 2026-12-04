@@ -572,6 +572,7 @@ await test('playtest: 60 fusions through the real pipeline, art + share + save o
     const { generateCreatureArt } = await import('/js/art.js');
     const { exportCreature, decodeShareString } = await import('/js/share.js');
     const { saveGame } = await import('/js/save.js');
+    const { speciesName } = await import('/js/creature.js');
     const fails = [];
     S.resources.coins = 1e9; S.resources.essence = 1e7;
     for (let i = 0; i < 60; i++) {
@@ -589,7 +590,9 @@ await test('playtest: 60 fusions through the real pipeline, art + share + save o
       const art = await generateCreatureArt(child);
       if (art.kind !== 'svg' || !art.svg.includes('<svg')) fails.push('art failed');
       const back = decodeShareString(exportCreature(child));
-      if (!back.ok || back.creature.name !== child.name) fails.push('share failed');
+      // Lineage does not travel in share strings, so an imported hybrid draws its body image and takes
+      // that body's species name (brief 029: names follow the art on the receiving side too).
+      if (!back.ok || back.creature.name !== speciesName(child)) fails.push('share failed');
       for (const v of Object.values(S.resources)) if (!Number.isFinite(v) || v < 0) fails.push('bad resource ' + v);
     }
     if (!saveGame()) fails.push('save failed');
@@ -1692,6 +1695,146 @@ await test('ring tour: waits until the first-run tutorial is over; v8 saves meet
   assert(/Sparring Ring/.test(await p1.textContent('#tut-text')), 'existing keeper should meet the ring tour');
   assert(errors.length === 0 && e1.length === 0, 'console errors: ' + [...errors, ...e1].join(' | '));
   await c1.close();
+});
+
+// Brief 029: Pouncer names everywhere. Words that must never name a Pouncer (or show at all, for wyrm).
+const REPTILE_RE = /wyrm|drake|serpent|coil|slither|basilisk|naga|lizard|snake|scorchcoil|bouldrake|brinecoil|vinecoil/i;
+
+await test('names follow the art: every catalogue code (bodies, stages, elements, hybrids) has the name and body label of the image it draws', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { S } = await import('/js/state.js');
+    const { makeBaseCreature, displayName, bodyLabel, creatureName, freshName, pairOfTypes } = await import('/js/creature.js');
+    const { intendedArtKey, hybridPairOf, stageOf } = await import('/js/art.js');
+    const { computeChild } = await import('/js/fusion.js');
+    const RE = /wyrm|drake|serpent|coil|slither|basilisk|naga|lizard|snake|scorchcoil|bouldrake|brinecoil|vinecoil/i;
+    const fails = [], examples = [];
+    const tiers = { baby: 1, kid: C.STAGE_TIERS.babyMaxTier + 1, teen: C.STAGE_TIERS.kidMaxTier + 1 };
+    let seed = 9000, n = 0;
+    // Single-body codes: name = BODY_NAMES[element][body] + class, label = that body.
+    for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) for (const element of C.ELEMENT_CYCLE) for (const [st, tier] of Object.entries(tiers)) {
+      const c = { ...makeBaseCreature({ element, seed: seed++ }), type, cls, tier };
+      const key = intendedArtKey(c); n++;
+      if (key !== `${type}_${cls}_${st}_${element}` || stageOf(c) !== st) fails.push('code ' + key);
+      const want = `${C.BODY_NAMES[element][type]} ${C.CLASSES[cls].label}`;
+      if (displayName(c) !== want) fails.push(`${key}: shows ${displayName(c)}, want ${want}`);
+      if (bodyLabel(c) !== `${C.TYPES[type].icon} ${C.TYPES[type].label}`) fails.push(`${key}: label ${bodyLabel(c)}`);
+      if (RE.test(displayName(c)) || RE.test(bodyLabel(c))) fails.push(`${key}: reptile word in ${displayName(c)} / ${bodyLabel(c)}`);
+      if (type === 'wyrm' && !bodyLabel(c).includes('Pouncer')) fails.push(`${key}: Pouncer art without the Pouncer label`);
+    }
+    // Hybrid codes: the name's pair, the label's pair and the art's pair are one and the same.
+    const fam = C.HYBRID_FAMILY_NAMES;
+    if (JSON.stringify(fam) !== JSON.stringify({ avian_wyrm: 'Griffkit', beast_wyrm: 'Chimurr', crawler_wyrm: 'Carapurr', construct_wyrm: 'Cogwhisker' }))
+      fails.push('family names ' + JSON.stringify(fam));
+    for (let i = 0; i < C.TYPE_KEYS.length; i++) for (let j = 0; j < C.TYPE_KEYS.length; j++) {
+      const x = C.TYPE_KEYS[i], y = C.TYPE_KEYS[j];
+      if (x === y) continue;
+      for (const cls of C.CLASS_KEYS) for (const element of C.ELEMENT_CYCLE) {
+        const c = { ...makeBaseCreature({ element, seed: seed++ }), type: y, cls, tier: 4 };
+        S.lineage[c.id] = { at: 0, a: { id: -1, type: x, element, cls }, b: { id: -2, type: y, element, cls } };
+        const pair = [x, y].sort().join('_'); n++;
+        const key = intendedArtKey(c);
+        if (key !== `hybrid_${pair}_${cls}_${element}` || hybridPairOf(c) !== pair || pairOfTypes(x, y) !== pair) fails.push(`pair mismatch ${key} / ${hybridPairOf(c)}`);
+        const name = displayName(c), label = bodyLabel(c);
+        const want = fam[pair] ? `${fam[pair]} ${C.CLASSES[cls].label}` : `${C.BODY_NAMES[element][y]} ${C.CLASSES[cls].label}`;
+        if (name !== want) fails.push(`${key}: shows ${name}, want ${want}`);
+        if (label !== pair.split('_').map(k => `${C.TYPES[k].icon} ${C.TYPES[k].label}`).join(' × ')) fails.push(`${key}: label ${label}`);
+        if (RE.test(name) || RE.test(label)) fails.push(`${key}: reptile word in ${name} / ${label}`);
+        if (pair.includes('wyrm') && (!fam[pair] || !label.includes('Pouncer'))) fails.push(`${key}: Pouncer hybrid without its family name or label`);
+        delete S.lineage[c.id];
+      }
+    }
+    // A real fusion stores the same name the UI shows (lineage snapshots keep it).
+    for (const other of ['avian', 'beast', 'crawler', 'construct']) for (const [ta, tb] of [['wyrm', other], [other, 'wyrm']]) {
+      const a = { ...makeBaseCreature({ element: 'ember', seed: seed++ }), type: ta, cls: 'seer' };
+      const b = { ...makeBaseCreature({ element: 'frost', seed: seed++ }), type: tb, cls: 'seer' };
+      for (let s = 0; s < 6; s++) {
+        const ch = computeChild(a, b, 4242 + s);
+        const want = creatureName(ch, pairOfTypes(ta, tb));
+        if (ch.name !== want || !ch.name.startsWith(fam[pairOfTypes(ta, tb)])) fails.push(`fused ${ta}+${tb}: stored ${ch.name}`);
+        if (examples.length < 20 && !examples.includes(ch.name)) examples.push(ch.name);
+      }
+    }
+    // Saves made before the rename: the stored name stays, the UI shows the current one.
+    const old = { ...makeBaseCreature({ element: 'ember', seed: 31 }), type: 'wyrm', cls: 'brute', name: 'Scorchcoil Brute' };
+    if (displayName(old) !== 'Emberclaw Brute' || old.name !== 'Scorchcoil Brute') fails.push('old save name ' + displayName(old));
+    if (freshName('Glaciwyrm Seer') !== 'Frostwhisker Seer' || freshName('Cragmaw Brute') !== 'Cragmaw Brute') fails.push('freshName');
+    return { fails: fails.slice(0, 15), n, examples };
+  });
+  assert(out.fails.length === 0, out.fails.join('\n'));
+  // 375 single-body codes + 20 ordered body pairs × 25 (parent order never changes the name or the art).
+  assert(out.n === 375 + 500, `checked ${out.n} codes, want 875`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('no Wyrm on screen: an old save with Wyrm-era names, a Pouncer hybrid and its lineage render with no reptile word', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const ui = await import('/js/ui.js');
+    const { showLineageModal } = await import('/js/ui_lineage.js');
+    const hid = S.habitatOrder[0];
+    // An old-save Pouncer (stored Wyrm-era name, legacy archetype name) and a Griffkit fused from it.
+    const oldCat = { ...makeBaseCreature({ element: 'frost', seed: 71 }), type: 'wyrm', cls: 'seer', name: 'Glaciwyrm Seer', legacyName: 'Air Wyrm', habitatId: hid };
+    const bird = { ...makeBaseCreature({ element: 'ember', seed: 72 }), type: 'avian', cls: 'seer', habitatId: hid };
+    const kid = { ...makeBaseCreature({ element: 'frost', seed: 73 }), type: 'avian', cls: 'seer', tier: 2, name: 'Sleetwing Seer', parents: ['Glaciwyrm Seer', 'Flarewing Seer'], habitatId: hid };
+    for (const c of [oldCat, bird, kid]) S.creatures[c.id] = c;
+    S.lineage[kid.id] = { at: 0, a: { ...oldCat, traits: [] }, b: { ...bird, traits: [] } };
+    document.body.classList.add('dk-codes');
+    const seen = [];
+    const grab = () => {
+      seen.push(document.body.innerText);
+      document.querySelectorAll('[title],[alt],[data-code],[aria-label]').forEach(el => {
+        for (const a of ['title', 'alt', 'data-code', 'aria-label']) if (el.hasAttribute(a)) seen.push(el.getAttribute(a));
+      });
+    };
+    for (const t of ['menagerie', 'den', 'ring', 'collection']) { ui.switchTab(t); await new Promise(r => setTimeout(r, 200)); grab(); }
+    for (const c of [oldCat, kid]) { ui.showCreatureModal(c); await new Promise(r => setTimeout(r, 150)); grab(); ui.closeModal(); }
+    showLineageModal(kid); await new Promise(r => setTimeout(r, 150)); grab(); ui.closeModal();
+    const all = seen.join('\n');
+    return {
+      bad: [...new Set((all.match(/[^\n]{0,30}(wyrm|drake|serpent|coil|slither|basilisk|naga|lizard|snake)[^\n]{0,30}/gi) || []))].slice(0, 8),
+      griffkit: all.includes('Griffkit Seer'), frost: all.includes('Frostwhisker Seer'), pouncerCode: all.includes('pouncer_seer_'),
+    };
+  });
+  assert(out.bad.length === 0, 'reptile words on screen: ' + out.bad.join(' | '));
+  assert(out.griffkit && out.frost, `expected Griffkit Seer and Frostwhisker Seer on screen (${JSON.stringify(out)})`);
+  assert(out.pouncerCode, 'creature codes should read pouncer, not wyrm');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('built bundle: no player-visible "wyrm" (only allowlisted internal identifiers)', async () => {
+  const html = await readFile(join(ROOT, 'dist', 'monster-fusion-tycoon.html'), 'utf8');
+  const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+  // Outside the modules: HTML and CSS must not say it at all.
+  const shell = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, '');
+  assert(!/wyrm/i.test(shell), 'the page shell or CSS says wyrm');
+  // Inside the modules: every code line (comments stripped) that mentions wyrm must be an internal identifier.
+  const ALLOW = [
+    /^\s*wyrm:\s/,                                     // TYPES key (ADR 0010)
+    /BODY_ENABLED = \{[^}]*\bwyrm: true/,              // body switch key
+    /^\s*\w+:\s*\{[^}]*\bwyrm:\s*'[A-Z]/,              // BODY_NAMES row (value is the cat name)
+    /^\s*(Drake|Wyrm|Serpent):\s*\['wyrm'/,            // LEGACY_ARCHETYPE_MAP: MFT1 import lookup, never rendered
+    /^\s*(avian|beast|crawler|construct)_wyrm:\s*'/,   // HYBRID_FAMILY_NAMES keys
+    /^\s*Scorchcoil: 'Emberclaw'/,                     // RETIRED_BODY_NAMES lookup keys
+    /type === 'wyrm'|type !== 'wyrm'|\.wyrm\b/,        // key comparisons
+    /replace\(\/wyrm\/g, 'pouncer'\)/,                 // shownCode
+  ];
+  const bad = [];
+  for (const [mod, uri] of Object.entries(map)) {
+    if (mod === 'art_creatures' || mod === 'art_assets') continue; // image tables: keys are lookups, never rendered
+    const src = Buffer.from(uri.split(',')[1], 'base64').toString('utf8');
+    for (const raw of src.split(/\r?\n/)) {
+      const line = raw.replace(/\/\/.*$/, '');
+      if (/^\s*(\*|\/\*)/.test(line) || !/wyrm/i.test(line)) continue;
+      if (!ALLOW.some(re => re.test(line))) bad.push(`${mod}: ${line.trim().slice(0, 120)}`);
+    }
+  }
+  assert(bad.length === 0, 'unexpected wyrm in the bundle:\n' + bad.join('\n'));
 });
 
 await test('dist bundle loads over file:// with zero console errors', async () => {

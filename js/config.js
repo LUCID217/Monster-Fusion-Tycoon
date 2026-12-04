@@ -512,6 +512,24 @@ export const BODY_NAMES = {
   grove: { beast: 'Mossback',    wyrm: 'Fernprowl',  avian: 'Leafwing',  crawler: 'Thornmite',  construct: 'Barkwarden' },
 };
 
+// HYBRID FAMILY NAMES (brief 029). A creature fused from two different bodies draws the pair's
+// hybrid image (art.js hybridPairOf, read from the lineage ledger); for these pairs its name
+// follows that art: "<family> <class>", e.g. "Griffkit Seer". Keys are the sorted game body keys
+// ('wyrm' = Pouncer, ADR 0010). Pairs not listed keep the species name.
+export const HYBRID_FAMILY_NAMES = {
+  avian_wyrm: 'Griffkit',      // winged cat
+  beast_wyrm: 'Chimurr',       // cat with a Beast partner's feature (horns, hump, fringe)
+  crawler_wyrm: 'Carapurr',    // shell-backed / bug-feature cat
+  construct_wyrm: 'Cogwhisker', // clockwork cat
+};
+
+// Pouncer names before brief 024 (the Wyrm era). Creatures and lineage records keep the name
+// they were made with (saved data, append-only ledger), so the UI swaps these at render time.
+// Lookup keys only: never shown.
+export const RETIRED_BODY_NAMES = {
+  Scorchcoil: 'Emberclaw', Bouldrake: 'Pebblepaw', Glaciwyrm: 'Frostwhisker', Brinecoil: 'Tidepounce', Vinecoil: 'Fernprowl',
+};
+
 // ----------------------------------------------------------------------------
 // LEGACY (schema ≤4 / MFT1 share strings) → 5/5/5 remap. Used by the v4→v5
 // save migration AND by share-string import (see legacy.js), so both agree.

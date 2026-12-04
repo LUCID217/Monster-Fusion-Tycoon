@@ -23,7 +23,7 @@ import {
   openModal, closeModal, mountArt, esc, elementIcons,
   setLineageOpener, showCreatureModal,
 } from './ui.js';
-import { rarityColor } from './creature.js';
+import { rarityColor, displayName } from './creature.js';
 
 // Generations beyond this depth start collapsed (focus = depth 0).
 const OPEN_DEPTH = 2;
@@ -38,7 +38,7 @@ function nodeHtml(snap, depth, mounts, isFocus = false) {
     <div class="lin-node ${isFocus ? 'lin-focus' : ''}" style="--rarity:${rarityColor(snap)}">
       <div class="lin-art" id="${artId}"></div>
       <div class="lin-info">
-        <div class="lin-name"${snap.legacyName ? ` title="Formerly ${esc(snap.legacyName)}"` : ''}>${esc(snap.name)}
+        <div class="lin-name"${snap.legacyName && snap.type !== 'wyrm' ? ` title="Formerly ${esc(snap.legacyName)}"` : ''}>${esc(displayName(snap))}
           ${snap.mutated ? '<span title="Mutated into an element neither parent had">⚡</span>' : ''}</div>
         <div class="lin-meta dim">${elementIcons(snap)} T${snap.tier} ·
           <span class="rarity-tag" style="--rarity:${rarityColor(snap)}">${snap.rarity}</span>
