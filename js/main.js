@@ -4,7 +4,7 @@
 // import tab modules (they self-register) → start the tick.
 // ============================================================================
 
-import { CONFIG } from './config.js';
+import { CONFIG, ART_ALLOW_PROVISIONAL } from './config.js';
 import { S } from './state.js';
 import { loadGame, saveGame, wipeSave, storageOk } from './save.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
@@ -61,6 +61,15 @@ function boot() {
 
   ensureStarterHabitat();
   if (isFresh) setupFreshGame();
+
+  // Brief 025: a test build that may draw unreviewed (provisional) art says so on screen.
+  if (ART_ALLOW_PROVISIONAL && !document.getElementById('test-art-badge')) {
+    const badge = document.createElement('div');
+    badge.id = 'test-art-badge';
+    badge.textContent = 'TEST ART';
+    badge.title = 'Test build: some creature art is provisional (not reviewed yet)';
+    document.body.appendChild(badge);
+  }
 
   wireTabs();
   wireModal();

@@ -719,13 +719,14 @@ for (const [label, raw] of [
   });
 }
 
-await test('art: a designed creature for all 100 non-Pouncer species (Pouncer: placeholder), plain body for Cinder, procedural fallback if a part is missing', async () => {
+await test('art: older layered designs (creature images off): a design for all 100 non-Pouncer species, Pouncer placeholder, Cinder plain body, procedural fallback', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const C = await import('/js/config.js');
-    const { generateCreatureArt } = await import('/js/art.js');
+    const { generateCreatureArt, artOptions } = await import('/js/art.js');
     const { makeBaseCreature } = await import('/js/creature.js');
     const fails = [];
+    artOptions.creatureImages = false; // the brief 005 path, still the fallback when a creature has no image
     let seed = 1;
     for (const element of C.ELEMENT_CYCLE) for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) {
       const r = await generateCreatureArt({ ...makeBaseCreature({ element, seed: seed++ }), type, cls });
@@ -736,8 +737,9 @@ await test('art: a designed creature for all 100 non-Pouncer species (Pouncer: p
       const tinted = (r.svg.match(/<image [^>]*filter="url\(#mf-/g) || []).length;
       if (r.kind !== 'svg' || !r.svg.includes('data-design') || imgs !== 2 || tinted !== 1) fails.push(`${element}/${type}/${cls}: ${imgs} image layers, ${tinted} recoloured`);
     }
+    artOptions.creatureImages = true;
     const cinder = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 7 }), type: 'beast', cls: 'none' });
-    if (!cinder.svg.includes('<image ') || cinder.svg.includes('data-design')) fails.push('class-less Cinder should use the plain body');
+    if (!cinder.svg.includes('<image ') || cinder.svg.includes('data-design') || cinder.svg.includes('data-art')) fails.push('class-less Cinder should use the plain body');
     const odd = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 9 }), type: 'nosuchbody', cls: 'brute' });
     if (!odd.svg.includes('<svg') || odd.svg.includes('<image ')) fails.push('fallback did not use procedural art');
     return fails.slice(0, 8);
@@ -747,7 +749,80 @@ await test('art: a designed creature for all 100 non-Pouncer species (Pouncer: p
   await ctx.close();
 });
 
-await test('body switch (brief 025): Pouncer off: never hatched, fused or a rival; old ones load and draw a placeholder', async () => {
+await test('creature images (brief 025): every body/class/element/stage and hybrid resolves to its own image or the documented fallback', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { generateCreatureArt, resolveCreatureArt, stageOf, artOptions } = await import('/js/art.js');
+    const { CREATURE_ART } = await import('/js/art_creatures.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { S } = await import('/js/state.js');
+    const fails = [], missing = [];
+    const A = C.CONFIG.art;
+    const tiers = { baby: [1, A.babyMaxTier], kid: [A.babyMaxTier + 1, A.kidMaxTier], teen: [A.kidMaxTier + 1, C.CONFIG.fusion.maxTier] };
+    for (const [st, [lo, hi]] of Object.entries(tiers)) for (let t = lo; t <= hi; t++)
+      if (stageOf({ tier: t }) !== st) fails.push(`tier ${t} should be ${st}`);
+    // The generated table only uses known keys.
+    const stageRe = new RegExp(`^(${C.TYPE_KEYS.join('|')})_(${C.CLASS_KEYS.join('|')})_(baby|kid|teen)_(${C.ELEMENT_CYCLE.join('|')})$`);
+    for (const [k, [src, uri]] of Object.entries(CREATURE_ART)) {
+      const h = k.match(/^hybrid_([a-z]+)_([a-z]+)_([a-z]+)_([a-z]+)$/);
+      const ok = stageRe.test(k) || (h && C.TYPES[h[1]] && C.TYPES[h[2]] && h[1] < h[2] && C.CLASSES[h[3]] && C.ELEMENTS[h[4]]);
+      if (!ok || !['a', 'p'].includes(src) || !uri.startsWith('data:image/webp;base64,')) fails.push('bad entry ' + k);
+      if (k.includes('pouncer')) fails.push('art key uses pouncer instead of the game key wyrm: ' + k);
+    }
+    // Every body x class x element x stage: the right image, or the fallback (older design, placeholder for Pouncer).
+    let n = 0, seed = 1, images = 0;
+    for (const allow of [true, false]) {
+      artOptions.allowProvisional = allow;
+      for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) for (const element of C.ELEMENT_CYCLE) for (const [st, [tier]] of Object.entries(tiers)) {
+        const c = { ...makeBaseCreature({ element, seed: seed++ }), type, cls, tier };
+        const key = `${type}_${cls}_${st}_${element}`;
+        const e = CREATURE_ART[key];
+        const want = e && (e[0] === 'a' || allow) ? key : null;
+        const got = resolveCreatureArt(c)?.key || null;
+        if (got !== want) fails.push(`${key} (provisional ${allow}): resolved ${got}`);
+        const svg = (await generateCreatureArt(c)).svg; n++;
+        if (want) { images++; if (!svg.includes(`data-key="${key}"`) || svg.includes('data-design') || svg.includes('filter="url(#mf-')) fails.push(`${key}: image not drawn alone`); }
+        else {
+          if (allow) missing.push(key);
+          const fb = type === 'wyrm' ? 'data-placeholder' : 'data-design';
+          if (!svg.includes(fb)) fails.push(`${key}: no image and no ${fb} fallback`);
+        }
+        if (want && e[0] === 'p' && !svg.includes('data-art="provisional"')) fails.push(key + ': provisional not marked');
+      }
+    }
+    artOptions.allowProvisional = C.ART_ALLOW_PROVISIONAL;
+    // Approved Avian and Beast art is complete: no gap there, ever.
+    for (const k of missing) if (/^(avian|beast)_/.test(k)) fails.push('approved body missing ' + k);
+    // Hybrids: a child fused from two different bodies (lineage ledger) draws its pair's hybrid image.
+    const pairs = [];
+    for (let i = 0; i < C.TYPE_KEYS.length; i++) for (let j = i + 1; j < C.TYPE_KEYS.length; j++) pairs.push([C.TYPE_KEYS[i], C.TYPE_KEYS[j]]);
+    let hyb = 0;
+    for (const [x, y] of pairs) for (const cls of C.CLASS_KEYS) for (const element of C.ELEMENT_CYCLE) {
+      const c = { ...makeBaseCreature({ element, seed: seed++ }), type: y, cls, tier: 2 };
+      S.lineage[c.id] = { at: 0, a: { id: -1, type: x, element, cls }, b: { id: -2, type: y, element, cls } };
+      const pair = [x, y].sort().join('_');
+      const hk = `hybrid_${pair}_${cls}_${element}`;
+      const got = resolveCreatureArt(c)?.key;
+      const want = CREATURE_ART[hk] ? hk : (CREATURE_ART[`${y}_${cls}_baby_${element}`] ? `${y}_${cls}_baby_${element}` : undefined);
+      if (got !== want) fails.push(`${hk}: resolved ${got}, want ${want}`);
+      if (got === hk) hyb++;
+      delete S.lineage[c.id];
+    }
+    // Same-body fusions and roots never draw a hybrid.
+    const same = { ...makeBaseCreature({ element: 'tide', seed: 77 }), type: 'beast', cls: 'seer', tier: 3 };
+    S.lineage[same.id] = { at: 0, a: { id: -1, type: 'beast' }, b: { id: -2, type: 'beast' } };
+    if (resolveCreatureArt(same)?.key !== 'beast_seer_baby_tide') fails.push('same-body fusion should draw its stage image');
+    delete S.lineage[same.id];
+    return { fails: fails.slice(0, 12), n, images, missing: missing.length, hyb };
+  });
+  assert(out.fails.length === 0, out.fails.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  results.push(`    (creature images: ${out.images} of ${out.n} drawn; ${out.missing} keys fall back with provisional on; ${out.hyb} hybrid images)`);
+  await ctx.close();
+});
+
+await test('body switch (brief 025): a body switched off is never hatched, fused or a rival; old ones load and draw a placeholder', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const C = await import('/js/config.js');
@@ -755,8 +830,10 @@ await test('body switch (brief 025): Pouncer off: never hatched, fused or a riva
     const { computeChild, fusionOdds } = await import('/js/fusion.js');
     const { makeOpponent } = await import('/js/battle.js');
     const { generateCreatureArt } = await import('/js/art.js');
+    const { artOptions } = await import('/js/art.js');
     const fails = [];
-    if (C.BODY_ENABLED.wyrm !== false) return ['this test is for the switch off; part D turns it on'];
+    const was = C.BODY_ENABLED.wyrm;
+    C.BODY_ENABLED.wyrm = false; // the switch is read at call time; restored below
     if (C.activeTypeKeys().includes('wyrm') || C.activeTypeKeys().length !== 4) fails.push('activeTypeKeys ' + C.activeTypeKeys());
     const seen = new Set();
     for (let s = 1; s <= 3000; s++) seen.add(makeBaseCreature({ seed: s }).type);
@@ -772,9 +849,13 @@ await test('body switch (brief 025): Pouncer off: never hatched, fused or a riva
     }
     if (JSON.stringify(fusionOdds(mk('wyrm', 'rare'), mk('beast')).typeOdds) !== '{"beast":1}') fails.push('wyrm + beast should always give beast');
     for (let s = 0; s < 500; s++) if (makeOpponent(mk('beast'), s).type === 'wyrm') { fails.push('a Ring rival was a wyrm'); break; }
+    // A saved wyrm with no Pouncer image to draw (here: approved art only, none approved yet) gets the placeholder.
     const old = { ...mk('wyrm', 'epic', 11), cls: 'seer', accentElement: 'tide' };
+    artOptions.allowProvisional = false;
     const art = await generateCreatureArt(old);
-    if (!art.svg.includes('data-placeholder') || art.svg.includes('<image ')) fails.push('an old wyrm should draw the placeholder only');
+    artOptions.allowProvisional = C.ART_ALLOW_PROVISIONAL;
+    if (!art.svg.includes('data-placeholder') || art.svg.includes('<image ')) fails.push('an old wyrm with no art should draw the placeholder only');
+    C.BODY_ENABLED.wyrm = was;
     return fails;
   });
   assert(out.length === 0, out.join(' | '));
@@ -786,9 +867,10 @@ await test('art: designed body x class creatures and two-tone accent markings (b
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const C = await import('/js/config.js');
-    const { generateCreatureArt } = await import('/js/art.js');
+    const { generateCreatureArt, artOptions } = await import('/js/art.js');
     const { makeBaseCreature } = await import('/js/creature.js');
     const fails = [];
+    artOptions.creatureImages = false; // brief 025: accents belong to the older layered designs only
     const art = async (o) => (await generateCreatureArt({ ...makeBaseCreature({ element: 'frost', seed: 5 }), type: 'beast', ...o })).svg;
     for (const cls of C.CLASS_KEYS) {
       const plain = await art({ cls, rarity: 'legendary' });
@@ -799,6 +881,9 @@ await test('art: designed body x class creatures and two-tone accent markings (b
       const same = await art({ cls, rarity: 'mythic', accentElement: 'frost' });
       if (same.includes('data-accent')) fails.push(`beast/${cls}: accent drawn for same element`);
     }
+    artOptions.creatureImages = true;
+    const img = await art({ cls: 'brute', rarity: 'legendary', accentElement: 'ember' });
+    if (!img.includes('data-art') || img.includes('data-accent')) fails.push('a creature image should draw without the accent markings layer');
     return fails;
   });
   assert(out.length === 0, out.join('\n'));

@@ -516,3 +516,10 @@ h3 { font-size: 1rem; }
 .specials button .mi { font-size: 1.4rem; }
 .specials button.queued { background: var(--accent); color: #fff; border-color: var(--accent); }
 .specials button.queued .dim { color: #fff; }
+
+/* Brief 025: test builds that may show provisional creature art (ART_ALLOW_PROVISIONAL). */
+#test-art-badge {
+  position: fixed; top: 2px; left: 2px; z-index: 9999; pointer-events: none;
+  font: 700 9px/1 system-ui, sans-serif; letter-spacing: .04em;
+  color: #fff; background: #c2185b; padding: 2px 4px; border-radius: 4px; opacity: .85;
+}

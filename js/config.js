@@ -387,7 +387,19 @@ export const CONFIG = {
     revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
   },
+
+  // Brief 025: one image per creature (js/art_creatures.js). The game has no creature level, so the
+  // growth stage comes from the tier (1-12). Brief 009 says baby 1-5, kid 5-10, teen 10-15 (levels);
+  // read as tiers, the shared ends go to the lower stage and teens cap at the max tier, 12.
+  art: {
+    babyMaxTier: 4,             // tiers 1-4 draw the baby
+    kidMaxTier: 9,              // tiers 5-9 draw the kid; 10+ the teen
+  },
 };
+
+// TEST BUILD ONLY (brief 025): also show provisional (not yet approved) creature art, and the
+// "TEST ART" badge. Turn off before a real release: then only approved art is drawn.
+export const ART_ALLOW_PROVISIONAL = true;
 
 // ----------------------------------------------------------------------------
 // ELEMENTS — the 5-element cycle (identity data, not balance).
