@@ -37,12 +37,14 @@
  "review": {
   "date": "2026-12-04",
   "per_seed": {
-   "8888": "auto-pick, rejected",
-   "2222": "picked by Eugene"
+   "2222": "tail joins back of head",
+   "8888": "doubled face",
+   "3333": "tail loops up behind head",
+   "4444": "tail loops up behind head"
   },
-  "verdict": "re-pick",
-  "pick": 2222,
-  "notes": "Pick 8888 was a big-headed sitting gecko. 2222 has a proper long monitor snout and neck."
+  "verdict": "rewrite",
+  "pick": null,
+  "notes": "Re-pick 2222 rejected by Eugene: its tail curves up and joins the back of its head. The old 8888 has two faces. Every seed loops the tail up behind the head. Rewritten as r02."
  },
  "tokens": {
   "design": 57,

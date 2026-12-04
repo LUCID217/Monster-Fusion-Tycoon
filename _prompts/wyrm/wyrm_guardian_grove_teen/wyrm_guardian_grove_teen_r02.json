@@ -1,7 +1,7 @@
 {
  "code": "wyrm_guardian_grove_teen",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-04",
  "stage": "teen",
@@ -37,11 +37,16 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
+  "date": "2026-12-04",
+  "verdict": "rewrite",
   "pick": null,
-  "notes": null
+  "per_seed": {
+   "2222": "no frill",
+   "3333": "back spines, no frill",
+   "4444": "crocodile, no frill",
+   "8888": "no frill"
+  },
+  "notes": "Still no frill on any seed, even with the size described and spikes in the negative. The model doesn't know the anatomy from a description. Rewritten as r03."
  },
  "tokens": {
   "design": 66,

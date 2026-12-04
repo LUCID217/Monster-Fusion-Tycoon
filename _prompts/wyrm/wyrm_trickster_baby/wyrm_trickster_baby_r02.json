@@ -1,7 +1,7 @@
 {
  "code": "wyrm_trickster_baby",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-04",
  "stage": "baby",
@@ -37,11 +37,16 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-04",
+  "verdict": "pick",
+  "pick": 2222,
+  "per_seed": {
+   "2222": "clean legless S-curve: best",
+   "3333": "stubby base reads as feet",
+   "4444": "legs + long tongue",
+   "8888": "feet under body"
+  },
+  "notes": "2 of 4 grew legs even at ref 0.15; the leg check is needed for kids and teens."
  },
  "tokens": {
   "design": 58,

@@ -422,7 +422,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_wyrm.png` (Wyrm: use the 
 - [ ] **81. `wyrm_brute_ember_teen`** Teen Ember Wyrm Brute: perentie
     - Prompt: perentie, snake or lizard with a long low scaly body and a chibi head, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `wyrm_brute_kid` + body reference
-- [ ] **82. `wyrm_brute_stone_teen`** Teen Stone Wyrm Brute: Komodo dragon
+- [x] **82. `wyrm_brute_stone_teen`** Teen Stone Wyrm Brute: Komodo dragon
+    - Approved: 2026-12-04 · design r01 seed 3333 · style r01 seed 1111 denoise 0.65 · _final_art/creatures/wyrm/wyrm_brute_stone_teen.png
     - Prompt: Komodo dragon, snake or lizard with a long low scaly body and a chibi head, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `wyrm_brute_kid` + body reference
 - [x] **83. `wyrm_brute_frost_teen`** Teen Frost Wyrm Brute: tuatara
@@ -444,7 +445,8 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_wyrm.png` (Wyrm: use the 
     - Approved: 2026-12-04 · design r01 seed 4444 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/wyrm/wyrm_guardian_stone_teen.png
     - Prompt: shingleback skink, snake or lizard with a long low scaly body and a chibi head, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `wyrm_guardian_kid` + body reference
-- [ ] **88. `wyrm_guardian_frost_teen`** Teen Frost Wyrm Guardian: painted turtle
+- [x] **88. `wyrm_guardian_frost_teen`** Teen Frost Wyrm Guardian: painted turtle
+    - Approved: 2026-12-04 · design r01 seed 4444 · style r01 seed 1111 denoise 0.70 · _final_art/creatures/wyrm/wyrm_guardian_frost_teen.png
     - Prompt: painted turtle, snake or lizard with a long low scaly body and a chibi head, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `wyrm_guardian_kid` + body reference
 - [x] **89. `wyrm_guardian_tide_teen`** Teen Tide Wyrm Guardian: sea turtle

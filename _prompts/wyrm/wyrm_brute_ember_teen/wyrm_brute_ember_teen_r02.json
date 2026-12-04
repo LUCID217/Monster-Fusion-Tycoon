@@ -1,7 +1,7 @@
 {
  "code": "wyrm_brute_ember_teen",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-04",
  "stage": "teen",
@@ -37,11 +37,16 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-04",
+  "verdict": "pick",
+  "pick": 3333,
+  "per_seed": {
+   "2222": "still gecko-ish",
+   "3333": "long low monitor, long neck and tail, one head: best",
+   "4444": "too upright, dinosaur-like",
+   "8888": "ok, plainer"
+  },
+  "notes": "All 4 are monitors now (kid ref 0.15 worked). Tail checked: trails behind, one head."
  },
  "tokens": {
   "design": 66,

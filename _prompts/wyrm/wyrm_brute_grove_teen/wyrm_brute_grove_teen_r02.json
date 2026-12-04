@@ -1,0 +1,52 @@
+{
+ "code": "wyrm_brute_grove_teen",
+ "revision": "r02",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-04",
+ "stage": "teen",
+ "batch": "wyrm-review-r02",
+ "parent": "wyrm_brute_grove_teen_r01",
+ "changes": [
+  "tail placed explicitly: 'long tail trailing straight out behind on the ground'",
+  "'standing' → 'low long body on four bowed legs'; small eyes, forked tongue",
+  "negative adds tail over back/touching head, two heads/faces, gecko, big eyes",
+  "kid ref 0.3 → 0.15 (gecko kid → monitor build)"
+ ],
+ "why": "r01: Eugene spotted the re-pick 2222's tail curving up into the back of its head, and the old 8888 has a doubled face. All 4 seeds had the tail looping up behind the head; same gecko-kid pull as the perentie.",
+ "positive": "vinyl toy figure of a single young adult lace monitor lizard, low long body on four bowed legs, long neck, long tail trailing straight out behind on the ground, forked tongue, head one quarter of body height, leaf green body, pale belly, glossy plastic, three-quarter side view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, fur, mammal ears, dragon wings, baby, newborn, egg, orange, red-orange, tail over back, tail curled up, tail touching head, tail behind head, two heads, two faces, extra head, gecko, big round eyes, huge eyes, sitting on haunches, standing upright, bipedal",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/_provisional/creatures/wyrm/wyrm_brute_kid_raw.png"
+  ],
+  "weight": 0.15,
+  "weight_type": "linear",
+  "greyscale": true
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single young adult lace monitor lizard, low long body on four bowed legs, long neck, long tail trailing straight out behind on the ground, forked tongue, head one quarter of body height, leaf green body, pale belly, cel shaded, flat colours, clean inner lines, three-quarter side view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, fur, mammal ears, dragon wings, baby, newborn, egg, orange, red-orange, tail over back, tail curled up, tail touching head, tail behind head, two heads, two faces, extra head, gecko, big round eyes, huge eyes, sitting on haunches, standing upright, bipedal",
+  "denoise": 0.65,
+  "seed": 1111,
+  "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 64,
+  "style": 69,
+  "note": "estimated"
+ }
+}

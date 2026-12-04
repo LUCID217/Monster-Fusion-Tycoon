@@ -1,7 +1,7 @@
 {
  "code": "wyrm_tender_baby",
  "revision": "r02",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-04",
  "stage": "baby",
@@ -37,11 +37,16 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
-  "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "date": "2026-12-04",
+  "verdict": "pick",
+  "pick": 2222,
+  "per_seed": {
+   "2222": "round coil pile, head raised, python blotches, leaf sprout: best",
+   "3333": "upright neck, thin",
+   "4444": "coiled but plain cobra-like hood",
+   "8888": "coil pile, head low and flat"
+  },
+  "notes": "All 4 legless: the r02 fix worked. Style pass on 2222."
  },
  "tokens": {
   "design": 59,
