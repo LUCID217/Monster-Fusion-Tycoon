@@ -28,10 +28,14 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   depth keep individuals varied inside it.
 - **Names follow the art** (brief 029). A creature is "<body name> <class>",
   e.g. "Cinderhound Brute" (`BODY_NAMES`). A creature fused from two different
-  bodies draws that pair's hybrid image, and the four Pouncer pairs also take a
-  family name (`HYBRID_FAMILY_NAMES`): Avian + Pouncer **Griffkit**, Pouncer +
-  Beast **Chimurr**, Pouncer + Crawler **Carapurr**, Pouncer + Construct
-  **Cogwhisker** ("Griffkit Seer"). Its body line reads "Avian × Pouncer". The UI
+  bodies draws that pair's hybrid image and takes the pair's family name
+  (`HYBRID_FAMILY_NAMES`, no element in it), whichever body it rolls: Avian +
+  Pouncer **Griffkit**, Pouncer + Beast **Chimurr**, Pouncer + Crawler
+  **Carapurr**, Pouncer + Construct **Cogwhisker**, Avian + Beast **Skyhoof**,
+  Avian + Construct **Cogwing**, Avian + Crawler **Chitterwing**, Beast +
+  Construct **Ironhide**, Beast + Crawler **Manticor**, Crawler + Construct
+  **Boltbug** ("Griffkit Seer"). The den preview names the family before you
+  fuse. Its body line reads "Avian × Pouncer". The UI
   shows names through `displayName()` (creature.js), worked out at render time
   from config and the art's pair, so creatures saved with Wyrm-era names show
   the current ones (the stored name is never changed). Share strings carry no

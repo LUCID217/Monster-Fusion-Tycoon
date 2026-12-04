@@ -1725,7 +1725,10 @@ await test('names follow the art: every catalogue code (bodies, stages, elements
     }
     // Hybrid codes: the name's pair, the label's pair and the art's pair are one and the same.
     const fam = C.HYBRID_FAMILY_NAMES;
-    if (JSON.stringify(fam) !== JSON.stringify({ avian_wyrm: 'Griffkit', beast_wyrm: 'Chimurr', crawler_wyrm: 'Carapurr', construct_wyrm: 'Cogwhisker' }))
+    const FAMILIES = { avian_wyrm: 'Griffkit', beast_wyrm: 'Chimurr', crawler_wyrm: 'Carapurr', construct_wyrm: 'Cogwhisker',
+      avian_beast: 'Skyhoof', avian_construct: 'Cogwing', avian_crawler: 'Chitterwing', beast_construct: 'Ironhide',
+      beast_crawler: 'Manticor', construct_crawler: 'Boltbug' };
+    if (JSON.stringify(Object.entries(fam).sort()) !== JSON.stringify(Object.entries(FAMILIES).sort()))
       fails.push('family names ' + JSON.stringify(fam));
     for (let i = 0; i < C.TYPE_KEYS.length; i++) for (let j = 0; j < C.TYPE_KEYS.length; j++) {
       const x = C.TYPE_KEYS[i], y = C.TYPE_KEYS[j];
@@ -1737,7 +1740,10 @@ await test('names follow the art: every catalogue code (bodies, stages, elements
         const key = intendedArtKey(c);
         if (key !== `hybrid_${pair}_${cls}_${element}` || hybridPairOf(c) !== pair || pairOfTypes(x, y) !== pair) fails.push(`pair mismatch ${key} / ${hybridPairOf(c)}`);
         const name = displayName(c), label = bodyLabel(c);
-        const want = fam[pair] ? `${fam[pair]} ${C.CLASSES[cls].label}` : `${C.BODY_NAMES[element][y]} ${C.CLASSES[cls].label}`;
+        // Every pair has a family, and no element word is ever in it.
+        if (!fam[pair]) fails.push(`${pair}: no family name`);
+        if (C.ELEMENT_CYCLE.some(e => (fam[pair] || '').toLowerCase().includes(e))) fails.push(`${pair}: element in the family name`);
+        const want = `${fam[pair]} ${C.CLASSES[cls].label}`;
         if (name !== want) fails.push(`${key}: shows ${name}, want ${want}`);
         if (label !== pair.split('_').map(k => `${C.TYPES[k].icon} ${C.TYPES[k].label}`).join(' × ')) fails.push(`${key}: label ${label}`);
         if (RE.test(name) || RE.test(label)) fails.push(`${key}: reptile word in ${name} / ${label}`);
@@ -1746,7 +1752,7 @@ await test('names follow the art: every catalogue code (bodies, stages, elements
       }
     }
     // A real fusion stores the same name the UI shows (lineage snapshots keep it).
-    for (const other of ['avian', 'beast', 'crawler', 'construct']) for (const [ta, tb] of [['wyrm', other], [other, 'wyrm']]) {
+    for (const [p1, p2] of Object.keys(fam).map(k => k.split('_'))) for (const [ta, tb] of [[p1, p2], [p2, p1]]) {
       const a = { ...makeBaseCreature({ element: 'ember', seed: seed++ }), type: ta, cls: 'seer' };
       const b = { ...makeBaseCreature({ element: 'frost', seed: seed++ }), type: tb, cls: 'seer' };
       for (let s = 0; s < 6; s++) {

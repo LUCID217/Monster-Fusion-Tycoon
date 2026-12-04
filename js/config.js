@@ -515,12 +515,18 @@ export const BODY_NAMES = {
 // HYBRID FAMILY NAMES (brief 029). A creature fused from two different bodies draws the pair's
 // hybrid image (art.js hybridPairOf, read from the lineage ledger); for these pairs its name
 // follows that art: "<family> <class>", e.g. "Griffkit Seer". Keys are the sorted game body keys
-// ('wyrm' = Pouncer, ADR 0010). Pairs not listed keep the species name.
+// ('wyrm' = Pouncer, ADR 0010). Every one of the 10 pairs has a family; no element in the name.
 export const HYBRID_FAMILY_NAMES = {
   avian_wyrm: 'Griffkit',      // winged cat
   beast_wyrm: 'Chimurr',       // cat with a Beast partner's feature (horns, hump, fringe)
   crawler_wyrm: 'Carapurr',    // shell-backed / bug-feature cat
   construct_wyrm: 'Cogwhisker', // clockwork cat
+  avian_beast: 'Skyhoof',
+  avian_construct: 'Cogwing',
+  avian_crawler: 'Chitterwing',
+  beast_construct: 'Ironhide',
+  beast_crawler: 'Manticor',
+  construct_crawler: 'Boltbug',
 };
 
 // Pouncer names before brief 024 (the Wyrm era). Creatures and lineage records keep the name

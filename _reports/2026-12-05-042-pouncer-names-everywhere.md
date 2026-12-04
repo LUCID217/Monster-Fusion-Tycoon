@@ -60,3 +60,6 @@ These are real dev-kit spawns and real fusions (startFusion → tryResolveFusion
 - **Family names drop the element** ("Griffkit Seer" in all 5 elements); the element shows on the icons and the species line. Say if you'd rather have "Ember Griffkit Seer".
 - **v4-era "Formerly known as" lines** are hidden for Pouncers only. A v4-era Crawler can still say "Formerly known as … Basilisk" (old saves only).
 - Play check: on the preview with `?dev=1`, fuse a Pouncer with each body and look at the name, the body line and the den preview's "Hybrid" line.
+
+## Follow-up (Eugene, same day): all 10 pairs have families
+Avian + Beast **Skyhoof**, Avian + Construct **Cogwing**, Avian + Crawler **Chitterwing**, Beast + Construct **Ironhide**, Beast + Crawler **Manticor**, Crawler + Construct **Boltbug**. They follow the same rules: no element in the name, and the den preview shows the family before fusing. The names test now requires a family for every pair and no element word in any of them. A real fusion is checked for all 10 pairs, in both parent orders. check.sh: all green.
