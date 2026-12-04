@@ -408,9 +408,16 @@ await test('tutorial: a new keeper is walked through every core action by doing 
   await next();
   await tab('shop'); await page.waitForTimeout(300);
   const eggs0 = await page.evaluate(async () => (await import('/js/state.js')).S.counters.eggsBought);
-  const coinsBeforeEgg = (await st()).coins;
-  await page.click('#buy-egg'); await page.waitForTimeout(300);
-  assert((await st()).coins === coinsBeforeEgg, 'tutorial egg was not free');
+  // Coins are read right before and right after the (synchronous) buy, in one step: an uncommon+ egg
+  // pays reserve upkeep from the next economy tick, which is not the egg's price (brief 025 flake fix).
+  const egg = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const before = S.resources.coins;
+    document.getElementById('buy-egg').click();
+    return { before, after: S.resources.coins, used: S.tutorial.freeEggUsed };
+  });
+  await page.waitForTimeout(300);
+  assert(egg.after === egg.before && egg.used, `tutorial egg was not free (${egg.before} -> ${egg.after})`);
   assert(await page.$('#hatch:not(.hidden)'), 'egg did not open the hatch screen');
   for (let i = 0; i < C.taps; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(120); }
   await page.waitForSelector('#hatch-done', { state: 'visible' });
