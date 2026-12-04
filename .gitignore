@@ -18,3 +18,6 @@ __pycache__/
 
 # Review sheets: regenerable working files (brief 018)
 _final_art/_provisional/_REVIEW_SHEETS/
+
+# Archived review sheets stay untracked like the live ones (brief 023)
+_archive/wyrm/sheets/

@@ -247,12 +247,13 @@ def _no_ipadapter(wf, cfg, refs):
         wf.pop(k, None)
 
 
-def design_only(code, revision, cfg, wf, brief):
+def design_only(code, revision, cfg, wf, brief, statuses=('ready',)):
+    """statuses: the prompt-file statuses this run accepts (brief 023 species tests are 'test')."""
     path = prompt_path(code, revision)
     raw = open(path, 'rb').read()
     pf = json.loads(raw.decode('utf8'))
-    if pf.get('status') != 'ready':
-        raise ValueError(f'{rel(path)} is not ready')
+    if pf.get('status') not in statuses:
+        raise ValueError(f'{rel(path)} has status {pf.get("status")!r}, not {" or ".join(statuses)}')
     no_ref = not pf['ipadapter'].get('refs')
     ov.log(f'{code} {revision}: design pass only{" (no IP-Adapter)" if no_ref else ""} (brief {brief})')
     if no_ref:
