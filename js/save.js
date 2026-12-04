@@ -12,6 +12,7 @@ import { remapCreatureShape, remapElement } from './legacy.js';
 import { biomeName } from './economy.js';
 
 import { rollTraits } from './traits.js';
+import { saveKey } from './devflags.js'; // brief 027: the dev kit's separate save slot (real save otherwise)
 
 // Each entry migrates FROM that version TO version+1. Add one per schema bump.
 const MIGRATIONS = {
@@ -144,11 +145,25 @@ const HAS_STORAGE = storageAvailable();
  *  viewers / private mode give the game an opaque origin with no storage). */
 export function storageOk() { return HAS_STORAGE; }
 
+/** Small guarded key/value access for the dev kit's flags and slots (brief 027). Storage stays in this
+ *  module; these never throw and do nothing without storage. `value === null` removes the key. */
+export function storeGet(key) {
+  if (!HAS_STORAGE) return null;
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+export function storeSet(key, value) {
+  if (!HAS_STORAGE) return false;
+  try {
+    if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+    return true;
+  } catch { return false; }
+}
+
 export function saveGame() {
   if (!HAS_STORAGE) return false;
   try {
     S.lastSeen = Date.now();
-    localStorage.setItem(CONFIG.save.key, JSON.stringify(S));
+    localStorage.setItem(saveKey(), JSON.stringify(S));
     return true;
   } catch (e) {
     console.warn('MFT: save failed', e);
@@ -164,7 +179,7 @@ export function loadGame() {
   if (!HAS_STORAGE) return 0;
   let raw;
   try {
-    raw = localStorage.getItem(CONFIG.save.key);
+    raw = localStorage.getItem(saveKey());
   } catch {
     return 0;
   }
@@ -183,8 +198,8 @@ const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray
  * backup key (so nothing is destroyed) and start a fresh game instead.
  */
 function startFreshKeepingBackup(raw, why) {
-  console.warn(`MFT: ${why}; starting fresh (old save kept under ${CONFIG.save.key}.backup)`);
-  try { localStorage.setItem(CONFIG.save.key + '.backup', raw); } catch { /* ignore */ }
+  console.warn(`MFT: ${why}; starting fresh (old save kept under ${saveKey()}.backup)`);
+  try { localStorage.setItem(saveKey() + '.backup', raw); } catch { /* ignore */ }
   setState(freshState());
   return 0;
 }
@@ -222,7 +237,7 @@ function adoptSave(save, raw) {
 
 export function wipeSave() {
   if (HAS_STORAGE) {
-    try { localStorage.removeItem(CONFIG.save.key); } catch { /* ignore */ }
+    try { localStorage.removeItem(saveKey()); } catch { /* ignore */ }
   }
   setState(freshState());
 }

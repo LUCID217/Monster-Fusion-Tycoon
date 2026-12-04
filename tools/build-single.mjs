@@ -15,6 +15,7 @@
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -37,6 +38,11 @@ html = html.replace(
   '<link rel="stylesheet" href="css/style.css">',
   `<style>\n${css}\n</style>`,
 );
+// Build id (brief 027): a hash of everything bundled, so a bug note names the exact build. It comes
+// from the sources only (never git or the clock), so the same sources always build the same file.
+const buildId = createHash('sha1').update(JSON.stringify(imports)).update(css).update(html).digest('hex').slice(0, 10);
+html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">
+<meta name="mft-build" content="${buildId}">`);
 html = html.replace(
   '<script type="module" src="js/main.js"></script>',
   `<script type="importmap">\n${JSON.stringify({ imports }, null, 1)}\n</script>\n` +
@@ -46,4 +52,4 @@ html = html.replace(
 mkdirSync(join(root, 'dist'), { recursive: true });
 const out = join(root, 'dist', 'monster-fusion-tycoon.html');
 writeFileSync(out, html);
-console.log(`wrote ${out} (${(html.length / 1024).toFixed(0)} KiB, ${Object.keys(imports).length} modules)`);
+console.log(`wrote ${out} (build ${buildId}, ${(html.length / 1024).toFixed(0)} KiB, ${Object.keys(imports).length} modules)`);

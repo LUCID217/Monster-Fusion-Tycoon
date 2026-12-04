@@ -388,6 +388,20 @@ export const CONFIG = {
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
   },
 
+  // --------------------------------------------------------------------------
+  // DEV KIT (brief 027): testing tools, only with ?dev=1 and only in a DEV_KIT_BUILD. Not balance.
+  // --------------------------------------------------------------------------
+  devkit: {
+    saveKey: 'mft_dev_save',    // the dev save slot; the real save stays under save.key
+    flagKey: 'mft_dev',         // localStorage: '1' once ?dev=1 was opened (?dev=0 clears it)
+    slotKey: 'mft_dev_slot',    // localStorage: 'dev' (default) or 'real' while the kit is on
+    fastForwardSec: [3600, 86400], // the "+1 hour" and "+1 day" buttons
+    addCoins: [1000, 100000],   // "+" buttons per currency
+    addEssence: [50, 1000],
+    addRelics: [5, 50],
+    gallerySize: 72,            // gallery tile px
+  },
+
 };
 
 // STAGE_TIERS (brief 026): which growth-stage picture a creature shows, by fusion tier (the game has no
@@ -401,6 +415,10 @@ export const STAGE_TIERS = {
 // TEST BUILD ONLY (brief 025): also show provisional (not yet approved) creature art, and the
 // "TEST ART" badge. Turn off before a real release: then only approved art is drawn.
 export const ART_ALLOW_PROVISIONAL = true;
+
+// TEST BUILD ONLY (brief 027): the dev kit can be opened with ?dev=1. Turn off before a real release:
+// then the kit never loads, even with the flag. tools/release_guard.sh fails on main while it is true.
+export const DEV_KIT_BUILD = true;
 
 // ----------------------------------------------------------------------------
 // ELEMENTS — the 5-element cycle (identity data, not balance).
