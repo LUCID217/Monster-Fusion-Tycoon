@@ -36,6 +36,8 @@ API = comfy_url()  # COMFY_URL env, else configs/mft_style_v2.json comfy_url
 BODIES = ['beast', 'pouncer', 'crawler', 'construct']
 CLASSES = ['brute', 'guardian', 'tender', 'seer', 'trickster']
 ELEMENTS = ['ember', 'stone', 'frost', 'tide', 'grove']
+# ARCHIVE ONLY (brief 025): the Wyrm reference images the brief 015 Wyrm babies used. Wyrm is archived
+# (brief 023); no code reads these any more, and Pouncer runs use only the refs in each prompt file.
 WYRM_MASTER = 'assets/_reference/wyrm_master/wyrm_master_v1_clean.png'
 WYRM_FALLBACK = 'assets/_reference/style_v1/mft_ref_v1_wyrm.png'
 
@@ -133,12 +135,8 @@ def resolve_refs(cfg, pf, flags):
             refs.append({'repo_path': rp, 'file': os.path.basename(rp), 'sha256': sha256(full),
                          'source': '_final_art', 'greyscale': grey})
         elif rp.startswith('assets/_reference/'):
-            if not os.path.isfile(full) and rp == WYRM_MASTER:
-                flags.append(f'wyrm master missing: used {WYRM_FALLBACK}')
-                rp, full = WYRM_FALLBACK, os.path.join(ROOT, WYRM_FALLBACK)
-                if rp in known:
-                    refs.append(dict(known[rp], greyscale=grey))
-                    continue
+            # No substitutes (brief 025): a missing ref fails the creature. The old Wyrm-master
+            # fallback was removed with Wyrm; the WYRM_* constants above are kept for the archive.
             if not os.path.isfile(full):
                 raise FileNotFoundError(f'missing ref {rp}')
             refs.append({'repo_path': rp, 'file': os.path.basename(rp), 'sha256': sha256(full),
@@ -539,8 +537,8 @@ def write_report(st, total_seconds):
           '- Scoring: CLIP ViT-B-32 (openai/clip-vit-base-patch32 via transformers, on the CPU) between the image on '
           'white and the file\'s `positive`; non-Ember files lose 40 points x the orange fraction. Hard checks: '
           'single figure 85%, no alpha within 8px of an edge, area 12-75%.',
-          f'- The Wyrm babies use `{WYRM_MASTER}` as their prompt files ask. It is not in the v2 config, so the '
-          'runner hashes it and records it in each manifest.',
+          '- Refs under `assets/_reference/` that are not in the v2 config are hashed by the runner and '
+          'recorded in each manifest.',
           '- Every seed is kept in `output/monster-fusion/brief015/runs/`. A re-pick needs only a style pass and '
           'the stages after it.',
           '', '## Needs Eugene',
