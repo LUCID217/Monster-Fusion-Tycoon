@@ -1,7 +1,7 @@
 {
  "code": "hybrid_avian_pouncer_trickster",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-04",
  "stage": "hybrid",
@@ -37,11 +37,11 @@
   "init_image": "the picked design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
+  "date": "2026-12-04",
   "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "verdict": "re-pick",
+  "pick": 2222,
+  "notes": "Auto-pick 4444 has no wings; 2222 has wings."
  },
  "tokens": {
   "design": 52,

@@ -1,7 +1,7 @@
 {
  "code": "pouncer_tender_frost_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-04",
  "stage": "teen",
@@ -35,11 +35,11 @@
   "init_image": "the picked design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
+  "date": "2026-12-04",
   "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "verdict": "re-pick",
+  "pick": 3333,
+  "notes": "Auto-pick 2222 wears a neckerchief; 3333 is the same fluffy ragdoll without it."
  },
  "tokens": {
   "design": 63,

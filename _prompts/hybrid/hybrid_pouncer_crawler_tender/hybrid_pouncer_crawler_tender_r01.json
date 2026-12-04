@@ -1,7 +1,7 @@
 {
  "code": "hybrid_pouncer_crawler_tender",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-04",
  "stage": "hybrid",
@@ -37,11 +37,11 @@
   "init_image": "the picked design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
+  "date": "2026-12-04",
   "per_seed": {},
-  "verdict": null,
+  "verdict": "rewrite",
   "pick": null,
-  "notes": null
+  "notes": "Concept didn't come through on the picked seed (see r02 why)."
  },
  "tokens": {
   "design": 59,
