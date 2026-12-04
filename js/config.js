@@ -465,11 +465,11 @@ export const CLASS_RECIPES = {
 // 25 × 5 classes = the 125 base species, e.g. "Cinderhound Brute".
 // ----------------------------------------------------------------------------
 export const BODY_NAMES = {
-  ember: { beast: 'Cinderhound', wyrm: 'Scorchcoil', avian: 'Flarewing', crawler: 'Ashmite',    construct: 'Kilnheart' },
-  stone: { beast: 'Cragmaw',     wyrm: 'Bouldrake',  avian: 'Slatebeak', crawler: 'Gravelback', construct: 'Pillarborn' },
-  frost: { beast: 'Rimefang',    wyrm: 'Glaciwyrm',  avian: 'Sleetwing', crawler: 'Icetick',    construct: 'Shardsentry' },
-  tide:  { beast: 'Surfmane',    wyrm: 'Brinecoil',  avian: 'Spraywing', crawler: 'Reefcrab',   construct: 'Coralforge' },
-  grove: { beast: 'Mossback',    wyrm: 'Vinecoil',   avian: 'Leafwing',  crawler: 'Thornmite',  construct: 'Barkwarden' },
+  ember: { beast: 'Cinderhound', wyrm: 'Emberclaw',  avian: 'Flarewing', crawler: 'Ashmite',    construct: 'Kilnheart' },
+  stone: { beast: 'Cragmaw',     wyrm: 'Pebblepaw',  avian: 'Slatebeak', crawler: 'Gravelback', construct: 'Pillarborn' },
+  frost: { beast: 'Rimefang',    wyrm: 'Frostwhisker', avian: 'Sleetwing', crawler: 'Icetick',    construct: 'Shardsentry' },
+  tide:  { beast: 'Surfmane',    wyrm: 'Tidepounce', avian: 'Spraywing', crawler: 'Reefcrab',   construct: 'Coralforge' },
+  grove: { beast: 'Mossback',    wyrm: 'Fernprowl',  avian: 'Leafwing',  crawler: 'Thornmite',  construct: 'Barkwarden' },
 };
 
 // ----------------------------------------------------------------------------

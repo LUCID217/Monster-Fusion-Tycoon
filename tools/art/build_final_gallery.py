@@ -15,7 +15,7 @@ from v2_contact_sheet import checker, PLUM  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 CREATURES = os.path.join(ROOT, '_final_art', 'creatures')
-BODIES = ['avian', 'beast', 'wyrm', 'crawler', 'construct', 'hybrid']  # brief 009 order; others after
+BODIES = ['avian', 'beast', 'pouncer', 'crawler', 'construct', 'hybrid']  # brief 009 order; others after
 CELL, SMALL, PAD, HEAD, LAB, PER_ROW = 220, 64, 6, 26, 20, 7
 
 

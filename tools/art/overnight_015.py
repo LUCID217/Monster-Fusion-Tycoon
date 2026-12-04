@@ -4,7 +4,7 @@
   <ComfyUI venv python> tools/art/overnight_015.py --only beast_brute_baby   one creature (test)
   <ComfyUI venv python> tools/art/overnight_015.py --no-commit --no-check     skip git / check.sh
 
-Order: Avian colour swaps (CPU) -> beast -> wyrm -> crawler -> construct (babies, kids, teens)
+Order: Avian colour swaps (CPU) -> beast -> pouncer -> crawler -> construct (babies, kids, teens)
 -> 50 hybrids -> colour swaps of every provisional baby/kid and the 5 Construct Ember teens ->
 review sheets -> report -> tools/check.sh. A commit after each body and after hybrids (no push).
 
@@ -33,7 +33,7 @@ PROV = os.path.join(ROOT, '_final_art', '_provisional')
 PROMPTS = os.path.join(ROOT, '_prompts')
 API = comfy_url()  # COMFY_URL env, else configs/mft_style_v2.json comfy_url
 
-BODIES = ['beast', 'wyrm', 'crawler', 'construct']
+BODIES = ['beast', 'pouncer', 'crawler', 'construct']
 CLASSES = ['brute', 'guardian', 'tender', 'seer', 'trickster']
 ELEMENTS = ['ember', 'stone', 'frost', 'tide', 'grove']
 WYRM_MASTER = 'assets/_reference/wyrm_master/wyrm_master_v1_clean.png'
