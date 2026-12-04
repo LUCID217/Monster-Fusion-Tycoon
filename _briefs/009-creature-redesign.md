@@ -39,6 +39,7 @@
 Ember #FFB36B / #F2673A / #A8322A · Stone #D9C7A7 / #A88B62 / #6B5640 · Frost #E6F6FF / #9FD4F2 / #4E8FC7 · Tide #7FE0D8 / #2BA6B5 / #19607A · Grove #B8E07A / #6BB34A / #2F6E3A
 
 ## Changes on 2026-12-04 (with Eugene)
+- Brief 025: species swaps after the t01 test accepted: item 83 is now a smilodon sabre-toothed cat, 86 a Scottish wildcat, 99 a Siamese cat, 102 a Sphynx cat and 103 a panther. The 20 Pouncer hybrids have their concepts (winged cat, horned cat beast, shell-backed cat with antennae, clockwork cat). Nothing ticked.
 - Wyrm replaced by **Pouncer** (cats from anywhere in the world), because the model couldn't draw clean chibi snakes (brief 023). Part 3 is now Pouncer, items 71-105 unticked; the old Wyrm Part 3 with its 20 ticks is archived word for word in `_archive/wyrm/009-part3-wyrm.md`. The 20 Wyrm hybrids in Part 6 (181-185, 191-195, 211-220) are renamed to `pouncer` codes; chat rewrites their concepts (old descriptions archived in the same file). The Wyrm art is in `_archive/wyrm/`. Tick count: 90 → 70.
 
 ## Changes on 2026-12-03 (with Eugene)
@@ -415,10 +416,10 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_beast.png` (style transfe
 
 - [ ] **81. `pouncer_brute_ember_teen`** Teen Ember Pouncer Brute: lion
 - [ ] **82. `pouncer_brute_stone_teen`** Teen Stone Pouncer Brute: cougar
-- [ ] **83. `pouncer_brute_frost_teen`** Teen Frost Pouncer Brute: sabre-toothed cat
+- [ ] **83. `pouncer_brute_frost_teen`** Teen Frost Pouncer Brute: smilodon sabre-toothed cat
 - [ ] **84. `pouncer_brute_tide_teen`** Teen Tide Pouncer Brute: jaguar
 - [ ] **85. `pouncer_brute_grove_teen`** Teen Grove Pouncer Brute: Bengal tiger
-- [ ] **86. `pouncer_guardian_ember_teen`** Teen Ember Pouncer Guardian: Asian golden cat
+- [ ] **86. `pouncer_guardian_ember_teen`** Teen Ember Pouncer Guardian: Scottish wildcat
 - [ ] **87. `pouncer_guardian_stone_teen`** Teen Stone Pouncer Guardian: Pallas's cat
 - [ ] **88. `pouncer_guardian_frost_teen`** Teen Frost Pouncer Guardian: snow leopard
 - [ ] **89. `pouncer_guardian_tide_teen`** Teen Tide Pouncer Guardian: fishing cat
@@ -431,11 +432,11 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_beast.png` (style transfe
 - [ ] **96. `pouncer_seer_ember_teen`** Teen Ember Pouncer Seer: caracal
 - [ ] **97. `pouncer_seer_stone_teen`** Teen Stone Pouncer Seer: bobcat
 - [ ] **98. `pouncer_seer_frost_teen`** Teen Frost Pouncer Seer: Canada lynx
-- [ ] **99. `pouncer_seer_tide_teen`** Teen Tide Pouncer Seer: flat-headed cat
+- [ ] **99. `pouncer_seer_tide_teen`** Teen Tide Pouncer Seer: Siamese cat
 - [ ] **100. `pouncer_seer_grove_teen`** Teen Grove Pouncer Seer: serval
 - [ ] **101. `pouncer_trickster_ember_teen`** Teen Ember Pouncer Trickster: cheetah
-- [ ] **102. `pouncer_trickster_stone_teen`** Teen Stone Pouncer Trickster: sand cat
-- [ ] **103. `pouncer_trickster_frost_teen`** Teen Frost Pouncer Trickster: Andean mountain cat
+- [ ] **102. `pouncer_trickster_stone_teen`** Teen Stone Pouncer Trickster: Sphynx cat
+- [ ] **103. `pouncer_trickster_frost_teen`** Teen Frost Pouncer Trickster: panther
 - [ ] **104. `pouncer_trickster_tide_teen`** Teen Tide Pouncer Trickster: jaguarundi
 - [ ] **105. `pouncer_trickster_grove_teen`** Teen Grove Pouncer Trickster: margay
 
@@ -699,15 +700,15 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_crawler.png`
 ### Pouncer + Beast
 
 - [ ] **181. `hybrid_pouncer_beast_brute`** Pouncer + Beast Brute
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_beast_brute_r01.json`): horned cat beast, part lion part bull, chibi proportions, heavy brow ridge, broad muscular chest
 - [ ] **182. `hybrid_pouncer_beast_guardian`** Pouncer + Beast Guardian
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_beast_guardian_r01.json`): horned cat beast, part Scottish wildcat part camel, chibi proportions, sturdy stance, armour plates on shoulders
 - [ ] **183. `hybrid_pouncer_beast_tender`** Pouncer + Beast Tender
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_beast_tender_r01.json`): horned cat beast, part ginger tabby part Highland cow, chibi proportions, gentle eyes, small leafy sprout
 - [ ] **184. `hybrid_pouncer_beast_seer`** Pouncer + Beast Seer
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_beast_seer_r01.json`): horned cat beast, part caracal part sun bear, chibi proportions, huge watchful eyes, calm face
 - [ ] **185. `hybrid_pouncer_beast_trickster`** Pouncer + Beast Trickster
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_beast_trickster_r01.json`): horned cat beast, part cheetah part kangaroo, chibi proportions, sly grin, long curly tail
 
 ### Crawler + Construct: rolling ball droid with bug legs or antennae (original design, not BB-8)
 
@@ -730,15 +731,15 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_crawler.png`
 ### Avian + Pouncer
 
 - [ ] **191. `hybrid_avian_pouncer_brute`** Avian + Pouncer Brute
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_avian_pouncer_brute_r01.json`): winged cat with small feathered wings, part lion part eagle, chibi proportions, heavy brow ridge, broad muscular chest
 - [ ] **192. `hybrid_avian_pouncer_guardian`** Avian + Pouncer Guardian
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_avian_pouncer_guardian_r01.json`): winged cat with small feathered wings, part Scottish wildcat part hornbill, chibi proportions, sturdy stance, armour plates on shoulders
 - [ ] **193. `hybrid_avian_pouncer_tender`** Avian + Pouncer Tender
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_avian_pouncer_tender_r01.json`): winged cat with small feathered wings, part ginger tabby part junglefowl, chibi proportions, gentle eyes, small leafy sprout
 - [ ] **194. `hybrid_avian_pouncer_seer`** Avian + Pouncer Seer
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_avian_pouncer_seer_r01.json`): winged cat with small feathered wings, part caracal part owl, chibi proportions, huge watchful eyes, calm face
 - [ ] **195. `hybrid_avian_pouncer_trickster`** Avian + Pouncer Trickster
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_avian_pouncer_trickster_r01.json`): winged cat with small feathered wings, part cheetah part kite, chibi proportions, sly grin, long curly tail
 
 ### Beast + Crawler: manticore: beast with a scorpion tail
 
@@ -797,28 +798,28 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_crawler.png`
 ### Pouncer + Crawler
 
 - [ ] **211. `hybrid_pouncer_crawler_brute`** Pouncer + Crawler Brute
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_crawler_brute_r01.json`): cat with a shiny bug shell on its back and short antennae, part lion part bombardier beetle, chibi proportions, heavy brow ridge, broad muscular chest
 - [ ] **212. `hybrid_pouncer_crawler_guardian`** Pouncer + Crawler Guardian
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_crawler_guardian_r01.json`): cat with a shiny bug shell on its back and short antennae, part Scottish wildcat part hermit crab, chibi proportions, sturdy stance, armour plates on shoulders
 - [ ] **213. `hybrid_pouncer_crawler_tender`** Pouncer + Crawler Tender
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_crawler_tender_r01.json`): cat with a shiny bug shell on its back and short antennae, part ginger tabby part ladybug, chibi proportions, gentle eyes, small leafy sprout
 - [ ] **214. `hybrid_pouncer_crawler_seer`** Pouncer + Crawler Seer
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_crawler_seer_r01.json`): cat with a shiny bug shell on its back and short antennae, part caracal part fiddler crab, chibi proportions, huge watchful eyes, calm face
 - [ ] **215. `hybrid_pouncer_crawler_trickster`** Pouncer + Crawler Trickster
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_crawler_trickster_r01.json`): cat with a shiny bug shell on its back and short antennae, part cheetah part scorpion, chibi proportions, sly grin, long curly tail
 
 ### Pouncer + Construct
 
 - [ ] **216. `hybrid_pouncer_construct_brute`** Pouncer + Construct Brute
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_construct_brute_r01.json`): clockwork cat with riveted panels and a wind-up key, part lion part golem, chibi proportions, heavy brow ridge, broad muscular chest
 - [ ] **217. `hybrid_pouncer_construct_guardian`** Pouncer + Construct Guardian
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_construct_guardian_r01.json`): clockwork cat with riveted panels and a wind-up key, part Scottish wildcat part tank bot, chibi proportions, sturdy stance, armour plates on shoulders
 - [ ] **218. `hybrid_pouncer_construct_tender`** Pouncer + Construct Tender
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_construct_tender_r01.json`): clockwork cat with riveted panels and a wind-up key, part ginger tabby part medic bot, chibi proportions, gentle eyes, small leafy sprout
 - [ ] **219. `hybrid_pouncer_construct_seer`** Pouncer + Construct Seer
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_construct_seer_r01.json`): clockwork cat with riveted panels and a wind-up key, part caracal part lantern bot, chibi proportions, huge watchful eyes, calm face
 - [ ] **220. `hybrid_pouncer_construct_trickster`** Pouncer + Construct Trickster
-    - Notes: concept being rewritten for Pouncer (chat)
+    - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_construct_trickster_r01.json`): clockwork cat with riveted panels and a wind-up key, part cheetah part jack-in-the-box bot, chibi proportions, sly grin, long curly tail
 
 ### Avian + Crawler: beetle-bird: bird with a shiny beetle shell over its wings and short antennae
 
