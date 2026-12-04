@@ -2,6 +2,9 @@
 
   <ComfyUI venv python> tools/art/brief_026.py gpu      everything (needs ComfyUI); resumable
   <ComfyUI venv python> tools/art/brief_026.py sheets   the review sheets only
+  <ComfyUI venv python> tools/art/brief_026.py repick <code> <seed> <revision>
+        Eugene's later re-pick of one creature: the style pass on a saved design seed, outline, and (for a
+        hybrid) its colour swaps redone; then the sheets. Stays provisional.
   (tools/art/run_026.cmd runs `gpu`, log in output/monster-fusion/brief026/console.log)
 
 1. Re-picks: the r01 style pass on chat's `review.pick` (a saved r01 design seed); stays provisional.
@@ -159,5 +162,32 @@ def sheets():
     print(f'hybrid swap rows: {len(rows)}')
 
 
+def repick_one(code, seed, revision):
+    ov.take_lock()
+    ov.wait_for_comfy(max_min=5)
+    st = ov.load_state()
+    cfg, _ = v2.load()
+    v2.load_outline(cfg)
+    autopick.clip_model()
+    seed = int(seed)
+    if not os.path.isfile(os.path.join(ov.RUNS, f'{code}_{revision}', f'{code}_{revision}_s{seed}_raw.png')):
+        raise SystemExit(f'{code}: no saved {revision} design seed {seed}')
+    ro.repick(code, seed, cfg, st, BRIEF, revision=revision)
+    rec = st['creatures'][code]
+    rec['brief'] = BRIEF
+    rec['pick_reason'] = f'Eugene pick (brief {BRIEF}, after review)'
+    ov.save_state(st)
+    if code.startswith('hybrid_'):
+        hybrid_swaps(st, [code])
+        st['swaps'][code]['brief026'] = True
+        ov.save_state(st)
+    ov.write_index(st)
+    sheets()
+    ov.log(f'=== brief {BRIEF}: {code} re-picked to {revision} seed {seed} ===')
+
+
 if __name__ == '__main__':
-    {'gpu': gpu, 'sheets': sheets}[sys.argv[1]]()
+    if sys.argv[1] == 'repick':
+        repick_one(*sys.argv[2:5])
+    else:
+        {'gpu': gpu, 'sheets': sheets}[sys.argv[1]]()
