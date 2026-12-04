@@ -26,6 +26,16 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   Construct) × a **class** (Brute, Guardian, Tender, Seer, Trickster). The set
   is finite and knowable; dice, colour/pattern variants, traits and lineage
   depth keep individuals varied inside it.
+- **Names follow the art** (brief 029). A creature is "<body name> <class>",
+  e.g. "Cinderhound Brute" (`BODY_NAMES`). A creature fused from two different
+  bodies draws that pair's hybrid image, and the four Pouncer pairs also take a
+  family name (`HYBRID_FAMILY_NAMES`): Avian + Pouncer **Griffkit**, Pouncer +
+  Beast **Chimurr**, Pouncer + Crawler **Carapurr**, Pouncer + Construct
+  **Cogwhisker** ("Griffkit Seer"). Its body line reads "Avian × Pouncer". The UI
+  shows names through `displayName()` (creature.js), worked out at render time
+  from config and the art's pair, so creatures saved with Wyrm-era names show
+  the current ones (the stored name is never changed). Share strings carry no
+  lineage, so an imported hybrid draws its body image and takes that body's name.
 - **Breeding Den** — pick two parents (the roster sorts by newest, tier,
   rarity or power and filters by element), pay coins + essence, watch the
   ritual resolve. Parents are consumed. The child resolves **one axis at a time**:

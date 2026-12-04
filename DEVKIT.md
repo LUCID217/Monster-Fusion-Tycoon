@@ -21,6 +21,8 @@ In-game testing tools (brief 027). Use them to jump straight to any creature, st
   - 375 body × class × stage × element
   - 250 hybrid pair × class × element
 
+  Codes show `pouncer` where the game's internal key is `wyrm` (ADR 0010), as in the art files (brief 029).
+
   Filter by body, class, element, stage ("hybrid" is a stage here) or status. Each tile says APPROVED, PROVISIONAL or MISSING. Tap a tile to see:
   - the image large and at 64px
   - the image on all six habitat backgrounds
