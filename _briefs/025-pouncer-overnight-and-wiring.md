@@ -1,5 +1,7 @@
 # 025: Remove Wyrm from the game, Pouncer overnight batch, wire new art into the game
 
+**Status:** done (2026-12-04, see report `_reports/2026-12-04-039-pouncer-overnight-wiring.md`; 038 was taken by brief 024)
+
 **Written:** 2026-12-04 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 **Eugene's decisions (2026-12-04 evening):**
 - The only players are Eugene and his wife.
