@@ -52,4 +52,4 @@ Stop there and report back. Eugene approves which fixes go in.
 - `tools/check.sh` is green. Push to update PR #20, and post the before/after numbers on the PR.
 
 ## Status
-Parts A–C done 2026-12-05 (report 049). Part D open: waiting for Eugene to approve fixes.
+Parts A–C done 2026-12-05 (report 049). **Done:** Part D 2026-12-05 (report 052): fixes 1–4 as approved, plus a follow-up to fix 2; repeat tab switches 0 grey frames like main. Fixes 5–9 not approved.
