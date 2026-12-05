@@ -145,15 +145,23 @@ const lruTouch = (map, k, v, max) => { map.delete(k); map.set(k, v); while (map.
 // Creature id when it has one; Dex cells and lineage snapshots (no id) by their art identity instead.
 const poolId = (creature, thumb) => `${creature.id ?? artKey(creature, 0)}|${thumb ? 1 : 0}`;
 
-/** Resolve once the picture at url is loaded and decoded (cached by URL); never rejects. */
+/** Resolve once the picture at url is loaded and decoded (cached by URL); never rejects. Brief 034 fix 4: if the
+ *  download stalls past CONFIG.artDelivery.decodeTimeoutMs, resolve anyway (the browser paints the picture when
+ *  it arrives) and drop the cache entry, so the next mount asks again instead of waiting on the stalled one. */
 function decodeImage(url) {
   let p = decodedImages.get(url);
   if (!p) {
     const img = new Image();
     img.decoding = 'async';
     img.src = url;
-    p = (typeof img.decode === 'function' ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; }))
-      .then(() => { p.ready = true; return img; }, () => { decodedImages.delete(url); return null; });
+    const decoded = (typeof img.decode === 'function' ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; }))
+      .then(() => 'ok', () => 'failed');
+    const stalled = new Promise(ok => setTimeout(() => ok('stalled'), CONFIG.artDelivery.decodeTimeoutMs));
+    p = Promise.race([decoded, stalled]).then(how => {
+      if (how === 'ok') { p.ready = true; return img; }
+      if (decodedImages.get(url) === p) decodedImages.delete(url);
+      return how === 'stalled' ? img : null;
+    });
   }
   lruTouch(decodedImages, url, p, CONFIG.artDelivery.decodedCache);
   return p;

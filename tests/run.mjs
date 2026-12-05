@@ -1473,6 +1473,36 @@ await test('brief 034 fix 3: an already-decoded picture is drawn at once in a ne
   await ctx.close();
 });
 
+await test('brief 034 fix 4: a stalled picture download times out: the picture is put in anyway and the next mount retries', async () => {
+  const { page, ctx, errors } = await openPage();
+  const timeoutMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.decodeTimeoutMs);
+  assert(timeoutMs > 0 && timeoutMs <= 5000, `CONFIG.artDelivery.decodeTimeoutMs should be a few seconds, got ${timeoutMs}`);
+  let requests = 0;
+  await ctx.route(/\/assets\/creatures\//, route => { requests++; if (requests === 1) return; route.continue(); }); // the first request never answers
+  const mount = id => page.evaluate(async id => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'frost', rarity: 'common', seed: 4242 }), type: 'construct', cls: 'brute', tier: 8, id };
+    const el = document.createElement('div'); el.id = 'stall-' + id; el.style.cssText = 'width:150px;height:150px';
+    document.getElementById('main').prepend(el); mountArt(el, c);
+  }, id);
+  await mount('s1');
+  await page.waitForTimeout(timeoutMs + 800);
+  assert(await page.$eval('#stall-s1', el => !!el.querySelector('image[data-key]')), 'the box stayed grey after the download stalled past the timeout');
+  // The next mount must start a new decode, not wait on the stalled one. (Chromium joins a second request for
+  // the same URL onto the stalled one, so count the game's decode attempts, not network requests.)
+  await page.evaluate(() => {
+    const Orig = window.Image; window.__decodes = 0;
+    window.Image = function (...a) { window.__decodes++; return new Orig(...a); };
+  });
+  await mount('s2');
+  await page.waitForTimeout(600);
+  const decodes = await page.evaluate(() => window.__decodes);
+  assert(requests >= 1 && decodes >= 1, `the next mount did not retry the stalled picture (${decodes} new decode attempts)`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');
