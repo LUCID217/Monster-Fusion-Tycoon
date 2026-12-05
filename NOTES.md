@@ -7,6 +7,7 @@ The living state of the project. `README.md` is the design reference; this file 
 - Small art polish: Crawler and Construct accent streaks look faint (Grok redo, about 8¢).
 - Sparring Ring element bonus ×1.3 is swingy; ×1.15 offered, Eugene undecided. Barcode-scanner monsters still wanted, needs its own brief.
 - Hybrid classes (parked with the secret recipes). Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
+- **Brief 028 follow-up (2026-12-05):** habitat cards stuttered on the preview because every income tick redrew their pictures. Fixed with art-node reuse (by creature id + art key), decode before swap and a decoded-image cache. Measured with `tools/measure_rerender.cjs`: 60 → 0 new art nodes and 25.7 → 0.4 ms decode time per 10 ticks. See the end of report 045. Waiting for Eugene to re-test on his phone.
 
 ## State (2026-12-04, branch claude/project-thread-nejp24, not pushed)
 - Brief 017 done (report 031): 32 Beast creatures approved into `_final_art/creatures/beast/` (brief 009: 67 ticked). Re-picks `beast_trickster_ember_teen` (3333) and `beast_brute_grove_teen` (4444) are provisional, waiting for confirmation; the 4 Beast Trickster hybrids were rerun from the new kangaroo. Wombat r02 design seeds are waiting on a pick. Sheet: `_final_art/_provisional/_REVIEW_SHEETS/beast_fixes.png`.
