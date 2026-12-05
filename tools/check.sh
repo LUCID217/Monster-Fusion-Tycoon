@@ -8,6 +8,11 @@
 # 4. runs the Playwright suite (needs the `playwright` package + Chromium).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Playbook section 10 step 1: say plainly what's missing, never a bare "command not found".
+if ! command -v node >/dev/null 2>&1; then
+  echo "Node not found: install Node LTS from nodejs.org" >&2
+  exit 1
+fi
 DIST=dist/monster-fusion-tycoon.html
 bash tools/release_guard.sh   # brief 026: no provisional art on main
 SOURCES=(js css index.html tools/build-single.mjs tools/sw.template.js assets/creatures)

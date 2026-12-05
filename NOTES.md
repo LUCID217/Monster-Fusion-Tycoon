@@ -130,6 +130,7 @@ The living state of the project. `README.md` is the design reference; this file 
 ## Known bugs
 
 ## Process notes
+- **Kit synced to playbook 2026-12-05** (brief 005, report 046). LF line endings via `.gitattributes`. `hook_check.sh` lets the agent stop on the second failure. `check.sh` says "Node not found" plainly. The Netlify-credits rule and Current milestone line are in `CLAUDE.md`. Reports have a Playbook heading. Reviews are report-only. `CODING_STANDARDS.md` gained the playbook section 6 rules. Older modules still alias `CONFIG` and use `?? 1` fallbacks (not fixed, `js/` was out of scope).
 - 28 Nov broke "one task per session" (revamp, art, fixes and deploy in one session) and briefs were backfilled afterwards. Next time: write the brief in `_briefs/` before starting.
 - For art changes, use the `mft-art-pipeline` skill and look at gear placement on all 25 body × class combos.
 - Outlines: the shipped vinyl art maps its darkest tone to plum #2A2238 (`elementFilter()` in art.js); only the procedural fallback outlines in element dark tones. Gear sizes in `GEAR_LAYOUT` are a first pass.

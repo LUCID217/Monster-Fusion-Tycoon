@@ -11,6 +11,10 @@ Rules and workflow for any AI agent working in this folder. **README.md is the r
 ## Scope
 - This repo (`LUCID217/Monster-Fusion-Tycoon`) is the game; it moved out of the Solar Surfer repo on 28 Nov 2026 with its history.
 - Agents work on a branch. Never push to `main`; Eugene merges.
+- **Netlify credits (playbook rule 12, section 9a).** Netlify production deploys cost credits (15 each, one pool shared by every ETS site): test on deploy previews, and production deploys happen only for a release Eugene has approved. `netlify.toml` deploys every merge to `main` to production, so work on a branch and merge to `main` only for a release Eugene has approved. Reports list any production deploy.
+
+## Current milestone
+Art catalogue v1 is in the game and brief 028 (pictures ship as files, loaded on demand) is done on `perf/art-delivery`, waiting for Eugene's phone re-test and merge. Open briefs: 009 (creature redesign), 014, 015, 033, 034, 035. Kit synced to playbook: 2026-12-05. Keep this line up to date at the end of every run.
 
 ## Commands (run from the repo root)
 | Task | Command |
@@ -39,7 +43,10 @@ The dist bundle is what players load. Netlify is linked to this repo and deploys
 4. `NOTES.md`: what the last run did and what's outstanding.
 5. The task: the brief you were given in `_briefs/` (lowest-numbered open brief if none was named).
 
-At the end of every run: `tools/check.sh` passes (rebuilds the bundle and runs the tests), write a report in `_reports/` (done, blocked, needs Eugene), mark the brief done, update `NOTES.md`. One task per session; a different, fresh agent reviews the work using `REVIEW.md`. If something fails twice, stop, commit what works and write the blocker down.
+At the end of every run: `tools/check.sh` passes (rebuilds the bundle and runs the tests), write a report in `_reports/` (done, blocked, needs Eugene, playbook), mark the brief done, update `NOTES.md` and the "Current milestone" line. One task per session; a different, fresh agent reviews the work using `REVIEW.md`. If something fails twice, stop, commit what works and write the blocker down.
+
+- **Playbook sync:** if the run found a better way of working that other games would benefit from, list it in the report under "Playbook". Don't edit `_playbook/` from here; Claude as manager promotes it (`_playbook/PLAYBOOK.md` section 11).
+- **Staying sharp:** one task per session, read only what the task needs, hand over through files, not memory. Medium effort by default; high effort for debugging, performance and checking work.
 
 ## Workflow: plan, build, test, explain
 1. **Understand.** Read README.md and the files you will touch. Say what is there before proposing changes.

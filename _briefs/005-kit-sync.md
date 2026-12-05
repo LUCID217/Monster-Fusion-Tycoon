@@ -1,6 +1,6 @@
 # 005: Kit sync to the playbook
 
-**Status:** open
+**Status:** done (2026-12-05, see report `_reports/2026-12-05-046-kit-sync.md`). Synced to the 2026-12-05 changelog entry, not only 2026-11-29 (Eugene, in chat).
 
 **Goal:** bring this game's kit up to `_playbook/` (all changelog entries dated 2026-11-29).
 - Replace `tools/hook_check.sh` with `_playbook/templates/tools/hook_check.sh` (adds the `stop_hook_active` escape, so a failing check can't loop the agent forever).
