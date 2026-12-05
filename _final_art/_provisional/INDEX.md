@@ -85,7 +85,7 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `crawler_seer_kid` | 3333 | 38.19 |  | `creatures/crawler/crawler_seer_kid.png` |
 | `crawler_trickster_kid` | 8888 | 35.24 |  | `creatures/crawler/crawler_trickster_kid.png` |
 | `crawler_brute_ember_teen` | 4444 | 38.81 |  | `creatures/crawler/crawler_brute_ember_teen.png` |
-| `crawler_brute_stone_teen` | 4444 | 37.69 |  | `creatures/crawler/crawler_brute_stone_teen.png` |
+| `crawler_brute_stone_teen` | 3333 | 36.95 |  | `creatures/crawler/crawler_brute_stone_teen.png` |
 | `crawler_brute_frost_teen` | 8888 | 39.53 |  | `creatures/crawler/crawler_brute_frost_teen.png` |
 | `crawler_brute_tide_teen` | 2222 | 37.56 |  | `creatures/crawler/crawler_brute_tide_teen.png` |
 | `crawler_brute_grove_teen` | 4444 | 38.44 |  | `creatures/crawler/crawler_brute_grove_teen.png` |
@@ -93,7 +93,7 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `crawler_guardian_stone_teen` | 4444 | 36.33 |  | `creatures/crawler/crawler_guardian_stone_teen.png` |
 | `crawler_guardian_frost_teen` | 8888 | 35.94 |  | `creatures/crawler/crawler_guardian_frost_teen.png` |
 | `crawler_guardian_tide_teen` | 8888 | 39.31 |  | `creatures/crawler/crawler_guardian_tide_teen.png` |
-| `crawler_guardian_grove_teen` | 3333 | 34.98 |  | `creatures/crawler/crawler_guardian_grove_teen.png` |
+| `crawler_guardian_grove_teen` | 3333 | 40.73 |  | `creatures/crawler/crawler_guardian_grove_teen.png` |
 | `crawler_tender_ember_teen` | 8888 | 39.12 |  | `creatures/crawler/crawler_tender_ember_teen.png` |
 | `crawler_tender_stone_teen` | 3333 | 35.89 |  | `creatures/crawler/crawler_tender_stone_teen.png` |
 | `crawler_tender_frost_teen` | 2222 | 37.85 |  | `creatures/crawler/crawler_tender_frost_teen.png` |
@@ -106,7 +106,7 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `crawler_seer_grove_teen` | 2222 | 38.57 |  | `creatures/crawler/crawler_seer_grove_teen.png` |
 | `crawler_trickster_ember_teen` | 4444 | 36.91 |  | `creatures/crawler/crawler_trickster_ember_teen.png` |
 | `crawler_trickster_stone_teen` | 3333 | 34.41 |  | `creatures/crawler/crawler_trickster_stone_teen.png` |
-| `crawler_trickster_frost_teen` | 2222 | 37.57 |  | `creatures/crawler/crawler_trickster_frost_teen.png` |
+| `crawler_trickster_frost_teen` | 4444 | 36.24 | re-pick (brief 031) | `creatures/crawler/crawler_trickster_frost_teen.png` |
 | `crawler_trickster_tide_teen` | 2222 | 39.06 |  | `creatures/crawler/crawler_trickster_tide_teen.png` |
 | `crawler_trickster_grove_teen` | 3333 | 38.30 |  | `creatures/crawler/crawler_trickster_grove_teen.png` |
 | `construct_brute_baby` | 2222 | 36.42 |  | `creatures/construct/construct_brute_baby.png` |
@@ -127,7 +127,7 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `hybrid_avian_beast_brute` | 8888 | 39.40 |  | `creatures/hybrid/hybrid_avian_beast_brute.png` |
 | `hybrid_avian_beast_guardian` | 4444 | 38.18 |  | `creatures/hybrid/hybrid_avian_beast_guardian.png` |
 | `hybrid_avian_beast_seer` | 4444 | 38.26 |  | `creatures/hybrid/hybrid_avian_beast_seer.png` |
-| `hybrid_avian_beast_tender` | 2222 | 38.26 |  | `creatures/hybrid/hybrid_avian_beast_tender.png` |
+| `hybrid_avian_beast_tender` | 4444 | 38.13 | re-pick (brief 031) | `creatures/hybrid/hybrid_avian_beast_tender.png` |
 | `hybrid_avian_beast_trickster` | 2222 | 37.24 |  | `creatures/hybrid/hybrid_avian_beast_trickster.png` |
 | `hybrid_avian_construct_brute` | 3333 | 39.91 |  | `creatures/hybrid/hybrid_avian_construct_brute.png` |
 | `hybrid_avian_construct_guardian` | 4444 | 39.76 |  | `creatures/hybrid/hybrid_avian_construct_guardian.png` |
