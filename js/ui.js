@@ -208,8 +208,15 @@ function artFailed(el, creature, thumb) {
   lruTouch(failedArt, id, f, CONFIG.artDelivery.nodePool);
   el.dataset.artState = 'waiting';
   showLoading(el, noSignal(f));
-  retryBoxes.set(el, { creature, thumb });
+  waitToRetry(el, { creature, thumb });
   setTimeout(retryFailed, wait + 20);
+}
+
+/** Put a box on the waiting list for a failed picture. Brief 043 (report 059 F4): boxes that have left the page are
+ *  dropped here, so cards replaced by every re-render never pile up while pictures can't load. */
+function waitToRetry(el, job) {
+  for (const old of retryBoxes.keys()) if (!old.isConnected) retryBoxes.delete(old);
+  retryBoxes.set(el, job);
 }
 
 /** Ask the observer about every box waiting on a failed picture: one near the screen whose retry is due is
@@ -293,7 +300,7 @@ function observer() {
       if (!job || !el.isConnected) { artObserver.unobserve(el); watched.delete(el); continue; }
       if (isIntersecting && el.dataset.artState !== 'shown') {
         // Brief 039: a picture that failed waits for its next timed ask (or for back online / the tab shown again).
-        if (!mayPaint(job.creature, job.thumb)) { el.dataset.artState = 'waiting'; retryBoxes.set(el, job); continue; }
+        if (!mayPaint(job.creature, job.thumb)) { el.dataset.artState = 'waiting'; waitToRetry(el, job); continue; }
         el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb);
       }
       // Brief 034 fix 1: a box with no size is on a hidden screen (display:none), not scrolled away. Keep its
@@ -337,7 +344,7 @@ export function mountArt(el, creature, { thumb = false } = {}) {
   else {
     const f = failedArt.get(poolId(creature, thumb)); // brief 039: a card rebuilt while its picture waits to retry
     showLoading(el, noSignal(f));
-    if (f) retryBoxes.set(el, { creature, thumb });
+    if (f) waitToRetry(el, { creature, thumb });
   }
   if (!io) { if (!drawn) { el.dataset.artState = 'shown'; paintArt(el, creature, thumb); } return; } // very old browser: draw now
   if (watched.size > CONFIG.artDelivery.sweepAt) {

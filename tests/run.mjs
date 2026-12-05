@@ -3244,18 +3244,23 @@ await test('shipped build over http (043 F1c): picture downloads that never answ
   } finally { await o.ctx.close(); stop(); }
 });
 
-await test('shipped build over http (043 F3): host down past every retry, with no online event: nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait', async () => {
+await test('shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait', async () => {
   const { st, stop, base } = await shippedServer();
   const o = await shippedSeeded(base, 535300);
   try {
-    const { retryMs } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+    const { retryMs, sweepAt } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
     const lastWait = retryMs.at(-1), problems = [];
     st.pic = 'close'; // every picture request fails at once; the phone never says it is offline
     await shippedReloadHeld(o.page);
+    const tDown = Date.now(), cdp = await o.ctx.newCDPSession(o.page);
     const worst = { dead: 0, blank: 0, broken: 0 };
     await watchArt(o.page, st, worst, () => false, retryMs.reduce((a, b) => a + b, 0) + 3000); // every listed retry fails
     const spent = await artLook(o.page, st);
     assert(spent.nosignal > 0 && await o.page.evaluate(() => navigator.onLine), `the retries should be used up (no-signal shapes) with navigator.onLine still true: ${JSON.stringify(spent)}`);
+    // F4: 60 s of income ticks with the host down; every tick replaces the cards that are waiting.
+    await watchArt(o.page, st, worst, () => false, 60000 - (Date.now() - tDown));
+    const detached = await detachedArt(cdp);
+    if (!(detached < sweepAt)) problems.push(`${detached} detached art boxes still alive after 60 s of ticks with the host down (want under sweepAt, ${sweepAt})`);
     // Off screen (another tab): nothing is asked for, even past the last wait.
     await o.page.click('#tabs .tab[data-tab="objectives"]');
     const logAt = st.log.length;
