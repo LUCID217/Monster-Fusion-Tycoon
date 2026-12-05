@@ -262,7 +262,7 @@ through a second gradient map built from the accent element. Class-less Cinder
 uses the plain Beast body. The images are inline WebP data
 URIs in `js/art_assets.js`; the build writes them out as files in `dist/assets/game/` (brief 028), and the game
 still works over file://. If any layer is missing, the old procedural SVG is
-drawn instead. Callers always render a silhouette first and swap in the art
+drawn instead. Callers always show the loading shape first (GLOSSARY) and swap in the art
 when the promise resolves; the game is fully playable if art never loads.
 
 **Changing the art:** replace files in `assets/`, run
@@ -279,7 +279,7 @@ source sheets are kept in `assets/_reference/`.
    building the prompt from `creature.element / type / cls / rarity`, and
    resolve `{ kind: 'url', url }`.
 3. Done — no caller changes. `mountArt()` in ui.js already renders both kinds,
-   keeps the silhouette on failure, and caches by creature identity.
+   keeps the loading shape on failure and retries (brief 039), and caches by creature identity.
 
 ## Save schema
 

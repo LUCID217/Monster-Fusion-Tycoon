@@ -7,11 +7,11 @@
 - Creature pictures are `assets/creatures/256/<key>.webp` (game size) and `assets/creatures/128/<key>.webp` (thumbnails), each at most 60 KB. They're exported by `tools/art/build_creature_art.py` from the 1024px masters in `_final_art/`, which are never shipped. `js/art_creatures.js` is a manifest (key → source, content hash), and `art.js` builds the path (`creatureArtUrl()`), with `?v=<hash>` busting caches.
 - The vinyl library (`js/art_assets.js`) stays inline in the source. The build writes its pictures to `dist/assets/game/` and swaps in paths.
 - Cards draw a picture only when their box nears the screen and release it far offscreen (`mountArt` in `ui.js`, IntersectionObserver). Boxes up to 128 device pixels get the 128px file (`CONFIG.artDelivery`).
-- `dist/sw.js` (from `tools/sw.template.js`) precaches the page and the vinyl library, caches each creature picture the first time it's shown, and is versioned by the build id. Offline, a picture never shown gets a silhouette.
+- `dist/sw.js` (from `tools/sw.template.js`) precaches the page and the vinyl library, caches each creature picture the first time it's shown, and is versioned by the build id. Offline, a picture never shown gets a silhouette, drawn by the page, not the worker (brief 039): the worker answers a failed picture fetch with a network error, and the page shows the no-signal shape and asks again when the phone is back online.
 - `node tools/build-single.mjs --offline` still makes the everything-inlined single file (`dist-offline/`, not committed) for emailing or archiving.
 
 **Why:** at 625 creature pictures the single file was 8.2 MB and would keep growing. Every picture was held in memory as text from the start. Phones only need the pictures on screen.
 
-**Still true:** no external fetches or CDNs (only same-origin files), no secrets, art stays optional (a missing picture draws a silhouette or the older design), saves and IDs unchanged. The dev server and the source-based tests load the same paths from `assets/creatures/`.
+**Still true:** no external fetches or CDNs (only same-origin files), no secrets, art stays optional (a missing picture draws the page's loading or no-signal shape, or the older design), saves and IDs unchanged. The dev server and the source-based tests load the same paths from `assets/creatures/`.
 
 **Don't:** inline creature pictures in the default build, ship the masters, or hand-edit `js/art_creatures.js`, `dist/sw.js` or anything under `assets/creatures/`.
