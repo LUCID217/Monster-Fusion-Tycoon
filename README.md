@@ -311,9 +311,12 @@ source sheets are kept in `assets/_reference/`.
   outlive new ones). Old backups are pruned down to `maxBackups - 1` before
   the write, so a full store makes room (brief 036). If the copy still can't
   be written, saving switches off. While saving is off for that reason, ⚙️ → Start over first
-  downloads the save as `mft-save-<time>.json` (the raw text as stored), then
-  asks, saying it deletes the only copy in the browser; only a confirm deletes
-  it and turns saving back on, and Cancel changes nothing. While saving is off
+  starts a download of the save as `mft-save-<time>.json` (the raw text as
+  stored), then asks the keeper to check they have the file (the page can't
+  see whether a download worked) and offers 📋 Copy save text, saying it
+  deletes the only copy in the browser. Only a confirm deletes it and turns
+  saving back on, and only if the stored text is still exactly what was
+  offered (another tab may have written since); Cancel changes nothing. While saving is off
   for a newer-version save, Start over deletes nothing: it repeats the
   "reload or update the game to get it back" message. The old single
   `mft_save.backup` key is left alone.

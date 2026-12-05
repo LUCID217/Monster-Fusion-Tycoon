@@ -330,12 +330,15 @@ export function lockedSaveText() {
 
 /**
  * While saving is off because a save couldn't be read or backed up, the keeper may delete it, but only after the UI has
- * downloaded it and they have confirmed (brief 036 E2). Removes it, switches saving back on
- * and starts a fresh game in memory. Returns false (and changes nothing) if it can't be removed.
+ * offered it (download / copy) and they have confirmed (brief 036 E2). `expected` is the text that was offered: if the
+ * stored save is no longer exactly that (another tab wrote meanwhile), nothing is deleted (report 051 E2).
+ * Removes it, switches saving back on and starts a fresh game in memory. Returns false (and changes nothing) if refused
+ * or if it can't be removed.
  */
-export function discardLockedSave() {
+export function discardLockedSave(expected) {
   // A newer-version save is never deleted: the newer game can still use it (Eugene, after brief 036).
   if (!HAS_STORAGE || !saveLock || saveLock.reason !== 'backup-failed') return false;
+  if (typeof expected !== 'string' || lockedSaveText() !== expected) return false;
   try { localStorage.removeItem(saveLock.key); } catch { return false; }
   if (localStorage.getItem(saveLock.key) !== null) return false;
   console.warn(`MFT: the keeper deleted the save under ${saveLock.key} after it was offered as a download and copy; saving is on again`);

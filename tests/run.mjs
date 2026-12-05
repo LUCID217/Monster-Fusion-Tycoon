@@ -983,6 +983,16 @@ await test('brief 036 follow-up: Start over while a newer-version save has savin
 });
 
 // --- Report 051: fixes from the fresh review of brief 036 ---------------------------------------
+// Unreadable save + no room for a backup, so saving is off for 'backup-failed'.
+const backupFailedInit = raw => ({ fn: v => {
+  if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+  const set = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k, val) {
+    if (String(k).includes('.backup')) throw new DOMException('quota', 'QuotaExceededError');
+    return set.call(this, k, val);
+  };
+}, arg: raw });
+
 await test('report 051 E1: with downloads blocked (sandboxed frame), Start over claims no download, says to check the file, and Copy save text gives the exact stored text', async () => {
   const raw = '{"version":5,"broken":"sandbox",';
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -1028,6 +1038,28 @@ await test('report 051 E1: with downloads blocked (sandboxed frame), Start over 
   await frame.click('#cfm-no');
   const st = await frame.evaluate(async () => ({ now: localStorage.getItem('mft_save'), off: (await import('/js/save.js')).savingOffReason() }));
   assert(st.now === raw && st.off === 'backup-failed', 'copying or cancelling changed the save');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('report 051 E2: Confirm deletes nothing if the stored save changed after the download (another tab), and says why', async () => {
+  const raw = '{"version":5,"broken":"tabA",';
+  const good = '{"version":9,"fromTabB":true}';
+  const { page, ctx, errors } = await openPage(BASE, { init: backupFailedInit(raw) });
+  const dl = page.waitForEvent('download', { timeout: 4000 });
+  await page.evaluate(() => document.getElementById('btn-wipe').click());
+  await dl;
+  await page.evaluate(v => localStorage.setItem('mft_save', v), good); // another tab writes a good save meanwhile
+  await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+  await page.click('#cfm-yes'); await page.waitForTimeout(200);
+  const st = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    return { now: localStorage.getItem('mft_save'), off: save.savingOffReason(), text: document.body.innerText,
+      direct: save.discardLockedSave('{"not":"what is stored"}'), after: localStorage.getItem('mft_save') };
+  });
+  assert(st.now === good && st.after === good, 'the save written meanwhile was deleted');
+  assert(st.off === 'backup-failed' && st.direct === false, `saving should still be off and the delete refused: ${JSON.stringify({ off: st.off, direct: st.direct })}`);
+  assert(/changed/i.test(st.text) && /nothing was deleted/i.test(st.text), 'the keeper was not told why nothing was deleted');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

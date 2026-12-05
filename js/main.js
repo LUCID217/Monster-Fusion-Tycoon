@@ -78,7 +78,13 @@ function wipeWhileSavingOff(startOver) {
     'or copy the save text and keep it somewhere safe. Deleting it removes the <b>only copy in this browser</b>. ' +
     'Delete it and start a fresh game with saving on?' +
     '<div style="margin-top:10px"><button id="cfm-copy">📋 Copy save text</button></div><div id="cfm-copy-out"></div>', () => {
-    if (!discardLockedSave()) { toast('⚠️ The save couldn\'t be deleted. Nothing changed and saving is still off.', 'bad'); return; }
+    // Report 051 E2: only the text that was offered may be deleted; another tab may have written since.
+    if (lockedSaveText() !== raw) {
+      toast('⚠️ Your save changed since it was downloaded (another tab?), so nothing was deleted and saving is still off. ' +
+        'Reload, then try again.', 'bad');
+      return;
+    }
+    if (!discardLockedSave(raw)) { toast('⚠️ The save couldn\'t be deleted. Nothing changed and saving is still off.', 'bad'); return; }
     const btn = document.getElementById('btn-save');
     btn.textContent = '💾 Save now';
     btn.title = '';
