@@ -1,0 +1,59 @@
+{
+ "scenario": "stall-stallfail-noworker",
+ "duringStall": {
+  "pageMs": 4509,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 7,
+  "onScreenNeverSent": 4
+ },
+ "afterStallEnded": {
+  "pageMs": 26654,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 7,
+  "onScreenNeverSent": 4
+ },
+ "navigatorOnLine": true,
+ "signalBack12sTicksOnly": {
+  "pageMs": 38660,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 7,
+  "onScreenNeverSent": 4,
+  "pictureRequestsSinceBack": 5
+ },
+ "signalBack30sAnd4TabSwitches": {
+  "pageMs": 56702,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 7,
+  "onScreenNeverSent": 4,
+  "pictureRequestsSinceBack": 12
+ },
+ "afterReload": {
+  "pageMs": 2863,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0
+ },
+ "consoleErrors": [
+  "Failed to load resource: net::ERR_EMPTY_RESPONSE"
+ ]
+}

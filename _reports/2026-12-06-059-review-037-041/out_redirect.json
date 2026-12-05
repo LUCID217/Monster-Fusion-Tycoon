@@ -1,0 +1,13 @@
+{
+ "scenario": "redirect",
+ "controlled": true,
+ "withCachedCopy": {
+  "url": "/",
+  "moved": false,
+  "game": true
+ },
+ "newVisitor": {
+  "url": "/moved.html",
+  "moved": true
+ }
+}

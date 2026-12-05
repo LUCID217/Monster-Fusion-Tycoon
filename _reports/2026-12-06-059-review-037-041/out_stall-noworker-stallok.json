@@ -1,0 +1,61 @@
+{
+ "scenario": "stall-stallok-noworker",
+ "duringStall": {
+  "pageMs": 4506,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 9,
+  "onScreenNeverSent": 6,
+  "neverSentExample": [
+   "construct_seer_baby_ember.webp <- server answered: stall,stall",
+   "wyrm_brute_baby_grove.webp <- server answered: stall,stall"
+  ]
+ },
+ "afterStallEnded": {
+  "pageMs": 32247,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0
+ },
+ "navigatorOnLine": true,
+ "signalBack12sTicksOnly": {
+  "pageMs": 44260,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsSinceBack": 0
+ },
+ "signalBack30sAnd4TabSwitches": {
+  "pageMs": 62289,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsSinceBack": 6
+ },
+ "afterReload": {
+  "pageMs": 2859,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0
+ },
+ "consoleErrors": []
+}
