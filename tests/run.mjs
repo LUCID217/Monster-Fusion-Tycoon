@@ -13,12 +13,16 @@
 // across a reload,
 // a 60-fusion playtest, the Sparring Ring (battle determinism, element
 // advantage, energy bounds, rewards paid once + daily cap, v7→v8 migration,
-// the ring UI), and the single-file dist bundle over file://.
+// the ring UI), the single-file dist bundle over file://, and the shipped build
+// over http with its service worker (brief 037: install, offline, update, failed
+// precache, slow or failing page, picture opened in a tab, ?v= hashes).
 // ============================================================================
 
 import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join, extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -2556,6 +2560,249 @@ await test('dist bundle loads over file:// with zero console errors', async () =
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
+
+// ==============================================================================
+// Shipped build over http (brief 037, report 053 F6). dist/ served the way Netlify serves it: `/` rewritten to
+// the page (netlify.toml), ETag + 304, the three cache-header classes. A "second build" is a patched copy of
+// the page and sw.js in a temp folder outside the repo, laid over dist/ (every other file is dist's own).
+// Each test gets its own server (its own origin), so service workers and caches never leak between tests.
+// ==============================================================================
+const SHIP_PAGE = 'monster-fusion-tycoon.html';
+const DIST = join(ROOT, 'dist');
+const SHIP_TMP = mkdtempSync(join(tmpdir(), 'mft-shipped-'));
+const SHIP_MIME = { ...MIME, '.html': 'text/html; charset=utf-8' };
+const SW_SRC = readFileSync(join(DIST, 'sw.js'), 'utf8');
+const SW_PRECACHE = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(SW_SRC)[1]);
+const NAV_TIMEOUT_MS = Number((/const NAV_TIMEOUT_MS = (\d+);/.exec(SW_SRC) || [])[1] || 3000);
+const sha1 = (buf, n = 8) => createHash('sha1').update(buf).digest('hex').slice(0, n);
+
+async function shippedServer() {
+  const st = { layers: [DIST], pageDelayMs: 0, pageStatus: 200, notFound: new Set(), log: [] };
+  const srv = createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    st.log.push(req.url);
+    let p = decodeURIComponent(u.pathname);
+    if (p === '/') p = '/' + SHIP_PAGE; // netlify.toml: `/` → the page, status 200
+    const isPage = p === '/' + SHIP_PAGE;
+    const file = st.notFound.has(u.pathname) ? null
+      : st.layers.map(d => join(d, p)).find(f => st.layers.some(d => f.startsWith(d)) && existsSync(f) && statSync(f).isFile());
+    if (!file) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found'); return; }
+    const body = readFileSync(file);
+    const etag = `"${sha1(body, 16)}"`;
+    const h = { 'content-type': SHIP_MIME[extname(file)] || 'application/octet-stream', etag,
+      'cache-control': p.startsWith('/assets/') ? 'public, max-age=31536000, immutable'
+        : p === '/sw.js' ? 'no-cache' : 'public, max-age=0, must-revalidate' }; // the last is Netlify's default
+    const send = () => {
+      if (isPage && st.pageStatus !== 200) { res.writeHead(st.pageStatus, { 'content-type': 'text/html' }); res.end('<h1>server error</h1>'); return; }
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); res.end(); return; }
+      res.writeHead(200, h); res.end(body);
+    };
+    if (isPage && st.pageDelayMs) setTimeout(send, st.pageDelayMs); else send();
+  });
+  await new Promise(r => srv.listen(0, r));
+  const stop = () => { srv.closeAllConnections?.(); srv.close(); };
+  return { st, stop, base: `http://localhost:${srv.address().port}/` };
+}
+
+/** A second build laid over dist/: a new build id and a visible marker in the page and sw.js. Options:
+ *  changeKey: that creature picture gets a new hash (deadbeef) in the page's manifest and in sw.js;
+ *  extraPrecache: a URL added to sw.js's precache list (not served, so it 404s);
+ *  pageOnly: only the page's marker changes (same build id, same sw.js: no worker update). */
+function shippedBuild(name, { changeKey = null, extraPrecache = null, pageOnly = false } = {}) {
+  const dir = join(SHIP_TMP, name);
+  mkdirSync(dir, { recursive: true });
+  let html = readFileSync(join(DIST, SHIP_PAGE), 'utf8');
+  let sw = SW_SRC;
+  html = html.replace('<body', `<!--build ${name}--><body`);
+  if (!pageOnly) {
+    const oldId = /name="mft-build" content="(.*?)"/.exec(html)[1];
+    const id = (name + '0000000000').slice(0, 10);
+    html = html.replace(`content="${oldId}"`, `content="${id}"`);
+    sw = sw.replace(`const BUILD = '${oldId}'`, `const BUILD = '${id}'`);
+    if (!sw.includes(`const BUILD = '${id}'`)) throw new Error('could not restamp sw.js');
+  }
+  if (changeKey) {
+    const m = /<script type="importmap">\n([\s\S]*?)\n<\/script>/.exec(html);
+    const map = JSON.parse(m[1]);
+    const re = new RegExp(`"${changeKey}":\\["a","[0-9a-f]{8}"\\]`);
+    let src = Buffer.from(map.imports.art_creatures.split(',')[1], 'base64').toString('utf8');
+    if (!re.test(src)) throw new Error('key not in the manifest: ' + changeKey);
+    src = src.replace(re, `"${changeKey}":["a","deadbeef"]`);
+    map.imports.art_creatures = 'data:text/javascript;base64,' + Buffer.from(src, 'utf8').toString('base64');
+    html = html.replace(m[1], JSON.stringify(map, null, 1));
+    sw = sw.replace(new RegExp(`"${changeKey}":"[0-9a-f]{8}"`), `"${changeKey}":"deadbeef"`);
+  }
+  if (extraPrecache) sw = sw.replace('const PRECACHE = [', `const PRECACHE = [${JSON.stringify(extraPrecache)},`);
+  writeFileSync(join(dir, SHIP_PAGE), html);
+  if (!pageOnly) writeFileSync(join(dir, 'sw.js'), sw);
+  return dir;
+}
+
+/** Wait for the game to be on screen, then close first-visit help and the tutorial (they can reopen after a reload). */
+async function shippedBoot(page, timeout = 15000) {
+  await page.waitForSelector('#tabs .tab', { timeout });
+  await page.waitForTimeout(300);
+  for (const sel of ['#help-close', '#tut-skip']) { const el = await page.$(sel); if (el) { await el.click().catch(() => {}); await page.waitForTimeout(100); } }
+}
+async function shippedOpen(base) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(base);
+  await shippedBoot(page);
+  return { ctx, page, errors };
+}
+async function shippedReload(page, opts = {}) { await page.reload(opts); await shippedBoot(page); }
+/** Poll `fn` (async, returns truthy when done) for up to `ms`; returns its last value. */
+async function until(fn, ms = 10000, step = 200) {
+  const end = Date.now() + ms; let v;
+  while (!(v = await fn()) && Date.now() < end) await new Promise(r => setTimeout(r, step));
+  return v;
+}
+const swControlled = page => page.evaluate(async () => {
+  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 15000))]);
+  for (let i = 0; reg && i < 100 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 100));
+  return !!navigator.serviceWorker.controller;
+});
+/** Caches, which page is on screen and which page is cached as "the page". */
+const swState = page => page.evaluate(async PAGE => {
+  const out = { shells: {}, art: [], marker: (document.documentElement.outerHTML.match(/<!--build (\w+)-->/) || [])[1] || 'orig' };
+  for (const n of await caches.keys()) {
+    const keys = await (await caches.open(n)).keys();
+    if (n === 'mft-art') out.art = keys.map(k => k.url.replace(location.origin, ''));
+    else out.shells[n] = keys.length;
+  }
+  const reg = await navigator.serviceWorker.getRegistration();
+  out.waiting = !!reg?.waiting;
+  const cached = await caches.match(PAGE);
+  out.cachedPageType = cached ? cached.headers.get('content-type') : null;
+  out.cachedPageMarker = cached ? ((await cached.clone().text()).match(/<!--build (\w+)-->/) || [])[1] || 'orig' : null;
+  return out;
+}, SHIP_PAGE);
+const shownPictures = page => page.$$eval('image[data-key]', is => is.map(i => i.getAttribute('href')).filter(h => h.includes('assets/creatures/')));
+const picturesCached = (page, hrefs) => page.evaluate(async hs => {
+  const art = await caches.open('mft-art');
+  for (const h of hs) if (!(await art.match(new URL(h, location.href).href))) return false;
+  return true;
+}, hrefs);
+/** Open the shipped build, wait for the worker to control it, reload so pictures go through it, and wait until
+ *  every shown picture is in mft-art. */
+async function shippedInstalled(base) {
+  const o = await shippedOpen(base);
+  assert(await swControlled(o.page), 'the service worker never controlled the page');
+  await shippedReload(o.page);
+  o.shown = await until(async () => { const hs = await shownPictures(o.page); return hs.length && await picturesCached(o.page, hs) ? hs : null; });
+  assert(o.shown, 'the shown creature pictures never reached mft-art');
+  return o;
+}
+const SHELL_A = `mft-shell-${/const BUILD = '(.*?)'/.exec(SW_SRC)[1]}`;
+
+await test('shipped build over http (1): the service worker installs, precaches and controls the page', async () => {
+  const { st, stop, base } = await shippedServer();
+  const { ctx, page, errors } = await shippedOpen(base);
+  try {
+    assert(await swControlled(page), 'the page is not controlled by the service worker');
+    const s = await until(async () => { const v = await swState(page); return v.shells[SHELL_A] === SW_PRECACHE.length ? v : null; });
+    assert(s, `${SHELL_A} should hold all ${SW_PRECACHE.length} precache entries`);
+    const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).active.scriptURL);
+    assert(scope === base + 'sw.js', 'worker script should be /sw.js, got ' + scope);
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); stop(); }
+});
+
+await test('shipped build over http (2): an offline reload boots with 0 console errors and pictures from mft-art', async () => {
+  const { stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    await o.ctx.setOffline(true);
+    o.errors.length = 0;
+    await shippedReload(o.page);
+    await o.page.click('#tabs .tab[data-tab="den"]'); await o.page.waitForTimeout(300);
+    await o.page.click('#tabs .tab[data-tab="menagerie"]'); await o.page.waitForTimeout(500);
+    const shown = await shownPictures(o.page);
+    assert(shown.length > 0, 'no creature pictures on screen offline');
+    assert(await picturesCached(o.page, shown), 'a picture shown offline is not in mft-art: ' + shown.join(', '));
+    assert(o.errors.length === 0, 'console errors offline: ' + o.errors.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (3): a new build with a changed picture takes over on the first reload and cleans up', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    const changed = o.shown[0].split('/').pop().split('.webp')[0];
+    st.layers = [shippedBuild('buildB', { changeKey: changed }), DIST];
+    await shippedReload(o.page);
+    assert((await swState(o.page)).marker === 'buildB', 'the first reload after a deploy should already show the new page');
+    const s = await until(async () => { const v = await swState(o.page); return Object.keys(v.shells).join() === 'mft-shell-buildB0000' ? v : null; }, 10000);
+    const last = s || await swState(o.page);
+    assert(s, `the old shell cache should be gone and only mft-shell-buildB0000 left: ${JSON.stringify(last.shells)} (waiting worker: ${last.waiting})`);
+    const stale = last.art.filter(u => u.includes(`/${changed}.webp`) && !u.endsWith('v=deadbeef'));
+    assert(stale.length === 0, 'the changed picture\'s old entry is still in mft-art: ' + stale.join(', '));
+    assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (4): a precache entry that 404s keeps the old worker, the game loads, a later good build installs', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    // A URL this browser has never fetched: an immutable file already in the HTTP cache would satisfy addAll (F6 note).
+    st.layers = [shippedBuild('buildC', { extraPrecache: 'assets/game/zz-never-fetched.webp?v=00000000' }), DIST];
+    await shippedReload(o.page);
+    await o.page.waitForTimeout(2500);
+    const c = await swState(o.page);
+    assert(c.marker === 'buildC', 'the game should load the new page even though its precache failed');
+    assert(c.shells[SHELL_A] === SW_PRECACHE.length, `the old worker's shell cache should be intact: ${JSON.stringify(c.shells)}`);
+    assert(!c.waiting, 'the broken build should not be waiting to take over');
+    assert(await o.page.$('#tabs .tab'), 'the game is not on screen');
+    st.layers = [shippedBuild('buildD'), DIST];
+    await shippedReload(o.page);
+    const d = await until(async () => { const v = await swState(o.page); return v.shells['mft-shell-buildD0000'] && !v.shells[SHELL_A] ? v : null; }, 10000);
+    assert(d, 'the later good build never installed: ' + JSON.stringify((await swState(o.page)).shells));
+    assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (9): manifest hashes match the picture bytes and every /assets/ request carries the right ?v=', async () => {
+  const { CREATURE_ART } = await import(pathToFileURL(join(ROOT, 'js', 'art_creatures.js')).href);
+  const bad = [];
+  for (const [key, [, hash]] of Object.entries(CREATURE_ART)) {
+    const h = createHash('sha1');
+    for (const size of [256, 128]) h.update(readFileSync(join(DIST, 'assets', 'creatures', String(size), `${key}.webp`)));
+    if (h.digest('hex').slice(0, 8) !== hash) bad.push(key);
+  }
+  assert(bad.length === 0, `${bad.length} manifest hashes don't match the 256+128 bytes: ${bad.slice(0, 5).join(', ')}`);
+  const versions = JSON.parse(/const ART_VERSIONS = (\{.*?\});/s.exec(SW_SRC)[1]);
+  const vMismatch = Object.keys(CREATURE_ART).filter(k => versions[k] !== CREATURE_ART[k][1]);
+  assert(vMismatch.length === 0 && Object.keys(versions).length === Object.keys(CREATURE_ART).length, 'sw.js ART_VERSIONS differ from the manifest: ' + vMismatch.slice(0, 5).join(', '));
+  // The page as shipped: every /assets/ URL it (and its worker) asks for carries ?v= equal to the file's hash.
+  const { st, stop, base } = await shippedServer();
+  const { ctx, page, errors } = await shippedOpen(base);
+  try {
+    await swControlled(page);
+    for (const t of ['den', 'shop', 'ring', 'collection', 'objectives', 'menagerie']) {
+      await page.click(`#tabs .tab[data-tab="${t}"]`); await page.waitForTimeout(250);
+      const skip = await page.$('#tut-skip'); if (skip) { await skip.click(); await page.waitForTimeout(150); } // Cinder's Ring tour on the first Ring visit
+    }
+    await until(async () => (await swState(page)).shells[SHELL_A] === SW_PRECACHE.length);
+    const assets = st.log.filter(u => u.startsWith('/assets/'));
+    const wrong = [];
+    for (const u of assets) {
+      const url = new URL(u, base), v = url.searchParams.get('v'), p = decodeURIComponent(url.pathname);
+      const m = /^\/assets\/creatures\/(?:256|128)\/(.+)\.webp$/.exec(p);
+      const want = m ? CREATURE_ART[m[1]]?.[1] : existsSync(join(DIST, p)) ? sha1(readFileSync(join(DIST, p))) : null;
+      if (!v || v !== want) wrong.push(`${u} (want v=${want})`);
+    }
+    assert(assets.some(u => u.startsWith('/assets/creatures/')) && assets.some(u => u.startsWith('/assets/game/')), 'expected both creature and game picture requests: ' + assets.length);
+    assert(wrong.length === 0, '/assets/ requests without the right ?v=:\n' + wrong.slice(0, 8).join('\n'));
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); stop(); }
+});
+
+rmSync(SHIP_TMP, { recursive: true, force: true });
 
 await browser.close();
 server.close();
