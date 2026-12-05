@@ -22,6 +22,7 @@ import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join, extname } from 'node:path';
@@ -2844,6 +2845,70 @@ await test('shipped build over http (9): manifest hashes match the picture bytes
     assert(wrong.length === 0, '/assets/ requests without the right ?v=:\n' + wrong.slice(0, 8).join('\n'));
     assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   } finally { await ctx.close(); stop(); }
+});
+
+// Brief 038 (ADR 0012): the kill switch, built for real by `build-single.mjs --kill-sw` into a temp folder.
+let killDir = null;
+function killBuild() {
+  if (killDir) return killDir;
+  const dir = join(SHIP_TMP, 'kill');
+  execFileSync(process.execPath, [join(ROOT, 'tools', 'build-single.mjs'), '--kill-sw', '--out', dir], { stdio: 'pipe' });
+  return (killDir = dir);
+}
+const KILL_ATTR = ' data-no-sw="1"';
+
+await test('shipped build over http (kill 1): --kill-sw ships tools/sw.kill.js as sw.js and stamps the page; the normal dist/ is untouched', async () => {
+  const dir = killBuild();
+  const killSw = readFileSync(join(dir, 'sw.js'), 'utf8');
+  assert(killSw === readFileSync(join(ROOT, 'tools', 'sw.kill.js'), 'utf8'), 'the kill build\'s sw.js should be tools/sw.kill.js unchanged');
+  assert(!SW_SRC.includes('unregister') && SW_SRC.includes('const PRECACHE'), 'dist/sw.js should be the normal worker, not the kill switch');
+  const page = readFileSync(join(DIST, SHIP_PAGE), 'utf8');
+  const killPage = readFileSync(join(dir, SHIP_PAGE), 'utf8');
+  assert(!page.includes('data-no-sw'), 'the normal page must not carry data-no-sw');
+  assert(killPage.includes(KILL_ATTR), 'the kill page should carry data-no-sw');
+  assert(killPage.replace(KILL_ATTR, '') === page, 'apart from data-no-sw the kill page should be the normal page');
+});
+
+await test('shipped build over http (kill 2): a normal install, then a --kill-sw build: two reloads leave no worker and no mft- caches, the game loads from the network with 0 console errors, and a later normal build registers again', async () => {
+  const dir = killBuild();
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  // Read the worker state; the kill switch reloads the tab by itself, so an evaluate can land mid-navigation.
+  const killState = () => o.page.evaluate(async () => ({
+    reg: !!(await navigator.serviceWorker.getRegistration()),
+    controlled: !!navigator.serviceWorker.controller,
+    mft: (await caches.keys()).filter(n => n.startsWith('mft-')),
+  })).catch(() => null);
+  try {
+    const before = await killState();
+    assert(before.reg && before.controlled && before.mft.length >= 2, 'the normal build should be installed first: ' + JSON.stringify(before));
+    st.layers = [dir];
+    o.errors.length = 0;
+    await shippedReload(o.page); // reload 1: the old worker serves the kill page; the browser fetches the new sw.js
+    const gone = await until(async () => { const s = await killState(); return s && !s.reg && s.mft.length === 0 ? s : null; }, 15000, 300);
+    assert(gone, 'after reload 1 the worker should unregister and delete its caches: ' + JSON.stringify(await killState()));
+    const pageHits = st.log.filter(u => u === '/' || u.startsWith('/?')).length;
+    const logAt = st.log.length;
+    await shippedReload(o.page); // reload 2
+    const after = await killState();
+    assert(after && !after.reg && !after.controlled && after.mft.length === 0, 'after reload 2: no registration, no control, no mft- caches: ' + JSON.stringify(after));
+    assert(st.log.filter(u => u === '/' || u.startsWith('/?')).length > pageHits, 'reload 2 should fetch the page from the network');
+    assert((await swState(o.page)).marker === 'orig' && await o.page.$('meta[data-no-sw]'), 'the kill page should be on screen');
+    const shown = await until(() => shownPictures(o.page), 5000);
+    assert(shown && shown.length, 'creature pictures should still show (straight from the network)');
+    await o.page.waitForTimeout(1500); // nothing registers late
+    const still = await killState();
+    assert(still && !still.reg && still.mft.length === 0, 'the kill page must never register a worker: ' + JSON.stringify(still));
+    // A kill page that registered would fetch sw.js again (and the kill switch would reload it, over and over).
+    const swHits = st.log.slice(logAt).filter(u => u.startsWith('/sw.js'));
+    assert(swHits.length === 0, `the kill page asked for sw.js ${swHits.length} time(s): it must not register`);
+    assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
+    // Recovery is two-way: the next normal deploy brings the offline cache back.
+    st.layers = [DIST];
+    await shippedReload(o.page);
+    assert(await swControlled(o.page), 'a normal build after the kill switch should register and control the page again');
+    assert(o.errors.length === 0, 'console errors after the normal build came back: ' + o.errors.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
 });
 
 rmSync(SHIP_TMP, { recursive: true, force: true });
