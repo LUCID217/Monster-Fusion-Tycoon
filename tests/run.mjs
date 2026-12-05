@@ -929,11 +929,24 @@ await test('brief 036: Wipe while saving is off downloads the exact raw save fir
   let st = await state();
   assert(st.now === raw && st.off === 'backup-failed', `cancel changed something: ${JSON.stringify({ off: st.off, same: st.now === raw })}`);
   assert(!/Fresh start/.test(st.text), 'a "Fresh start" message was shown although nothing was deleted');
+  // Play while saving is off (report 051 F3): the fresh game after Confirm must not keep any of it.
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    for (let i = 0; i < 4; i++) { const c = makeBaseCreature({ element: 'ember' }); S.creatures[c.id] = c; }
+    S.counters.fusions = 7;
+  });
   // Confirm: deleted, saving on, a fresh game is saved and survives a reload.
   d = await wipe();
   assert(d.text === raw, 'second download is not the raw save');
   await page.click('#cfm-yes');
   await page.waitForTimeout(200);
+  const game = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    return { creatures: Object.keys(S.creatures).length, fusions: S.counters.fusions, label: document.getElementById('btn-save').textContent };
+  });
+  assert(game.creatures === 3 && game.fusions === 0, `Start over kept the old session's game: ${JSON.stringify(game)}`);
+  assert(game.label === '💾 Save now', `the Save button still says: ${game.label}`);
   st = await state();
   assert(st.off === null, `saving is still off: ${st.off}`);
   assert(st.now && st.now !== raw && JSON.parse(st.now).version >= 9, 'the fresh game was not saved over the deleted save');
@@ -965,6 +978,65 @@ await test('brief 036 follow-up: Start over while a newer-version save has savin
   assert(out.discard === false && out.off === 'newer', `discardLockedSave should refuse a newer save: ${JSON.stringify({ d: out.discard, off: out.off })}`);
   assert(/newer version of the game/.test(out.text) && /[Rr]eload or update/.test(out.text), 'the "reload or update" message was not shown');
   assert(!/Fresh start/.test(out.text), 'a "Fresh start" message was shown');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// --- Report 051: fixes from the fresh review of brief 036 ---------------------------------------
+await test('report 051 E3: odd backup keys (legacy single key, non-digit and 16-digit suffixes) are never pruned or changed', async () => {
+  const raws = [1, 2, 3, 4].map(n => `{"version":5,"odd":${n},`);
+  const odd = { 'mft_save.backup': 'LEGACY', 'mft_save.backup.foo': 'FOO', 'mft_save.backup.': 'EMPTY', 'mft_save.backup.1234567890123456': 'SIXTEEN' };
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: ([v, o]) => {
+    const n = Number(sessionStorage.getItem('seedN') || 0);
+    if (n === 0) for (const [k, val] of Object.entries(o)) localStorage.setItem(k, val);
+    if (n < v.length) { localStorage.setItem('mft_save', v[n]); sessionStorage.setItem('seedN', String(n + 1)); }
+  }, arg: [raws, odd] } });
+  for (let i = 1; i < 4; i++) { await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(150); }
+  const kept = await page.evaluate(o => Object.keys(o).filter(k => localStorage.getItem(k) !== o[k]), odd);
+  assert(kept.length === 0, `odd keys were pruned or changed: ${kept.join(', ')}`);
+  const b = await backupsOf(page);
+  const stamped = b.filter(x => /^mft_save\.backup\.\d{1,15}$/.test(x.k)).sort((p, q) => p.t - q.t); // odd keys sort as NaN, so filter first
+  assert(JSON.stringify(stamped.map(x => x.v)) === JSON.stringify(raws.slice(1)),
+    `the stamped backups are not the newest three: ${JSON.stringify(b.map(x => x.k))}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('report 051 E3: a backup that reads back different from what was written counts as failed: saving off, mft_save unchanged', async () => {
+  const raw = '{"version":5,"readback":true,';
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: v => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, val) { // the store keeps a damaged copy of every backup
+      return set.call(this, k, String(k).includes('.backup.') ? String(val).slice(0, -1) : val);
+    };
+  }, arg: raw } });
+  const st = await page.evaluate(async () => ({ now: localStorage.getItem('mft_save'), off: (await import('/js/save.js')).savingOffReason() }));
+  assert(st.off === 'backup-failed', `saving should be off after a bad read-back: ${st.off}`);
+  assert(st.now === raw, 'mft_save was overwritten although its backup is damaged');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('report 051 E3: if the save cannot actually be removed, Start over changes nothing and saving stays off', async () => {
+  const raw = '{"version":5,"stuck":true,';
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: v => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, val) {
+      if (String(k).includes('.backup')) throw new DOMException('quota', 'QuotaExceededError');
+      return set.call(this, k, val);
+    };
+    const remove = Storage.prototype.removeItem; // a store that silently ignores removing the save
+    Storage.prototype.removeItem = function (k) { if (k === 'mft_save') return undefined; return remove.call(this, k); };
+  }, arg: raw } });
+  const dl = page.waitForEvent('download', { timeout: 4000 });
+  await page.evaluate(() => document.getElementById('btn-wipe').click());
+  await dl;
+  await page.click('#cfm-yes'); await page.waitForTimeout(200);
+  const st = await page.evaluate(async () => ({ now: localStorage.getItem('mft_save'), off: (await import('/js/save.js')).savingOffReason(), text: document.body.innerText }));
+  assert(st.now === raw && st.off === 'backup-failed', `the save changed or saving came on: ${JSON.stringify({ off: st.off, same: st.now === raw })}`);
+  assert(/couldn't be deleted/.test(st.text), 'the keeper was not told the delete failed');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
