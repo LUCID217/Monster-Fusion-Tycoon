@@ -383,62 +383,97 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_beast.png` (style transfe
 
 ### Pouncer babies (levels 1-5), Ember colours, then colour-swap to the other 4 elements
 
-- [ ] **71. `pouncer_brute_baby`** Baby Pouncer Brute: lion cub
+- [x] **71. `pouncer_brute_baby`** Baby Pouncer Brute: lion cub
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Class trait (anatomy): big paws, heavy brow, mane tuft
     - Prompt file: `_prompts/pouncer/pouncer_brute_baby/`
-- [ ] **72. `pouncer_guardian_baby`** Baby Pouncer Guardian: wildcat kitten (fluffball)
+- [x] **72. `pouncer_guardian_baby`** Baby Pouncer Guardian: wildcat kitten (fluffball)
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Class trait (anatomy): round fluffy body, extra thick plush fur, thick bushy tail
     - Prompt file: `_prompts/pouncer/pouncer_guardian_baby/`
-- [ ] **73. `pouncer_tender_baby`** Baby Pouncer Tender: tabby kitten
+- [x] **73. `pouncer_tender_baby`** Baby Pouncer Tender: tabby kitten
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Class trait (anatomy): soft round face, gentle eyes, house-cat look
     - Prompt file: `_prompts/pouncer/pouncer_tender_baby/`
-- [ ] **74. `pouncer_seer_baby`** Baby Pouncer Seer: lynx kitten
+- [x] **74. `pouncer_seer_baby`** Baby Pouncer Seer: lynx kitten
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Class trait (anatomy): big pointed ears with tufts, watchful eyes
     - Prompt file: `_prompts/pouncer/pouncer_seer_baby/`
-- [ ] **75. `pouncer_trickster_baby`** Baby Pouncer Trickster: cheetah cub
+- [x] **75. `pouncer_trickster_baby`** Baby Pouncer Trickster: cheetah cub
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Class trait (anatomy): lean, long legs and tail, spots, sly grin
     - Prompt file: `_prompts/pouncer/pouncer_trickster_baby/`
 
 ### Pouncer kids (levels 5-10), Ember colours, then colour-swap
 
-- [ ] **76. `pouncer_brute_kid`** Kid Pouncer Brute: young lion
+- [x] **76. `pouncer_brute_kid`** Kid Pouncer Brute: young lion
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Reference: the chosen `pouncer_brute_baby` (linear 0.3)
-- [ ] **77. `pouncer_guardian_kid`** Kid Pouncer Guardian: young wildcat (fluffball)
+- [x] **77. `pouncer_guardian_kid`** Kid Pouncer Guardian: young wildcat (fluffball)
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Reference: the chosen `pouncer_guardian_baby` (linear 0.3)
-- [ ] **78. `pouncer_tender_kid`** Kid Pouncer Tender: young tabby cat
+- [x] **78. `pouncer_tender_kid`** Kid Pouncer Tender: young tabby cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Reference: the chosen `pouncer_tender_baby` (linear 0.3)
-- [ ] **79. `pouncer_seer_kid`** Kid Pouncer Seer: young lynx
+- [x] **79. `pouncer_seer_kid`** Kid Pouncer Seer: young lynx
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Reference: the chosen `pouncer_seer_baby` (linear 0.3)
-- [ ] **80. `pouncer_trickster_kid`** Kid Pouncer Trickster: young cheetah
+- [x] **80. `pouncer_trickster_kid`** Kid Pouncer Trickster: young cheetah
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Reference: the chosen `pouncer_trickster_baby` (linear 0.3)
 
 ### Pouncer teens (levels 10-15): the 25 element cats, each its own drawing
 
-- [ ] **81. `pouncer_brute_ember_teen`** Teen Ember Pouncer Brute: lion
-- [ ] **82. `pouncer_brute_stone_teen`** Teen Stone Pouncer Brute: cougar
-- [ ] **83. `pouncer_brute_frost_teen`** Teen Frost Pouncer Brute: smilodon sabre-toothed cat
-- [ ] **84. `pouncer_brute_tide_teen`** Teen Tide Pouncer Brute: jaguar
-- [ ] **85. `pouncer_brute_grove_teen`** Teen Grove Pouncer Brute: Bengal tiger
-- [ ] **86. `pouncer_guardian_ember_teen`** Teen Ember Pouncer Guardian: Scottish wildcat
-- [ ] **87. `pouncer_guardian_stone_teen`** Teen Stone Pouncer Guardian: Pallas's cat
-- [ ] **88. `pouncer_guardian_frost_teen`** Teen Frost Pouncer Guardian: snow leopard
-- [ ] **89. `pouncer_guardian_tide_teen`** Teen Tide Pouncer Guardian: fishing cat
-- [ ] **90. `pouncer_guardian_grove_teen`** Teen Grove Pouncer Guardian: clouded leopard
-- [ ] **91. `pouncer_tender_ember_teen`** Teen Ember Pouncer Tender: ginger tabby cat
-- [ ] **92. `pouncer_tender_stone_teen`** Teen Stone Pouncer Tender: British shorthair cat
-- [ ] **93. `pouncer_tender_frost_teen`** Teen Frost Pouncer Tender: ragdoll cat
-- [ ] **94. `pouncer_tender_tide_teen`** Teen Tide Pouncer Tender: Turkish Van cat
-- [ ] **95. `pouncer_tender_grove_teen`** Teen Grove Pouncer Tender: Norwegian forest cat
-- [ ] **96. `pouncer_seer_ember_teen`** Teen Ember Pouncer Seer: caracal
-- [ ] **97. `pouncer_seer_stone_teen`** Teen Stone Pouncer Seer: bobcat
-- [ ] **98. `pouncer_seer_frost_teen`** Teen Frost Pouncer Seer: Canada lynx
-- [ ] **99. `pouncer_seer_tide_teen`** Teen Tide Pouncer Seer: Siamese cat
-- [ ] **100. `pouncer_seer_grove_teen`** Teen Grove Pouncer Seer: serval
-- [ ] **101. `pouncer_trickster_ember_teen`** Teen Ember Pouncer Trickster: cheetah
-- [ ] **102. `pouncer_trickster_stone_teen`** Teen Stone Pouncer Trickster: Sphynx cat
-- [ ] **103. `pouncer_trickster_frost_teen`** Teen Frost Pouncer Trickster: panther
-- [ ] **104. `pouncer_trickster_tide_teen`** Teen Tide Pouncer Trickster: jaguarundi
-- [ ] **105. `pouncer_trickster_grove_teen`** Teen Grove Pouncer Trickster: margay
+- [x] **81. `pouncer_brute_ember_teen`** Teen Ember Pouncer Brute: lion
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **82. `pouncer_brute_stone_teen`** Teen Stone Pouncer Brute: cougar
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **83. `pouncer_brute_frost_teen`** Teen Frost Pouncer Brute: smilodon sabre-toothed cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **84. `pouncer_brute_tide_teen`** Teen Tide Pouncer Brute: jaguar
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **85. `pouncer_brute_grove_teen`** Teen Grove Pouncer Brute: Bengal tiger
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **86. `pouncer_guardian_ember_teen`** Teen Ember Pouncer Guardian: Scottish wildcat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **87. `pouncer_guardian_stone_teen`** Teen Stone Pouncer Guardian: Pallas's cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **88. `pouncer_guardian_frost_teen`** Teen Frost Pouncer Guardian: snow leopard
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **89. `pouncer_guardian_tide_teen`** Teen Tide Pouncer Guardian: fishing cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **90. `pouncer_guardian_grove_teen`** Teen Grove Pouncer Guardian: clouded leopard
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **91. `pouncer_tender_ember_teen`** Teen Ember Pouncer Tender: ginger tabby cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **92. `pouncer_tender_stone_teen`** Teen Stone Pouncer Tender: British shorthair cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **93. `pouncer_tender_frost_teen`** Teen Frost Pouncer Tender: ragdoll cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **94. `pouncer_tender_tide_teen`** Teen Tide Pouncer Tender: Turkish Van cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **95. `pouncer_tender_grove_teen`** Teen Grove Pouncer Tender: Norwegian forest cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **96. `pouncer_seer_ember_teen`** Teen Ember Pouncer Seer: caracal
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **97. `pouncer_seer_stone_teen`** Teen Stone Pouncer Seer: bobcat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **98. `pouncer_seer_frost_teen`** Teen Frost Pouncer Seer: Canada lynx
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **99. `pouncer_seer_tide_teen`** Teen Tide Pouncer Seer: Siamese cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **100. `pouncer_seer_grove_teen`** Teen Grove Pouncer Seer: serval
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **101. `pouncer_trickster_ember_teen`** Teen Ember Pouncer Trickster: cheetah
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **102. `pouncer_trickster_stone_teen`** Teen Stone Pouncer Trickster: Sphynx cat
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **103. `pouncer_trickster_frost_teen`** Teen Frost Pouncer Trickster: panther
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **104. `pouncer_trickster_tide_teen`** Teen Tide Pouncer Trickster: jaguarundi
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
+- [x] **105. `pouncer_trickster_grove_teen`** Teen Grove Pouncer Trickster: margay
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
 
 ## Part 4: Construct (robot toys, chunky rounded panels and rivets; element shown by the element palette, not by material)
 
@@ -446,115 +481,150 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_construct.png`
 
 ### Construct babies (levels 1-5), Ember colours, then colour-swap to the other 4 elements
 
-- [ ] **106. `construct_brute_baby`** Baby Construct Brute: baby golem
+- [x] **106. `construct_brute_baby`** Baby Construct Brute: baby golem
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiny baby golem, robot toy with chunky rounded panels and rivets, chibi proportions, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: body reference
-- [ ] **107. `construct_guardian_baby`** Baby Construct Guardian: baby tank turret bot
+- [x] **107. `construct_guardian_baby`** Baby Construct Guardian: baby tank turret bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiny baby tank turret bot, robot toy with chunky rounded panels and rivets, chibi proportions, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: body reference
-- [ ] **108. `construct_tender_baby`** Baby Construct Tender: baby watering-can medic bot
+- [x] **108. `construct_tender_baby`** Baby Construct Tender: baby watering-can medic bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiny baby watering-can medic bot, robot toy with chunky rounded panels and rivets, chibi proportions, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: body reference
-- [ ] **109. `construct_seer_baby`** Baby Construct Seer: baby lantern telescope bot
+- [x] **109. `construct_seer_baby`** Baby Construct Seer: baby lantern telescope bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiny baby lantern telescope bot, robot toy with chunky rounded panels and rivets, chibi proportions, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: body reference
-- [ ] **110. `construct_trickster_baby`** Baby Construct Trickster: baby wind-up jack-in-the-box bot
+- [x] **110. `construct_trickster_baby`** Baby Construct Trickster: baby wind-up jack-in-the-box bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiny baby wind-up jack-in-the-box bot, robot toy with chunky rounded panels and rivets, chibi proportions, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: body reference
 
 ### Construct kids (levels 5-10), Ember colours, then colour-swap
 
-- [ ] **111. `construct_brute_kid`** Kid Construct Brute: young golem
+- [x] **111. `construct_brute_kid`** Kid Construct Brute: young golem
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: young golem, robot toy with chunky rounded panels and rivets, chibi proportions, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_brute_baby` + body reference
-- [ ] **112. `construct_guardian_kid`** Kid Construct Guardian: young tank turret bot
+- [x] **112. `construct_guardian_kid`** Kid Construct Guardian: young tank turret bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: young tank turret bot, robot toy with chunky rounded panels and rivets, chibi proportions, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_guardian_baby` + body reference
-- [ ] **113. `construct_tender_kid`** Kid Construct Tender: young watering-can medic bot
+- [x] **113. `construct_tender_kid`** Kid Construct Tender: young watering-can medic bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: young watering-can medic bot, robot toy with chunky rounded panels and rivets, chibi proportions, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_tender_baby` + body reference
-- [ ] **114. `construct_seer_kid`** Kid Construct Seer: young lantern telescope bot
+- [x] **114. `construct_seer_kid`** Kid Construct Seer: young lantern telescope bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: young lantern telescope bot, robot toy with chunky rounded panels and rivets, chibi proportions, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_seer_baby` + body reference
-- [ ] **115. `construct_trickster_kid`** Kid Construct Trickster: young wind-up jack-in-the-box bot
+- [x] **115. `construct_trickster_kid`** Kid Construct Trickster: young wind-up jack-in-the-box bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: young wind-up jack-in-the-box bot, robot toy with chunky rounded panels and rivets, chibi proportions, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_trickster_baby` + body reference
 
 ### Construct teens (levels 10-15): 5 drawings in Ember, then colour-swapped to the other 4 elements
 
-- [ ] **116. `construct_brute_ember_teen`** Teen Ember Construct Brute: grown golem
+- [x] **116. `construct_brute_ember_teen`** Teen Ember Construct Brute: grown golem
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: grown golem, robot toy with chunky rounded panels and rivets, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_brute_kid` + body reference
-- [ ] **117. `construct_brute_stone_teen`** Teen Stone Construct Brute: colour swap of #116
+- [x] **117. `construct_brute_stone_teen`** Teen Stone Construct Brute: colour swap of #116
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_brute_ember_teen` to Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white faceplate
     - Reference: the approved `construct_brute_ember_teen`
-- [ ] **118. `construct_brute_frost_teen`** Teen Frost Construct Brute: colour swap of #116
+- [x] **118. `construct_brute_frost_teen`** Teen Frost Construct Brute: colour swap of #116
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_brute_ember_teen` to Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white faceplate
     - Reference: the approved `construct_brute_ember_teen`
-- [ ] **119. `construct_brute_tide_teen`** Teen Tide Construct Brute: colour swap of #116
+- [x] **119. `construct_brute_tide_teen`** Teen Tide Construct Brute: colour swap of #116
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_brute_ember_teen` to Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white faceplate
     - Reference: the approved `construct_brute_ember_teen`
-- [ ] **120. `construct_brute_grove_teen`** Teen Grove Construct Brute: colour swap of #116
+- [x] **120. `construct_brute_grove_teen`** Teen Grove Construct Brute: colour swap of #116
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_brute_ember_teen` to Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white faceplate
     - Reference: the approved `construct_brute_ember_teen`
-- [ ] **121. `construct_guardian_ember_teen`** Teen Ember Construct Guardian: grown tank turret bot
+- [x] **121. `construct_guardian_ember_teen`** Teen Ember Construct Guardian: grown tank turret bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: grown tank turret bot, robot toy with chunky rounded panels and rivets, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_guardian_kid` + body reference
-- [ ] **122. `construct_guardian_stone_teen`** Teen Stone Construct Guardian: colour swap of #121
+- [x] **122. `construct_guardian_stone_teen`** Teen Stone Construct Guardian: colour swap of #121
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_guardian_ember_teen` to Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white faceplate
     - Reference: the approved `construct_guardian_ember_teen`
-- [ ] **123. `construct_guardian_frost_teen`** Teen Frost Construct Guardian: colour swap of #121
+- [x] **123. `construct_guardian_frost_teen`** Teen Frost Construct Guardian: colour swap of #121
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_guardian_ember_teen` to Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white faceplate
     - Reference: the approved `construct_guardian_ember_teen`
-- [ ] **124. `construct_guardian_tide_teen`** Teen Tide Construct Guardian: colour swap of #121
+- [x] **124. `construct_guardian_tide_teen`** Teen Tide Construct Guardian: colour swap of #121
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_guardian_ember_teen` to Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white faceplate
     - Reference: the approved `construct_guardian_ember_teen`
-- [ ] **125. `construct_guardian_grove_teen`** Teen Grove Construct Guardian: colour swap of #121
+- [x] **125. `construct_guardian_grove_teen`** Teen Grove Construct Guardian: colour swap of #121
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_guardian_ember_teen` to Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white faceplate
     - Reference: the approved `construct_guardian_ember_teen`
-- [ ] **126. `construct_tender_ember_teen`** Teen Ember Construct Tender: grown watering-can medic bot
+- [x] **126. `construct_tender_ember_teen`** Teen Ember Construct Tender: grown watering-can medic bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: grown watering-can medic bot, robot toy with chunky rounded panels and rivets, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_tender_kid` + body reference
-- [ ] **127. `construct_tender_stone_teen`** Teen Stone Construct Tender: colour swap of #126
+- [x] **127. `construct_tender_stone_teen`** Teen Stone Construct Tender: colour swap of #126
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_tender_ember_teen` to Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white faceplate
     - Reference: the approved `construct_tender_ember_teen`
-- [ ] **128. `construct_tender_frost_teen`** Teen Frost Construct Tender: colour swap of #126
+- [x] **128. `construct_tender_frost_teen`** Teen Frost Construct Tender: colour swap of #126
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_tender_ember_teen` to Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white faceplate
     - Reference: the approved `construct_tender_ember_teen`
-- [ ] **129. `construct_tender_tide_teen`** Teen Tide Construct Tender: colour swap of #126
+- [x] **129. `construct_tender_tide_teen`** Teen Tide Construct Tender: colour swap of #126
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_tender_ember_teen` to Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white faceplate
     - Reference: the approved `construct_tender_ember_teen`
-- [ ] **130. `construct_tender_grove_teen`** Teen Grove Construct Tender: colour swap of #126
+- [x] **130. `construct_tender_grove_teen`** Teen Grove Construct Tender: colour swap of #126
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_tender_ember_teen` to Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white faceplate
     - Reference: the approved `construct_tender_ember_teen`
-- [ ] **131. `construct_seer_ember_teen`** Teen Ember Construct Seer: grown lantern telescope bot
+- [x] **131. `construct_seer_ember_teen`** Teen Ember Construct Seer: grown lantern telescope bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: grown lantern telescope bot, robot toy with chunky rounded panels and rivets, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_seer_kid` + body reference
-- [ ] **132. `construct_seer_stone_teen`** Teen Stone Construct Seer: colour swap of #131
+- [x] **132. `construct_seer_stone_teen`** Teen Stone Construct Seer: colour swap of #131
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_seer_ember_teen` to Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white faceplate
     - Reference: the approved `construct_seer_ember_teen`
-- [ ] **133. `construct_seer_frost_teen`** Teen Frost Construct Seer: colour swap of #131
+- [x] **133. `construct_seer_frost_teen`** Teen Frost Construct Seer: colour swap of #131
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_seer_ember_teen` to Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white faceplate
     - Reference: the approved `construct_seer_ember_teen`
-- [ ] **134. `construct_seer_tide_teen`** Teen Tide Construct Seer: colour swap of #131
+- [x] **134. `construct_seer_tide_teen`** Teen Tide Construct Seer: colour swap of #131
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_seer_ember_teen` to Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white faceplate
     - Reference: the approved `construct_seer_ember_teen`
-- [ ] **135. `construct_seer_grove_teen`** Teen Grove Construct Seer: colour swap of #131
+- [x] **135. `construct_seer_grove_teen`** Teen Grove Construct Seer: colour swap of #131
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_seer_ember_teen` to Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white faceplate
     - Reference: the approved `construct_seer_ember_teen`
-- [ ] **136. `construct_trickster_ember_teen`** Teen Ember Construct Trickster: grown wind-up jack-in-the-box bot
+- [x] **136. `construct_trickster_ember_teen`** Teen Ember Construct Trickster: grown wind-up jack-in-the-box bot
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: grown wind-up jack-in-the-box bot, robot toy with chunky rounded panels and rivets, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white faceplate
     - Reference: the chosen `construct_trickster_kid` + body reference
-- [ ] **137. `construct_trickster_stone_teen`** Teen Stone Construct Trickster: colour swap of #136
+- [x] **137. `construct_trickster_stone_teen`** Teen Stone Construct Trickster: colour swap of #136
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_trickster_ember_teen` to Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white faceplate
     - Reference: the approved `construct_trickster_ember_teen`
-- [ ] **138. `construct_trickster_frost_teen`** Teen Frost Construct Trickster: colour swap of #136
+- [x] **138. `construct_trickster_frost_teen`** Teen Frost Construct Trickster: colour swap of #136
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_trickster_ember_teen` to Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white faceplate
     - Reference: the approved `construct_trickster_ember_teen`
-- [ ] **139. `construct_trickster_tide_teen`** Teen Tide Construct Trickster: colour swap of #136
+- [x] **139. `construct_trickster_tide_teen`** Teen Tide Construct Trickster: colour swap of #136
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_trickster_ember_teen` to Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white faceplate
     - Reference: the approved `construct_trickster_ember_teen`
-- [ ] **140. `construct_trickster_grove_teen`** Teen Grove Construct Trickster: colour swap of #136
+- [x] **140. `construct_trickster_grove_teen`** Teen Grove Construct Trickster: colour swap of #136
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: no new drawing; colour-swap the approved `construct_trickster_ember_teen` to Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white faceplate
     - Reference: the approved `construct_trickster_ember_teen`
 
@@ -564,115 +634,150 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_crawler.png`
 
 ### Crawler babies (levels 1-5), Ember colours, then colour-swap to the other 4 elements
 
-- [ ] **141. `crawler_brute_baby`** Baby Crawler Brute: baby rhino beetle
+- [x] **141. `crawler_brute_baby`** Baby Crawler Brute: baby rhino beetle
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiny baby rhino beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, newborn proportions (huge head, tiny body), hint of brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **142. `crawler_guardian_baby`** Baby Crawler Guardian: baby pillbug
+- [x] **142. `crawler_guardian_baby`** Baby Crawler Guardian: baby pillbug
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiny baby pillbug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, newborn proportions (huge head, tiny body), hint of guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **143. `crawler_tender_baby`** Baby Crawler Tender: baby ladybug
+- [x] **143. `crawler_tender_baby`** Baby Crawler Tender: baby ladybug
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiny baby ladybug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, newborn proportions (huge head, tiny body), hint of tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **144. `crawler_seer_baby`** Baby Crawler Seer: baby ghost crab
+- [x] **144. `crawler_seer_baby`** Baby Crawler Seer: baby ghost crab
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiny baby ghost crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, newborn proportions (huge head, tiny body), hint of seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
-- [ ] **145. `crawler_trickster_baby`** Baby Crawler Trickster: baby scorpion
+- [x] **145. `crawler_trickster_baby`** Baby Crawler Trickster: baby scorpion
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiny baby scorpion, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, newborn proportions (huge head, tiny body), hint of trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body reference
 
 ### Crawler kids (levels 5-10), Ember colours, then colour-swap
 
-- [ ] **146. `crawler_brute_kid`** Kid Crawler Brute: young rhino beetle
+- [x] **146. `crawler_brute_kid`** Kid Crawler Brute: young rhino beetle
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: young rhino beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, same face and markings as the chosen baby, longer limbs, brute feature clearer: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_brute_baby` + body reference
-- [ ] **147. `crawler_guardian_kid`** Kid Crawler Guardian: young pillbug
+- [x] **147. `crawler_guardian_kid`** Kid Crawler Guardian: young pillbug
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: young pillbug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, same face and markings as the chosen baby, longer limbs, guardian feature clearer: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_guardian_baby` + body reference
-- [ ] **148. `crawler_tender_kid`** Kid Crawler Tender: young ladybug
+- [x] **148. `crawler_tender_kid`** Kid Crawler Tender: young ladybug
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: young ladybug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, same face and markings as the chosen baby, longer limbs, tender feature clearer: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_tender_baby` + body reference
-- [ ] **149. `crawler_seer_kid`** Kid Crawler Seer: young ghost crab
+- [x] **149. `crawler_seer_kid`** Kid Crawler Seer: young ghost crab
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: young ghost crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, same face and markings as the chosen baby, longer limbs, seer feature clearer: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_seer_baby` + body reference
-- [ ] **150. `crawler_trickster_kid`** Kid Crawler Trickster: young scorpion
+- [x] **150. `crawler_trickster_kid`** Kid Crawler Trickster: young scorpion
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: young scorpion, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, same face and markings as the chosen baby, longer limbs, trickster feature clearer: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_trickster_baby` + body reference
 
 ### Crawler teens (levels 10-15): the 25 element animals, each its own drawing
 
-- [ ] **151. `crawler_brute_ember_teen`** Teen Ember Crawler Brute: bombardier beetle
+- [x] **151. `crawler_brute_ember_teen`** Teen Ember Crawler Brute: bombardier beetle
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: bombardier beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_brute_kid` + body reference
-- [ ] **152. `crawler_brute_stone_teen`** Teen Stone Crawler Brute: rhino beetle
+- [x] **152. `crawler_brute_stone_teen`** Teen Stone Crawler Brute: rhino beetle
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: rhino beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `crawler_brute_kid` + body reference
-- [ ] **153. `crawler_brute_frost_teen`** Teen Frost Crawler Brute: king crab
+- [x] **153. `crawler_brute_frost_teen`** Teen Frost Crawler Brute: king crab
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: king crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `crawler_brute_kid` + body reference
-- [ ] **154. `crawler_brute_tide_teen`** Teen Tide Crawler Brute: coconut crab
+- [x] **154. `crawler_brute_tide_teen`** Teen Tide Crawler Brute: coconut crab
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: coconut crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `crawler_brute_kid` + body reference
-- [ ] **155. `crawler_brute_grove_teen`** Teen Grove Crawler Brute: stag beetle
+- [x] **155. `crawler_brute_grove_teen`** Teen Grove Crawler Brute: stag beetle
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: stag beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `crawler_brute_kid` + body reference
-- [ ] **156. `crawler_guardian_ember_teen`** Teen Ember Crawler Guardian: strawberry hermit crab
+- [x] **156. `crawler_guardian_ember_teen`** Teen Ember Crawler Guardian: strawberry hermit crab
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: strawberry hermit crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_guardian_kid` + body reference
-- [ ] **157. `crawler_guardian_stone_teen`** Teen Stone Crawler Guardian: pillbug
+- [x] **157. `crawler_guardian_stone_teen`** Teen Stone Crawler Guardian: pillbug
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: pillbug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `crawler_guardian_kid` + body reference
-- [ ] **158. `crawler_guardian_frost_teen`** Teen Frost Crawler Guardian: giant isopod
+- [x] **158. `crawler_guardian_frost_teen`** Teen Frost Crawler Guardian: giant isopod
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: giant isopod, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `crawler_guardian_kid` + body reference
-- [ ] **159. `crawler_guardian_tide_teen`** Teen Tide Crawler Guardian: horseshoe crab
+- [x] **159. `crawler_guardian_tide_teen`** Teen Tide Crawler Guardian: horseshoe crab
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: horseshoe crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `crawler_guardian_kid` + body reference
-- [ ] **160. `crawler_guardian_grove_teen`** Teen Grove Crawler Guardian: tortoise beetle
+- [x] **160. `crawler_guardian_grove_teen`** Teen Grove Crawler Guardian: tortoise beetle
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tortoise beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `crawler_guardian_kid` + body reference
-- [ ] **161. `crawler_tender_ember_teen`** Teen Ember Crawler Tender: ladybug
+- [x] **161. `crawler_tender_ember_teen`** Teen Ember Crawler Tender: ladybug
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: ladybug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_tender_kid` + body reference
-- [ ] **162. `crawler_tender_stone_teen`** Teen Stone Crawler Tender: dung beetle
+- [x] **162. `crawler_tender_stone_teen`** Teen Stone Crawler Tender: dung beetle
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: dung beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `crawler_tender_kid` + body reference
-- [ ] **163. `crawler_tender_frost_teen`** Teen Frost Crawler Tender: alpine snail
+- [x] **163. `crawler_tender_frost_teen`** Teen Frost Crawler Tender: alpine snail
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: alpine snail, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `crawler_tender_kid` + body reference
-- [ ] **164. `crawler_tender_tide_teen`** Teen Tide Crawler Tender: cowrie sea snail
+- [x] **164. `crawler_tender_tide_teen`** Teen Tide Crawler Tender: cowrie sea snail
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: cowrie sea snail, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `crawler_tender_kid` + body reference
-- [ ] **165. `crawler_tender_grove_teen`** Teen Grove Crawler Tender: Christmas beetle
+- [x] **165. `crawler_tender_grove_teen`** Teen Grove Crawler Tender: Christmas beetle
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: Christmas beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `crawler_tender_kid` + body reference
-- [ ] **166. `crawler_seer_ember_teen`** Teen Ember Crawler Seer: red fiddler crab
+- [x] **166. `crawler_seer_ember_teen`** Teen Ember Crawler Seer: red fiddler crab
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: red fiddler crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_seer_kid` + body reference
-- [ ] **167. `crawler_seer_stone_teen`** Teen Stone Crawler Seer: ghost crab
+- [x] **167. `crawler_seer_stone_teen`** Teen Stone Crawler Seer: ghost crab
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: ghost crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `crawler_seer_kid` + body reference
-- [ ] **168. `crawler_seer_frost_teen`** Teen Frost Crawler Seer: porcelain crab
+- [x] **168. `crawler_seer_frost_teen`** Teen Frost Crawler Seer: porcelain crab
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: porcelain crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `crawler_seer_kid` + body reference
-- [ ] **169. `crawler_seer_tide_teen`** Teen Tide Crawler Seer: mantis shrimp
+- [x] **169. `crawler_seer_tide_teen`** Teen Tide Crawler Seer: mantis shrimp
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: mantis shrimp, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `crawler_seer_kid` + body reference
-- [ ] **170. `crawler_seer_grove_teen`** Teen Grove Crawler Seer: tiger beetle
+- [x] **170. `crawler_seer_grove_teen`** Teen Grove Crawler Seer: tiger beetle
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: tiger beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `crawler_seer_kid` + body reference
-- [ ] **171. `crawler_trickster_ember_teen`** Teen Ember Crawler Trickster: scorpion
+- [x] **171. `crawler_trickster_ember_teen`** Teen Ember Crawler Trickster: scorpion
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: scorpion, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: the chosen `crawler_trickster_kid` + body reference
-- [ ] **172. `crawler_trickster_stone_teen`** Teen Stone Crawler Trickster: click beetle
+- [x] **172. `crawler_trickster_stone_teen`** Teen Stone Crawler Trickster: click beetle
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: click beetle, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Stone colours #D9C7A7 / #A88B62 / #6B5640 as main colour, white belly
     - Reference: the chosen `crawler_trickster_kid` + body reference
-- [ ] **173. `crawler_trickster_frost_teen`** Teen Frost Crawler Trickster: alpine weevil
+- [x] **173. `crawler_trickster_frost_teen`** Teen Frost Crawler Trickster: alpine weevil
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: alpine weevil, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Frost colours #E6F6FF / #9FD4F2 / #4E8FC7 as main colour, white belly
     - Reference: the chosen `crawler_trickster_kid` + body reference
-- [ ] **174. `crawler_trickster_tide_teen`** Teen Tide Crawler Trickster: decorator crab
+- [x] **174. `crawler_trickster_tide_teen`** Teen Tide Crawler Trickster: decorator crab
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: decorator crab, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Tide colours #7FE0D8 / #2BA6B5 / #19607A as main colour, white belly
     - Reference: the chosen `crawler_trickster_kid` + body reference
-- [ ] **175. `crawler_trickster_grove_teen`** Teen Grove Crawler Trickster: green shield bug
+- [x] **175. `crawler_trickster_grove_teen`** Teen Grove Crawler Trickster: green shield bug
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: green shield bug, chunky shelled bug or crab with a rounded shell and a few short thick legs (no long thin legs), chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Grove colours #B8E07A / #6BB34A / #2F6E3A as main colour, white belly
     - Reference: the chosen `crawler_trickster_kid` + body reference
 
@@ -681,160 +786,210 @@ Body reference: `assets/_reference/style_v1/mft_ref_v1_crawler.png`
 
 ### Avian + Beast: winged hoofed beast (griffin/pegasus family)
 
-- [ ] **176. `hybrid_avian_beast_brute`** Avian + Beast Brute: winged bull
+- [x] **176. `hybrid_avian_beast_brute`** Avian + Beast Brute: winged bull
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: winged bull, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and beast + the chosen `avian_brute_ember_teen` and `beast_brute_ember_teen`
-- [ ] **177. `hybrid_avian_beast_guardian`** Avian + Beast Guardian: armoured griffin
+- [x] **177. `hybrid_avian_beast_guardian`** Avian + Beast Guardian: armoured griffin
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: armoured griffin, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and beast + the chosen `avian_guardian_ember_teen` and `beast_guardian_ember_teen`
-- [ ] **178. `hybrid_avian_beast_tender`** Avian + Beast Tender: winged cow
+- [x] **178. `hybrid_avian_beast_tender`** Avian + Beast Tender: winged cow
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: winged cow, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and beast + the chosen `avian_tender_ember_teen` and `beast_tender_ember_teen`
-- [ ] **179. `hybrid_avian_beast_seer`** Avian + Beast Seer: owl-faced griffin
+- [x] **179. `hybrid_avian_beast_seer`** Avian + Beast Seer: owl-faced griffin
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: owl-faced griffin, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and beast + the chosen `avian_seer_ember_teen` and `beast_seer_ember_teen`
-- [ ] **180. `hybrid_avian_beast_trickster`** Avian + Beast Trickster: pegasus (winged horse)
+- [x] **180. `hybrid_avian_beast_trickster`** Avian + Beast Trickster: pegasus (winged horse)
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: pegasus (winged horse), chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and beast + the chosen `avian_trickster_ember_teen` and `beast_trickster_ember_teen`
 
 ### Pouncer + Beast
 
-- [ ] **181. `hybrid_pouncer_beast_brute`** Pouncer + Beast Brute
+- [x] **181. `hybrid_pouncer_beast_brute`** Pouncer + Beast Brute
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_beast_brute_r01.json`): horned cat beast, part lion part bull, chibi proportions, heavy brow ridge, broad muscular chest
-- [ ] **182. `hybrid_pouncer_beast_guardian`** Pouncer + Beast Guardian
+- [x] **182. `hybrid_pouncer_beast_guardian`** Pouncer + Beast Guardian
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_beast_guardian_r01.json`): horned cat beast, part Scottish wildcat part camel, chibi proportions, sturdy stance, armour plates on shoulders
-- [ ] **183. `hybrid_pouncer_beast_tender`** Pouncer + Beast Tender
+- [x] **183. `hybrid_pouncer_beast_tender`** Pouncer + Beast Tender
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_beast_tender_r01.json`): horned cat beast, part ginger tabby part Highland cow, chibi proportions, gentle eyes, small leafy sprout
-- [ ] **184. `hybrid_pouncer_beast_seer`** Pouncer + Beast Seer
+- [x] **184. `hybrid_pouncer_beast_seer`** Pouncer + Beast Seer
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_beast_seer_r01.json`): horned cat beast, part caracal part sun bear, chibi proportions, huge watchful eyes, calm face
-- [ ] **185. `hybrid_pouncer_beast_trickster`** Pouncer + Beast Trickster
+- [x] **185. `hybrid_pouncer_beast_trickster`** Pouncer + Beast Trickster
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_beast_trickster_r01.json`): horned cat beast, part cheetah part kangaroo, chibi proportions, sly grin, long curly tail
 
 ### Crawler + Construct: rolling ball droid with bug legs or antennae (original design, not BB-8)
 
-- [ ] **186. `hybrid_crawler_construct_brute`** Crawler + Construct Brute: rolling ball droid with short bug legs or antennae (original design, not BB-8) with rhino beetle / golem brute features
+- [x] **186. `hybrid_crawler_construct_brute`** Crawler + Construct Brute: rolling ball droid with short bug legs or antennae (original design, not BB-8) with rhino beetle / golem brute features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: rolling ball droid with short bug legs or antennae (original design, not BB-8) with rhino beetle / golem brute features, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for crawler and construct + the chosen `crawler_brute_ember_teen` and `construct_brute_ember_teen`
-- [ ] **187. `hybrid_crawler_construct_guardian`** Crawler + Construct Guardian: rolling ball droid with short bug legs or antennae (original design, not BB-8) with pillbug / tank turret bot guardian features
+- [x] **187. `hybrid_crawler_construct_guardian`** Crawler + Construct Guardian: rolling ball droid with short bug legs or antennae (original design, not BB-8) with pillbug / tank turret bot guardian features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: rolling ball droid with short bug legs or antennae (original design, not BB-8) with pillbug / tank turret bot guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for crawler and construct + the chosen `crawler_guardian_ember_teen` and `construct_guardian_ember_teen`
-- [ ] **188. `hybrid_crawler_construct_tender`** Crawler + Construct Tender: rolling ball droid with short bug legs or antennae (original design, not BB-8) with ladybug / watering-can medic bot tender features
+- [x] **188. `hybrid_crawler_construct_tender`** Crawler + Construct Tender: rolling ball droid with short bug legs or antennae (original design, not BB-8) with ladybug / watering-can medic bot tender features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: rolling ball droid with short bug legs or antennae (original design, not BB-8) with ladybug / watering-can medic bot tender features, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for crawler and construct + the chosen `crawler_tender_ember_teen` and `construct_tender_ember_teen`
-- [ ] **189. `hybrid_crawler_construct_seer`** Crawler + Construct Seer: rolling ball droid with short bug legs or antennae (original design, not BB-8) with ghost crab / lantern telescope bot seer features
+- [x] **189. `hybrid_crawler_construct_seer`** Crawler + Construct Seer: rolling ball droid with short bug legs or antennae (original design, not BB-8) with ghost crab / lantern telescope bot seer features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: rolling ball droid with short bug legs or antennae (original design, not BB-8) with ghost crab / lantern telescope bot seer features, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for crawler and construct + the chosen `crawler_seer_ember_teen` and `construct_seer_ember_teen`
-- [ ] **190. `hybrid_crawler_construct_trickster`** Crawler + Construct Trickster: rolling ball droid with short bug legs or antennae (original design, not BB-8) with scorpion / wind-up jack-in-the-box bot trickster features
+- [x] **190. `hybrid_crawler_construct_trickster`** Crawler + Construct Trickster: rolling ball droid with short bug legs or antennae (original design, not BB-8) with scorpion / wind-up jack-in-the-box bot trickster features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: rolling ball droid with short bug legs or antennae (original design, not BB-8) with scorpion / wind-up jack-in-the-box bot trickster features, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for crawler and construct + the chosen `crawler_trickster_ember_teen` and `construct_trickster_ember_teen`
 
 ### Avian + Pouncer
 
-- [ ] **191. `hybrid_avian_pouncer_brute`** Avian + Pouncer Brute
+- [x] **191. `hybrid_avian_pouncer_brute`** Avian + Pouncer Brute
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_avian_pouncer_brute_r01.json`): winged cat with small feathered wings, part lion part eagle, chibi proportions, heavy brow ridge, broad muscular chest
-- [ ] **192. `hybrid_avian_pouncer_guardian`** Avian + Pouncer Guardian
+- [x] **192. `hybrid_avian_pouncer_guardian`** Avian + Pouncer Guardian
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_avian_pouncer_guardian_r01.json`): winged cat with small feathered wings, part Scottish wildcat part hornbill, chibi proportions, sturdy stance, armour plates on shoulders
-- [ ] **193. `hybrid_avian_pouncer_tender`** Avian + Pouncer Tender
+- [x] **193. `hybrid_avian_pouncer_tender`** Avian + Pouncer Tender
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_avian_pouncer_tender_r01.json`): winged cat with small feathered wings, part ginger tabby part junglefowl, chibi proportions, gentle eyes, small leafy sprout
-- [ ] **194. `hybrid_avian_pouncer_seer`** Avian + Pouncer Seer
+- [x] **194. `hybrid_avian_pouncer_seer`** Avian + Pouncer Seer
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_avian_pouncer_seer_r01.json`): winged cat with small feathered wings, part caracal part owl, chibi proportions, huge watchful eyes, calm face
-- [ ] **195. `hybrid_avian_pouncer_trickster`** Avian + Pouncer Trickster
+- [x] **195. `hybrid_avian_pouncer_trickster`** Avian + Pouncer Trickster
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_avian_pouncer_trickster_r01.json`): winged cat with small feathered wings, part cheetah part kite, chibi proportions, sly grin, long curly tail
 
 ### Beast + Crawler: manticore: beast with a scorpion tail
 
-- [ ] **196. `hybrid_beast_crawler_brute`** Beast + Crawler Brute: manticore (beast with a scorpion tail) with bull / rhino beetle brute features
+- [x] **196. `hybrid_beast_crawler_brute`** Beast + Crawler Brute: manticore (beast with a scorpion tail) with bull / rhino beetle brute features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: manticore (beast with a scorpion tail) with bull / rhino beetle brute features, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for beast and crawler + the chosen `beast_brute_ember_teen` and `crawler_brute_ember_teen`
-- [ ] **197. `hybrid_beast_crawler_guardian`** Beast + Crawler Guardian: manticore (beast with a scorpion tail) with elephant / pillbug guardian features
+- [x] **197. `hybrid_beast_crawler_guardian`** Beast + Crawler Guardian: manticore (beast with a scorpion tail) with elephant / pillbug guardian features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: manticore (beast with a scorpion tail) with elephant / pillbug guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for beast and crawler + the chosen `beast_guardian_ember_teen` and `crawler_guardian_ember_teen`
-- [ ] **198. `hybrid_beast_crawler_tender`** Beast + Crawler Tender: manticore (beast with a scorpion tail) with cow / ladybug tender features
+- [x] **198. `hybrid_beast_crawler_tender`** Beast + Crawler Tender: manticore (beast with a scorpion tail) with cow / ladybug tender features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: manticore (beast with a scorpion tail) with cow / ladybug tender features, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for beast and crawler + the chosen `beast_tender_ember_teen` and `crawler_tender_ember_teen`
-- [ ] **199. `hybrid_beast_crawler_seer`** Beast + Crawler Seer: manticore (beast with a scorpion tail) with bear / ghost crab seer features
+- [x] **199. `hybrid_beast_crawler_seer`** Beast + Crawler Seer: manticore (beast with a scorpion tail) with bear / ghost crab seer features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: manticore (beast with a scorpion tail) with bear / ghost crab seer features, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for beast and crawler + the chosen `beast_seer_ember_teen` and `crawler_seer_ember_teen`
-- [ ] **200. `hybrid_beast_crawler_trickster`** Beast + Crawler Trickster: manticore (beast with a scorpion tail) with horse / scorpion trickster features
+- [x] **200. `hybrid_beast_crawler_trickster`** Beast + Crawler Trickster: manticore (beast with a scorpion tail) with horse / scorpion trickster features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: manticore (beast with a scorpion tail) with horse / scorpion trickster features, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for beast and crawler + the chosen `beast_trickster_ember_teen` and `crawler_trickster_ember_teen`
 
 ### Avian + Construct: clockwork bird with propeller wings
 
-- [ ] **201. `hybrid_avian_construct_brute`** Avian + Construct Brute: clockwork bird with propeller wings with wedge-tailed eagle / golem brute features
+- [x] **201. `hybrid_avian_construct_brute`** Avian + Construct Brute: clockwork bird with propeller wings with wedge-tailed eagle / golem brute features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: clockwork bird with propeller wings with wedge-tailed eagle / golem brute features, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and construct + the chosen `avian_brute_ember_teen` and `construct_brute_ember_teen`
-- [ ] **202. `hybrid_avian_construct_guardian`** Avian + Construct Guardian: clockwork bird with propeller wings with hornbill / tank turret bot guardian features
+- [x] **202. `hybrid_avian_construct_guardian`** Avian + Construct Guardian: clockwork bird with propeller wings with hornbill / tank turret bot guardian features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: clockwork bird with propeller wings with hornbill / tank turret bot guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and construct + the chosen `avian_guardian_ember_teen` and `construct_guardian_ember_teen`
-- [ ] **203. `hybrid_avian_construct_tender`** Avian + Construct Tender: clockwork bird with propeller wings with hen / watering-can medic bot tender features
+- [x] **203. `hybrid_avian_construct_tender`** Avian + Construct Tender: clockwork bird with propeller wings with hen / watering-can medic bot tender features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: clockwork bird with propeller wings with hen / watering-can medic bot tender features, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and construct + the chosen `avian_tender_ember_teen` and `construct_tender_ember_teen`
-- [ ] **204. `hybrid_avian_construct_seer`** Avian + Construct Seer: clockwork bird with propeller wings with owl / lantern telescope bot seer features
+- [x] **204. `hybrid_avian_construct_seer`** Avian + Construct Seer: clockwork bird with propeller wings with owl / lantern telescope bot seer features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: clockwork bird with propeller wings with owl / lantern telescope bot seer features, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and construct + the chosen `avian_seer_ember_teen` and `construct_seer_ember_teen`
-- [ ] **205. `hybrid_avian_construct_trickster`** Avian + Construct Trickster: clockwork bird with propeller wings with crow / wind-up jack-in-the-box bot trickster features
+- [x] **205. `hybrid_avian_construct_trickster`** Avian + Construct Trickster: clockwork bird with propeller wings with crow / wind-up jack-in-the-box bot trickster features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: clockwork bird with propeller wings with crow / wind-up jack-in-the-box bot trickster features, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and construct + the chosen `avian_trickster_ember_teen` and `construct_trickster_ember_teen`
 
 ### Beast + Construct: mech beast in armour plates and rivets
 
-- [ ] **206. `hybrid_beast_construct_brute`** Beast + Construct Brute: mech beast in armour plates and rivets with bull / golem brute features
+- [x] **206. `hybrid_beast_construct_brute`** Beast + Construct Brute: mech beast in armour plates and rivets with bull / golem brute features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: mech beast in armour plates and rivets with bull / golem brute features, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for beast and construct + the chosen `beast_brute_ember_teen` and `construct_brute_ember_teen`
-- [ ] **207. `hybrid_beast_construct_guardian`** Beast + Construct Guardian: mech beast in armour plates and rivets with elephant / tank turret bot guardian features
+- [x] **207. `hybrid_beast_construct_guardian`** Beast + Construct Guardian: mech beast in armour plates and rivets with elephant / tank turret bot guardian features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: mech beast in armour plates and rivets with elephant / tank turret bot guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for beast and construct + the chosen `beast_guardian_ember_teen` and `construct_guardian_ember_teen`
-- [ ] **208. `hybrid_beast_construct_tender`** Beast + Construct Tender: mech beast in armour plates and rivets with cow / watering-can medic bot tender features
+- [x] **208. `hybrid_beast_construct_tender`** Beast + Construct Tender: mech beast in armour plates and rivets with cow / watering-can medic bot tender features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: mech beast in armour plates and rivets with cow / watering-can medic bot tender features, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for beast and construct + the chosen `beast_tender_ember_teen` and `construct_tender_ember_teen`
-- [ ] **209. `hybrid_beast_construct_seer`** Beast + Construct Seer: mech beast in armour plates and rivets with bear / lantern telescope bot seer features
+- [x] **209. `hybrid_beast_construct_seer`** Beast + Construct Seer: mech beast in armour plates and rivets with bear / lantern telescope bot seer features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: mech beast in armour plates and rivets with bear / lantern telescope bot seer features, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for beast and construct + the chosen `beast_seer_ember_teen` and `construct_seer_ember_teen`
-- [ ] **210. `hybrid_beast_construct_trickster`** Beast + Construct Trickster: mech beast in armour plates and rivets with horse / wind-up jack-in-the-box bot trickster features
+- [x] **210. `hybrid_beast_construct_trickster`** Beast + Construct Trickster: mech beast in armour plates and rivets with horse / wind-up jack-in-the-box bot trickster features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: mech beast in armour plates and rivets with horse / wind-up jack-in-the-box bot trickster features, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for beast and construct + the chosen `beast_trickster_ember_teen` and `construct_trickster_ember_teen`
 
 ### Pouncer + Crawler
 
-- [ ] **211. `hybrid_pouncer_crawler_brute`** Pouncer + Crawler Brute
+- [x] **211. `hybrid_pouncer_crawler_brute`** Pouncer + Crawler Brute
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_crawler_brute_r01.json`): cat with a shiny bug shell on its back and short antennae, part lion part bombardier beetle, chibi proportions, heavy brow ridge, broad muscular chest
-- [ ] **212. `hybrid_pouncer_crawler_guardian`** Pouncer + Crawler Guardian
+- [x] **212. `hybrid_pouncer_crawler_guardian`** Pouncer + Crawler Guardian
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_crawler_guardian_r01.json`): cat with a shiny bug shell on its back and short antennae, part Scottish wildcat part hermit crab, chibi proportions, sturdy stance, armour plates on shoulders
-- [ ] **213. `hybrid_pouncer_crawler_tender`** Pouncer + Crawler Tender
+- [x] **213. `hybrid_pouncer_crawler_tender`** Pouncer + Crawler Tender
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_crawler_tender_r01.json`): cat with a shiny bug shell on its back and short antennae, part ginger tabby part ladybug, chibi proportions, gentle eyes, small leafy sprout
-- [ ] **214. `hybrid_pouncer_crawler_seer`** Pouncer + Crawler Seer
+- [x] **214. `hybrid_pouncer_crawler_seer`** Pouncer + Crawler Seer
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_crawler_seer_r01.json`): cat with a shiny bug shell on its back and short antennae, part caracal part fiddler crab, chibi proportions, huge watchful eyes, calm face
-- [ ] **215. `hybrid_pouncer_crawler_trickster`** Pouncer + Crawler Trickster
+- [x] **215. `hybrid_pouncer_crawler_trickster`** Pouncer + Crawler Trickster
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_crawler_trickster_r01.json`): cat with a shiny bug shell on its back and short antennae, part cheetah part scorpion, chibi proportions, sly grin, long curly tail
 
 ### Pouncer + Construct
 
-- [ ] **216. `hybrid_pouncer_construct_brute`** Pouncer + Construct Brute
+- [x] **216. `hybrid_pouncer_construct_brute`** Pouncer + Construct Brute
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_construct_brute_r01.json`): clockwork cat with riveted panels and a wind-up key, part lion part golem, chibi proportions, heavy brow ridge, broad muscular chest
-- [ ] **217. `hybrid_pouncer_construct_guardian`** Pouncer + Construct Guardian
+- [x] **217. `hybrid_pouncer_construct_guardian`** Pouncer + Construct Guardian
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_construct_guardian_r01.json`): clockwork cat with riveted panels and a wind-up key, part Scottish wildcat part tank bot, chibi proportions, sturdy stance, armour plates on shoulders
-- [ ] **218. `hybrid_pouncer_construct_tender`** Pouncer + Construct Tender
+- [x] **218. `hybrid_pouncer_construct_tender`** Pouncer + Construct Tender
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_construct_tender_r01.json`): clockwork cat with riveted panels and a wind-up key, part ginger tabby part medic bot, chibi proportions, gentle eyes, small leafy sprout
-- [ ] **219. `hybrid_pouncer_construct_seer`** Pouncer + Construct Seer
+- [x] **219. `hybrid_pouncer_construct_seer`** Pouncer + Construct Seer
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_construct_seer_r01.json`): clockwork cat with riveted panels and a wind-up key, part caracal part lantern bot, chibi proportions, huge watchful eyes, calm face
-- [ ] **220. `hybrid_pouncer_construct_trickster`** Pouncer + Construct Trickster
+- [x] **220. `hybrid_pouncer_construct_trickster`** Pouncer + Construct Trickster
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Notes: concept (chat, 2026-12-04, `hybrid_pouncer_construct_trickster_r01.json`): clockwork cat with riveted panels and a wind-up key, part cheetah part jack-in-the-box bot, chibi proportions, sly grin, long curly tail
 
 ### Avian + Crawler: beetle-bird: bird with a shiny beetle shell over its wings and short antennae
 
-- [ ] **221. `hybrid_avian_crawler_brute`** Avian + Crawler Brute: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with wedge-tailed eagle / rhino beetle brute features
+- [x] **221. `hybrid_avian_crawler_brute`** Avian + Crawler Brute: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with wedge-tailed eagle / rhino beetle brute features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with wedge-tailed eagle / rhino beetle brute features, chibi proportions, brute feature: bulky, heavy-set, strong brow or small horns; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and crawler + the chosen `avian_brute_ember_teen` and `crawler_brute_ember_teen`
-- [ ] **222. `hybrid_avian_crawler_guardian`** Avian + Crawler Guardian: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hornbill / pillbug guardian features
+- [x] **222. `hybrid_avian_crawler_guardian`** Avian + Crawler Guardian: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hornbill / pillbug guardian features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hornbill / pillbug guardian features, chibi proportions, guardian feature: armour plates placed wherever they read best on this animal (shoulders, chest, legs, jaw or back), sturdy stance; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and crawler + the chosen `avian_guardian_ember_teen` and `crawler_guardian_ember_teen`
-- [ ] **223. `hybrid_avian_crawler_tender`** Avian + Crawler Tender: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hen / ladybug tender features
+- [x] **223. `hybrid_avian_crawler_tender`** Avian + Crawler Tender: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hen / ladybug tender features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with hen / ladybug tender features, chibi proportions, tender feature: soft round shape, gentle eyes, a leafy sprout or soft ruff; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and crawler + the chosen `avian_tender_ember_teen` and `crawler_tender_ember_teen`
-- [ ] **224. `hybrid_avian_crawler_seer`** Avian + Crawler Seer: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with owl / ghost crab seer features
+- [x] **224. `hybrid_avian_crawler_seer`** Avian + Crawler Seer: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with owl / ghost crab seer features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with owl / ghost crab seer features, chibi proportions, seer feature: very large watchful eyes, calm expression, a small gem mark on the forehead; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and crawler + the chosen `avian_seer_ember_teen` and `crawler_seer_ember_teen`
-- [ ] **225. `hybrid_avian_crawler_trickster`** Avian + Crawler Trickster: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with crow / scorpion trickster features
+- [x] **225. `hybrid_avian_crawler_trickster`** Avian + Crawler Trickster: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with crow / scorpion trickster features
+    - Approved (v1, 2026-12-05, Eugene): provisional set accepted; fixes via brief 030 markup
     - Prompt: beetle-bird (bird with a shiny beetle shell over its wings and short antennae) with crow / scorpion trickster features, chibi proportions, trickster feature: small and nimble, sly grin, a curly tail or antenna-like crest in this animal's own style; Ember colours #FFB36B / #F2673A / #A8322A as main colour, white belly
     - Reference: body references for avian and crawler + the chosen `avian_trickster_ember_teen` and `crawler_trickster_ember_teen`
