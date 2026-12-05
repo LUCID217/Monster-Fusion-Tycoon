@@ -125,7 +125,8 @@ export function renderResources() {
 // --- Async art mounting ------------------------------------------------------
 // Cards show the loading shape at once (brief 039: a pale block, a CSS class on the box); art swaps in when
 // the promise resolves. A picture that fails to load is never drawn or pooled: the box keeps the loading shape
-// and asks again after CONFIG.artDelivery.retryMs and when the phone comes back online (no-signal shape meanwhile).
+// and asks again after CONFIG.artDelivery.retryMs, then at the last of those waits while it is on screen (brief 043),
+// and at once when the phone comes back online or the tab is shown again (no-signal shape once the list is used up).
 
 // Brief 028: art is drawn only once its box is near the screen, and released again when it scrolls far
 // away, so a long list (Dex, Den, Menagerie) holds only the pictures in view. Boxes up to 128 device pixels
@@ -191,23 +192,24 @@ function showLoading(el, noSignal = false) {
   el.classList.toggle('art-nosignal', noSignal);
 }
 const clearLoading = el => el.classList.remove('art-loading', 'art-nosignal');
-// No signal: every retry used up, or the phone says it is offline.
-const noSignal = f => !!f && (f.next === Infinity || (typeof navigator !== 'undefined' && navigator.onLine === false));
+// No signal: every listed retry used up, or the phone says it is offline.
+const noSignal = f => !!f && (f.tries > CONFIG.artDelivery.retryMs.length || (typeof navigator !== 'undefined' && navigator.onLine === false));
 /** Whether a box may ask for this art now: never failed, or its next retry is due. */
 const mayPaint = (creature, thumb) => { const f = failedArt.get(poolId(creature, thumb)); return !f || f.next <= Date.now(); };
 
 /** Brief 039 (report 053 F2): a picture failed to load. Nothing is drawn or pooled; the box keeps the loading
- *  shape and waits, and is asked again after the next CONFIG.artDelivery.retryMs wait (after the last one, only
- *  when the phone comes back online). */
+ *  shape and waits, and is asked again after the next CONFIG.artDelivery.retryMs wait. Brief 043 (report 059 F3):
+ *  once the list is used up it keeps asking at the last wait (no-signal shape meanwhile), through the observer, so
+ *  only a box on screen is asked for. A phone with bars but no data never says it went offline. */
 function artFailed(el, creature, thumb) {
   const id = poolId(creature, thumb), f = failedArt.get(id) || { tries: 0, next: 0 };
-  const wait = CONFIG.artDelivery.retryMs[f.tries++];
-  f.next = wait === undefined ? Infinity : Date.now() + wait;
+  const waits = CONFIG.artDelivery.retryMs, wait = waits[Math.min(f.tries++, waits.length - 1)];
+  f.next = Date.now() + wait;
   lruTouch(failedArt, id, f, CONFIG.artDelivery.nodePool);
   el.dataset.artState = 'waiting';
   showLoading(el, noSignal(f));
   retryBoxes.set(el, { creature, thumb });
-  if (wait !== undefined) setTimeout(retryFailed, wait + 20);
+  setTimeout(retryFailed, wait + 20);
 }
 
 /** Ask the observer about every box waiting on a failed picture: one near the screen whose retry is due is
@@ -221,10 +223,14 @@ function retryFailed() {
   }
 }
 
+/** Every failed picture is due now, with a fresh set of retries. */
+function retryAllNow() { for (const f of failedArt.values()) { f.tries = 0; f.next = 0; } retryFailed(); }
+
 if (typeof window !== 'undefined') {
-  // Back online: every failed picture is due now, with a fresh set of retries.
-  window.addEventListener('online', () => { for (const f of failedArt.values()) { f.tries = 0; f.next = 0; } retryFailed(); });
+  window.addEventListener('online', retryAllNow); // back online
   window.addEventListener('offline', retryFailed); // shows the no-signal mark on boxes still waiting
+  // Brief 043 (report 059 F3): the tab shown again counts like back online (a weak signal may never fire online).
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryAllNow(); });
 }
 
 /** Put drawn art into its box and remember the node for reuse. */
@@ -286,7 +292,7 @@ function observer() {
       const job = pendingArt.get(el);
       if (!job || !el.isConnected) { artObserver.unobserve(el); watched.delete(el); continue; }
       if (isIntersecting && el.dataset.artState !== 'shown') {
-        // Brief 039: a picture that failed waits for its retry (or for the phone to come back online).
+        // Brief 039: a picture that failed waits for its next timed ask (or for back online / the tab shown again).
         if (!mayPaint(job.creature, job.thumb)) { el.dataset.artState = 'waiting'; retryBoxes.set(el, job); continue; }
         el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb);
       }

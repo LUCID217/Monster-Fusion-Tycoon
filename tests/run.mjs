@@ -3244,6 +3244,70 @@ await test('shipped build over http (043 F1c): picture downloads that never answ
   } finally { await o.ctx.close(); stop(); }
 });
 
+await test('shipped build over http (043 F3): host down past every retry, with no online event: nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedSeeded(base, 535300);
+  try {
+    const { retryMs } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+    const lastWait = retryMs.at(-1), problems = [];
+    st.pic = 'close'; // every picture request fails at once; the phone never says it is offline
+    await shippedReloadHeld(o.page);
+    const worst = { dead: 0, blank: 0, broken: 0 };
+    await watchArt(o.page, st, worst, () => false, retryMs.reduce((a, b) => a + b, 0) + 3000); // every listed retry fails
+    const spent = await artLook(o.page, st);
+    assert(spent.nosignal > 0 && await o.page.evaluate(() => navigator.onLine), `the retries should be used up (no-signal shapes) with navigator.onLine still true: ${JSON.stringify(spent)}`);
+    // Off screen (another tab): nothing is asked for, even past the last wait.
+    await o.page.click('#tabs .tab[data-tab="objectives"]');
+    const logAt = st.log.length;
+    await o.page.waitForTimeout(lastWait + 2000);
+    const off = st.log.slice(logAt).filter(u => u.startsWith('/assets/creatures/'));
+    if (off.length) problems.push(`${off.length} picture requests while the cards were off screen: ${off.slice(0, 2).join(', ')}`);
+    // Back on screen; the host comes back a moment later, still with no online event.
+    await o.page.click('#tabs .tab[data-tab="menagerie"]');
+    await o.page.waitForTimeout(1000);
+    st.pic = 'ok';
+    const drawn = await watchArt(o.page, st, worst, allDrawn, lastWait + 2500);
+    if (!drawn) problems.push(`the host has been back ${lastWait} ms + 2.5 s and the pictures are not drawn: ${JSON.stringify(await artLook(o.page, st))}`);
+    if (worst.dead || worst.blank || worst.broken) problems.push(`a dead picture node, a blank card or a broken picture: ${JSON.stringify(worst)}`);
+    if (!(await o.page.evaluate(() => window.__noReload === true))) problems.push('the page reloaded');
+    const errs = shippedErrors(o);
+    if (errs.length) problems.push('console errors: ' + errs.join(' | '));
+    assert(!problems.length, problems.join('\n'));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (043 F3, report 059 P1): with every retry used up, an online event or the tab being shown again asks at once and the picture is drawn', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedOpen(base);
+  try {
+    // Short waits so the list is used up in about 4 s (tests may change CONFIG at run time, as the battle tests do).
+    // The last wait (now the repeat) stays longer than the time allowed below, so only the event can explain a drawn picture.
+    const lastWait = 3000, allow = 1500;
+    await o.page.evaluate(async w => { (await import('config')).CONFIG.artDelivery.retryMs = [200, 400, w]; }, lastWait);
+    assert(await o.page.evaluate(() => document.visibilityState) === 'visible', 'the test page should be visible');
+    const kinds = [['online', { element: 'stone', type: 'avian', cls: 'seer', tier: 8, seed: 7171 }],
+      ['visibilitychange', { element: 'ember', type: 'crawler', cls: 'tender', tier: 12, seed: 7272 }]];
+    const failures = [];
+    for (const [i, [what, spec]] of kinds.entries()) {
+      st.pic = 'close';
+      await o.page.evaluate(async ({ id, spec }) => {
+        const { mountArt } = await import('ui'); const { makeBaseCreature } = await import('creature');
+        const c = { ...makeBaseCreature({ element: spec.element, rarity: 'common', seed: spec.seed }), type: spec.type, cls: spec.cls, tier: spec.tier, id };
+        const el = document.createElement('div'); el.id = id; el.style.cssText = 'width:150px;height:150px';
+        document.getElementById('main').prepend(el); mountArt(el, c);
+      }, { id: 'p1-' + i, spec });
+      const spent = await until(() => o.page.$eval('#p1-' + i, el => el.classList.contains('art-nosignal')), 10000, 50);
+      if (!spent) { failures.push(`${what}: the retries were never used up (no no-signal shape)`); continue; }
+      st.pic = 'ok';
+      await o.page.evaluate(w => w === 'online' ? window.dispatchEvent(new Event('online')) : document.dispatchEvent(new Event('visibilitychange')), what);
+      const drawn = await until(() => o.page.$eval('#p1-' + i, el => !el.classList.contains('art-loading') && !!el.querySelector('image[data-key]')), allow, 50);
+      if (!drawn) failures.push(`${what}: with every retry used up, the picture was not drawn within ${allow} ms of the event (the next timed ask is ${lastWait} ms away)`);
+    }
+    assert(!failures.length, failures.join('\n'));
+    assert(shippedErrors(o).length === 0, 'console errors: ' + shippedErrors(o).join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
 await test('shipped build over http (9): manifest hashes match the picture bytes and every /assets/ request carries the right ?v=', async () => {
   const { CREATURE_ART } = await import(pathToFileURL(join(ROOT, 'js', 'art_creatures.js')).href);
   const bad = [];
