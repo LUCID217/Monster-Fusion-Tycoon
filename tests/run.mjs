@@ -1726,6 +1726,19 @@ await test('brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the 
   await ctx.close();
 });
 
+await test('brief 041 fade: a screen fades in over at most .1 s, opacity only (no slide)', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(() => {
+    const p = document.querySelector('#main .panel.active'), cs = getComputedStyle(p);
+    const kf = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } }).find(r => r.type === CSSRule.KEYFRAMES_RULE && r.name === cs.animationName);
+    return { name: cs.animationName, dur: parseFloat(cs.animationDuration), text: kf?.cssText || '' };
+  });
+  assert(out.name === 'fadein' && out.dur > 0 && out.dur <= 0.1, `the screen fade should last at most .1 s: ${JSON.stringify(out)}`);
+  assert(/opacity/.test(out.text) && !/transform/.test(out.text), `the fade should change opacity only: ${out.text}`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');

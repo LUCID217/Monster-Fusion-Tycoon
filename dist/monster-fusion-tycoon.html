@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="cc58771890">
+<meta name="mft-build" content="09f55f530b">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Fusion Tycoon</title>
 <!-- Inline favicon: no external fetches, and no favicon.ico 404 in console. -->
@@ -125,8 +125,8 @@ h3 { font-size: 1rem; }
 /* ---------- Panels ---------- */
 #main { padding: 14px 14px calc(84px + env(safe-area-inset-bottom)); max-width: 900px; margin: 0 auto; }
 .panel { display: none; }
-.panel.active { display: block; animation: fadein .18s ease; }
-@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
+.panel.active { display: block; animation: fadein .09s ease; } /* brief 041: shorter, opacity only (was .18s with a 4px slide) */
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 
 .section {
   background: var(--bg-panel); border: 1px solid var(--border);

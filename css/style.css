@@ -115,8 +115,8 @@ h3 { font-size: 1rem; }
 /* ---------- Panels ---------- */
 #main { padding: 14px 14px calc(84px + env(safe-area-inset-bottom)); max-width: 900px; margin: 0 auto; }
 .panel { display: none; }
-.panel.active { display: block; animation: fadein .18s ease; }
-@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
+.panel.active { display: block; animation: fadein .09s ease; } /* brief 041: shorter, opacity only (was .18s with a 4px slide) */
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 
 .section {
   background: var(--bg-panel); border: 1px solid var(--border);
