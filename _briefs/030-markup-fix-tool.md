@@ -1,6 +1,7 @@
 # 030: Markup-to-fix tool (circle it, chat writes the fix, ComfyUI repaints only that area)
 
 **Written:** 2026-12-05 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
+**Status:** done (2026-12-05, see report `_reports/2026-12-05-046-markup-fix-tool.md`). Committed on `dev` (Eugene, 2026-12-05).
 **Workflow (Eugene, 2026-12-05):**
 1. Eugene opens a creature image in any image editor, draws a **red circle or loop** around what's wrong, and saves a copy.
 2. He sends it to chat with a note.
