@@ -339,6 +339,64 @@ export function mountArt(el, creature, { thumb = false } = {}) {
   io.observe(el);
 }
 
+// --- Warming the keeper's pictures (brief 041, report 053 root cause A) -------------------------------------
+// The first visit to a screen used to show the loading shape while its pictures downloaded and decoded. At an idle
+// moment after boot (and after a hatch or fusion) the art of the keeper's own creatures is worked out and their
+// pictures decoded at the size their cards use, and that size is remembered (lastSize), so a card drawn later,
+// on screen or off, finds everything ready and drawIfReady() puts the picture in before the first frame.
+
+/** The picture size (128 or 256) a creature card's art box needs here, measured on a hidden probe card so it
+ *  follows the CSS and the screen's pixel ratio; one layout per warm, never per card. */
+function cardArtSize() {
+  const card = document.createElement('div');
+  card.className = 'creature-card';
+  card.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden';
+  card.innerHTML = '<div class="art"></div>';
+  document.body.appendChild(card);
+  const size = boxSize(card.firstElementChild, false);
+  card.remove();
+  return size ?? 256;
+}
+
+/**
+ * Work out the art and decode the pictures of up to `max` creatures, at the size their cards use (thumb: the
+ * Dex's 128px). Each creature whose pictures all decoded has that size remembered, so its card draws at once.
+ * Pictures that failed or are waiting to retry are left to brief 039's retry. Resolves with how many were warmed;
+ * never rejects. generateCreatureArt() stays the single async art boundary.
+ */
+export async function warmArt(creatures, { thumb = false, max = CONFIG.artDelivery.warmMax } = {}) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
+  const size = thumb ? 128 : cardArtSize();
+  const list = creatures.filter(c => !failedArt.has(poolId(c, thumb))).slice(0, Math.max(0, max));
+  const warmed = await Promise.all(list.map(async c => {
+    try {
+      const urls = markupUrls(artMarkup(await generateCreatureArt(c, { size })));
+      await Promise.all(urls.map(decodeImage));
+      if (!urls.every(u => decodedImages.get(u)?.ready)) return false; // failed, or stalled past the decode timeout
+      if (!thumb) lruTouch(lastSize, artKey(c, 0), size, CONFIG.artDelivery.nodePool);
+      return true;
+    } catch { return false; }
+  }));
+  return warmed.filter(Boolean).length;
+}
+
+let warmQueued = false;
+/** At the next idle moment: warm the keeper's own creatures, newest first (up to CONFIG.artDelivery.warmMax).
+ *  Calls while one is queued are merged. Resolves when the warm is done. */
+export function warmSoon() {
+  if (warmQueued) return warmQueued;
+  warmQueued = new Promise(done => {
+    const run = async () => {
+      warmQueued = false;
+      await warmArt(Object.values(S.creatures).reverse());
+      done();
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: CONFIG.artDelivery.warmIdleMs });
+    else setTimeout(run, CONFIG.artDelivery.warmIdleMs); // no idle callback (Safari): wait the same longest time
+  });
+  return warmQueued;
+}
+
 /** After a tab rebuilds its HTML: put back the <img> elements it already had for the same picture, so a
  *  tick never re-creates (and re-decodes) an egg or icon picture. */
 function keepImages(panel, before) {

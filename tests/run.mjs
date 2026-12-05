@@ -1657,6 +1657,48 @@ await test('brief 041 5a: art for a creature with its own picture resolves witho
   await ctx.close();
 });
 
+await test('brief 041 5b: with a seeded save, after idle, the first Den visit shows no loading shape in any on-screen card and asks for no picture', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { makeBaseCreature } = await import('/js/creature.js');
+    const { placeCreature, buyHabitat } = await import('/js/economy.js'); const { saveGame } = await import('/js/save.js');
+    const { registerDiscovery } = await import('/js/fusion.js');
+    S.resources.coins = 1e9;
+    for (const b of ['volcanic', 'tundra', 'reef']) buyHabitat(b);
+    S.resources.coins = 5e5;
+    const els = ['ember', 'stone', 'frost', 'tide', 'grove'], rar = ['common', 'uncommon', 'rare', 'common'];
+    for (let i = 0; i < 16; i++) { // report 049's seeded save: 4 habitats, 16 creatures
+      const c = makeBaseCreature({ element: els[i % 5], rarity: rar[i % 4], seed: 1000 + i * 7919 });
+      S.creatures[c.id] = c; registerDiscovery(c);
+      if (i < 12) placeCreature(c, S.habitatOrder[i % S.habitatOrder.length]); else c.habitatId = null;
+    }
+    S.tutorial.done = true; if (S.battle?.tour) S.battle.tour.done = true;
+    saveGame();
+  });
+  await page.reload(); await page.waitForSelector('#tabs .tab');
+  for (const s of ['#help-close', '#tut-skip']) { const b = await page.$(s); if (b) await b.click(); }
+  const idleMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.warmIdleMs);
+  await page.waitForTimeout(idleMs + 1500); // the idle warm has run and its pictures are decoded
+  let requests = 0;
+  page.on('request', r => { if (/\/assets\/creatures\//.test(r.url())) requests++; });
+  const out = await page.evaluate(() => new Promise(done => {
+    const onScreen = () => [...document.querySelectorAll('#tab-den .creature-card .art')].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; });
+    document.querySelector('#tabs .tab[data-tab="den"]').click();
+    let frames = 0, grey = 0, boxes = 0; const t0 = performance.now();
+    const step = () => {
+      const vb = onScreen(); boxes = Math.max(boxes, vb.length); frames++;
+      grey += vb.filter(el => el.classList.contains('art-loading') || !el.querySelector('image[data-key]')).length;
+      if (performance.now() - t0 < 1000) requestAnimationFrame(step); else done({ frames, grey, boxes });
+    };
+    step(); // the first look is before the first frame is painted
+  }));
+  assert(out.boxes >= 2, `the Den should show creature cards on screen, saw ${out.boxes}`);
+  assert(out.frames > 10 && out.grey === 0, `first Den visit after idle: ${out.grey} loading-shape boxes over ${out.frames} frames (want 0)`);
+  assert(requests === 0, `the first Den visit asked for ${requests} creature pictures (want 0: warmed at idle)`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');

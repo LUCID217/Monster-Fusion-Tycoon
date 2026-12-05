@@ -13,7 +13,7 @@ import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
-  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText,
+  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
 } from './ui.js';
 
 // Tab modules self-register with the ui.js registry on import.
@@ -200,6 +200,7 @@ function boot() {
   renderResources();
   switchTab('menagerie');
   startLoop();
+  warmSoon(); // brief 041: decode the keeper's pictures at idle, so a first visit to a screen shows no loading shape
   saveGame();
   handleShareHash(); // a #c=… share URL opens the import viewer
   // First visit (or a tour left half-way): Cinder walks the keeper through every core action.
