@@ -16,7 +16,7 @@ Rules and workflow for any AI agent working in this folder. **README.md is the r
 | Task | Command |
 |---|---|
 | Dev server | `python3 -m http.server 8000` |
-| Build the shipped bundle | `node tools/build-single.mjs` → `dist/monster-fusion-tycoon.html` |
+| Build the shipped game | `node tools/build-single.mjs` → `dist/` (page + picture files + `sw.js`; `--offline` for one file, brief 028) |
 | Tests (needs the `playwright` package + Chromium) | `node tests/run.mjs` |
 | Full check (bundle + tests; must pass before any commit) | `bash tools/check.sh` (if Playwright is installed globally, set `NODE_PATH` to that `node_modules`; its version must match the installed Chromium) |
 
