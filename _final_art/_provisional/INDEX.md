@@ -85,7 +85,7 @@ Auto-picked, NOT approved. Eugene reviews these; only his approval moves a creat
 | `crawler_seer_kid` | 3333 | 38.19 |  | `creatures/crawler/crawler_seer_kid.png` |
 | `crawler_trickster_kid` | 8888 | 35.24 |  | `creatures/crawler/crawler_trickster_kid.png` |
 | `crawler_brute_ember_teen` | 4444 | 38.81 |  | `creatures/crawler/crawler_brute_ember_teen.png` |
-| `crawler_brute_stone_teen` | 3333 | 36.95 |  | `creatures/crawler/crawler_brute_stone_teen.png` |
+| `crawler_brute_stone_teen` | 4444 | 36.57 | r02 pick (Eugene, pre-032) | `creatures/crawler/crawler_brute_stone_teen.png` |
 | `crawler_brute_frost_teen` | 8888 | 39.53 |  | `creatures/crawler/crawler_brute_frost_teen.png` |
 | `crawler_brute_tide_teen` | 2222 | 37.56 |  | `creatures/crawler/crawler_brute_tide_teen.png` |
 | `crawler_brute_grove_teen` | 4444 | 38.44 |  | `creatures/crawler/crawler_brute_grove_teen.png` |
