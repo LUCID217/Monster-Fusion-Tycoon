@@ -7,7 +7,7 @@
 
 import { CONFIG, ELEMENTS, ELEMENT_CYCLE, TYPE_KEYS, TYPES, CLASS_KEYS, CLASSES } from './config.js';
 import { S } from './state.js';
-import { registerTab, mountArt, esc, openModal, closeModal } from './ui.js';
+import { registerTab, mountArt, esc, openModal, closeModal, setDexWarmList } from './ui.js';
 import { tryImportString } from './ui_share.js';
 import { speciesName, speciesSignature } from './creature.js';
 
@@ -28,10 +28,22 @@ let lastKey = '';   // skip re-rendering when nothing visible changed
 
 const isFound = sp => !!S.discovered[speciesSignature(sp)];
 
+/** The element page the Dex shows: the one last opened, or before any, the first with a find. */
+const dexElement = () => dexEl || ELEMENT_CYCLE.find(el => ALL_SPECIES.some(sp => sp.element === el && isFound(sp))) || ELEMENT_CYCLE[0];
+
+/** A found cell's creature-shaped object for the art, rebuilt from its discovery record (no id). */
+const dexCreature = (sp, e) => ({ seed: e.seed, rarity: e.rarity, tier: e.tier, ...sp });
+
+// Brief 041: the found cells of the element page the Dex opens on, for ui.js to warm at idle (at most one page, 25).
+setDexWarmList(() => {
+  const el = dexElement();
+  return ALL_SPECIES.filter(sp => sp.element === el && isFound(sp)).map(sp => dexCreature(sp, S.discovered[speciesSignature(sp)]));
+});
+
 function render(panel) {
   const disc = S.discovered;
   const found = Object.keys(disc).length;
-  if (!dexEl) dexEl = ELEMENT_CYCLE.find(el => ALL_SPECIES.some(sp => sp.element === el && isFound(sp))) || ELEMENT_CYCLE[0];
+  if (!dexEl) dexEl = dexElement();
   const key = [found, Object.values(disc).reduce((n, e) => n + (e.count || 0), 0), dexEl].join('|');
   if (key === lastKey && panel.querySelector('#dex-grid')) return;
   lastKey = key;
@@ -89,7 +101,7 @@ function render(panel) {
     const e = disc[cell.dataset.sig];
     const sp = ALL_SPECIES.find(x => speciesSignature(x) === cell.dataset.sig);
     // Rebuild a minimal creature-shaped object so the art stub can draw it.
-    mountArt(cell, { seed: e.seed, rarity: e.rarity, tier: e.tier, ...sp }, { thumb: true }); // brief 028: Dex = 128px thumbnails
+    mountArt(cell, dexCreature(sp, e), { thumb: true }); // brief 028: Dex = 128px thumbnails
     cell.addEventListener('click', () => showSpecies(sp, e));
   });
 }

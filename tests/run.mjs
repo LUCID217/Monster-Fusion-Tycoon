@@ -1699,6 +1699,33 @@ await test('brief 041 5b: with a seeded save, after idle, the first Den visit sh
   await ctx.close();
 });
 
+await test('brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the Dex page it opens on is warmed as 128px thumbnails', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js');
+    const { S } = await import('/js/state.js'); const { makeBaseCreature } = await import('/js/creature.js');
+    const { registerDiscovery } = await import('/js/fusion.js');
+    const { warmArt, warmSoon, mountArt } = await import('/js/ui.js');
+    const { peekCreatureArt } = await import('/js/art.js');
+    const many = Array.from({ length: CONFIG.artDelivery.warmMax + 6 }, (_, i) => ({ ...makeBaseCreature({ element: 'grove', rarity: 'common', seed: 500 + i }), type: ['beast', 'avian', 'crawler', 'construct'][i % 4], id: 'cap-' + i }));
+    const warmed = await warmArt(many);
+    const dex = makeBaseCreature({ element: 'frost', rarity: 'common', seed: 8080 });
+    S.creatures[dex.id] = dex; registerDiscovery(dex);
+    await warmSoon();
+    const e = Object.values(S.discovered).find(d => d.element === 'frost' && d.type === dex.type && d.cls === dex.cls);
+    const cell = { seed: e.seed, rarity: e.rarity, tier: e.tier, element: e.element, type: e.type, cls: e.cls };
+    const el = document.createElement('div'); el.style.cssText = 'width:60px;height:60px'; document.getElementById('main').prepend(el);
+    mountArt(el, cell, { thumb: true }); // drawn at once, before any frame, only if warmed
+    const now = !!el.querySelector('image[data-key]') && /\/128\//.test(el.querySelector('image[data-key]').getAttribute('href'));
+    el.remove();
+    return { max: CONFIG.artDelivery.warmMax, warmed, thumbReady: !!peekCreatureArt(cell, { size: 128 }), now };
+  });
+  assert(out.warmed === out.max, `warmArt should stop at warmMax (${out.max}), warmed ${out.warmed}`);
+  assert(out.thumbReady && out.now, `the Dex page's found cell should be warmed at 128px and draw at once: ${JSON.stringify(out)}`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');

@@ -380,15 +380,21 @@ export async function warmArt(creatures, { thumb = false, max = CONFIG.artDelive
   return warmed.filter(Boolean).length;
 }
 
+// The Dex registers the creatures of the element tab it last opened (ui_collection.js), as the lineage modal does.
+let dexWarmList = null;
+export function setDexWarmList(fn) { dexWarmList = fn; }
+
 let warmQueued = false;
-/** At the next idle moment: warm the keeper's own creatures, newest first (up to CONFIG.artDelivery.warmMax).
- *  Calls while one is queued are merged. Resolves when the warm is done. */
+/** At the next idle moment: warm the keeper's own creatures, newest first (up to CONFIG.artDelivery.warmMax), then
+ *  the Dex thumbnails of its last element tab, within what is left of the decoded-picture cache so the second
+ *  never pushes out the first. Calls while one is queued are merged. Resolves when the warm is done. */
 export function warmSoon() {
   if (warmQueued) return warmQueued;
   warmQueued = new Promise(done => {
     const run = async () => {
       warmQueued = false;
-      await warmArt(Object.values(S.creatures).reverse());
+      const own = await warmArt(Object.values(S.creatures).reverse());
+      if (dexWarmList) await warmArt(dexWarmList(), { thumb: true, max: CONFIG.artDelivery.decodedCache - own });
       done();
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: CONFIG.artDelivery.warmIdleMs });
