@@ -9,14 +9,5 @@
   to = "/monster-fusion-tycoon.html"
   status = 200
 
-# Brief 028: pictures are requested with a content hash (?v=...), so they can be cached for a year.
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-
-# The service worker and the page must always be checked for updates.
-[[headers]]
-  for = "/sw.js"
-  [headers.values]
-    Cache-Control = "no-cache"
+# Cache headers are written by tools/build-single.mjs into dist/_headers (brief 040): [[headers]] here
+# were not applied on the deploy preview (report 053 F1). Check the live result with tools/check_deploy.sh.

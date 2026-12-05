@@ -56,6 +56,18 @@ function prune(dir, keep) {
   for (const f of readdirSync(dir)) if (statSync(join(dir, f)).isFile() && !keep.has(f)) rmSync(join(dir, f));
 }
 
+/** dist/_headers (Netlify format: a path line, then indented `Name: value` lines). tools/check_deploy.sh
+ *  checks the live result; the shipped-build tests serve dist/ with exactly these rules. */
+const HEADERS = `/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/sw.js
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/monster-fusion-tycoon.html
+  Cache-Control: no-cache
+`;
+
 const outDir = OUT_ARG ? resolve(OUT_ARG) : join(root, OFFLINE ? 'dist-offline' : 'dist');
 const sources = {};
 for (const f of readdirSync(join(root, 'js')).filter(f => f.endsWith('.js'))) {
@@ -143,6 +155,14 @@ if (KILL_SW) {
     .replace('__PRECACHE__', JSON.stringify(['./', page, ...gameFiles]))
     .replace('__ART_VERSIONS__', JSON.stringify(versions));
   put(join(outDir, 'sw.js'), sw);
+}
+
+if (!OFFLINE) {
+  // Brief 040 (report 053 F1): the cache headers ship in the publish folder, where Netlify applies them at
+  // deploy time whatever its build settings are ([[headers]] in netlify.toml were not applied on the preview).
+  // Pictures carry a content hash (?v=...), so they keep a year; the worker and the page are always checked.
+  // The kill build writes the same file: its sw.js must never be cached either (ADR 0012).
+  put(join(outDir, '_headers'), HEADERS);
 }
 
 const kb = n => (n / 1024).toFixed(0);

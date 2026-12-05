@@ -2776,6 +2776,24 @@ await test('dist bundle loads over file:// with zero console errors', async () =
   await ctx.close();
 });
 
+await test('brief 040: dist/_headers ships the cache rules (assets a year and immutable; sw.js and the page no-cache), and netlify.toml no longer holds [[headers]]', async () => {
+  const f = join(ROOT, 'dist', '_headers');
+  assert(existsSync(f), 'dist/_headers missing: run node tools/build-single.mjs');
+  const rules = {};
+  let cur = null;
+  for (const line of readFileSync(f, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    if (!/^\s/.test(line)) { cur = line.trim(); rules[cur] = ''; } else if (cur) rules[cur] += line.trim() + '\n';
+  }
+  assert(/^Cache-Control: public, max-age=31536000, immutable$/m.test(rules['/assets/*'] || ''), '/assets/* should be a year and immutable, got: ' + rules['/assets/*']);
+  for (const p of ['/sw.js', '/', '/monster-fusion-tycoon.html']) {
+    assert(/^Cache-Control: no-cache$/m.test(rules[p] || ''), `${p} should be no-cache, got: ${rules[p]}`);
+  }
+  const toml = readFileSync(join(ROOT, 'netlify.toml'), 'utf8');
+  assert(!/^\s*\[\[headers\]\]/m.test(toml), 'netlify.toml should not hold [[headers]] blocks (the build writes dist/_headers)');
+  assert(/^\s*\[\[redirects\]\]/m.test(toml), 'netlify.toml should keep the `/` redirect');
+});
+
 // ==============================================================================
 // Shipped build over http (brief 037, report 053 F6). dist/ served the way Netlify serves it: `/` rewritten to
 // the page (netlify.toml), ETag + 304, the three cache-header classes. A "second build" is a patched copy of
@@ -2790,6 +2808,22 @@ const SW_SRC = readFileSync(join(DIST, 'sw.js'), 'utf8');
 const SW_PRECACHE = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(SW_SRC)[1]);
 const NAV_TIMEOUT_MS = Number((/const NAV_TIMEOUT_MS = (\d+);/.exec(SW_SRC) || [])[1] || 3000);
 const sha1 = (buf, n = 8) => createHash('sha1').update(buf).digest('hex').slice(0, n);
+// Brief 040: the server sends exactly the Cache-Control rules the build writes to dist/_headers (Netlify format:
+// a path line, then indented `Name: value` lines; `*` at the end matches the rest of the path).
+const SHIP_HEADER_RULES = (() => {
+  const rules = [];
+  for (const line of readFileSync(join(DIST, '_headers'), 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    if (!/^\s/.test(line)) { rules.push({ path: line.trim(), headers: {} }); continue; }
+    const m = /^\s+([\w-]+):\s*(.*)$/.exec(line);
+    if (m && rules.length) rules.at(-1).headers[m[1].toLowerCase()] = m[2].trim();
+  }
+  return rules;
+})();
+const shipCacheControl = p => {
+  const r = SHIP_HEADER_RULES.find(r => r.path.endsWith('*') ? p.startsWith(r.path.slice(0, -1)) : p === r.path);
+  return r?.headers['cache-control'] || 'public, max-age=0, must-revalidate'; // Netlify's default
+};
 
 async function shippedServer() {
   const st = { layers: [DIST], pageDelayMs: 0, pageStatus: 200, notFound: new Set(), log: [] };
@@ -2797,6 +2831,7 @@ async function shippedServer() {
     const u = new URL(req.url, 'http://x');
     st.log.push(req.url);
     let p = decodeURIComponent(u.pathname);
+    const cacheControl = shipCacheControl(p); // headers match the requested path, before the rewrite
     if (p === '/') p = '/' + SHIP_PAGE; // netlify.toml: `/` → the page, status 200
     const isPage = p === '/' + SHIP_PAGE;
     const file = st.notFound.has(u.pathname) ? null
@@ -2805,8 +2840,7 @@ async function shippedServer() {
     const body = readFileSync(file);
     const etag = `"${sha1(body, 16)}"`;
     const h = { 'content-type': SHIP_MIME[extname(file)] || 'application/octet-stream', etag,
-      'cache-control': p.startsWith('/assets/') ? 'public, max-age=31536000, immutable'
-        : p === '/sw.js' ? 'no-cache' : 'public, max-age=0, must-revalidate' }; // the last is Netlify's default
+      'cache-control': cacheControl };
     const send = () => {
       if (isPage && st.pageStatus !== 200) { res.writeHead(st.pageStatus, { 'content-type': 'text/html' }); res.end('<h1>server error</h1>'); return; }
       if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); res.end(); return; }
@@ -3106,6 +3140,7 @@ await test('shipped build over http (kill 1): --kill-sw ships tools/sw.kill.js a
   assert(!page.includes('data-no-sw'), 'the normal page must not carry data-no-sw');
   assert(killPage.includes(KILL_ATTR), 'the kill page should carry data-no-sw');
   assert(killPage.replace(KILL_ATTR, '') === page, 'apart from data-no-sw the kill page should be the normal page');
+  assert(readFileSync(join(dir, '_headers'), 'utf8') === readFileSync(join(DIST, '_headers'), 'utf8'), 'the kill build should ship the same _headers (its sw.js must be no-cache too)');
 });
 
 await test('shipped build over http (kill 2): a normal install, then a --kill-sw build: two reloads leave no worker and no mft- caches, the game loads from the network with 0 console errors, and a later normal build registers again', async () => {
