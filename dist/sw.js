@@ -3,7 +3,8 @@
 //  - The page and the vinyl library (eggs, habitats, FX, icons) are precached on install.
 //  - Creature pictures are cached the first time they're shown (cache first).
 //  - The page itself is network first, so an update arrives as soon as the phone is online. A server slower
-//    than NAV_TIMEOUT_MS, or one answering an error, gets the cached page instead (brief 037).
+//    than NAV_TIMEOUT_MS, or one answering an error, gets the cached page instead (brief 037). Only the
+//    game page (scope root or PAGE, served as text/html) is ever stored as the page.
 //  - Versioned by the build id: a new build replaces the old page cache and drops pictures that changed.
 //  - Offline, a picture that was never shown gets a plain silhouette, never an error.
 const BUILD = 'b4688130a9';
@@ -40,11 +41,15 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
+    // Brief 037 F4: only the game page is ever stored as the page. Any other navigation (a picture or sw.js
+    // opened in its own tab) goes straight to the network.
+    const scopePath = new URL(self.registration.scope).pathname;
+    if (url.pathname !== scopePath && !url.pathname.endsWith('/' + PAGE)) return;
     // Brief 037 F3: network first, but a slow (NAV_TIMEOUT_MS) or failing server never hides a cached copy.
     // The network answer is still stored when it arrives, however late.
     const network = fetch(req);
     event.waitUntil(network.then(res => {
-      if (!res.ok) return;
+      if (!res.ok || !(res.headers.get('content-type') || '').startsWith('text/html')) return;
       const copy = res.clone();
       return caches.open(SHELL).then(c => c.put(PAGE, copy));
     }).catch(() => {}));

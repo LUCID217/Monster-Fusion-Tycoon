@@ -2794,6 +2794,22 @@ await test('shipped build over http (F3): a page answering 503 loads the game fr
   } finally { await o.ctx.close(); stop(); }
 });
 
+await test('shipped build over http (F4): a picture opened in its own tab is not stored as the page; offline the game still loads', async () => {
+  const { stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    const img = await o.page.$eval('img.res-ico', i => i.getAttribute('src'));
+    const tab2 = await o.ctx.newPage();
+    await tab2.goto(base + img); await tab2.waitForTimeout(500); await tab2.close(); // "Open image in new tab"
+    const s = await swState(o.page);
+    assert(/^text\/html/.test(s.cachedPageType || ''), 'the cached page is now ' + s.cachedPageType);
+    await o.ctx.setOffline(true);
+    await o.page.reload({ timeout: 10000 });
+    const ok = await o.page.waitForSelector('#tabs .tab', { timeout: 5000 }).then(() => true, () => false);
+    assert(ok, 'offline, the game did not load (document is ' + await o.page.evaluate(() => document.contentType) + ')');
+  } finally { await o.ctx.close(); stop(); }
+});
+
 await test('shipped build over http (9): manifest hashes match the picture bytes and every /assets/ request carries the right ?v=', async () => {
   const { CREATURE_ART } = await import(pathToFileURL(join(ROOT, 'js', 'art_creatures.js')).href);
   const bad = [];
