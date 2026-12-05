@@ -123,7 +123,7 @@ async function offline(browser) {
       const hrefs = [...document.querySelectorAll('image[data-key]')].map(i => i.getAttribute('href'));
       let cached = 0;
       for (const h of hrefs) if (await caches.match(new URL(h, location.href).href)) cached++;
-      // A picture never shown before: the worker answers offline with a silhouette, not an error.
+      // A picture never shown before: the worker answers offline with a network error (brief 039); the page draws the no-signal shape.
       const r = await fetch(new URL('assets/creatures/256/hybrid_avian_wyrm_trickster_grove.webp?v=test', location.href)).catch(e => null);
       return { picturesOnScreen: hrefs.length, fromCache: cached, controlled: !!navigator.serviceWorker?.controller,
         neverShownOffline: r ? `${r.status} ${r.headers.get('content-type')}` : 'network error' };

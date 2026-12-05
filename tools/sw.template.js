@@ -6,7 +6,8 @@
 //    than NAV_TIMEOUT_MS, or one answering an error, gets the cached page instead (brief 037). Only the
 //    game page (scope root or PAGE, served as text/html) is ever stored as the page.
 //  - Versioned by the build id: a new build replaces the old page cache and drops pictures that changed.
-//  - Offline, a picture that was never shown gets a plain silhouette, never an error.
+//  - A picture that can't be fetched (offline, signal gone) is answered with a network error (brief 039), so the
+//    page sees the failure, keeps its loading shape and asks again later. The page draws every placeholder.
 const BUILD = '__BUILD__';
 const PAGE = '__PAGE__';
 const PRECACHE = __PRECACHE__;
@@ -14,7 +15,6 @@ const ART_VERSIONS = __ART_VERSIONS__;
 const SHELL = `mft-shell-${BUILD}`;
 const ART = 'mft-art';
 const NAV_TIMEOUT_MS = 3000; // wait this long for the page from the network before answering with the cached copy
-const SILHOUETTE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><ellipse cx="50" cy="58" rx="30" ry="28" fill="#2A2238" opacity="0.18"/></svg>';
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(SHELL).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -76,7 +76,7 @@ self.addEventListener('fetch', event => {
         if (res.ok) event.waitUntil(art.put(req, res.clone()).catch(() => {})); // brief 037 F9: the write lands; a full store is not an error
         return res;
       } catch {
-        return new Response(SILHOUETTE, { headers: { 'Content-Type': 'image/svg+xml' } });
+        return Response.error(); // brief 039 (report 053 F2): never a 200 stand-in, or the page would keep it
       }
     })());
     return;
