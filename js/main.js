@@ -64,7 +64,8 @@ function setupFreshGame() {
 }
 
 /**
- * Brief 036 E2: Start over while saving is off. The protected save is downloaded first, exactly
+ * Brief 036 E2: Start over while saving is off because the save couldn't be read or backed up
+ * (never for a newer-version save, which stays put until the keeper reloads or updates). The protected save is downloaded first, exactly
  * as stored; only a confirm deletes it (the only copy in this browser) and turns saving back on.
  * Cancel changes nothing.
  */
@@ -129,6 +130,8 @@ function boot() {
     if (!tutorialRunning()) startTutorial(); // a fresh save meets Cinder again
   };
   document.getElementById('btn-wipe').addEventListener('click', () => {
+    // A save from a newer version is never deleted here: the newer game can still use it (Eugene, after brief 036).
+    if (savingOffReason() === 'newer') { toast(SAVING_OFF_TEXT.newer, 'bad'); return; }
     if (savingOffReason()) { wipeWhileSavingOff(startOver); return; }
     confirmModal('Wipe your save and start over? This cannot be undone.', () => {
       wipeSave();

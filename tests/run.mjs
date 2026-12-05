@@ -944,6 +944,31 @@ await test('brief 036: Wipe while saving is off downloads the exact raw save fir
   await ctx.close();
 });
 
+await test('brief 036 follow-up: Start over while a newer-version save has saving off deletes nothing and offers no download; it says to reload or update', async () => {
+  const raw = JSON.stringify({ version: 999, resources: { coins: 4242 } });
+  const { page, ctx, errors } = await openPage(BASE, { init: seedEachLoad(raw) });
+  let downloads = 0;
+  page.on('download', () => { downloads++; });
+  await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); // only the wipe's own message counts
+  await page.evaluate(() => document.getElementById('btn-wipe').click());
+  await page.waitForTimeout(600);
+  const out = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    const yes = document.querySelector('#cfm-yes');
+    return { now: localStorage.getItem('mft_save'), off: save.savingOffReason(), discard: save.discardLockedSave(),
+      after: localStorage.getItem('mft_save'), modalOpen: !!yes && yes.offsetParent !== null,
+      text: document.body.innerText };
+  });
+  assert(downloads === 0, 'a download was offered for a newer-version save');
+  assert(!out.modalOpen, 'a delete confirmation was shown for a newer-version save');
+  assert(out.now === raw && out.after === raw, 'the newer-version save was changed or deleted');
+  assert(out.discard === false && out.off === 'newer', `discardLockedSave should refuse a newer save: ${JSON.stringify({ d: out.discard, off: out.off })}`);
+  assert(/newer version of the game/.test(out.text) && /[Rr]eload or update/.test(out.text), 'the "reload or update" message was not shown');
+  assert(!/Fresh start/.test(out.text), 'a "Fresh start" message was shown');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('brief 036: a backup dated in the future (phone clock once ahead) is pruned before real ones', async () => {
   const raws = ['{"version":5,"real":1,', '{"version":5,"real":2,'];
   const { page, ctx, errors } = await openPage(BASE, { init: { fn: v => {

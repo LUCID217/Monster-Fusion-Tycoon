@@ -329,12 +329,13 @@ export function lockedSaveText() {
 }
 
 /**
- * While saving is off, the keeper may delete the protected save, but only after the UI has
+ * While saving is off because a save couldn't be read or backed up, the keeper may delete it, but only after the UI has
  * downloaded it and they have confirmed (brief 036 E2). Removes it, switches saving back on
  * and starts a fresh game in memory. Returns false (and changes nothing) if it can't be removed.
  */
 export function discardLockedSave() {
-  if (!HAS_STORAGE || !saveLock) return false;
+  // A newer-version save is never deleted: the newer game can still use it (Eugene, after brief 036).
+  if (!HAS_STORAGE || !saveLock || saveLock.reason !== 'backup-failed') return false;
   try { localStorage.removeItem(saveLock.key); } catch { return false; }
   if (localStorage.getItem(saveLock.key) !== null) return false;
   console.warn(`MFT: the keeper deleted the save under ${saveLock.key} (downloaded first); saving is on again`);
