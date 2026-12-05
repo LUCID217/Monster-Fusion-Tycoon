@@ -301,7 +301,17 @@ source sheets are kept in `assets/_reference/`.
   `dailyWins`, and `active`: the fight in progress, cleared on load);
   nothing else changes. v8→v9 (brief 008) adds `battle.tour` (Cinder's Ring
   tour: `done`, `step`, `base`), pending for every keeper so existing players
-  meet it on their next Ring visit. Unknown/newer versions fall back to a fresh game instead of crashing.
+  meet it on their next Ring visit.
+- **A save the game can't use is never overwritten** (brief 035). A save
+  from a newer version switches saving off for the session and stays
+  untouched. An unreadable or unmigratable save is copied to a new
+  `mft_save.backup.<time>` first (newest `CONFIG.save.maxBackups` kept); if
+  that copy can't be written, saving switches off. The old single
+  `mft_save.backup` key is left alone.
+- **No production rollback past PR #20.** Never roll Netlify production back
+  to a deploy from before PR #20: that code backs a newer save up to the
+  single `mft_save.backup` key and then saves a fresh game over it. A rollback
+  that's ever needed goes to Eugene first (ADR 0004).
 - **Two-tone accent** (`accentElementFor()` in fusion.js): set at fusion only,
   for `CONFIG.fusion.twoToneRarities` (legendary, mythic) when the parents'
   elements differ. The result's element leads; the accent is the other

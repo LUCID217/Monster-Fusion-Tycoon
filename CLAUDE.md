@@ -61,6 +61,7 @@ At the end of every run: `tools/check.sh` passes (rebuilds the bundle and runs t
 - Deleting files, features or save data
 - New dependencies, network calls, a backend, or anything that costs money (image APIs, Meshy credits)
 - Deploying, merging, or any push outside the working branch
+- Any production rollback. Never roll production back to a deploy from before PR #20: that code backs a newer save up to the single `mft_save.backup` key and then saves a fresh game over it (ADR 0004).
 
 ## Where decisions live
 - **Design decisions** are made in the "Monster Fusion" chat thread with Claude, then written into README.md. If the code and the README disagree, stop and ask rather than guess.
