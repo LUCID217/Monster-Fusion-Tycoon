@@ -98,24 +98,26 @@ export function artStatus(key) {
 
 /**
  * Async art boundary. Resolves with { kind:'svg', svg } for the stub.
- * Deliberately async (microtask + tiny delay) so callers are forced to handle
- * the pending state — exactly what a real image API will need.
+ * Always async, so callers are forced to handle the pending state — exactly what a real image API will need.
+ * Brief 041 (5a): a creature with its own picture (a file whose loading the caller already waits on) resolves on
+ * the next microtask. Only the drawn fallback keeps the small artificial delay from the first art stub
+ * (stage 2, 529cf10), which guarded nothing but that pending state.
  */
 export function generateCreatureArt(creature, { size = 256 } = {}) {
   const key = artKey(creature, size);
   if (artCache.has(key)) return Promise.resolve(artCache.get(key));
-  return new Promise(resolve => {
-    // Small artificial latency keeps the async path honest in the UI.
-    setTimeout(() => {
-      // Real vinyl-toy art when every layer is available; the procedural
-      // stub stays as the fallback so a missing part never breaks play.
-      let svg;
-      try { svg = drawCreatureImageSVG(creature, size) || drawVinylSVG(creature); } catch { svg = null; }
-      const result = { kind: 'svg', svg: svg || drawCreatureSVG(creature) };
-      artCache.set(key, result);
-      resolve(result);
-    }, 60);
-  });
+  const work = () => {
+    // Real vinyl-toy art when every layer is available; the procedural
+    // stub stays as the fallback so a missing part never breaks play.
+    let svg;
+    try { svg = drawCreatureImageSVG(creature, size) || drawVinylSVG(creature); } catch { svg = null; }
+    const result = { kind: 'svg', svg: svg || drawCreatureSVG(creature) };
+    artCache.set(key, result);
+    return result;
+  };
+  if (resolveCreatureArt(creature)) return Promise.resolve().then(work);
+  // Small artificial latency keeps the async path honest in the UI.
+  return new Promise(resolve => setTimeout(() => resolve(work()), 60));
 }
 
 /** Brief 034 fix 3: the art result already worked out for this creature and size, or null. A read of the

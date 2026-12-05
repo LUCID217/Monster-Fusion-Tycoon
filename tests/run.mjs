@@ -1631,6 +1631,32 @@ await test('brief 039 B: a waiting box shows the pale loading shape (no "?", no 
   await ctx.close();
 });
 
+// --- Brief 041: first-visit smoothness (report 053 root cause A: 5a, 5b, Dex, fade) -------------------------------
+await test('brief 041 5a: art for a creature with its own picture resolves without the 60 ms delay; the drawn fallback is still async', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { generateCreatureArt, resolveCreatureArt } = await import('/js/art.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'tide', rarity: 'common', seed: 4141 }), type: 'beast', cls: 'brute', tier: 2, id: '5a-test' };
+    let early = false, sync = true;
+    const p = generateCreatureArt(c).then(r => { early = true; return r; });
+    sync = early; // never resolved synchronously: callers still handle the pending state
+    await new Promise(r => setTimeout(r, 10));
+    const within10ms = early;
+    const r = await p;
+    const none = { ...c, type: 'no-such-body', id: '5a-none' }; // no picture: the drawn fallback
+    let fallbackSync = false; generateCreatureArt(none).then(() => { fallbackSync = true; });
+    const fallbackNow = fallbackSync;
+    return { known: !!resolveCreatureArt(c), early: within10ms, sync, picture: /<image[^>]+data-key=/.test(r.svg), fallbackNow };
+  });
+  assert(out.known && out.picture, `the test creature should have its own picture: ${JSON.stringify(out)}`);
+  assert(!out.sync, 'generateCreatureArt must never resolve synchronously');
+  assert(out.early, 'art for a creature with its own picture should resolve within 10 ms (no 60 ms timer)');
+  assert(!out.fallbackNow, 'the drawn fallback must still resolve asynchronously');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');
