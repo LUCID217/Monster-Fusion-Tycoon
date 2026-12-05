@@ -324,7 +324,7 @@ def sheet(sections, title, out_name):
             rec = st['creatures'][code]
             flag = ('   FLAG: ' + '; '.join(rec['flags'])) if rec['flags'] else ''
             d.text((8, y + 6), f"{code} {_revision_of(rec)}   AUTO seed {rec['pick']}   score {rec['score']:.2f}{flag}",
-                   fill='#FF8080' if 'LEGS?' in rec['flags'] else 'white')
+                   fill='#FF8080' if {'LEGS?', 'BEETLE?'} & set(rec['flags']) else 'white')
             new = img(prov(code))
             ov._cell(sh, new, 8, y + H, BIG)
             x = 8 + BIG + 12
@@ -337,6 +337,9 @@ def sheet(sections, title, out_name):
                 if 'p_legless' in sd:
                     d.text((x, y + H + 160), f"P(legless) {sd['p_legless']:.2f}",
                            fill='#9BE39B' if sd['p_legless'] >= LEG_PASS else '#FF8080')
+                sp = sd.get('checks', {}).get('species')
+                if sp:  # brief 031 species check
+                    d.text((x, y + H + 160), f"P(beetle) {sp['p_beetle']:.2f}", fill='#9BE39B' if sp['pass'] else '#FF8080')
                 x += 146
             ov._cell(sh, new, x + 6, y + H, S64)
             d.text((x + 6, y + H + S64 + 4), '64px', fill='white')
