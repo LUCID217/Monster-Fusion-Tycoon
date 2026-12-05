@@ -1447,6 +1447,23 @@ await test('brief 034 fix 2: a picture still in a hidden screen is moved, not co
   await ctx.close();
 });
 
+await test('brief 034 fix 2 follow-up: a tab switch never forces a layout per card to decide what is on screen', async () => {
+  const { page, ctx, errors } = await openPage();
+  await seedSixOnHabitat(page);
+  await page.waitForFunction(() => [...document.querySelectorAll('#tab-menagerie .creature-card .art')].every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
+  const calls = await page.evaluate(async () => {
+    const { switchTab } = await import('/js/ui.js');
+    const orig = Element.prototype.getClientRects;
+    let n = 0;
+    Element.prototype.getClientRects = function () { n++; return orig.call(this); };
+    try { switchTab('den'); switchTab('menagerie'); switchTab('den'); } finally { Element.prototype.getClientRects = orig; }
+    return n;
+  });
+  assert(calls === 0, `a tab switch asked for element boxes ${calls} times (each forces a layout while the screen is built)`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('brief 034 fix 3: an already-decoded picture is drawn at once in a new card (no grey frame), attached or not yet attached', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {

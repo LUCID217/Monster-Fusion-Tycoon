@@ -236,6 +236,14 @@ function observer() {
   return artObserver;
 }
 
+/** Whether a box is on a screen the player can't see. A box in a tab panel is hidden when its panel isn't the
+ *  active one: a class check, so a tab switch never forces a layout per card. Anywhere else (a modal, a test
+ *  holder) it falls back to asking for its boxes, which does lay out. */
+function onHiddenScreen(el) {
+  const panel = el.closest('#main .panel');
+  return panel ? !panel.classList.contains('active') : el.getClientRects().length === 0;
+}
+
 /** The creature's already-drawn art node, if its art has not changed since, so the caller can put it straight
  *  into a new card. Brief 034 fix 2: it is moved, even out of a box on a hidden screen (which then waits to
  *  redraw if it comes back); only a box still visible on screen keeps it, and the new card gets a copy. Either
@@ -245,7 +253,7 @@ function reusableArt(creature, thumb) {
   if (!hit || hit.key !== artKey(creature, hit.size)) return null;
   const old = hit.node.parentNode;
   let node = hit.node;
-  if (old && old.isConnected && old.getClientRects().length > 0) node = hit.node.cloneNode(true); // still on screen
+  if (old && old.isConnected && !onHiddenScreen(old)) node = hit.node.cloneNode(true); // still on screen
   else if (old && old.isConnected) { old.innerHTML = silhouetteSVG(); old.dataset.artState = 'waiting'; }
   lruTouch(artNodes, id, { ...hit, node }, CONFIG.artDelivery.nodePool);
   return { size: hit.size, node };
