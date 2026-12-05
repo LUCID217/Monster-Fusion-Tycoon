@@ -57,9 +57,13 @@ function prune(dir, keep) {
 }
 
 /** dist/_headers (Netlify format: a path line, then indented `Name: value` lines). tools/check_deploy.sh
- *  checks the live result; the shipped-build tests serve dist/ with exactly these rules. */
+ *  checks the live result; the shipped-build tests serve dist/ with exactly these rules.
+ *  /assets/* is no-cache, not a year and immutable (brief 044, report 059 F2 Option A): Netlify puts this rule on
+ *  its 404 answers too, so a browser would keep a missing picture missing for a year. The worker's own picture
+ *  cache keeps repeat visits fast. immutable stays off until brief 042 adds hashed file names and the worker guard
+ *  (ask once more with cache: 'no-store' when a picture answer is not OK); ADR 0011. */
 const HEADERS = `/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache
 /
