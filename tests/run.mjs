@@ -42,6 +42,8 @@ const BASE = `http://localhost:${server.address().port}/`;
 let failures = 0;
 const results = [];
 async function test(name, fn) {
+  // TEST_GREP=<regex> runs only the matching tests (a quick loop while working; check.sh runs them all).
+  if (process.env.TEST_GREP && !new RegExp(process.env.TEST_GREP).test(name)) return;
   try { await fn(); results.push(`✓ ${name}`); }
   catch (e) { failures++; results.push(`✗ ${name}\n    ${e.message.split('\n').join('\n    ')}`); }
 }
@@ -844,6 +846,22 @@ await test('brief 035: if the backup cannot be written, mft_save is unchanged an
   assert(out.ok === false && out.off === 'backup-failed', `saving should be off: ${JSON.stringify({ ok: out.ok, off: out.off })}`);
   assert(out.backups.length === 0, `unexpected backups: ${out.backups}`);
   assert(/no room to back it up/.test(out.text), 'the keeper was not told saving is off');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// --- Brief 036: save safety fixes from report 048 ----------------------------------------------
+await test('brief 036: a backup dated in the future (phone clock once ahead) is pruned before real ones', async () => {
+  const raws = ['{"version":5,"real":1,', '{"version":5,"real":2,'];
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: v => {
+    const n = Number(sessionStorage.getItem('seedN') || 0);
+    if (n === 0) { const ahead = Date.now() + 120 * 864e5; for (let i = 1; i <= 3; i++) localStorage.setItem(`mft_save.backup.${ahead + i}`, `FUTURE${i}`); }
+    if (n < v.length) { localStorage.setItem('mft_save', v[n]); sessionStorage.setItem('seedN', String(n + 1)); }
+  }, arg: raws } });
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(150);
+  const b = await backupsOf(page);
+  assert(JSON.stringify(b.map(x => x.v)) === JSON.stringify(['FUTURE3', ...raws]),
+    `expected the newest future one plus both real backups, in write order: ${JSON.stringify(b.map(x => x.v))}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

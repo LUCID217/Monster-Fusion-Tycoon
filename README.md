@@ -305,8 +305,10 @@ source sheets are kept in `assets/_reference/`.
 - **A save the game can't use is never overwritten** (brief 035). A save
   from a newer version switches saving off for the session and stays
   untouched. An unreadable or unmigratable save is copied to a new
-  `mft_save.backup.<time>` first (newest `CONFIG.save.maxBackups` kept); if
-  that copy can't be written, saving switches off. The old single
+  `mft_save.backup.<stamp>` first (the last `CONFIG.save.maxBackups` written
+  are kept; the stamp is the write time, or one past the newest stamp if that
+  is later, so a phone clock that once ran ahead can't make old backups
+  outlive new ones). If that copy can't be written, saving switches off. The old single
   `mft_save.backup` key is left alone.
 - **No production rollback past PR #20.** Never roll Netlify production back
   to a deploy from before PR #20: that code backs a newer save up to the

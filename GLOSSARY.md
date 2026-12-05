@@ -53,7 +53,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Lineage** | Append-only ancestry ledger, childId → parent snapshots | `S.lineage`, `lineage.js` |
 | **Dex / Collection** | The 125-slot species list | `ui_collection.js` |
 | **Share string** | Offline export of one creature (MFT2; MFT1 legacy). Imports are **view-only** (ADR 0007) | `share.js` |
-| **Save backup** | An unreadable save kept as `mft_save.backup.<time>` (newest `CONFIG.save.maxBackups`); a newer-version save switches saving off instead | `save.js` |
+| **Save backup** | An unreadable save kept as `mft_save.backup.<stamp>` (the last `CONFIG.save.maxBackups` written; stamps rise in write order); a newer-version save switches saving off instead | `save.js` |
 | **Objectives** | Date-seeded dailies and lifetime milestones | `objectives.js` |
 | **Schema version / Migration** | Save format version and its forward upgrade steps | `CONFIG.save.schemaVersion`, `MIGRATIONS` |
 | **Dev kit** | In-game testing tools, only with `?dev=1` in a `DEV_KIT_BUILD` (brief 027, `DEVKIT.md`) | `devkit.js`, `devKitOn()` |

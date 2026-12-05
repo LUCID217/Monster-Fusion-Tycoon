@@ -212,29 +212,36 @@ const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray
 let lastBackupKey = null;
 export function savedBackupKey() { return lastBackupKey; }
 
-/** The timestamped backups of a save key, oldest first: [{ key, t }]. */
+/** The stamped backups of a save key, in write order (oldest first): [{ key, t }]. Only plain
+ *  digit stamps count, so the old single `<key>.backup` key and odd suffixes are never touched. */
 function listBackups(key) {
   const prefix = key + '.backup.';
   const out = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k && k.startsWith(prefix)) {
-      const t = Number(k.slice(prefix.length));
-      if (Number.isFinite(t)) out.push({ key: k, t });
+    if (k && k.startsWith(prefix) && /^\d{1,15}$/.test(k.slice(prefix.length))) {
+      out.push({ key: k, t: Number(k.slice(prefix.length)) });
     }
   }
   return out.sort((a, b) => a.t - b.t);
 }
 
 /**
- * Copy raw save text to a NEW `<key>.backup.<time>` (never over an existing backup) and
+ * Copy raw save text to a NEW `<key>.backup.<stamp>` (never over an existing backup) and
  * read it back. On success, prune to the newest CONFIG.save.maxBackups and return the
  * backup key; on any failure return null (and leave the older backups alone).
+ * The stamp is the time written, or one past the newest existing stamp if that is later
+ * (a phone clock that once ran ahead), so stamps rise in write order and pruning keeps the
+ * backups written last, not the ones dated latest (brief 036 E3).
  */
 function writeBackup(key, raw) {
   try {
-    let t = Date.now();
-    while (localStorage.getItem(`${key}.backup.${t}`) !== null) t++;
+    const existing = listBackups(key);
+    let t = Math.max(Date.now(), existing.length ? existing[existing.length - 1].t + 1 : 0);
+    for (let i = 0; localStorage.getItem(`${key}.backup.${t}`) !== null; i++) {
+      if (i > 10000) return null; // never loop forever on a strange store
+      t++;
+    }
     const bk = `${key}.backup.${t}`;
     localStorage.setItem(bk, raw);
     if (localStorage.getItem(bk) !== raw) return null;
