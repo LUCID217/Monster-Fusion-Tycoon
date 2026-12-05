@@ -2766,6 +2766,34 @@ await test('shipped build over http (4): a precache entry that 404s keeps the ol
   } finally { await o.ctx.close(); stop(); }
 });
 
+await test(`shipped build over http (F3): a page answering after 10 s is served from the cache within ${NAV_TIMEOUT_MS} ms + 1 s, and the cache still updates`, async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    st.layers = [shippedBuild('slowB', { pageOnly: true }), DIST];
+    st.pageDelayMs = 10000;
+    const t0 = Date.now();
+    await o.page.reload({ waitUntil: 'commit', timeout: 20000 });
+    await o.page.waitForSelector('#tabs .tab', { timeout: 20000 });
+    const ms = Date.now() - t0;
+    assert(ms <= NAV_TIMEOUT_MS + 1000, `the game took ${ms} ms to appear (limit ${NAV_TIMEOUT_MS + 1000})`);
+    assert((await swState(o.page)).marker === 'orig', 'the cached page should be on screen');
+    const updated = await until(async () => (await swState(o.page)).cachedPageMarker === 'slowB', 14000, 500);
+    assert(updated, 'the late page never reached the cache');
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (F3): a page answering 503 loads the game from the cache', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    st.pageStatus = 503;
+    await o.page.reload({ waitUntil: 'commit' });
+    const shown = await o.page.waitForSelector('#tabs .tab', { timeout: 5000 }).then(() => true, () => false);
+    assert(shown, 'the 503 page was shown instead of the cached game');
+  } finally { await o.ctx.close(); stop(); }
+});
+
 await test('shipped build over http (9): manifest hashes match the picture bytes and every /assets/ request carries the right ?v=', async () => {
   const { CREATURE_ART } = await import(pathToFileURL(join(ROOT, 'js', 'art_creatures.js')).href);
   const bad = [];

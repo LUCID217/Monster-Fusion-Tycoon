@@ -2,7 +2,8 @@
 // tools/build-single.mjs from tools/sw.template.js: edit the template, never dist/sw.js.
 //  - The page and the vinyl library (eggs, habitats, FX, icons) are precached on install.
 //  - Creature pictures are cached the first time they're shown (cache first).
-//  - The page itself is network first, so an update arrives as soon as the phone is online.
+//  - The page itself is network first, so an update arrives as soon as the phone is online. A server slower
+//    than NAV_TIMEOUT_MS, or one answering an error, gets the cached page instead (brief 037).
 //  - Versioned by the build id: a new build replaces the old page cache and drops pictures that changed.
 //  - Offline, a picture that was never shown gets a plain silhouette, never an error.
 const BUILD = '__BUILD__';
@@ -11,6 +12,7 @@ const PRECACHE = __PRECACHE__;
 const ART_VERSIONS = __ART_VERSIONS__;
 const SHELL = `mft-shell-${BUILD}`;
 const ART = 'mft-art';
+const NAV_TIMEOUT_MS = 3000; // wait this long for the page from the network before answering with the cached copy
 const SILHOUETTE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><ellipse cx="50" cy="58" rx="30" ry="28" fill="#2A2238" opacity="0.18"/></svg>';
 
 self.addEventListener('install', event => {
@@ -38,14 +40,24 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
+    // Brief 037 F3: network first, but a slow (NAV_TIMEOUT_MS) or failing server never hides a cached copy.
+    // The network answer is still stored when it arrives, however late.
+    const network = fetch(req);
+    event.waitUntil(network.then(res => {
+      if (!res.ok) return;
+      const copy = res.clone();
+      return caches.open(SHELL).then(c => c.put(PAGE, copy));
+    }).catch(() => {}));
     event.respondWith((async () => {
-      try {
-        const res = await fetch(req);
-        if (res.ok) (await caches.open(SHELL)).put(PAGE, res.clone());
-        return res;
-      } catch {
-        return (await caches.match(PAGE)) || (await caches.match('./')) || Response.error();
-      }
+      let timer;
+      const late = new Promise(resolve => { timer = setTimeout(resolve, NAV_TIMEOUT_MS, 'late'); });
+      const first = await Promise.race([network.catch(() => 'failed'), late]);
+      clearTimeout(timer);
+      if (first instanceof Response && first.ok) return first;
+      const cached = (await caches.match(PAGE)) || (await caches.match('./'));
+      if (cached) return cached;
+      if (first === 'late') return network.catch(() => Response.error()); // nothing cached yet: keep waiting
+      return first instanceof Response ? first : Response.error();
     })());
     return;
   }
