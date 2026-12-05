@@ -777,7 +777,8 @@ await test('brief 035: a newer-version save stays byte-identical through boot, 1
   assert(out.backups.length === 0, `a newer save should not be backed up: ${out.backups}`);
   assert(out.coins !== 4242, 'the newer save was adopted into the game');
   // A real autosave interval on top (the loop's own call), then reload: still untouched, still off.
-  await page.waitForTimeout(Math.min(autosaveMs, 21000) + 500);
+  // Brief 036: the wait comes from CONFIG (autosave interval plus two ticks and a margin), never a fixed cap.
+  await page.waitForTimeout(autosaveMs + tickMs * 2 + 500);
   assert(await page.evaluate(() => localStorage.getItem('mft_save')) === raw, 'the autosave overwrote the newer save');
   await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
   assert(await page.evaluate(() => localStorage.getItem('mft_save')) === raw, 'the newer save changed across a reload');
@@ -807,16 +808,24 @@ await test('brief 035: an unreadable save goes to a timestamped backup; four fai
 
 await test('brief 035: an unmigratable save is backed up too, and an existing backup is never overwritten', async () => {
   const raw = JSON.stringify({ version: 0, resources: { coins: 1 } }); // no migration from v0
+  // Brief 036: the clock is pinned, so every boot-time stamp collides with the seeded backups (not left to a fast startup).
   const { page, ctx, errors } = await openPage(BASE, {
-    init: { fn: v => { if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mft_save', v);
-      // A backup already sits at every timestamp around now: the new one must find a free key.
-      const t = Date.now(); for (let i = -2; i < 2000; i++) localStorage.setItem(`mft_save.backup.${t + i}`, 'OLD');
-      sessionStorage.setItem('seeded', '1'); } }, arg: raw },
+    init: { fn: v => {
+      let T = Number(sessionStorage.getItem('T'));
+      if (!T) {
+        T = Date.now(); sessionStorage.setItem('T', String(T));
+        localStorage.setItem('mft_save', v);
+        // A backup already sits at every stamp around now: the new one must find a free key.
+        for (let i = -2; i < 2000; i++) localStorage.setItem(`mft_save.backup.${T + i}`, 'OLD');
+      }
+      Date.now = () => T;
+    }, arg: raw },
   });
+  const T = Number(await page.evaluate(() => sessionStorage.getItem('T')));
   const b = await backupsOf(page);
   assert(b.length === 3, `pruned to 3: ${b.length}`);
   assert(b[b.length - 1].v === raw, 'the newest backup is not the unmigratable save');
+  assert(b[b.length - 1].t > T + 1999, `the new backup's stamp ${b[b.length - 1].t} is inside the seeded range (T=${T})`);
   assert(b.slice(0, -1).every(x => x.v === 'OLD'), 'an existing backup was overwritten');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
