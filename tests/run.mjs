@@ -50,8 +50,11 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false } = {}) {
+async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, devBuild = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
+  // devBuild: serve js/config.js with DEV_KIT_BUILD on, as a test build would ship it (the release config has it off).
+  if (devBuild) await ctx.route(/\/js\/config\.js(\?.*)?$/, async route => route.fulfill({ contentType: 'text/javascript',
+    body: (await readFile(join(ROOT, 'js', 'config.js'), 'utf8')).replace(/^export const DEV_KIT_BUILD = (true|false);/m, 'export const DEV_KIT_BUILD = true;') }));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -856,8 +859,17 @@ await test('release guard (briefs 026/027): check.sh fails on main while provisi
   assert(run('claude/some-branch', make('both', true, true)) === 0, 'guard should pass on a working branch');
 });
 
+await test('dev kit (brief 032): the release build (DEV_KIT_BUILD off) never shows the kit, even with ?dev=1', async () => {
+  const cfg = await readFile(join(ROOT, 'js', 'config.js'), 'utf8');
+  if (/^export const DEV_KIT_BUILD = true;/m.test(cfg)) { results.push('    (skipped: this is a dev-kit build)'); return; }
+  const { page, ctx, errors } = await openPage(BASE + '?dev=1');
+  assert(!(await page.$('#devkit-btn')) && !(await page.$('#devkit')), 'the dev kit showed in a release build');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('dev kit (brief 027): hidden without ?dev=1, remembered once opened, ?dev=0 turns it off', async () => {
-  const { page, ctx, errors } = await openPage();
+  const { page, ctx, errors } = await openPage(BASE, { devBuild: true });
   assert(!(await page.$('#devkit-btn')) && !(await page.$('#devkit')), 'the dev kit is reachable without the flag');
   assert(await page.evaluate(() => localStorage.getItem('mft_dev')) === null, 'a dev flag was stored without ?dev=1');
   await page.goto(BASE + '?dev=1'); await page.waitForSelector('#devkit-btn');
@@ -872,7 +884,7 @@ await test('dev kit (brief 027): hidden without ?dev=1, remembered once opened, 
 });
 
 await test('dev kit (brief 027): spawned creatures are valid and survive a save + reload; the panel fits 390px', async () => {
-  const { page, ctx, errors } = await openPage(BASE + '?dev=1');
+  const { page, ctx, errors } = await openPage(BASE + '?dev=1', { devBuild: true });
   const res = await page.evaluate(async () => {
     const dk = await import('/js/devkit.js');
     const { TYPE_KEYS, CLASS_KEYS, ELEMENT_CYCLE, CONFIG } = await import('/js/config.js');
@@ -914,7 +926,7 @@ await test('dev kit (brief 027): spawned creatures are valid and survive a save 
 });
 
 await test('dev kit (brief 027): dev and real saves stay separate', async () => {
-  const { page, ctx, errors } = await openPage();
+  const { page, ctx, errors } = await openPage(BASE, { devBuild: true });
   const real = await page.evaluate(async () => {
     const { saveGame } = await import('/js/save.js'); saveGame();
     return localStorage.getItem('mft_save');
@@ -948,7 +960,7 @@ await test('dev kit (brief 027): dev and real saves stay separate', async () => 
 });
 
 await test('dev kit (brief 027): "run all pairs" covers every body pair, and no hybrid falls back', async () => {
-  const { page, ctx, errors } = await openPage(BASE + '?dev=1');
+  const { page, ctx, errors } = await openPage(BASE + '?dev=1', { devBuild: true });
   const out = await page.evaluate(async () => {
     const dk = await import('/js/devkit.js');
     const { TYPE_KEYS, CLASS_KEYS, ELEMENT_CYCLE } = await import('/js/config.js');
@@ -1004,10 +1016,19 @@ await test('body switch (brief 025): a body switched off is never hatched, fused
     }
     if (JSON.stringify(fusionOdds(mk('wyrm', 'rare'), mk('beast')).typeOdds) !== '{"beast":1}') fails.push('wyrm + beast should always give beast');
     for (let s = 0; s < 500; s++) if (makeOpponent(mk('beast'), s).type === 'wyrm') { fails.push('a Ring rival was a wyrm'); break; }
-    // A saved wyrm with no Pouncer image to draw (here: approved art only, none approved yet) gets the placeholder.
+    // A saved wyrm draws its approved Pouncer image (brief 032: the whole catalogue is approved)...
+    const { CREATURE_ART } = await import('/js/art_creatures.js');
+    const { resolveCreatureArt } = await import('/js/art.js');
     const old = { ...mk('wyrm', 'epic', 11), cls: 'seer', accentElement: 'tide' };
     artOptions.allowProvisional = false;
-    const art = await generateCreatureArt(old);
+    const key = resolveCreatureArt(old)?.key;
+    const drawn = await generateCreatureArt(old);
+    if (!key || CREATURE_ART[key][0] !== 'a' || !drawn.svg.includes('<image ')) fails.push('an old wyrm should draw its approved Pouncer image, got ' + key);
+    // ...and one with no image to draw (hidden here) gets the placeholder.
+    const saved = CREATURE_ART[key];
+    delete CREATURE_ART[key];
+    const art = await generateCreatureArt({ ...old, seed: old.seed + 1 });
+    CREATURE_ART[key] = saved;
     artOptions.allowProvisional = C.ART_ALLOW_PROVISIONAL;
     if (!art.svg.includes('data-placeholder') || art.svg.includes('<image ')) fails.push('an old wyrm with no art should draw the placeholder only');
     C.BODY_ENABLED.wyrm = was;

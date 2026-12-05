@@ -414,11 +414,11 @@ export const STAGE_TIERS = {
 
 // TEST BUILD ONLY (brief 025): also show provisional (not yet approved) creature art, and the
 // "TEST ART" badge. Turn off before a real release: then only approved art is drawn.
-export const ART_ALLOW_PROVISIONAL = true;
+export const ART_ALLOW_PROVISIONAL = false;
 
 // TEST BUILD ONLY (brief 027): the dev kit can be opened with ?dev=1. Turn off before a real release:
 // then the kit never loads, even with the flag. tools/release_guard.sh fails on main while it is true.
-export const DEV_KIT_BUILD = true;
+export const DEV_KIT_BUILD = false;
 
 // ----------------------------------------------------------------------------
 // ELEMENTS — the 5-element cycle (identity data, not balance).
