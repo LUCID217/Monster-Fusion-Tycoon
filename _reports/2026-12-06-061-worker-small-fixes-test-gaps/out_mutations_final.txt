@@ -1,0 +1,7 @@
+W0 [baseline, no change] grep=/shipped build over http \((3|4|F3|F5|kill 2)\)|brief 041/ -> SURVIVED (12 passed, 0 failed, exit 0)
+P3 [warming skips the Dex page] grep=/brief 041/ -> KILLED (4 passed, 2 failed, exit 1)
+    ✗ brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the Dex page it opens on :: the Dex page's found cell should be warmed at 128px and draw at once: {"max":24,"warmed":24,"owned":false,"dpr":3,"thumbReady":false,"now":false}
+    ✗ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own crea :: the Dex warm worked out 0 thumbnails; the own warm took 24, so at most 24 fit in decodedCache (48)
+P4 [Dex warm not limited to what is left of the decode cache] grep=/brief 041/ -> KILLED (5 passed, 1 failed, exit 1)
+    ✗ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own crea :: the Dex warm worked out 25 thumbnails; the own warm took 24, so at most 24 fit in decodedCache (48)
+DONE (scratch copy restored and rebuilt)

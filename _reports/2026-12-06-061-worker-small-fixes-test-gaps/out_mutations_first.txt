@@ -1,0 +1,14 @@
+First run (before the P4 test was rewritten and test (4)'s settle condition tightened):
+W0 [baseline, no change] -> SURVIVED (12 passed, 0 failed, exit 0)
+W5 [install swallows a failed precache] grep=/shipped build over http \(4\)/ -> SURVIVED (1 passed)   <- settle condition only "no worker installing"; fixed to "active worker activated", then KILLED (second run below)
+W6 [activate deletes every cached picture] -> KILLED: an unchanged picture was dropped from mft-art by the update: assets/creatures/256/avian_brute_baby_ember.webp?v=0325f3be
+W9 [an error page is stored as the page] -> KILLED: after the 503 the cached page is no longer the game (false)
+P3 [warming skips the Dex page] -> KILLED: the Dex page's found cell should be warmed at 128px and draw at once: {"max":24,"warmed":24,"owned":false,"dpr":3,"thumbReady":false,"now":false}
+P4 [Dex warm not limited] -> SURVIVED   <- first version counted picture requests; a Dex picture decoded at boot made no new request. Rewritten.
+P5 [no warm after a fusion] -> KILLED: the newborn's card should draw at once after the idle warm: {"drawn":false,"picture":false}
+K2 [kill switch does not reload open tabs] -> KILLED: the kill switch did not reload the open tab by itself
+
+Second run:
+W0 [baseline] -> KILLED (own-cards-cold version of P4 failed on unchanged code: 2 own cards cold; see report 061 "Found on the way")
+W5 -> KILLED: the old worker's shell cache should be intact: {"mft-shell-buildC0000":0}
+P4 -> KILLED (3 own cards cold)
