@@ -11,14 +11,19 @@ Rules and workflow for any AI agent working in this folder. **README.md is the r
 ## Scope
 - This repo (`LUCID217/Monster-Fusion-Tycoon`) is the game; it moved out of the Solar Surfer repo on 28 Nov 2026 with its history.
 - Agents work on a branch. Never push to `main`; Eugene merges.
+- **Netlify credits (playbook rule 12, section 9a).** Netlify production deploys cost credits (15 each, one pool shared by every ETS site): test on deploy previews, and production deploys happen only for a release Eugene has approved. `netlify.toml` deploys every merge to `main` to production, so work on a branch and merge to `main` only for a release Eugene has approved. Reports list any production deploy.
+
+## Current milestone
+Art catalogue v1 is in the game. Briefs 028 (pictures ship as files, loaded on demand), 035 (a save the game can't use is never overwritten) and 036 (save fixes from review 048: no rollback past PR #20, full store makes room, Start over while saving is off downloads first, backups pruned in write order; report 050) plus review 051's fixes (Start over: check-the-file wording, Copy save text, refuses if the save changed; not pushed) are done on `perf/art-delivery` (PR #20). Brief 034 done (reports 049, 052: fixes 1–4, repeat tab switches 0 grey frames like main; first visits still ~150–200 ms grey, fix 5 not approved). PR #20 pushed; waits for Eugene's phone re-test, save review and merge. Review 053 done; brief 037 done (report 054: shipped build tested over http with its service worker, worker page timeout/fallback, page-only storage, awaited writes; on `perf/art-delivery`, not pushed). Brief 038 done (report 055: service worker kill switch `--kill-sw`, ADR 0012; on `perf/art-delivery`, not pushed). Brief 039 done (report 056: failed pictures retry without a reload, worker returns an error not an SVG, pale loading shape and no-signal shape replace the black "?"; on `perf/art-delivery`, not pushed; Eugene's eye check). Brief 041 done (report 057: no 60 ms art delay for known pictures, own creatures and the Dex page warmed at idle, .09 s fade; first visits 0 grey frames in emulation; on `perf/art-delivery`, not pushed). Brief 040 done (report 058: build writes `dist/_headers`, `tools/check_deploy.sh` passes on the PR #20 preview; on `perf/art-delivery`, pushed). Open briefs: 009 (creature redesign), 014, 015, 033, 042. Kit synced to playbook: 2026-12-05. Keep this line up to date at the end of every run.
 
 ## Commands (run from the repo root)
 | Task | Command |
 |---|---|
 | Dev server | `python3 -m http.server 8000` |
-| Build the shipped bundle | `node tools/build-single.mjs` → `dist/monster-fusion-tycoon.html` |
+| Build the shipped game | `node tools/build-single.mjs` → `dist/` (page + picture files + `sw.js`; `--offline` for one file, brief 028) |
 | Tests (needs the `playwright` package + Chromium) | `node tests/run.mjs` |
 | Full check (bundle + tests; must pass before any commit) | `bash tools/check.sh` (if Playwright is installed globally, set `NODE_PATH` to that `node_modules`; its version must match the installed Chromium) |
+| Deploy header check (release pre-flight: run against the preview before any release; must print `DEPLOY HEADERS: OK`) | `bash tools/check_deploy.sh https://deploy-preview-<PR>--monster-fusion-0125bf.netlify.app` (brief 040: the page and `sw.js` no-cache, `/assets/*` a year and immutable) |
 
 The dist bundle is what players load. Netlify is linked to this repo and deploys `dist/` on every merge to `main` (`netlify.toml`), so a merge is a release. **Rebuild it after every source change and commit it with that change**, so the source and the bundle never drift apart.
 
@@ -39,7 +44,10 @@ The dist bundle is what players load. Netlify is linked to this repo and deploys
 4. `NOTES.md`: what the last run did and what's outstanding.
 5. The task: the brief you were given in `_briefs/` (lowest-numbered open brief if none was named).
 
-At the end of every run: `tools/check.sh` passes (rebuilds the bundle and runs the tests), write a report in `_reports/` (done, blocked, needs Eugene), mark the brief done, update `NOTES.md`. One task per session; a different, fresh agent reviews the work using `REVIEW.md`. If something fails twice, stop, commit what works and write the blocker down.
+At the end of every run: `tools/check.sh` passes (rebuilds the bundle and runs the tests), write a report in `_reports/` (done, blocked, needs Eugene, playbook), mark the brief done, update `NOTES.md` and the "Current milestone" line. One task per session; a different, fresh agent reviews the work using `REVIEW.md`. If something fails twice, stop, commit what works and write the blocker down.
+
+- **Playbook sync:** if the run found a better way of working that other games would benefit from, list it in the report under "Playbook". Don't edit `_playbook/` from here; Claude as manager promotes it (`_playbook/PLAYBOOK.md` section 11).
+- **Staying sharp:** one task per session, read only what the task needs, hand over through files, not memory. Medium effort by default; high effort for debugging, performance and checking work.
 
 ## Workflow: plan, build, test, explain
 1. **Understand.** Read README.md and the files you will touch. Say what is there before proposing changes.
@@ -54,6 +62,8 @@ At the end of every run: `tools/check.sh` passes (rebuilds the bundle and runs t
 - Deleting files, features or save data
 - New dependencies, network calls, a backend, or anything that costs money (image APIs, Meshy credits)
 - Deploying, merging, or any push outside the working branch
+- Any production rollback. Never roll production back to a deploy from before PR #20: that code backs a newer save up to the single `mft_save.backup` key and then saves a fresh game over it (ADR 0004).
+- Any service worker kill-switch deploy (`node tools/build-single.mjs --kill-sw`, ADR 0012). It costs one production deploy.
 
 ## Where decisions live
 - **Design decisions** are made in the "Monster Fusion" chat thread with Claude, then written into README.md. If the code and the README disagree, stop and ask rather than guess.

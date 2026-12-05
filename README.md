@@ -17,7 +17,9 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
 
 ## Deploy
 
-`netlify.toml` publishes `dist/` and serves the bundle at `/`. The Netlify site is linked to this repo, so every merge to `main` goes live at https://monster-fusion-0125bf.netlify.app within a minute.
+`netlify.toml` publishes `dist/` and serves the game page at `/`. The Netlify site is linked to this repo, so every merge to `main` goes live at https://monster-fusion-0125bf.netlify.app within a minute. Cache headers come from `dist/_headers`, written by the build (brief 040); `bash tools/check_deploy.sh <url>` checks what a deploy actually sends.
+
+**What ships (brief 028, ADR 0011):** `dist/monster-fusion-tycoon.html` (code, CSS and image tables; under 1 MB, enforced by `check.sh`), the picture files `dist/assets/creatures/{256,128}/<key>.webp` (each under 60 KB) and `dist/assets/game/` (the vinyl library), and `dist/sw.js` (offline cache). Creature pictures load only when their card nears the screen, and each is cached the first time it's shown, so the game works offline after the first play. `node tools/build-single.mjs --offline` makes the old everything-in-one file in `dist-offline/` (not committed) for emailing or archiving. If a shipped worker ever breaks, `node tools/build-single.mjs --kill-sw` builds the recovery release: its `sw.js` (`tools/sw.kill.js`) deletes the game's caches and unregisters itself, and the page never registers (brief 038, ADR 0012; deploying it needs Eugene's approval).
 
 ## The game
 
@@ -183,7 +185,7 @@ monster-fusion-tycoon/
     traits.js        — passive boons/burdens + aggregated effect queries
     art.js           — generateCreatureArt() async boundary (vinyl-toy art; procedural SVG fallback)
     art_assets.js    — GENERATED: the art in assets/ as inline WebP (tools/art/build_game_art.py)
-    art_creatures.js — GENERATED: one image per creature from _final_art/ (tools/art/build_creature_art.py)
+    art_creatures.js — GENERATED: manifest (key -> source, hash) of the creature pictures in assets/creatures/{256,128}/ (tools/art/build_creature_art.py)
     fusion.js        — deterministic fusion + discovery log registration
     economy.js       — habitats, happiness, revenue/maintenance tick, offline
     shop.js          — eggs, resource exchange, staff logic
@@ -209,7 +211,7 @@ monster-fusion-tycoon/
     devflags.js      — dev kit on/off (?dev=1) and which save slot is live (brief 027)
     devkit.js        — the dev kit panel: gallery, spawn, fusion tester, time, saves (see DEVKIT.md)
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
-  tools/build-single.mjs — bundles everything into dist/monster-fusion-tycoon.html
+  tools/build-single.mjs — builds dist/: the page, picture files and sw.js (from tools/sw.template.js); --offline for one file; --kill-sw for the kill switch (tools/sw.kill.js, ADR 0012)
 ```
 
 Module rule: `state.js` owns all mutable state; logic modules mutate it through
@@ -258,9 +260,9 @@ fusions of different-element parents, see Save schema) also draws its
 markings layer (`assets/markings/`, cut from the same render so it lines up)
 through a second gradient map built from the accent element. Class-less Cinder
 uses the plain Beast body. The images are inline WebP data
-URIs in `js/art_assets.js`, so there is still no network and the single-file
-bundle works over file://. If any layer is missing, the old procedural SVG is
-drawn instead. Callers always render a silhouette first and swap in the art
+URIs in `js/art_assets.js`; the build writes them out as files in `dist/assets/game/` (brief 028), and the game
+still works over file://. If any layer is missing, the old procedural SVG is
+drawn instead. Callers always show the loading shape first (GLOSSARY) and swap in the art
 when the promise resolves; the game is fully playable if art never loads.
 
 **Changing the art:** replace files in `assets/`, run
@@ -277,7 +279,7 @@ source sheets are kept in `assets/_reference/`.
    building the prompt from `creature.element / type / cls / rarity`, and
    resolve `{ kind: 'url', url }`.
 3. Done — no caller changes. `mountArt()` in ui.js already renders both kinds,
-   keeps the silhouette on failure, and caches by creature identity.
+   keeps the loading shape on failure and retries (brief 039), and caches by creature identity.
 
 ## Save schema
 
@@ -299,7 +301,29 @@ source sheets are kept in `assets/_reference/`.
   `dailyWins`, and `active`: the fight in progress, cleared on load);
   nothing else changes. v8→v9 (brief 008) adds `battle.tour` (Cinder's Ring
   tour: `done`, `step`, `base`), pending for every keeper so existing players
-  meet it on their next Ring visit. Unknown/newer versions fall back to a fresh game instead of crashing.
+  meet it on their next Ring visit.
+- **A save the game can't use is never overwritten** (brief 035). A save
+  from a newer version switches saving off for the session and stays
+  untouched. An unreadable or unmigratable save is copied to a new
+  `mft_save.backup.<stamp>` first (the last `CONFIG.save.maxBackups` written
+  are kept; the stamp is the write time, or one past the newest stamp if that
+  is later, so a phone clock that once ran ahead can't make old backups
+  outlive new ones). Old backups are pruned down to `maxBackups - 1` before
+  the write, so a full store makes room (brief 036). If the copy still can't
+  be written, saving switches off. While saving is off for that reason, ⚙️ → Start over first
+  starts a download of the save as `mft-save-<time>.json` (the raw text as
+  stored), then asks the keeper to check they have the file (the page can't
+  see whether a download worked) and offers 📋 Copy save text, saying it
+  deletes the only copy in the browser. Only a confirm deletes it and turns
+  saving back on, and only if the stored text is still exactly what was
+  offered (another tab may have written since); Cancel changes nothing. While saving is off
+  for a newer-version save, Start over deletes nothing: it repeats the
+  "reload or update the game to get it back" message. The old single
+  `mft_save.backup` key is left alone.
+- **No production rollback past PR #20.** Never roll Netlify production back
+  to a deploy from before PR #20: that code backs a newer save up to the
+  single `mft_save.backup` key and then saves a fresh game over it. A rollback
+  that's ever needed goes to Eugene first (ADR 0004).
 - **Two-tone accent** (`accentElementFor()` in fusion.js): set at fusion only,
   for `CONFIG.fusion.twoToneRarities` (legendary, mythic) when the parents'
   elements differ. The result's element leads; the accent is the other

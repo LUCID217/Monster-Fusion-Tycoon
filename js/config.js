@@ -368,6 +368,7 @@ export const CONFIG = {
                                 // v8: `battle` record (Sparring Ring: wins, streak, daily paid wins)
                                 // v9: `battle.tour` (Cinder's Ring tour progress)
     autosaveSeconds: 20,
+    maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
   },
 
   // --------------------------------------------------------------------------
@@ -386,6 +387,19 @@ export const CONFIG = {
     revealPops: 3,              // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
+  },
+
+  // ART DELIVERY (brief 028): creature pictures are files loaded when their box nears the screen. Not balance.
+  artDelivery: {
+    thumbMaxDevicePx: 128,      // boxes up to this many device pixels wide get the 128px thumbnail, else 256px
+    rootMargin: '300px',        // start loading this far before a box scrolls into view; release beyond it
+    sweepAt: 300,               // forget boxes that left the page once this many are being watched
+    nodePool: 80,               // drawn art nodes kept for reuse when a tab re-renders (one per creature card)
+    decodedCache: 48,           // decoded pictures kept in memory by URL, so a re-mount is instant
+    decodeTimeoutMs: 3000,      // brief 034 fix 4: a picture download stalled this long is put in anyway, and retried next mount
+    retryMs: [2000, 5000, 15000], // brief 039: a picture that failed to load is asked for again after each wait; after the last, only when back online
+    warmMax: 24,                // brief 041: at idle, decode the pictures of up to this many of the keeper's own creatures (newest first)
+    warmIdleMs: 1000,           // brief 041: the longest wait for an idle moment before warming (and the wait where there is no idle callback)
   },
 
   // --------------------------------------------------------------------------

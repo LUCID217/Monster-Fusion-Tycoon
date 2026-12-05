@@ -21,3 +21,6 @@ _final_art/_provisional/_REVIEW_SHEETS/
 
 # Archived review sheets stay untracked like the live ones (brief 023)
 _archive/wyrm/sheets/
+
+# Full offline single-file build (brief 028): node tools/build-single.mjs --offline
+dist-offline/

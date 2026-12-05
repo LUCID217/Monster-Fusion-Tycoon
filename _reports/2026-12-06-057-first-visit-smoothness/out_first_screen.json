@@ -1,0 +1,36 @@
+{
+ "before (0728fad)": [
+  {
+   "firstScreenAllPicturesMs": 5467,
+   "onScreenCards": 6,
+   "creaturePictureRequestsIn10s": 8
+  },
+  {
+   "firstScreenAllPicturesMs": 5018,
+   "onScreenCards": 6,
+   "creaturePictureRequestsIn10s": 8
+  },
+  {
+   "firstScreenAllPicturesMs": 5536,
+   "onScreenCards": 6,
+   "creaturePictureRequestsIn10s": 9
+  }
+ ],
+ "after": [
+  {
+   "firstScreenAllPicturesMs": 5492,
+   "onScreenCards": 6,
+   "creaturePictureRequestsIn10s": 21
+  },
+  {
+   "firstScreenAllPicturesMs": 5453,
+   "onScreenCards": 6,
+   "creaturePictureRequestsIn10s": 20
+  },
+  {
+   "firstScreenAllPicturesMs": 5499,
+   "onScreenCards": 6,
+   "creaturePictureRequestsIn10s": 21
+  }
+ ]
+}

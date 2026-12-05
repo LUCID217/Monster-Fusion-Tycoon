@@ -6,7 +6,9 @@
 
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
-import { generateCreatureArt, silhouetteSVG, artImage as artImageFn, intendedArtKey, shownCode } from './art.js';
+import {
+  generateCreatureArt, peekCreatureArt, artKey, artImage as artImageFn, intendedArtKey, shownCode,
+} from './art.js';
 import { rarityColor, displayName, freshName, bodyLabel } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
@@ -51,10 +53,17 @@ export function renderActiveTab() {
   const fn = tabRenderers[activeTab];
   // The 1s tick re-renders the tab; keep any <details> the player opened open.
   const openIdx = [...panel.querySelectorAll('details')].map((d, i) => d.open ? i : -1).filter(i => i >= 0);
-  if (fn) fn(panel);
+  if (!fn) { panel.innerHTML = `<div class="section dim">🚧 Under construction.</div>`; return; }
+  const imgs = new Map(); // src -> the <img> elements shown before this render (reused below)
+  for (const img of panel.querySelectorAll('img[src]')) {
+    const k = img.getAttribute('src');
+    if (!imgs.has(k)) imgs.set(k, []);
+    imgs.get(k).push(img);
+  }
+  fn(panel);
+  keepImages(panel, imgs);
   const after = panel.querySelectorAll('details');
   for (const i of openIdx) if (after[i]) after[i].open = true;
-  else panel.innerHTML = `<div class="section dim">🚧 Under construction.</div>`;
 }
 
 export function wireTabs() {
@@ -114,16 +123,297 @@ export function renderResources() {
 }
 
 // --- Async art mounting ------------------------------------------------------
-// Cards render a silhouette immediately; art swaps in when the promise
-// resolves. Elements are tracked by a data-art key so re-renders reuse work.
+// Cards show the loading shape at once (brief 039: a pale block, a CSS class on the box); art swaps in when
+// the promise resolves. A picture that fails to load is never drawn or pooled: the box keeps the loading shape
+// and asks again after CONFIG.artDelivery.retryMs and when the phone comes back online (no-signal shape meanwhile).
 
-export function mountArt(el, creature) {
-  el.innerHTML = silhouetteSVG();
-  generateCreatureArt(creature).then(result => {
-    if (!el.isConnected) return; // card re-rendered/removed while art loaded
-    if (result.kind === 'svg') el.innerHTML = result.svg;
-    else if (result.kind === 'url') el.innerHTML = `<img src="${esc(result.url)}" alt="" style="width:100%;height:100%">`;
-  }).catch(() => { /* art failing must never break play — silhouette stays */ });
+// Brief 028: art is drawn only once its box is near the screen, and released again when it scrolls far
+// away, so a long list (Dex, Den, Menagerie) holds only the pictures in view. Boxes up to 128 device pixels
+// wide get the 128px thumbnail, bigger ones the 256px image (CONFIG.artDelivery); thumbnail lists (the Dex) always 128px.
+//
+// Tabs rebuild their HTML on every income tick. So that a rebuild never redraws a picture (no new <image>,
+// no new decode, no loading-shape frame), each drawn art node is kept in a small pool keyed by creature id +
+// art key (which includes the picture and its size): a re-mount of the same creature with the same art
+// moves the existing node into the new card at once. Pictures are decoded (img.decode()) before they are
+// swapped in, and the decoded images are kept in a small cache by URL, so nothing shows a blank frame.
+const pendingArt = new WeakMap(); // el -> { creature, thumb }, for boxes waiting to come into view
+const watched = new Set(); // observed boxes, swept when they leave the page
+let artObserver = null;
+const artNodes = new Map(); // poolId -> { key: artKey(creature, size), size, node }; oldest first
+const decodedImages = new Map(); // url -> Promise<HTMLImageElement> (.ready once decoded); oldest first
+const lastSize = new Map(); // art identity -> the picture size last drawn for it (for cards built off-page); oldest first
+
+const failedArt = new Map(); // brief 039: poolId -> { tries, next } for pictures that failed to load; oldest first
+const retryBoxes = new Map(); // brief 039: el -> { creature, thumb }, boxes waiting to ask again for a failed picture
+
+const lruTouch = (map, k, v, max) => { map.delete(k); map.set(k, v); while (map.size > max) map.delete(map.keys().next().value); };
+// Creature id when it has one; Dex cells and lineage snapshots (no id) by their art identity instead.
+const poolId = (creature, thumb) => `${creature.id ?? artKey(creature, 0)}|${thumb ? 1 : 0}`;
+
+/** Resolve once the picture at url is loaded and decoded (cached by URL); never rejects. Brief 034 fix 4: if the
+ *  download stalls past CONFIG.artDelivery.decodeTimeoutMs, resolve anyway (the browser paints the picture when
+ *  it arrives) and drop the cache entry, so the next mount asks again instead of waiting on the stalled one. */
+function decodeImage(url) {
+  let p = decodedImages.get(url);
+  if (!p) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    const decoded = (typeof img.decode === 'function' ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; }))
+      .then(() => 'ok', () => 'failed');
+    const stalled = new Promise(ok => setTimeout(() => ok('stalled'), CONFIG.artDelivery.decodeTimeoutMs));
+    p = Promise.race([decoded, stalled]).then(how => {
+      if (how === 'ok') { p.ready = true; return img; }
+      if (decodedImages.get(url) === p) decodedImages.delete(url);
+      return how === 'stalled' ? img : null;
+    });
+  }
+  lruTouch(decodedImages, url, p, CONFIG.artDelivery.decodedCache);
+  return p;
+}
+
+/** The picture size a box needs (128 or 256), or null while the box has no width yet (built off-page). */
+function boxSize(el, thumb) {
+  if (thumb) return 128;
+  const px = (el.clientWidth || 0) * (window.devicePixelRatio || 1);
+  return px ? (px <= CONFIG.artDelivery.thumbMaxDevicePx ? 128 : 256) : null;
+}
+const artMarkup = result => result.kind === 'url' ? `<img src="${esc(result.url)}" alt="" style="width:100%;height:100%">` : result.svg;
+const markupUrls = svg => [...svg.matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
+
+/** Brief 039: the loading shape (a pale block in the card's colours with a soft shimmer, all CSS: no body shape,
+ *  no "?"), or with noSignal the no-signal shape (the same block with a small no-signal mark). */
+function showLoading(el, noSignal = false) {
+  el.replaceChildren();
+  el.classList.add('art-loading');
+  el.classList.toggle('art-nosignal', noSignal);
+}
+const clearLoading = el => el.classList.remove('art-loading', 'art-nosignal');
+// No signal: every retry used up, or the phone says it is offline.
+const noSignal = f => !!f && (f.next === Infinity || (typeof navigator !== 'undefined' && navigator.onLine === false));
+/** Whether a box may ask for this art now: never failed, or its next retry is due. */
+const mayPaint = (creature, thumb) => { const f = failedArt.get(poolId(creature, thumb)); return !f || f.next <= Date.now(); };
+
+/** Brief 039 (report 053 F2): a picture failed to load. Nothing is drawn or pooled; the box keeps the loading
+ *  shape and waits, and is asked again after the next CONFIG.artDelivery.retryMs wait (after the last one, only
+ *  when the phone comes back online). */
+function artFailed(el, creature, thumb) {
+  const id = poolId(creature, thumb), f = failedArt.get(id) || { tries: 0, next: 0 };
+  const wait = CONFIG.artDelivery.retryMs[f.tries++];
+  f.next = wait === undefined ? Infinity : Date.now() + wait;
+  lruTouch(failedArt, id, f, CONFIG.artDelivery.nodePool);
+  el.dataset.artState = 'waiting';
+  showLoading(el, noSignal(f));
+  retryBoxes.set(el, { creature, thumb });
+  if (wait !== undefined) setTimeout(retryFailed, wait + 20);
+}
+
+/** Ask the observer about every box waiting on a failed picture: one near the screen whose retry is due is
+ *  painted again (a box on a hidden screen or far away waits until it is in view). */
+function retryFailed() {
+  for (const [el, job] of retryBoxes) {
+    if (!el.isConnected || el.dataset.artState !== 'waiting') { retryBoxes.delete(el); continue; }
+    el.classList.toggle('art-nosignal', noSignal(failedArt.get(poolId(job.creature, job.thumb))));
+    if (!artObserver) { if (mayPaint(job.creature, job.thumb)) { retryBoxes.delete(el); el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb); } continue; }
+    artObserver.unobserve(el); artObserver.observe(el); // the observer reports it again at once
+  }
+}
+
+if (typeof window !== 'undefined') {
+  // Back online: every failed picture is due now, with a fresh set of retries.
+  window.addEventListener('online', () => { for (const f of failedArt.values()) { f.tries = 0; f.next = 0; } retryFailed(); });
+  window.addEventListener('offline', retryFailed); // shows the no-signal mark on boxes still waiting
+}
+
+/** Put drawn art into its box and remember the node for reuse. */
+function showArt(el, creature, thumb, size, svg) {
+  clearLoading(el);
+  el.innerHTML = svg;
+  const node = el.firstElementChild;
+  if (node) lruTouch(artNodes, poolId(creature, thumb), { key: artKey(creature, size), size, node }, CONFIG.artDelivery.nodePool);
+  lruTouch(lastSize, artKey(creature, 0), size, CONFIG.artDelivery.nodePool);
+}
+
+function paintArt(el, creature, thumb = false) {
+  const size = boxSize(el, thumb) ?? 256;
+  el.dataset.artSize = size;
+  generateCreatureArt(creature, { size }).then(async result => {
+    const svg = artMarkup(result);
+    const images = await Promise.all(markupUrls(svg).map(decodeImage)); // decode first: the swap below never shows a blank frame
+    if (!el.isConnected || el.dataset.artState !== 'shown') return; // re-rendered, removed or released meanwhile
+    if (images.some(img => !img)) return artFailed(el, creature, thumb); // brief 039: never draw or pool a failed picture
+    failedArt.delete(poolId(creature, thumb));
+    retryBoxes.delete(el);
+    showArt(el, creature, thumb, size, svg);
+  }).catch(() => { /* art failing must never break play: the loading shape stays */ });
+}
+
+/**
+ * Brief 034 fix 3: when this creature's art is already worked out and every picture in it is decoded, draw it
+ * now, before the next frame, instead of the loading shape that waits for the observer (whose first report comes
+ * after paint). A box built off-page uses the size last drawn for this art. Returns whether it drew.
+ */
+function drawIfReady(el, creature, thumb) {
+  const size = boxSize(el, thumb) ?? lastSize.get(artKey(creature, 0));
+  const result = size && peekCreatureArt(creature, { size });
+  if (!result) return false;
+  const svg = artMarkup(result), urls = markupUrls(svg);
+  if (!urls.every(u => decodedImages.get(u)?.ready)) return false;
+  for (const u of urls) lruTouch(decodedImages, u, decodedImages.get(u), CONFIG.artDelivery.decodedCache);
+  el.dataset.artSize = size;
+  el.dataset.artState = 'shown';
+  showArt(el, creature, thumb, size, svg);
+  return true;
+}
+
+function release(el) {
+  el.dataset.artState = 'released';
+  const job = pendingArt.get(el);
+  const id = job && poolId(job.creature, job.thumb);
+  if (id && artNodes.get(id)?.node.parentNode === el) artNodes.delete(id); // far offscreen: let the picture go
+  showLoading(el);
+}
+
+function observer() {
+  if (artObserver || typeof IntersectionObserver !== 'function') return artObserver;
+  artObserver = new IntersectionObserver(entries => {
+    for (const { target: el, isIntersecting, boundingClientRect: box } of entries) {
+      const job = pendingArt.get(el);
+      if (!job || !el.isConnected) { artObserver.unobserve(el); watched.delete(el); continue; }
+      if (isIntersecting && el.dataset.artState !== 'shown') {
+        // Brief 039: a picture that failed waits for its retry (or for the phone to come back online).
+        if (!mayPaint(job.creature, job.thumb)) { el.dataset.artState = 'waiting'; retryBoxes.set(el, job); continue; }
+        el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb);
+      }
+      // Brief 034 fix 1: a box with no size is on a hidden screen (display:none), not scrolled away. Keep its
+      // picture, so switching back to that screen shows it at once instead of the loading shape.
+      else if (!isIntersecting && el.dataset.artState === 'shown' && (box.width > 0 || box.height > 0)) release(el);
+    }
+  }, { rootMargin: CONFIG.artDelivery.rootMargin });
+  return artObserver;
+}
+
+/** Whether a box is on a screen the player can't see. A box in a tab panel is hidden when its panel isn't the
+ *  active one: a class check, so a tab switch never forces a layout per card. Anywhere else (a modal, a test
+ *  holder) it falls back to asking for its boxes, which does lay out. */
+function onHiddenScreen(el) {
+  const panel = el.closest('#main .panel');
+  return panel ? !panel.classList.contains('active') : el.getClientRects().length === 0;
+}
+
+/** The creature's already-drawn art node, if its art has not changed since, so the caller can put it straight
+ *  into a new card. Brief 034 fix 2: it is moved, even out of a box on a hidden screen (which then waits to
+ *  redraw if it comes back); only a box still visible on screen keeps it, and the new card gets a copy. Either
+ *  way the pool then points at the node in the new card, so the next re-render finds the one on screen. */
+function reusableArt(creature, thumb) {
+  const id = poolId(creature, thumb), hit = artNodes.get(id);
+  if (!hit || hit.key !== artKey(creature, hit.size)) return null;
+  const old = hit.node.parentNode;
+  let node = hit.node;
+  if (old && old.isConnected && !onHiddenScreen(old)) node = hit.node.cloneNode(true); // still on screen
+  else if (old && old.isConnected) { showLoading(old); old.dataset.artState = 'waiting'; }
+  lruTouch(artNodes, id, { ...hit, node }, CONFIG.artDelivery.nodePool);
+  return { size: hit.size, node };
+}
+
+export function mountArt(el, creature, { thumb = false } = {}) {
+  const io = observer();
+  const reuse = reusableArt(creature, thumb);
+  let drawn = !!reuse;
+  retryBoxes.delete(el);
+  if (reuse) { clearLoading(el); el.replaceChildren(reuse.node); el.dataset.artSize = reuse.size; el.dataset.artState = 'shown'; }
+  else if (drawIfReady(el, creature, thumb)) drawn = true;
+  else {
+    const f = failedArt.get(poolId(creature, thumb)); // brief 039: a card rebuilt while its picture waits to retry
+    showLoading(el, noSignal(f));
+    if (f) retryBoxes.set(el, { creature, thumb });
+  }
+  if (!io) { if (!drawn) { el.dataset.artState = 'shown'; paintArt(el, creature, thumb); } return; } // very old browser: draw now
+  if (watched.size > CONFIG.artDelivery.sweepAt) {
+    for (const w of watched) if (!w.isConnected) { io.unobserve(w); watched.delete(w); }
+  }
+  if (pendingArt.has(el)) io.unobserve(el);
+  pendingArt.set(el, { creature, thumb });
+  watched.add(el);
+  if (!drawn) el.dataset.artState = 'waiting';
+  io.observe(el);
+}
+
+// --- Warming the keeper's pictures (brief 041, report 053 root cause A) -------------------------------------
+// The first visit to a screen used to show the loading shape while its pictures downloaded and decoded. At an idle
+// moment after boot (and after a hatch or fusion) the art of the keeper's own creatures is worked out and their
+// pictures decoded at the size their cards use, and that size is remembered (lastSize), so a card drawn later,
+// on screen or off, finds everything ready and drawIfReady() puts the picture in before the first frame.
+
+/** The picture size (128 or 256) a creature card's art box needs here, measured on a hidden probe card so it
+ *  follows the CSS and the screen's pixel ratio; one layout per warm, never per card. */
+function cardArtSize() {
+  const card = document.createElement('div');
+  card.className = 'creature-card';
+  card.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden';
+  card.innerHTML = '<div class="art"></div>';
+  document.body.appendChild(card);
+  const size = boxSize(card.firstElementChild, false);
+  card.remove();
+  return size ?? 256;
+}
+
+/**
+ * Work out the art and decode the pictures of up to `max` creatures, at the size their cards use (thumb: the
+ * Dex's 128px). Each creature whose pictures all decoded has that size remembered, so its card draws at once.
+ * Pictures that failed or are waiting to retry are left to brief 039's retry. Resolves with how many were warmed;
+ * never rejects. generateCreatureArt() stays the single async art boundary.
+ */
+export async function warmArt(creatures, { thumb = false, max = CONFIG.artDelivery.warmMax } = {}) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
+  const size = thumb ? 128 : cardArtSize();
+  const list = creatures.filter(c => !failedArt.has(poolId(c, thumb))).slice(0, Math.max(0, max));
+  const warmed = await Promise.all(list.map(async c => {
+    try {
+      const urls = markupUrls(artMarkup(await generateCreatureArt(c, { size })));
+      await Promise.all(urls.map(decodeImage));
+      if (!urls.every(u => decodedImages.get(u)?.ready)) return false; // failed, or stalled past the decode timeout
+      if (!thumb) lruTouch(lastSize, artKey(c, 0), size, CONFIG.artDelivery.nodePool);
+      return true;
+    } catch { return false; }
+  }));
+  return warmed.filter(Boolean).length;
+}
+
+// The Dex registers the creatures of the element tab it last opened (ui_collection.js), as the lineage modal does.
+let dexWarmList = null;
+export function setDexWarmList(fn) { dexWarmList = fn; }
+
+let warmQueued = false;
+/** At the next idle moment: warm the keeper's own creatures, newest first (up to CONFIG.artDelivery.warmMax), then
+ *  the Dex thumbnails of its last element tab, within what is left of the decoded-picture cache so the second
+ *  never pushes out the first. Calls while one is queued are merged. Resolves when the warm is done. */
+export function warmSoon() {
+  if (warmQueued) return warmQueued;
+  warmQueued = new Promise(done => {
+    const run = async () => {
+      warmQueued = false;
+      const own = await warmArt(Object.values(S.creatures).reverse());
+      if (dexWarmList) await warmArt(dexWarmList(), { thumb: true, max: CONFIG.artDelivery.decodedCache - own });
+      done();
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: CONFIG.artDelivery.warmIdleMs });
+    else setTimeout(run, CONFIG.artDelivery.warmIdleMs); // no idle callback (Safari): wait the same longest time
+  });
+  return warmQueued;
+}
+
+/** After a tab rebuilds its HTML: put back the <img> elements it already had for the same picture, so a
+ *  tick never re-creates (and re-decodes) an egg or icon picture. */
+function keepImages(panel, before) {
+  if (!before.size) return;
+  for (const img of panel.querySelectorAll('img[src]')) {
+    const list = before.get(img.getAttribute('src'));
+    const old = list?.shift();
+    if (!old) continue;
+    for (const a of img.attributes) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+    img.replaceWith(old);
+  }
 }
 
 // --- Creature card widget ----------------------------------------------------
@@ -190,10 +480,36 @@ export function wireModal() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 }
 
+const DOWNLOAD_URL_LIFETIME_MS = 10000; // how long a download's blob URL stays valid (not tuning)
+
+/** Start a download of `text` as a file, exactly as given (brief 036: a save before it is deleted). The page
+ *  can't see whether the browser saved it (sandboxed embeds and some in-app browsers drop it silently), so
+ *  callers must never tell the keeper it was saved (report 051). */
+export function downloadText(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
+}
+
+/** Copy `text` to the clipboard. Resolves true only once the browser confirms it; false where it refuses. */
+export async function copyText(text) {
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return false;
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { return false; }
+}
+
 /**
  * In-game confirmation dialog. Never use window.confirm(): sandboxed
  * embeds/viewers block native dialogs silently (confirm() returns false),
- * which makes buttons look dead. This modal works everywhere.
+ * which makes buttons look dead. This modal works everywhere. Returns the modal element.
  */
 export function confirmModal(messageHtml, onYes, yesLabel = 'Yes, do it') {
   const m = openModal(`
@@ -205,6 +521,7 @@ export function confirmModal(messageHtml, onYes, yesLabel = 'Yes, do it') {
     </div>`);
   m.querySelector('#cfm-no').addEventListener('click', closeModal);
   m.querySelector('#cfm-yes').addEventListener('click', () => { closeModal(); onYes(); });
+  return m;
 }
 
 /** Detail modal for a creature: art, stats, income breakdown, actions. */

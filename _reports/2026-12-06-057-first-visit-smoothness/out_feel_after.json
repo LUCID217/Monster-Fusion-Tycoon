@@ -1,0 +1,58 @@
+{
+ "pc | after": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.9–2.2",
+   "firstFrameMs": "6.1–32.7"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.1–1.7",
+   "firstFrameMs": "1.4–16.7"
+  },
+  "perTabFirst": [
+   {
+    "den": "0/10 boxes grey, 0 frames, until 0 ms",
+    "ring": "0/15 boxes grey, 0 frames, until 0 ms",
+    "collection": "0/3 boxes grey, 0 frames, until 0 ms"
+   },
+   {
+    "den": "0/10 boxes grey, 0 frames, until 0 ms",
+    "ring": "0/15 boxes grey, 0 frames, until 0 ms",
+    "collection": "0/3 boxes grey, 0 frames, until 0 ms"
+   }
+  ]
+ },
+ "phone | after": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "5.8–13.9",
+   "firstFrameMs": "40.6–134.8"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.6–12.4",
+   "firstFrameMs": "7.4–28"
+  },
+  "perTabFirst": [
+   {
+    "den": "0/6 boxes grey, 0 frames, until 0 ms",
+    "ring": "0/9 boxes grey, 0 frames, until 0 ms",
+    "collection": "0/5 boxes grey, 0 frames, until 0 ms"
+   },
+   {
+    "den": "0/6 boxes grey, 0 frames, until 0 ms",
+    "ring": "0/9 boxes grey, 0 frames, until 0 ms",
+    "collection": "0/5 boxes grey, 0 frames, until 0 ms"
+   }
+  ]
+ }
+}

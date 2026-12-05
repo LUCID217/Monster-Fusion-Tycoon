@@ -153,14 +153,29 @@ export function storeGet(key) {
 }
 export function storeSet(key, value) {
   if (!HAS_STORAGE) return false;
+  if (isLockedKey(key)) return false; // brief 035: the save this page can't use stays untouched
   try {
     if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
     return true;
   } catch { return false; }
 }
 
+// --- Saving switched off (brief 035) ------------------------------------------
+// When the save under the live key can't be used and isn't safely backed up (a save
+// from a newer version, or a backup that couldn't be written), saving switches off
+// for this page load: the game plays in memory and nothing writes to that key or its
+// backups. Session-only, never saved; decided once by loadGame().
+let saveLock = null; // null, or { key, reason: 'newer' | 'backup-failed' }
+
+/** Why saving is switched off this session ('newer' or 'backup-failed'), or null when it is on. */
+export function savingOffReason() { return saveLock ? saveLock.reason : null; }
+
+function isLockedKey(key) {
+  return !!saveLock && (key === saveLock.key || String(key).startsWith(saveLock.key + '.backup'));
+}
+
 export function saveGame() {
-  if (!HAS_STORAGE) return false;
+  if (!HAS_STORAGE || saveLock) return false;
   try {
     S.lastSeen = Date.now();
     localStorage.setItem(saveKey(), JSON.stringify(S));
@@ -193,13 +208,85 @@ export function loadGame() {
 
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+/** Set by loadGame when an unreadable save was backed up this session (the key it went to), for the UI. */
+let lastBackupKey = null;
+export function savedBackupKey() { return lastBackupKey; }
+
+/** The stamped backups of a save key, in write order (oldest first): [{ key, t }]. Only plain
+ *  digit stamps count, so the old single `<key>.backup` key and odd suffixes are never touched. */
+function listBackups(key) {
+  const prefix = key + '.backup.';
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(prefix) && /^\d{1,15}$/.test(k.slice(prefix.length))) {
+      out.push({ key: k, t: Number(k.slice(prefix.length)) });
+    }
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
 /**
- * A save we can't use must never blank the screen. Keep a copy under a
- * backup key (so nothing is destroyed) and start a fresh game instead.
+ * Copy raw save text to a NEW `<key>.backup.<stamp>` (never over an existing backup) and
+ * read it back; return the backup key, or null on any failure. Old backups are pruned to
+ * the last CONFIG.save.maxBackups - 1 written BEFORE the write, so a full store can make
+ * room for the new copy (brief 036 E2); if it still doesn't fit, the caller switches saving off.
+ * The stamp is the time written, or one past the newest existing stamp if that is later
+ * (a phone clock that once ran ahead), so stamps rise in write order and pruning keeps the
+ * backups written last, not the ones dated latest (brief 036 E3).
+ */
+function writeBackup(key, raw) {
+  try {
+    const existing = listBackups(key);
+    let t = Math.max(Date.now(), existing.length ? existing[existing.length - 1].t + 1 : 0);
+    for (const old of existing.slice(0, Math.max(0, existing.length - (CONFIG.save.maxBackups - 1)))) {
+      localStorage.removeItem(old.key);
+    }
+    for (let i = 0; localStorage.getItem(`${key}.backup.${t}`) !== null; i++) {
+      if (i > 10000) return null; // never loop forever on a strange store
+      t++;
+    }
+    const bk = `${key}.backup.${t}`;
+    localStorage.setItem(bk, raw);
+    if (localStorage.getItem(bk) !== raw) return null;
+    return bk;
+  } catch {
+    return null;
+  }
+}
+
+/** Saving off for this session: the save under `key` is left exactly as it is. */
+function lockSaving(key, reason) {
+  saveLock = { key, reason };
+  setState(freshState());
+  return 0;
+}
+
+/**
+ * A save from a newer version must never blank the screen or be overwritten: play
+ * a fresh game in memory with saving switched off (brief 035), so reloading the newer
+ * build gets it back.
+ */
+function startFreshSavingOff(why) {
+  console.warn(`MFT: ${why}; playing in memory, saving is off and ${saveKey()} is left untouched`);
+  return lockSaving(saveKey(), 'newer');
+}
+
+/**
+ * An unreadable or unmigratable save must never blank the screen. Keep it as a
+ * timestamped backup first; only once that copy is confirmed may the fresh game
+ * save over it. If the backup can't be written (storage full), saving switches off
+ * instead, so the only copy is never lost (brief 035).
  */
 function startFreshKeepingBackup(raw, why) {
-  console.warn(`MFT: ${why}; starting fresh (old save kept under ${saveKey()}.backup)`);
-  try { localStorage.setItem(saveKey() + '.backup', raw); } catch { /* ignore */ }
+  const key = saveKey();
+  const bk = writeBackup(key, raw);
+  if (!bk) {
+    console.warn(`MFT: ${why}; the backup could not be written, so saving is off and ${key} is left untouched`);
+    return lockSaving(key, 'backup-failed');
+  }
+  console.warn(`MFT: ${why}; starting fresh (old save kept under ${bk})`);
+  lastBackupKey = bk;
   setState(freshState());
   return 0;
 }
@@ -210,7 +297,7 @@ function adoptSave(save, raw) {
   // so every migration runs, instead of adopting them unmigrated.
   if (!Number.isInteger(save.version)) save.version = 1;
   if (save.version > CONFIG.save.schemaVersion) {
-    return startFreshKeepingBackup(raw, 'save from a newer version');
+    return startFreshSavingOff(`save from a newer version (v${save.version}, this game is v${CONFIG.save.schemaVersion})`);
   }
   // Run migrations forward one version at a time.
   while (save.version < CONFIG.save.schemaVersion) {
@@ -235,8 +322,33 @@ function adoptSave(save, raw) {
   return Math.max(0, (Date.now() - (merged.lastSeen || Date.now())) / 1000);
 }
 
+/** While saving is off: the protected save's text exactly as stored, or null (brief 036 E2). */
+export function lockedSaveText() {
+  if (!saveLock) return null;
+  try { return localStorage.getItem(saveLock.key); } catch { return null; }
+}
+
+/**
+ * While saving is off because a save couldn't be read or backed up, the keeper may delete it, but only after the UI has
+ * offered it (download / copy) and they have confirmed (brief 036 E2). `expected` is the text that was offered: if the
+ * stored save is no longer exactly that (another tab wrote meanwhile), nothing is deleted (report 051 E2).
+ * Removes it, switches saving back on and starts a fresh game in memory. Returns false (and changes nothing) if refused
+ * or if it can't be removed.
+ */
+export function discardLockedSave(expected) {
+  // A newer-version save is never deleted: the newer game can still use it (Eugene, after brief 036).
+  if (!HAS_STORAGE || !saveLock || saveLock.reason !== 'backup-failed') return false;
+  if (typeof expected !== 'string' || lockedSaveText() !== expected) return false;
+  try { localStorage.removeItem(saveLock.key); } catch { return false; }
+  if (localStorage.getItem(saveLock.key) !== null) return false;
+  console.warn(`MFT: the keeper deleted the save under ${saveLock.key} after it was offered as a download and copy; saving is on again`);
+  saveLock = null;
+  setState(freshState());
+  return true;
+}
+
 export function wipeSave() {
-  if (HAS_STORAGE) {
+  if (HAS_STORAGE && !saveLock) { // brief 035: a save this page can't use is never removed
     try { localStorage.removeItem(saveKey()); } catch { /* ignore */ }
   }
   setState(freshState());

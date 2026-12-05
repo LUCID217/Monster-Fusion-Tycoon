@@ -1,0 +1,39 @@
+{
+ "label": "before-production",
+ "url": "https://monster-fusion-0125bf.netlify.app/",
+ "firstLoad": {
+  "sameOriginBytes": 4958574,
+  "requests": 1,
+  "biggestRequest": 4958574,
+  "msToShell": 1159,
+  "msToFirstCreature": 26636,
+  "msToLoadEvent": 26636,
+  "msToNetworkIdle": 28144,
+  "errors": []
+ },
+ "dex": {
+  "heapBeforeDex": {
+   "Nodes": 333,
+   "JSHeapUsedSize": 8412076
+  },
+  "heapAfterAllDexTabs": {
+   "Nodes": 755,
+   "JSHeapUsedSize": 12021116
+  },
+  "elementTabsVisited": 5,
+  "buttons": 6,
+  "pictures": {
+   "onScreen": 25,
+   "decodedBytes": 2560000,
+   "sample": "data:image/webp;base64,UklGRmwWAABXRUJQVlA4WAoAAAAQAAAAnwAAn"
+  },
+  "errors": []
+ },
+ "offline": {
+  "serviceWorker": "none",
+  "picturesShownOnline": 7,
+  "reloadOffline": false,
+  "note": "page.reload: net::ERR_INTERNET_DISCONNECTED",
+  "errors": []
+ }
+}

@@ -1,0 +1,43 @@
+{
+ "label": "after-preview-20",
+ "url": "https://deploy-preview-20--monster-fusion-0125bf.netlify.app/",
+ "firstLoad": {
+  "sameOriginBytes": 260938,
+  "requests": 19,
+  "biggestRequest": 159249,
+  "msToShell": 938,
+  "msToFirstCreature": 2322,
+  "msToLoadEvent": 5325,
+  "msToNetworkIdle": 8599,
+  "errors": []
+ },
+ "dex": {
+  "heapBeforeDex": {
+   "Nodes": 381,
+   "JSHeapUsedSize": 7266360
+  },
+  "heapAfterAllDexTabs": {
+   "Nodes": 1375,
+   "JSHeapUsedSize": 8769524
+  },
+  "elementTabsVisited": 5,
+  "buttons": 6,
+  "pictures": {
+   "onScreen": 25,
+   "decodedBytes": 1638400,
+   "sample": "assets/creatures/128/beast_brute_teen_grove.webp?v=64905631"
+  },
+  "errors": []
+ },
+ "offline": {
+  "serviceWorker": "ready",
+  "picturesShownOnline": 3,
+  "reloadOffline": true,
+  "note": "",
+  "picturesOnScreen": 3,
+  "fromCache": 3,
+  "controlled": true,
+  "neverShownOffline": "200 image/svg+xml",
+  "errors": []
+ }
+}

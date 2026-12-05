@@ -2,6 +2,8 @@
 
 Run by a **fresh** agent that did not write the code (start a new session). Its job is to find problems, not to approve. Write the report in `_reports/`, then fix only what it's asked to fix.
 
+**Report only by default** (playbook section 5): fix something only when the review brief says so, and only with `tools/check.sh` run after the fix. Anything an open brief in `_briefs/` already covers goes under **Needs Eugene**, never fixed in the review. Use the `ets-code-review` skill.
+
 ## 1. Spec review: did it build the right thing?
 - [ ] Every rule in `README.md` ("The game", save schema, share format) matches what the code does. Where they disagree, list both and don't guess which is right.
 - [ ] Nothing was built that the README or a brief didn't ask for.

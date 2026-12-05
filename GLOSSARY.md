@@ -53,7 +53,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Lineage** | Append-only ancestry ledger, childId → parent snapshots | `S.lineage`, `lineage.js` |
 | **Dex / Collection** | The 125-slot species list | `ui_collection.js` |
 | **Share string** | Offline export of one creature (MFT2; MFT1 legacy). Imports are **view-only** (ADR 0007) | `share.js` |
-| **Save backup** | An unreadable save kept as `mft_save.backup.<time>` (newest `CONFIG.save.maxBackups`); a newer-version save switches saving off instead | `save.js` |
+| **Save backup** | An unreadable save kept as `mft_save.backup.<stamp>` (the last `CONFIG.save.maxBackups` written; stamps rise in write order); a newer-version save switches saving off instead | `save.js` |
 | **Objectives** | Date-seeded dailies and lifetime milestones | `objectives.js` |
 | **Schema version / Migration** | Save format version and its forward upgrade steps | `CONFIG.save.schemaVersion`, `MIGRATIONS` |
 | **Dev kit** | In-game testing tools, only with `?dev=1` in a `DEV_KIT_BUILD` (brief 027, `DEVKIT.md`) | `devkit.js`, `devKitOn()` |
@@ -79,4 +79,8 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Body anchors** | Head top/width, face centre/width and hand point of each body, in 0–100 canvas units | `BODY_ANCHORS` (art.js) |
 | **Gear layout** | Which gear piece goes in which slot (hand, band, cap, top, brow, face) and its size | `GEAR_LAYOUT` (art.js) |
 | **Element filter** | SVG gradient map that recolours a greyscale body to its element palette | `mf-<element>`, `ELEMENT_PALETTES` |
+| **Loading shape** | What an art box shows while its creature picture is on its way: a pale rounded block in the card's own colours with a soft shimmer (still under `prefers-reduced-motion`). No body shape, no "?" (brief 039) | `.art-loading` (style.css), `showLoading()` (ui.js) |
+| **No-signal shape** | The loading shape, still, with a small no-signal mark: the picture failed and every retry in `CONFIG.artDelivery.retryMs` is used up, or the phone is offline. Drawn by the page, never the service worker; the picture is asked for again when the phone comes back online | `.art-nosignal`, `artFailed()` (ui.js) |
+| **Warming** | At an idle moment after boot, a hatch or a fusion: working out the art of the keeper's own creatures (newest first, at most `CONFIG.artDelivery.warmMax`) and of the Dex page it opens on, and decoding their pictures at the size their cards use, so a first visit to a screen draws them before its first frame (brief 041) | `warmSoon()`, `warmArt()` (ui.js) |
+| **Undiscovered cell** | A Dex cell for a species the keeper hasn't found yet: an empty dashed cell with a "?". The only place "?" means "unknown" | `.dex-cell:not(.found)` (ui_collection.js) |
 

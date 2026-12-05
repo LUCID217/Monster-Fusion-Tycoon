@@ -9,7 +9,7 @@ import { fusionCost, fusionTimeSec, canFuse, startFusion, fusionOdds } from './f
 import { classRecipeTableHtml, elementCycleHtml } from './ui_help.js';
 import { spend } from './state.js';
 import {
-  registerTab, creatureCard, mountArt, fmt, esc, toast, renderResources,
+  registerTab, creatureCard, mountArt, fmt, esc, toast, renderResources, warmSoon,
 } from './ui.js';
 import { rarityColor, displayName, hybridFamily, pairOfTypes } from './creature.js';
 import { saveGame } from './save.js';
@@ -208,6 +208,7 @@ function revealHtml(c) {
 export function onFusionResolved(child, isNewSpecies) {
   lastRevealId = child.id;
   revealStartedAt = Date.now();
+  warmSoon(); // brief 041: the newborn's card on every screen is ready at the next idle moment
   toast(`🧬 <b style="color:${rarityColor(child)}">${esc(displayName(child))}</b> is born!` +
     (isNewSpecies ? ' <span class="gold">✦ New species discovered!</span>' : ''), 'gold');
 }

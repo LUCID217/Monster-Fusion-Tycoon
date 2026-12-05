@@ -13,12 +13,17 @@
 // across a reload,
 // a 60-fusion playtest, the Sparring Ring (battle determinism, element
 // advantage, energy bounds, rewards paid once + daily cap, v7→v8 migration,
-// the ring UI), and the single-file dist bundle over file://.
+// the ring UI), the single-file dist bundle over file://, and the shipped build
+// over http with its service worker (brief 037: install, offline, update, failed
+// precache, slow or failing page, picture opened in a tab, ?v= hashes).
 // ============================================================================
 
 import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join, extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -28,7 +33,7 @@ const { chromium } = require('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // --- tiny static server ------------------------------------------------------
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const server = createServer(async (req, res) => {
   const path = join(ROOT, decodeURIComponent(req.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html'));
   if (!path.startsWith(ROOT) || !existsSync(path)) { res.writeHead(404); return res.end(); }
@@ -42,6 +47,8 @@ const BASE = `http://localhost:${server.address().port}/`;
 let failures = 0;
 const results = [];
 async function test(name, fn) {
+  // TEST_GREP=<regex> runs only the matching tests (a quick loop while working; check.sh runs them all).
+  if (process.env.TEST_GREP && !new RegExp(process.env.TEST_GREP).test(name)) return;
   try { await fn(); results.push(`✓ ${name}`); }
   catch (e) { failures++; results.push(`✗ ${name}\n    ${e.message.split('\n').join('\n    ')}`); }
 }
@@ -732,6 +739,409 @@ for (const [label, raw] of [
   });
 }
 
+// --- Brief 035: a save the game can't use is never overwritten --------------------------------
+// Seeds `raw` under mft_save before page scripts on the first `loads` navigations of the context.
+const seedEachLoad = (raw, loads = 1) => ({
+  fn: ([v, n]) => {
+    const i = Number(sessionStorage.getItem('seedN') || 0);
+    if (i < n) { localStorage.setItem('mft_save', typeof v === 'string' ? v : v[i]); sessionStorage.setItem('seedN', String(i + 1)); }
+  },
+  arg: [raw, loads],
+});
+const backupsOf = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup.'))
+  .map(k => ({ k, t: Number(k.slice('mft_save.backup.'.length)), v: localStorage.getItem(k) })).sort((a, b) => a.t - b.t));
+
+await test('brief 035: a newer-version save stays byte-identical through boot, 10 ticks, autosave, manual save and wipe; the keeper is told', async () => {
+  const raw = JSON.stringify({ version: 999, resources: { coins: 4242 }, futureField: { keep: 'me' } });
+  const { page, ctx, errors } = await openPage(BASE, { init: seedEachLoad(raw) });
+  const toasts = await page.evaluate(() => document.body.innerText);
+  assert(/newer version of the game/.test(toasts), 'no "newer version" warning was shown');
+  assert(/Saving off/.test(await page.textContent('#btn-save')), 'the save button does not say saving is off');
+  const tickMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.economy.tickSeconds * 1000);
+  const autosaveMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.save.autosaveSeconds * 1000);
+  // 10 ticks, then past the autosave point (real timers: the loop must run, not be stubbed).
+  await page.waitForTimeout(tickMs * 10 + 200);
+  const out = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    const { S } = await import('/js/state.js');
+    // The autosave and every other in-game saver go through saveGame(); force the autosave branch's call too.
+    const autosave = save.saveGame();
+    document.getElementById('btn-save').click();                      // manual save
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));            // tab hidden / closed path
+    delete document.visibilityState;
+    save.wipeSave();                                                   // Start over must not remove it either
+    const storeSet = save.storeSet('mft_save', '{"version":9}');      // dev-kit slot tools / import
+    const storeDel = save.storeSet('mft_save', null);
+    return { autosave, storeSet, storeDel, reason: save.savingOffReason(), coins: S.resources.coins,
+      now: localStorage.getItem('mft_save'), backups: Object.keys(localStorage).filter(k => k.includes('.backup')) };
+  });
+  assert(out.now === raw, `mft_save changed: ${String(out.now).slice(0, 120)}`);
+  assert(out.autosave === false && out.storeSet === false && out.storeDel === false, `a write was allowed: ${JSON.stringify(out)}`);
+  assert(out.reason === 'newer', `saving-off reason: ${out.reason}`);
+  assert(out.backups.length === 0, `a newer save should not be backed up: ${out.backups}`);
+  assert(out.coins !== 4242, 'the newer save was adopted into the game');
+  // A real autosave interval on top (the loop's own call), then reload: still untouched, still off.
+  // Brief 036: the wait comes from CONFIG (autosave interval plus two ticks and a margin), never a fixed cap.
+  await page.waitForTimeout(autosaveMs + tickMs * 2 + 500);
+  assert(await page.evaluate(() => localStorage.getItem('mft_save')) === raw, 'the autosave overwrote the newer save');
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  assert(await page.evaluate(() => localStorage.getItem('mft_save')) === raw, 'the newer save changed across a reload');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 035: an unreadable save goes to a timestamped backup; four failures keep the newest 3', async () => {
+  const raws = [1, 2, 3, 4].map(n => `{"version":5,"broken":${n},`);
+  const { page, ctx, errors } = await openPage(BASE, { init: seedEachLoad(raws, 4) });
+  let b = await backupsOf(page);
+  assert(b.length === 1 && b[0].v === raws[0], `first backup: ${JSON.stringify(b)}`);
+  assert(/couldn't be read/.test(await page.evaluate(() => document.body.innerText)), 'the keeper was not told about the backup');
+  // The fresh game may save over mft_save now that the copy is confirmed.
+  const saved = await page.evaluate(async () => { const { saveGame, savingOffReason } = await import('/js/save.js'); return { ok: saveGame(), off: savingOffReason() }; });
+  assert(saved.ok && saved.off === null, `saving should be on after a confirmed backup: ${JSON.stringify(saved)}`);
+  for (let i = 1; i < 4; i++) {
+    await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(150);
+  }
+  b = await backupsOf(page);
+  assert(b.length === 3, `expected exactly 3 backups, got ${b.length}: ${b.map(x => x.k).join(', ')}`);
+  assert(JSON.stringify(b.map(x => x.v)) === JSON.stringify(raws.slice(1)), `not the newest three: ${JSON.stringify(b.map(x => x.v))}`);
+  assert(new Set(b.map(x => x.t)).size === 3, 'two backups share a timestamp');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 035: an unmigratable save is backed up too, and an existing backup is never overwritten', async () => {
+  const raw = JSON.stringify({ version: 0, resources: { coins: 1 } }); // no migration from v0
+  // Brief 036: the clock is pinned, so every boot-time stamp collides with the seeded backups (not left to a fast startup).
+  const { page, ctx, errors } = await openPage(BASE, {
+    init: { fn: v => {
+      let T = Number(sessionStorage.getItem('T'));
+      if (!T) {
+        T = Date.now(); sessionStorage.setItem('T', String(T));
+        localStorage.setItem('mft_save', v);
+        // A backup already sits at every stamp around now: the new one must find a free key.
+        for (let i = -2; i < 2000; i++) localStorage.setItem(`mft_save.backup.${T + i}`, 'OLD');
+      }
+      Date.now = () => T;
+    }, arg: raw },
+  });
+  const T = Number(await page.evaluate(() => sessionStorage.getItem('T')));
+  const b = await backupsOf(page);
+  assert(b.length === 3, `pruned to 3: ${b.length}`);
+  assert(b[b.length - 1].v === raw, 'the newest backup is not the unmigratable save');
+  assert(b[b.length - 1].t > T + 1999, `the new backup's stamp ${b[b.length - 1].t} is inside the seeded range (T=${T})`);
+  assert(b.slice(0, -1).every(x => x.v === 'OLD'), 'an existing backup was overwritten');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 035: if the backup cannot be written, mft_save is unchanged and saving is off', async () => {
+  const raw = '{"version":5,"broken":true,';
+  const { page, ctx, errors } = await openPage(BASE, {
+    init: { fn: v => {
+      if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+      // Storage full for backups.
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, val) {
+        if (String(k).includes('.backup')) throw new DOMException('quota', 'QuotaExceededError');
+        return set.call(this, k, val);
+      };
+    }, arg: raw },
+  });
+  await page.waitForTimeout(1200); // a couple of ticks
+  const out = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    document.getElementById('btn-save').click();
+    return { ok: save.saveGame(), off: save.savingOffReason(), now: localStorage.getItem('mft_save'),
+      backups: Object.keys(localStorage).filter(k => k.includes('.backup')), text: document.body.innerText };
+  });
+  assert(out.now === raw, 'mft_save changed although no backup exists');
+  assert(out.ok === false && out.off === 'backup-failed', `saving should be off: ${JSON.stringify({ ok: out.ok, off: out.off })}`);
+  assert(out.backups.length === 0, `unexpected backups: ${out.backups}`);
+  assert(/no room to back it up/.test(out.text), 'the keeper was not told saving is off');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// --- Brief 036: save safety fixes from report 048 ----------------------------------------------
+await test('brief 036: storage full with 3 old backups: the oldest is pruned first, the new backup is written and the fresh game saves', async () => {
+  const SIZE = 20000;
+  const raw = `{"version":5,"broken":"${'x'.repeat(SIZE)}",`; // unreadable
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: ([v, size]) => {
+    if (!sessionStorage.getItem('seeded')) {
+      for (let i = 1; i <= 3; i++) localStorage.setItem(`mft_save.backup.${1000 + i}`, `{"old":${i},"pad":"${'y'.repeat(size)}"}`);
+      localStorage.setItem('mft_save', v);
+      sessionStorage.setItem('seeded', '1');
+    }
+    // A store with room for the 3 old backups, the broken save and a fresh game, but not a 4th backup on top.
+    const LIMIT = size * 4 + 10000;
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, val) {
+      if (this === localStorage) {
+        let used = 0;
+        for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key !== k) used += key.length + localStorage.getItem(key).length; }
+        if (used + String(k).length + String(val).length > LIMIT) throw new DOMException('quota', 'QuotaExceededError');
+      }
+      return set.call(this, k, val);
+    };
+  }, arg: [raw, SIZE] } });
+  const out = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    const { CONFIG } = await import('/js/config.js');
+    let fresh = null; try { fresh = JSON.parse(localStorage.getItem('mft_save')); } catch { /* stays null */ }
+    return { off: save.savingOffReason(), ok: save.saveGame(), schema: CONFIG.save.schemaVersion, version: fresh && fresh.version };
+  });
+  const b = await backupsOf(page);
+  assert(out.off === null, `saving should be on: ${out.off}`);
+  assert(b.length === 3, `expected 3 backups, got ${b.map(x => x.k).join(', ')}`);
+  assert(!b.some(x => x.k === 'mft_save.backup.1001'), 'the oldest backup was not pruned');
+  assert(b[0].k === 'mft_save.backup.1002' && b[1].k === 'mft_save.backup.1003', `the two newer old backups should stay: ${b.map(x => x.k)}`);
+  assert(b[2].v === raw, 'the new backup does not hold the broken save');
+  assert(out.version === out.schema && out.ok === true, `the fresh game did not save: ${JSON.stringify(out)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 036: Wipe while saving is off downloads the exact raw save first; cancel changes nothing; confirm deletes it and turns saving on', async () => {
+  const raw = '{"version":5,"broken":true,"coins":777,';
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: v => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+    const set = Storage.prototype.setItem; // no room for a backup, ever
+    Storage.prototype.setItem = function (k, val) {
+      if (String(k).includes('.backup')) throw new DOMException('quota', 'QuotaExceededError');
+      return set.call(this, k, val);
+    };
+  }, arg: raw } });
+  assert(/Start over/.test(await page.evaluate(() => document.body.innerText)), 'the saving-off message does not point to ⚙️ → Start over (the wipe)');
+  const wipe = async () => {
+    const dl = page.waitForEvent('download', { timeout: 4000 });
+    await page.evaluate(() => document.getElementById('btn-wipe').click());
+    const d = await dl;
+    return { name: d.suggestedFilename(), text: await readFile(await d.path(), 'utf8') };
+  };
+  const state = () => page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    return { now: localStorage.getItem('mft_save'), off: save.savingOffReason(), text: document.body.innerText };
+  });
+  // Cancel: the file is offered, nothing in the browser changes.
+  let d = await wipe();
+  assert(/^mft-save-[\w-]+\.json$/.test(d.name), `download name: ${d.name}`);
+  assert(d.text === raw, `downloaded text is not the raw save: ${d.text.slice(0, 80)}`);
+  const ask = await page.textContent('#modal');
+  assert(/only copy/.test(ask), `the confirmation does not say this deletes the only copy: ${ask}`);
+  await page.click('#cfm-no');
+  let st = await state();
+  assert(st.now === raw && st.off === 'backup-failed', `cancel changed something: ${JSON.stringify({ off: st.off, same: st.now === raw })}`);
+  assert(!/Fresh start/.test(st.text), 'a "Fresh start" message was shown although nothing was deleted');
+  // Play while saving is off (report 051 F3): the fresh game after Confirm must not keep any of it.
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    for (let i = 0; i < 4; i++) { const c = makeBaseCreature({ element: 'ember' }); S.creatures[c.id] = c; }
+    S.counters.fusions = 7;
+  });
+  // Confirm: deleted, saving on, a fresh game is saved and survives a reload.
+  d = await wipe();
+  assert(d.text === raw, 'second download is not the raw save');
+  await page.click('#cfm-yes');
+  await page.waitForTimeout(200);
+  const game = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    return { creatures: Object.keys(S.creatures).length, fusions: S.counters.fusions, label: document.getElementById('btn-save').textContent };
+  });
+  assert(game.creatures === 3 && game.fusions === 0, `Start over kept the old session's game: ${JSON.stringify(game)}`);
+  assert(game.label === '💾 Save now', `the Save button still says: ${game.label}`);
+  st = await state();
+  assert(st.off === null, `saving is still off: ${st.off}`);
+  assert(st.now && st.now !== raw && JSON.parse(st.now).version >= 9, 'the fresh game was not saved over the deleted save');
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  st = await state();
+  assert(st.off === null && st.now !== raw, 'after a reload saving is off again or the old save is back');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 036 follow-up: Start over while a newer-version save has saving off deletes nothing and offers no download; it says to reload or update', async () => {
+  const raw = JSON.stringify({ version: 999, resources: { coins: 4242 } });
+  const { page, ctx, errors } = await openPage(BASE, { init: seedEachLoad(raw) });
+  let downloads = 0;
+  page.on('download', () => { downloads++; });
+  await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); // only the wipe's own message counts
+  await page.evaluate(() => document.getElementById('btn-wipe').click());
+  await page.waitForTimeout(600);
+  const out = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    const yes = document.querySelector('#cfm-yes');
+    return { now: localStorage.getItem('mft_save'), off: save.savingOffReason(), discard: save.discardLockedSave(),
+      after: localStorage.getItem('mft_save'), modalOpen: !!yes && yes.offsetParent !== null,
+      text: document.body.innerText };
+  });
+  assert(downloads === 0, 'a download was offered for a newer-version save');
+  assert(!out.modalOpen, 'a delete confirmation was shown for a newer-version save');
+  assert(out.now === raw && out.after === raw, 'the newer-version save was changed or deleted');
+  assert(out.discard === false && out.off === 'newer', `discardLockedSave should refuse a newer save: ${JSON.stringify({ d: out.discard, off: out.off })}`);
+  assert(/newer version of the game/.test(out.text) && /[Rr]eload or update/.test(out.text), 'the "reload or update" message was not shown');
+  assert(!/Fresh start/.test(out.text), 'a "Fresh start" message was shown');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// --- Report 051: fixes from the fresh review of brief 036 ---------------------------------------
+// Unreadable save + no room for a backup, so saving is off for 'backup-failed'.
+const backupFailedInit = raw => ({ fn: v => {
+  if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+  const set = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k, val) {
+    if (String(k).includes('.backup')) throw new DOMException('quota', 'QuotaExceededError');
+    return set.call(this, k, val);
+  };
+}, arg: raw });
+
+await test('report 051 E1: with downloads blocked (sandboxed frame), Start over claims no download, says to check the file, and Copy save text gives the exact stored text', async () => {
+  const raw = '{"version":5,"broken":"sandbox",';
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route(/__sandbox\.html$/, r => r.fulfill({ contentType: 'text/html',
+    body: `<!doctype html><iframe id="f" sandbox="allow-scripts allow-same-origin" src="${BASE}" style="width:390px;height:800px;border:0"></iframe>` }));
+  await ctx.addInitScript(v => {
+    if (location.pathname.endsWith('__sandbox.html')) return;
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, val) {
+      if (String(k).includes('.backup')) throw new DOMException('quota', 'QuotaExceededError');
+      return set.call(this, k, val);
+    };
+    // A clipboard we can read back; __copyFail makes it refuse, as a locked-down browser would.
+    window.__copied = null;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: t => (window.__copyFail ? Promise.reject(new Error('blocked')) : (window.__copied = t, Promise.resolve())) } });
+  }, raw);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  let downloads = 0;
+  page.on('download', () => { downloads++; });
+  await page.goto(BASE + '__sandbox.html');
+  const frame = await (await page.waitForSelector('#f')).contentFrame();
+  await frame.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  for (const sel of ['#help-close', '#tut-skip']) { const el = await frame.$(sel); if (el) { await el.click(); await page.waitForTimeout(100); } }
+  await frame.evaluate(() => document.getElementById('btn-wipe').click());
+  await page.waitForTimeout(600);
+  assert(downloads === 0, 'precondition: the sandboxed frame should block the download');
+  const ask = await frame.textContent('#modal');
+  assert(!/has been downloaded/i.test(ask), `the dialog claims a download it can't see: ${ask}`);
+  assert(/check you have the file/i.test(ask), `the dialog does not ask the keeper to check the file: ${ask}`);
+  assert(await frame.$('#cfm-copy'), 'no "Copy save text" button in the dialog');
+  await frame.click('#cfm-copy'); await page.waitForTimeout(200);
+  assert(await frame.evaluate(() => window.__copied) === raw, 'Copy save text did not copy the exact stored text');
+  // Where the clipboard refuses, the text is shown to copy by hand, never claimed as copied.
+  await frame.evaluate(() => { window.__copyFail = true; });
+  await frame.click('#cfm-copy'); await page.waitForTimeout(200);
+  const shown = await frame.evaluate(() => { const t = document.querySelector('#cfm-text'); return t ? t.value : null; });
+  assert(shown === raw, `with the clipboard blocked the save text is not shown to copy: ${String(shown).slice(0, 60)}`);
+  await frame.click('#cfm-no');
+  const st = await frame.evaluate(async () => ({ now: localStorage.getItem('mft_save'), off: (await import('/js/save.js')).savingOffReason() }));
+  assert(st.now === raw && st.off === 'backup-failed', 'copying or cancelling changed the save');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('report 051 E2: Confirm deletes nothing if the stored save changed after the download (another tab), and says why', async () => {
+  const raw = '{"version":5,"broken":"tabA",';
+  const good = '{"version":9,"fromTabB":true}';
+  const { page, ctx, errors } = await openPage(BASE, { init: backupFailedInit(raw) });
+  const dl = page.waitForEvent('download', { timeout: 4000 });
+  await page.evaluate(() => document.getElementById('btn-wipe').click());
+  await dl;
+  await page.evaluate(v => localStorage.setItem('mft_save', v), good); // another tab writes a good save meanwhile
+  await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+  await page.click('#cfm-yes'); await page.waitForTimeout(200);
+  const st = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    return { now: localStorage.getItem('mft_save'), off: save.savingOffReason(), text: document.body.innerText,
+      direct: save.discardLockedSave('{"not":"what is stored"}'), after: localStorage.getItem('mft_save') };
+  });
+  assert(st.now === good && st.after === good, 'the save written meanwhile was deleted');
+  assert(st.off === 'backup-failed' && st.direct === false, `saving should still be off and the delete refused: ${JSON.stringify({ off: st.off, direct: st.direct })}`);
+  assert(/changed/i.test(st.text) && /nothing was deleted/i.test(st.text), 'the keeper was not told why nothing was deleted');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('report 051 E3: odd backup keys (legacy single key, non-digit and 16-digit suffixes) are never pruned or changed', async () => {
+  const raws = [1, 2, 3, 4].map(n => `{"version":5,"odd":${n},`);
+  const odd = { 'mft_save.backup': 'LEGACY', 'mft_save.backup.foo': 'FOO', 'mft_save.backup.': 'EMPTY', 'mft_save.backup.1234567890123456': 'SIXTEEN' };
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: ([v, o]) => {
+    const n = Number(sessionStorage.getItem('seedN') || 0);
+    if (n === 0) for (const [k, val] of Object.entries(o)) localStorage.setItem(k, val);
+    if (n < v.length) { localStorage.setItem('mft_save', v[n]); sessionStorage.setItem('seedN', String(n + 1)); }
+  }, arg: [raws, odd] } });
+  for (let i = 1; i < 4; i++) { await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(150); }
+  const kept = await page.evaluate(o => Object.keys(o).filter(k => localStorage.getItem(k) !== o[k]), odd);
+  assert(kept.length === 0, `odd keys were pruned or changed: ${kept.join(', ')}`);
+  const b = await backupsOf(page);
+  const stamped = b.filter(x => /^mft_save\.backup\.\d{1,15}$/.test(x.k)).sort((p, q) => p.t - q.t); // odd keys sort as NaN, so filter first
+  assert(JSON.stringify(stamped.map(x => x.v)) === JSON.stringify(raws.slice(1)),
+    `the stamped backups are not the newest three: ${JSON.stringify(b.map(x => x.k))}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('report 051 E3: a backup that reads back different from what was written counts as failed: saving off, mft_save unchanged', async () => {
+  const raw = '{"version":5,"readback":true,';
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: v => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, val) { // the store keeps a damaged copy of every backup
+      return set.call(this, k, String(k).includes('.backup.') ? String(val).slice(0, -1) : val);
+    };
+  }, arg: raw } });
+  const st = await page.evaluate(async () => ({ now: localStorage.getItem('mft_save'), off: (await import('/js/save.js')).savingOffReason() }));
+  assert(st.off === 'backup-failed', `saving should be off after a bad read-back: ${st.off}`);
+  assert(st.now === raw, 'mft_save was overwritten although its backup is damaged');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('report 051 E3: if the save cannot actually be removed, Start over changes nothing and saving stays off', async () => {
+  const raw = '{"version":5,"stuck":true,';
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: v => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, val) {
+      if (String(k).includes('.backup')) throw new DOMException('quota', 'QuotaExceededError');
+      return set.call(this, k, val);
+    };
+    const remove = Storage.prototype.removeItem; // a store that silently ignores removing the save
+    Storage.prototype.removeItem = function (k) { if (k === 'mft_save') return undefined; return remove.call(this, k); };
+  }, arg: raw } });
+  const dl = page.waitForEvent('download', { timeout: 4000 });
+  await page.evaluate(() => document.getElementById('btn-wipe').click());
+  await dl;
+  await page.click('#cfm-yes'); await page.waitForTimeout(200);
+  const st = await page.evaluate(async () => ({ now: localStorage.getItem('mft_save'), off: (await import('/js/save.js')).savingOffReason(), text: document.body.innerText }));
+  assert(st.now === raw && st.off === 'backup-failed', `the save changed or saving came on: ${JSON.stringify({ off: st.off, same: st.now === raw })}`);
+  assert(/couldn't be deleted/.test(st.text), 'the keeper was not told the delete failed');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 036: a backup dated in the future (phone clock once ahead) is pruned before real ones', async () => {
+  const raws = ['{"version":5,"real":1,', '{"version":5,"real":2,'];
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: v => {
+    const n = Number(sessionStorage.getItem('seedN') || 0);
+    if (n === 0) { const ahead = Date.now() + 120 * 864e5; for (let i = 1; i <= 3; i++) localStorage.setItem(`mft_save.backup.${ahead + i}`, `FUTURE${i}`); }
+    if (n < v.length) { localStorage.setItem('mft_save', v[n]); sessionStorage.setItem('seedN', String(n + 1)); }
+  }, arg: raws } });
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(150);
+  const b = await backupsOf(page);
+  assert(JSON.stringify(b.map(x => x.v)) === JSON.stringify(['FUTURE3', ...raws]),
+    `expected the newest future one plus both real backups, in write order: ${JSON.stringify(b.map(x => x.v))}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('art: older layered designs (creature images off): a design for all 100 non-Pouncer species, Pouncer placeholder, Cinder plain body, procedural fallback', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
@@ -784,7 +1194,7 @@ await test('creature images (brief 025): every body/class/element/stage and hybr
     for (const [k, [src, uri]] of Object.entries(CREATURE_ART)) {
       const h = k.match(/^hybrid_([a-z]+)_([a-z]+)_([a-z]+)_([a-z]+)$/);
       const ok = stageRe.test(k) || (h && C.TYPES[h[1]] && C.TYPES[h[2]] && h[1] < h[2] && C.CLASSES[h[3]] && C.ELEMENTS[h[4]]);
-      if (!ok || !['a', 'p'].includes(src) || !uri.startsWith('data:image/webp;base64,')) fails.push('bad entry ' + k);
+      if (!ok || !['a', 'p'].includes(src) || !/^[0-9a-f]{8}$/.test(uri)) fails.push('bad entry ' + k); // [source, content hash] (brief 028)
       if (k.includes('pouncer')) fails.push('art key uses pouncer instead of the game key wyrm: ' + k);
     }
     // Every body x class x element x stage: the right image, or the fallback (older design, placeholder for Pouncer).
@@ -836,6 +1246,496 @@ await test('creature images (brief 025): every body/class/element/stage and hybr
   assert(out.fails.length === 0, out.fails.join('\n'));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   results.push(`    (creature images: ${out.images} of ${out.n} drawn; ${out.missing} keys fall back with provisional on; ${out.hyb} hybrid images)`);
+  await ctx.close();
+});
+
+await test('art delivery (brief 028): every catalogue code has a shipped 256px and 128px picture under 60 KB, loaded by path', async () => {
+  const { stat } = await import('node:fs/promises');
+  const { CREATURE_ART, CREATURE_ART_INLINE } = await import(pathToFileURL(join(ROOT, 'js', 'art_creatures.js')).href);
+  const C = await import(pathToFileURL(join(ROOT, 'js', 'config.js')).href);
+  assert(CREATURE_ART_INLINE === null, 'the source manifest must not inline pictures (only the --offline build does)');
+  const T = C.TYPE_KEYS, codes = [];
+  for (const t of T) for (const c of C.CLASS_KEYS) for (const st of ['baby', 'kid', 'teen']) for (const e of C.ELEMENT_CYCLE) codes.push(`${t}_${c}_${st}_${e}`);
+  for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) for (const c of C.CLASS_KEYS) for (const e of C.ELEMENT_CYCLE)
+    codes.push(`hybrid_${[T[i], T[j]].sort().join('_')}_${c}_${e}`);
+  const fails = [];
+  for (const k of codes) {
+    if (!CREATURE_ART[k]) { fails.push('no picture for ' + k); continue; }
+    for (const base of ['assets', 'dist/assets']) for (const size of [256, 128]) {
+      const f = join(ROOT, base, 'creatures', String(size), `${k}.webp`);
+      try { const { size: b } = await stat(f); if (b > 60 * 1024) fails.push(`${base} ${size}px ${k}: ${b} bytes`); }
+      catch { fails.push(`missing ${base}/creatures/${size}/${k}.webp`); }
+    }
+  }
+  assert(!fails.length, fails.slice(0, 10).join(' | ') + (fails.length > 10 ? ` (+${fails.length - 10})` : ''));
+  const html = await readFile(join(ROOT, 'dist', 'monster-fusion-tycoon.html'));
+  assert(html.length <= 1024 * 1024, `page is ${html.length} bytes, over 1 MB`);
+  assert(!html.toString().includes('data:image/webp;base64,UklGR'), 'the page still inlines WebP pictures');
+  results.push(`    (${codes.length} codes, each with 2 shipped sizes; page ${(html.length / 1024).toFixed(0)} KiB)`);
+});
+
+await test('art delivery (brief 028): cards draw only when near the screen, pick 128px or 256px by box size, and release far offscreen', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:400px;overflow:auto;z-index:9999';
+    document.body.appendChild(wrap);
+    const boxes = [];
+    for (let i = 0; i < 40; i++) {
+      const el = document.createElement('div');
+      el.style.cssText = `width:${i % 2 ? 50 : 150}px;height:150px`;
+      wrap.appendChild(el);
+      mountArt(el, { ...makeBaseCreature({ element: 'tide', seed: 500 + i }), type: 'beast', cls: 'seer', tier: 1 }, { thumb: i === 2 });
+      boxes.push(el);
+    }
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    await wait(400);
+    const shown = () => boxes.filter(b => b.querySelector('image[data-key]')).length;
+    const first = shown();
+    const sizes = boxes.slice(0, 3).map(b => b.querySelector('image[data-key]')?.getAttribute('href') || '');
+    wrap.scrollTop = wrap.scrollHeight; await wait(500);
+    const releasedTop = !boxes[0].querySelector('image[data-key]');
+    const bottom = !!boxes[39].querySelector('image[data-key]');
+    wrap.remove();
+    return { first, total: boxes.length, sizes, releasedTop, bottom };
+  });
+  assert(out.first > 0 && out.first < out.total / 2, `drew ${out.first} of ${out.total} boxes before scrolling (want only those near view)`);
+  assert(/\/256\//.test(out.sizes[0]) && /\/128\//.test(out.sizes[1]), 'box sizes should pick 256px and 128px pictures: ' + out.sizes.join(' , '));
+  assert(/\/128\//.test(out.sizes[2]), 'a thumbnail list (Dex) box should always get the 128px picture: ' + out.sizes[2]);
+  assert(out.releasedTop, 'the top box should be released after scrolling far away');
+  assert(out.bottom, 'the bottom box should draw once scrolled into view');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('art delivery (brief 028 fix): 10 income ticks on the habitat screen with 6 creatures make no new picture requests and no new art nodes', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { placeCreature } = await import('/js/economy.js');
+    const { renderActiveTab } = await import('/js/ui.js');
+    const made = ['stone', 'frost', 'tide'].map(element => makeBaseCreature({ element, rarity: 'common' }));
+    for (const c of made) S.creatures[c.id] = c;
+    placeCreature(made[0], S.habitatOrder[0]); // 3 in the starter habitat, 3 in the reserve pen
+    renderActiveTab();
+  });
+  const cards = () => page.$$eval('#tab-menagerie .creature-card', cs => cs.length);
+  assert(await cards() === 6, `want 6 creature cards on the habitat screen, got ${await cards()}`);
+  await page.waitForFunction(() => [...document.querySelectorAll('#tab-menagerie .creature-card .art')].every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
+  let requests = 0;
+  page.on('request', r => { if (/\/assets\/(creatures|game)\//.test(r.url())) requests++; });
+  const tickMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.economy.tickSeconds * 1000);
+  await page.evaluate(() => {
+    window.__t = { art: 0, img: 0, blank: 0, rebuilt: 0 };
+    const seen = new WeakSet([...document.querySelectorAll('#main image[data-key], #main img, #tab-menagerie .creature-card')]);
+    new MutationObserver(list => {
+      for (const rec of list) for (const n of rec.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        for (const a of [n, ...n.querySelectorAll('image[data-key], img, .creature-card')]) {
+          if (seen.has(a) || !a.matches('image[data-key], img, .creature-card')) continue;
+          seen.add(a);
+          if (a.matches('.creature-card')) window.__t.rebuilt++; else if (a.matches('img')) window.__t.img++; else window.__t.art++;
+        }
+      }
+    }).observe(document.getElementById('main'), { childList: true, subtree: true });
+    window.__tBlank = setInterval(() => { // a card showing its silhouette instead of its picture = a visible flicker
+      window.__t.blank += [...document.querySelectorAll('#tab-menagerie .creature-card .art')].filter(a => !a.querySelector('image[data-key]')).length;
+    }, 40);
+  });
+  await page.waitForTimeout(tickMs * 10 + 300);
+  const t = await page.evaluate(() => { clearInterval(window.__tBlank); return window.__t; });
+  assert(t.rebuilt >= 6 * 9, `the tick should still rebuild the cards (that is what this test guards); saw ${t.rebuilt} new cards`);
+  assert(requests === 0, `${requests} picture requests during 10 ticks (want 0)`);
+  assert(t.art === 0, `${t.art} new creature art nodes during 10 ticks (want 0: the existing node is reused)`);
+  assert(t.img === 0, `${t.img} new <img> elements during 10 ticks (want 0)`);
+  assert(t.blank === 0, `a card showed its silhouette ${t.blank} times during the ticks (flicker)`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('art delivery (brief 028 fix): a re-mount reuses the drawn node only while the art is unchanged; a second card for the same creature gets its own copy', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'grove', rarity: 'common' }), id: 'remount-test' }; // not on any tab
+    const box = () => { const el = document.createElement('div'); el.style.cssText = 'width:150px;height:150px'; document.getElementById('main').prepend(el); return el; };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const a = box(); mountArt(a, c); await wait(600);
+    const first = a.querySelector('image[data-key]');
+    a.remove();
+    const b = box(); mountArt(b, c);
+    const moved = b.querySelector('image[data-key]') === first; // synchronous: no silhouette frame
+    const d = box(); mountArt(d, c);
+    const copied = !!d.querySelector('image[data-key]') && d.querySelector('image[data-key]') !== first && b.querySelector('image[data-key]') === first;
+    const changed = { ...c, element: c.element === 'tide' ? 'ember' : 'tide' };
+    const e = box(); mountArt(e, changed);
+    const redrawn = !e.querySelector('image[data-key]');
+    for (const el of [b, d, e]) el.remove();
+    return { first: !!first, moved, copied, redrawn };
+  });
+  assert(out.first, 'the box never drew its picture');
+  assert(out.moved, 're-mounting the same creature should move its existing art node in at once');
+  assert(out.copied, 'a second card for the same creature on screen should get a copy, not steal the node');
+  assert(out.redrawn, 'a creature whose art changed must not reuse the old node');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+// --- Brief 034 Part D: smooth tab switches (report 049 quick wins 1-4) --------------------------
+const seedSixOnHabitat = page => page.evaluate(async () => {
+  const { S } = await import('/js/state.js');
+  const { makeBaseCreature } = await import('/js/creature.js');
+  const { placeCreature } = await import('/js/economy.js');
+  const { renderActiveTab } = await import('/js/ui.js');
+  const made = ['stone', 'frost', 'tide'].map(element => makeBaseCreature({ element, rarity: 'common' }));
+  for (const c of made) S.creatures[c.id] = c;
+  placeCreature(made[0], S.habitatOrder[0]);
+  renderActiveTab();
+});
+
+await test('brief 034 fix 1: a hidden screen keeps its pictures, and switching back shows no grey frame', async () => {
+  const { page, ctx, errors } = await openPage();
+  await seedSixOnHabitat(page);
+  await page.waitForFunction(() => [...document.querySelectorAll('#tab-menagerie .creature-card .art')].every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
+  const out = await page.evaluate(async () => {
+    const { switchTab } = await import('/js/ui.js');
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const arts = () => [...document.querySelectorAll('#tab-menagerie .creature-card .art')];
+    const before = arts().map(a => a.querySelector('image[data-key]'));
+    switchTab('shop'); // a screen with no creature pictures: nothing borrows from the hidden one
+    await wait(400);
+    const kept = arts().filter((a, i) => a.querySelector('image[data-key]') === before[i]).length;
+    // Back again: sample every frame for 1.5 s (past the first income tick) for boxes showing the silhouette.
+    let grey = 0, frames = 0, run = true;
+    const tick = () => { if (!run) return; frames++; grey += arts().filter(a => !a.querySelector('image[data-key]')).length; requestAnimationFrame(tick); };
+    switchTab('menagerie'); requestAnimationFrame(tick);
+    await wait(1500); run = false;
+    return { total: before.length, kept, grey, frames };
+  });
+  assert(out.kept === out.total, `the hidden screen lost ${out.total - out.kept} of ${out.total} pictures (released as if scrolled away)`);
+  assert(out.frames > 10 && out.grey === 0, `switching back showed ${out.grey} grey boxes over ${out.frames} frames`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 034 fix 2: a picture still in a hidden screen is moved, not copied, and the pool follows the copy on screen', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'stone', rarity: 'common' }), id: 'move-test' };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const holder = () => { const h = document.createElement('div'); document.getElementById('main').prepend(h); return h; };
+    const box = h => { const el = document.createElement('div'); el.style.cssText = 'width:150px;height:150px'; h.appendChild(el); return el; };
+    const hA = holder(), a = box(hA); mountArt(a, c); await wait(600);
+    const first = a.querySelector('image[data-key]');
+    hA.style.display = 'none'; // its screen is hidden, the box is still in the page
+    const hB = holder(), b = box(hB); mountArt(b, c);
+    const moved = !!first && b.querySelector('image[data-key]') === first;
+    const leftBehind = a.dataset.artState;
+    const hC = holder(), d = box(hC); mountArt(d, c); // b is on screen: d gets a copy
+    const copy = d.querySelector('image[data-key]');
+    hB.style.display = 'none'; hC.style.display = 'none';
+    const hE = holder(), e = box(hE); mountArt(e, c); // the pool now points at the copy (the newest on screen)
+    const follows = !!copy && copy !== first && e.querySelector('image[data-key]') === copy;
+    for (const h of [hA, hB, hC, hE]) h.remove();
+    return { moved, leftBehind, follows };
+  });
+  assert(out.moved, 'a picture in a hidden box should be moved into the new card, not cloned');
+  assert(out.leftBehind === 'waiting', `the hidden box should wait to redraw if it comes back, state: ${out.leftBehind}`);
+  assert(out.follows, 'after copying for a second card on screen, the pool should point at the copy');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 034 fix 2 follow-up: a tab switch never forces a layout per card to decide what is on screen', async () => {
+  const { page, ctx, errors } = await openPage();
+  await seedSixOnHabitat(page);
+  await page.waitForFunction(() => [...document.querySelectorAll('#tab-menagerie .creature-card .art')].every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
+  const calls = await page.evaluate(async () => {
+    const { switchTab } = await import('/js/ui.js');
+    const orig = Element.prototype.getClientRects;
+    let n = 0;
+    Element.prototype.getClientRects = function () { n++; return orig.call(this); };
+    try { switchTab('den'); switchTab('menagerie'); switchTab('den'); } finally { Element.prototype.getClientRects = orig; }
+    return n;
+  });
+  assert(calls === 0, `a tab switch asked for element boxes ${calls} times (each forces a layout while the screen is built)`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 034 fix 3: an already-decoded picture is drawn at once in a new card (no grey frame), attached or not yet attached', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'frost', rarity: 'common' }), id: 'sync-a' };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const box = () => { const el = document.createElement('div'); el.style.cssText = 'width:150px;height:150px'; return el; };
+    const a = box(); document.getElementById('main').prepend(a); mountArt(a, c); await wait(600);
+    const painted = !!a.querySelector('image[data-key]');
+    const b = box(); document.getElementById('main').prepend(b);
+    mountArt(b, { ...c, id: 'sync-b' }); // same art, another creature id: a pool miss
+    const attached = !!b.querySelector('image[data-key]');
+    const d = box(); // built off-page, as creatureCard does
+    mountArt(d, { ...c, id: 'sync-d' });
+    const detached = !!d.querySelector('image[data-key]');
+    for (const el of [a, b]) el.remove();
+    return { painted, attached, detached };
+  });
+  assert(out.painted, 'the first box never drew its picture');
+  assert(out.attached, 'a new box for an already-decoded picture started grey');
+  assert(out.detached, 'a card built off-page for an already-decoded picture started grey');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 034 fix 4: a stalled picture download times out: the picture is put in anyway and the next mount retries', async () => {
+  const { page, ctx, errors } = await openPage();
+  const timeoutMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.decodeTimeoutMs);
+  assert(timeoutMs > 0 && timeoutMs <= 5000, `CONFIG.artDelivery.decodeTimeoutMs should be a few seconds, got ${timeoutMs}`);
+  let requests = 0;
+  await ctx.route(/\/assets\/creatures\//, route => { requests++; if (requests === 1) return; route.continue(); }); // the first request never answers
+  const mount = id => page.evaluate(async id => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'frost', rarity: 'common', seed: 4242 }), type: 'construct', cls: 'brute', tier: 8, id };
+    const el = document.createElement('div'); el.id = 'stall-' + id; el.style.cssText = 'width:150px;height:150px';
+    document.getElementById('main').prepend(el); mountArt(el, c);
+  }, id);
+  await mount('s1');
+  await page.waitForTimeout(timeoutMs + 800);
+  assert(await page.$eval('#stall-s1', el => !!el.querySelector('image[data-key]')), 'the box stayed grey after the download stalled past the timeout');
+  // The next mount must start a new decode, not wait on the stalled one. (Chromium joins a second request for
+  // the same URL onto the stalled one, so count the game's decode attempts, not network requests.)
+  await page.evaluate(() => {
+    const Orig = window.Image; window.__decodes = 0;
+    window.Image = function (...a) { window.__decodes++; return new Orig(...a); };
+  });
+  await mount('s2');
+  await page.waitForTimeout(600);
+  const decodes = await page.evaluate(() => window.__decodes);
+  assert(requests >= 1 && decodes >= 1, `the next mount did not retry the stalled picture (${decodes} new decode attempts)`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+// --- Brief 039: failed pictures retry; a loading shape that doesn't look broken (report 053 F2, root cause B) ---
+// The browser logs a failed picture request as a console error ("Failed to load resource"); that one is expected
+// in these tests, because failing the request is what they do. Every other console error still fails them.
+const notPictureFailure = e => !/Failed to load resource|net::ERR_|FetchEvent/.test(e);
+
+await test('brief 039 F2: a picture whose request fails keeps the loading shape, is never pooled, and is drawn on the first retry with no reload or tab switch', async () => {
+  const { page, ctx, errors } = await openPage();
+  const retryMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.retryMs);
+  assert(Array.isArray(retryMs) && retryMs.length >= 1 && retryMs.every((ms, i) => ms > 0 && (!i || ms >= retryMs[i - 1])),
+    `CONFIG.artDelivery.retryMs should be a rising list of waits, got ${JSON.stringify(retryMs)}`);
+  let block = true, aborted = 0;
+  await ctx.route(/\/assets\/creatures\//, route => { if (block) { aborted++; return route.abort('internetdisconnected'); } return route.continue(); });
+  const before = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    window.__noReload = true;
+    window.__c = { ...makeBaseCreature({ element: 'frost', rarity: 'common', seed: 3939 }), type: 'crawler', cls: 'tender', tier: 8, id: 'retry-1' };
+    const el = document.createElement('div'); el.id = 'retry-box'; el.style.cssText = 'width:150px;height:150px';
+    document.getElementById('main').prepend(el); mountArt(el, window.__c);
+    return document.querySelector('#main .panel.active')?.id;
+  });
+  await page.waitForTimeout(Math.min(1200, retryMs[0] - 300)); // the first request has failed; the retry is not due yet
+  const during = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const el = document.getElementById('retry-box');
+    // A second box for the same creature: if the failed art had been pooled it would be moved in at once.
+    const b = document.createElement('div'); b.style.cssText = 'width:150px;height:150px'; document.getElementById('main').prepend(b);
+    mountArt(b, window.__c);
+    const pooled = !!b.querySelector('image');
+    b.remove();
+    return { image: !!el.querySelector('image'), img: !!el.querySelector('img'), loading: el.classList.contains('art-loading'), state: el.dataset.artState, pooled };
+  });
+  assert(aborted >= 1, 'the picture was never asked for');
+  assert(during.loading && !during.image && !during.img, `while the picture is failing the box should keep the loading shape with no picture node: ${JSON.stringify(during)}`);
+  assert(during.state === 'waiting', `a box whose picture failed should be waiting, state: ${during.state}`);
+  assert(!during.pooled, 'the failed art was pooled: a new box for the same creature got its broken node');
+  block = false;
+  const drawn = await page.waitForFunction(() => {
+    const el = document.getElementById('retry-box');
+    return el && el.querySelector('image[data-key]') && !el.classList.contains('art-loading');
+  }, null, { timeout: retryMs[0] + 2500 }).then(() => true, () => false);
+  assert(drawn, `the picture was not drawn within the first retry (${retryMs[0]} ms) once requests were allowed`);
+  const after = await page.evaluate(() => ({ same: window.__noReload === true, tab: document.querySelector('#main .panel.active')?.id }));
+  assert(after.same && after.tab === before, `the retry must need no reload and no tab switch: ${JSON.stringify(after)} (was ${before})`);
+  const real = errors.filter(notPictureFailure);
+  assert(!real.length, `console errors: ${real.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 039 B: a waiting box shows the pale loading shape (no "?", no body, no dark fill, still under reduced motion); undiscovered Dex cells keep "?"; offline it is the no-signal shape and back online the picture is drawn', async () => {
+  const { page, ctx, errors } = await openPage();
+  await ctx.route(/\/assets\/creatures\//, () => {}); // pictures never answer: every box waits
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { switchTab, renderActiveTab } = await import('/js/ui.js');
+    S.discovered['ember|beast|brute'] = { name: 'Test', element: 'ember', type: 'beast', cls: 'brute', rarity: 'common', tier: 1, seed: 77, firstAt: Date.now(), count: 1 };
+    switchTab('collection'); renderActiveTab();
+    await new Promise(r => setTimeout(r, 500));
+    const lum = c => { // rgb(r, g, b) in 0-255, or color(srgb r g b) in 0-1 (what color-mix() computes to)
+      const m = c.replace(/^color\(srgb/, '').match(/[\d.]+/g).map(Number), k = c.startsWith('color(') ? 1 : 255;
+      return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / k; };
+    const found = document.querySelector('#tab-collection .dex-cell.found');
+    const cs = found && getComputedStyle(found);
+    const unknown = [...document.querySelectorAll('#tab-collection .dex-cell:not(.found)')];
+    return {
+      found: !!found, loading: found?.classList.contains('art-loading'), state: found?.dataset.artState,
+      text: found ? found.querySelectorAll('text').length + (found.textContent.trim() ? 1 : 0) : -1,
+      nodes: found ? found.querySelectorAll('svg, image, img, ellipse, circle, path').length : -1,
+      darkFill: found ? [...found.querySelectorAll('[fill]')].filter(n => /^#[0-4]/i.test(n.getAttribute('fill'))).length : -1,
+      bgLum: cs ? lum(cs.backgroundColor) : 0, anim: cs?.animationName,
+      unknownCount: unknown.length, unknownAllQ: unknown.every(c => c.textContent.trim() === '?' && !c.classList.contains('art-loading')),
+    };
+  });
+  assert(out.found, 'the discovered species has no Dex cell');
+  assert(out.loading && !!out.state, `a Dex cell waiting for its picture should have the loading class: ${JSON.stringify(out)}`);
+  assert(out.text === 0 && out.nodes === 0 && out.darkFill === 0, `the loading shape must have no "?", no body shape and no dark fill: ${JSON.stringify(out)}`);
+  assert(out.bgLum > 0.8, `the loading shape should be a pale block, background luminance ${out.bgLum.toFixed(2)}`);
+  assert(out.anim === 'artshimmer', `the loading shape should shimmer, animation: ${out.anim}`);
+  assert(out.unknownCount >= 20 && out.unknownAllQ, `undiscovered Dex cells should still show "?" (and never the loading shape): ${out.unknownCount} cells`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const still = await page.$eval('#tab-collection .dex-cell.found', el => getComputedStyle(el).animationName);
+  assert(still === 'none', `the loading shape must not animate under prefers-reduced-motion, animation: ${still}`);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // Offline: the request fails, the box shows the no-signal shape; back online the picture is drawn.
+  await ctx.unroute(/\/assets\/creatures\//);
+  await ctx.setOffline(true);
+  await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'grove', rarity: 'common', seed: 6161 }), type: 'avian', cls: 'seer', tier: 8, id: 'offline-1' };
+    const el = document.createElement('div'); el.id = 'offline-box'; el.style.cssText = 'width:150px;height:150px';
+    document.getElementById('main').prepend(el); mountArt(el, c);
+  });
+  const nosig = await page.waitForFunction(() => document.getElementById('offline-box')?.classList.contains('art-nosignal'), null, { timeout: 5000 }).then(() => true, () => false);
+  const look = await page.$eval('#offline-box', el => ({ loading: el.classList.contains('art-loading'), image: !!el.querySelector('image'), mark: getComputedStyle(el, '::after').backgroundImage, anim: getComputedStyle(el).animationName }));
+  assert(nosig && look.loading && !look.image, `offline, a picture that cannot load should show the no-signal shape: ${JSON.stringify(look)}`);
+  assert(/^url\(/.test(look.mark) && look.anim === 'none', `the no-signal shape should carry its mark and not shimmer: ${JSON.stringify(look)}`);
+  await ctx.setOffline(false);
+  const back = await page.waitForFunction(() => { const el = document.getElementById('offline-box'); return el?.querySelector('image[data-key]') && !el.classList.contains('art-loading'); }, null, { timeout: 5000 }).then(() => true, () => false);
+  assert(back, 'back online, the picture was not drawn');
+  const real = errors.filter(notPictureFailure);
+  assert(!real.length, `console errors: ${real.join(' | ')}`);
+  await ctx.close();
+});
+
+// --- Brief 041: first-visit smoothness (report 053 root cause A: 5a, 5b, Dex, fade) -------------------------------
+await test('brief 041 5a: art for a creature with its own picture resolves without the 60 ms delay; the drawn fallback is still async', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { generateCreatureArt, resolveCreatureArt } = await import('/js/art.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'tide', rarity: 'common', seed: 4141 }), type: 'beast', cls: 'brute', tier: 2, id: '5a-test' };
+    let early = false, sync = true;
+    const p = generateCreatureArt(c).then(r => { early = true; return r; });
+    sync = early; // never resolved synchronously: callers still handle the pending state
+    await new Promise(r => setTimeout(r, 10));
+    const within10ms = early;
+    const r = await p;
+    const none = { ...c, type: 'no-such-body', id: '5a-none' }; // no picture: the drawn fallback
+    let fallbackSync = false; generateCreatureArt(none).then(() => { fallbackSync = true; });
+    const fallbackNow = fallbackSync;
+    return { known: !!resolveCreatureArt(c), early: within10ms, sync, picture: /<image[^>]+data-key=/.test(r.svg), fallbackNow };
+  });
+  assert(out.known && out.picture, `the test creature should have its own picture: ${JSON.stringify(out)}`);
+  assert(!out.sync, 'generateCreatureArt must never resolve synchronously');
+  assert(out.early, 'art for a creature with its own picture should resolve within 10 ms (no 60 ms timer)');
+  assert(!out.fallbackNow, 'the drawn fallback must still resolve asynchronously');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 041 5b: with a seeded save, after idle, the first Den visit shows no loading shape in any on-screen card and asks for no picture', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { makeBaseCreature } = await import('/js/creature.js');
+    const { placeCreature, buyHabitat } = await import('/js/economy.js'); const { saveGame } = await import('/js/save.js');
+    const { registerDiscovery } = await import('/js/fusion.js');
+    S.resources.coins = 1e9;
+    for (const b of ['volcanic', 'tundra', 'reef']) buyHabitat(b);
+    S.resources.coins = 5e5;
+    const els = ['ember', 'stone', 'frost', 'tide', 'grove'], rar = ['common', 'uncommon', 'rare', 'common'];
+    for (let i = 0; i < 16; i++) { // report 049's seeded save: 4 habitats, 16 creatures
+      const c = makeBaseCreature({ element: els[i % 5], rarity: rar[i % 4], seed: 1000 + i * 7919 });
+      S.creatures[c.id] = c; registerDiscovery(c);
+      if (i < 12) placeCreature(c, S.habitatOrder[i % S.habitatOrder.length]); else c.habitatId = null;
+    }
+    S.tutorial.done = true; if (S.battle?.tour) S.battle.tour.done = true;
+    saveGame();
+  });
+  await page.reload(); await page.waitForSelector('#tabs .tab');
+  for (const s of ['#help-close', '#tut-skip']) { const b = await page.$(s); if (b) await b.click(); }
+  const idleMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.warmIdleMs);
+  await page.waitForTimeout(idleMs + 1500); // the idle warm has run and its pictures are decoded
+  let requests = 0;
+  page.on('request', r => { if (/\/assets\/creatures\//.test(r.url())) requests++; });
+  const out = await page.evaluate(() => new Promise(done => {
+    const onScreen = () => [...document.querySelectorAll('#tab-den .creature-card .art')].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; });
+    document.querySelector('#tabs .tab[data-tab="den"]').click();
+    let frames = 0, grey = 0, boxes = 0; const t0 = performance.now();
+    const step = () => {
+      const vb = onScreen(); boxes = Math.max(boxes, vb.length); frames++;
+      grey += vb.filter(el => el.classList.contains('art-loading') || !el.querySelector('image[data-key]')).length;
+      if (performance.now() - t0 < 1000) requestAnimationFrame(step); else done({ frames, grey, boxes });
+    };
+    step(); // the first look is before the first frame is painted
+  }));
+  assert(out.boxes >= 2, `the Den should show creature cards on screen, saw ${out.boxes}`);
+  assert(out.frames > 10 && out.grey === 0, `first Den visit after idle: ${out.grey} loading-shape boxes over ${out.frames} frames (want 0)`);
+  assert(requests === 0, `the first Den visit asked for ${requests} creature pictures (want 0: warmed at idle)`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the Dex page it opens on is warmed as 128px thumbnails', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js');
+    const { S } = await import('/js/state.js'); const { makeBaseCreature } = await import('/js/creature.js');
+    const { registerDiscovery } = await import('/js/fusion.js');
+    const { warmArt, warmSoon, mountArt } = await import('/js/ui.js');
+    const { peekCreatureArt } = await import('/js/art.js');
+    const many = Array.from({ length: CONFIG.artDelivery.warmMax + 6 }, (_, i) => ({ ...makeBaseCreature({ element: 'grove', rarity: 'common', seed: 500 + i }), type: ['beast', 'avian', 'crawler', 'construct'][i % 4], id: 'cap-' + i }));
+    const warmed = await warmArt(many);
+    const dex = makeBaseCreature({ element: 'frost', rarity: 'common', seed: 8080 });
+    S.creatures[dex.id] = dex; registerDiscovery(dex);
+    await warmSoon();
+    const e = Object.values(S.discovered).find(d => d.element === 'frost' && d.type === dex.type && d.cls === dex.cls);
+    const cell = { seed: e.seed, rarity: e.rarity, tier: e.tier, element: e.element, type: e.type, cls: e.cls };
+    const el = document.createElement('div'); el.style.cssText = 'width:60px;height:60px'; document.getElementById('main').prepend(el);
+    mountArt(el, cell, { thumb: true }); // drawn at once, before any frame, only if warmed
+    const now = !!el.querySelector('image[data-key]') && /\/128\//.test(el.querySelector('image[data-key]').getAttribute('href'));
+    el.remove();
+    return { max: CONFIG.artDelivery.warmMax, warmed, thumbReady: !!peekCreatureArt(cell, { size: 128 }), now };
+  });
+  assert(out.warmed === out.max, `warmArt should stop at warmMax (${out.max}), warmed ${out.warmed}`);
+  assert(out.thumbReady && out.now, `the Dex page's found cell should be warmed at 128px and draw at once: ${JSON.stringify(out)}`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 041 fade: a screen fades in over at most .1 s, opacity only (no slide)', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(() => {
+    const p = document.querySelector('#main .panel.active'), cs = getComputedStyle(p);
+    const kf = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } }).find(r => r.type === CSSRule.KEYFRAMES_RULE && r.name === cs.animationName);
+    return { name: cs.animationName, dur: parseFloat(cs.animationDuration), text: kf?.cssText || '' };
+  });
+  assert(out.name === 'fadein' && out.dur > 0 && out.dur <= 0.1, `the screen fade should last at most .1 s: ${JSON.stringify(out)}`);
+  assert(/opacity/.test(out.text) && !/transform/.test(out.text), `the fade should change opacity only: ${out.text}`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });
 
@@ -1875,6 +2775,417 @@ await test('dist bundle loads over file:// with zero console errors', async () =
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
+
+await test('brief 040: dist/_headers ships the cache rules (assets a year and immutable; sw.js and the page no-cache), and netlify.toml no longer holds [[headers]]', async () => {
+  const f = join(ROOT, 'dist', '_headers');
+  assert(existsSync(f), 'dist/_headers missing: run node tools/build-single.mjs');
+  const rules = {};
+  let cur = null;
+  for (const line of readFileSync(f, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    if (!/^\s/.test(line)) { cur = line.trim(); rules[cur] = ''; } else if (cur) rules[cur] += line.trim() + '\n';
+  }
+  assert(/^Cache-Control: public, max-age=31536000, immutable$/m.test(rules['/assets/*'] || ''), '/assets/* should be a year and immutable, got: ' + rules['/assets/*']);
+  for (const p of ['/sw.js', '/', '/monster-fusion-tycoon.html']) {
+    assert(/^Cache-Control: no-cache$/m.test(rules[p] || ''), `${p} should be no-cache, got: ${rules[p]}`);
+  }
+  const toml = readFileSync(join(ROOT, 'netlify.toml'), 'utf8');
+  assert(!/^\s*\[\[headers\]\]/m.test(toml), 'netlify.toml should not hold [[headers]] blocks (the build writes dist/_headers)');
+  assert(/^\s*\[\[redirects\]\]/m.test(toml), 'netlify.toml should keep the `/` redirect');
+});
+
+// ==============================================================================
+// Shipped build over http (brief 037, report 053 F6). dist/ served the way Netlify serves it: `/` rewritten to
+// the page (netlify.toml), ETag + 304, the three cache-header classes. A "second build" is a patched copy of
+// the page and sw.js in a temp folder outside the repo, laid over dist/ (every other file is dist's own).
+// Each test gets its own server (its own origin), so service workers and caches never leak between tests.
+// ==============================================================================
+const SHIP_PAGE = 'monster-fusion-tycoon.html';
+const DIST = join(ROOT, 'dist');
+const SHIP_TMP = mkdtempSync(join(tmpdir(), 'mft-shipped-'));
+const SHIP_MIME = { ...MIME, '.html': 'text/html; charset=utf-8' };
+const SW_SRC = readFileSync(join(DIST, 'sw.js'), 'utf8');
+const SW_PRECACHE = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(SW_SRC)[1]);
+const NAV_TIMEOUT_MS = Number((/const NAV_TIMEOUT_MS = (\d+);/.exec(SW_SRC) || [])[1] || 3000);
+const sha1 = (buf, n = 8) => createHash('sha1').update(buf).digest('hex').slice(0, n);
+// Brief 040: the server sends exactly the Cache-Control rules the build writes to dist/_headers (Netlify format:
+// a path line, then indented `Name: value` lines; `*` at the end matches the rest of the path).
+const SHIP_HEADER_RULES = (() => {
+  const rules = [];
+  for (const line of readFileSync(join(DIST, '_headers'), 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    if (!/^\s/.test(line)) { rules.push({ path: line.trim(), headers: {} }); continue; }
+    const m = /^\s+([\w-]+):\s*(.*)$/.exec(line);
+    if (m && rules.length) rules.at(-1).headers[m[1].toLowerCase()] = m[2].trim();
+  }
+  return rules;
+})();
+const shipCacheControl = p => {
+  const r = SHIP_HEADER_RULES.find(r => r.path.endsWith('*') ? p.startsWith(r.path.slice(0, -1)) : p === r.path);
+  return r?.headers['cache-control'] || 'public, max-age=0, must-revalidate'; // Netlify's default
+};
+
+async function shippedServer() {
+  const st = { layers: [DIST], pageDelayMs: 0, pageStatus: 200, notFound: new Set(), log: [] };
+  const srv = createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    st.log.push(req.url);
+    let p = decodeURIComponent(u.pathname);
+    const cacheControl = shipCacheControl(p); // headers match the requested path, before the rewrite
+    if (p === '/') p = '/' + SHIP_PAGE; // netlify.toml: `/` → the page, status 200
+    const isPage = p === '/' + SHIP_PAGE;
+    const file = st.notFound.has(u.pathname) ? null
+      : st.layers.map(d => join(d, p)).find(f => st.layers.some(d => f.startsWith(d)) && existsSync(f) && statSync(f).isFile());
+    if (!file) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found'); return; }
+    const body = readFileSync(file);
+    const etag = `"${sha1(body, 16)}"`;
+    const h = { 'content-type': SHIP_MIME[extname(file)] || 'application/octet-stream', etag,
+      'cache-control': cacheControl };
+    const send = () => {
+      if (isPage && st.pageStatus !== 200) { res.writeHead(st.pageStatus, { 'content-type': 'text/html' }); res.end('<h1>server error</h1>'); return; }
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); res.end(); return; }
+      res.writeHead(200, h); res.end(body);
+    };
+    if (isPage && st.pageDelayMs) setTimeout(send, st.pageDelayMs); else send();
+  });
+  await new Promise(r => srv.listen(0, r));
+  const stop = () => { srv.closeAllConnections?.(); srv.close(); };
+  return { st, stop, base: `http://localhost:${srv.address().port}/` };
+}
+
+/** A second build laid over dist/: a new build id and a visible marker in the page and sw.js. Options:
+ *  changeKey: that creature picture gets a new hash (deadbeef) in the page's manifest and in sw.js;
+ *  extraPrecache: a URL added to sw.js's precache list (not served, so it 404s);
+ *  pageOnly: only the page's marker changes (same build id, same sw.js: no worker update). */
+function shippedBuild(name, { changeKey = null, extraPrecache = null, pageOnly = false } = {}) {
+  const dir = join(SHIP_TMP, name);
+  mkdirSync(dir, { recursive: true });
+  let html = readFileSync(join(DIST, SHIP_PAGE), 'utf8');
+  let sw = SW_SRC;
+  html = html.replace('<body', `<!--build ${name}--><body`);
+  if (!pageOnly) {
+    const oldId = /name="mft-build" content="(.*?)"/.exec(html)[1];
+    const id = (name + '0000000000').slice(0, 10);
+    html = html.replace(`content="${oldId}"`, `content="${id}"`);
+    sw = sw.replace(`const BUILD = '${oldId}'`, `const BUILD = '${id}'`);
+    if (!sw.includes(`const BUILD = '${id}'`)) throw new Error('could not restamp sw.js');
+  }
+  if (changeKey) {
+    const m = /<script type="importmap">\n([\s\S]*?)\n<\/script>/.exec(html);
+    const map = JSON.parse(m[1]);
+    const re = new RegExp(`"${changeKey}":\\["a","[0-9a-f]{8}"\\]`);
+    let src = Buffer.from(map.imports.art_creatures.split(',')[1], 'base64').toString('utf8');
+    if (!re.test(src)) throw new Error('key not in the manifest: ' + changeKey);
+    src = src.replace(re, `"${changeKey}":["a","deadbeef"]`);
+    map.imports.art_creatures = 'data:text/javascript;base64,' + Buffer.from(src, 'utf8').toString('base64');
+    html = html.replace(m[1], JSON.stringify(map, null, 1));
+    sw = sw.replace(new RegExp(`"${changeKey}":"[0-9a-f]{8}"`), `"${changeKey}":"deadbeef"`);
+  }
+  if (extraPrecache) sw = sw.replace('const PRECACHE = [', `const PRECACHE = [${JSON.stringify(extraPrecache)},`);
+  writeFileSync(join(dir, SHIP_PAGE), html);
+  if (!pageOnly) writeFileSync(join(dir, 'sw.js'), sw);
+  return dir;
+}
+
+/** Wait for the game to be on screen, then close first-visit help and the tutorial (they can reopen after a reload). */
+async function shippedBoot(page, timeout = 15000) {
+  await page.waitForSelector('#tabs .tab', { timeout });
+  await page.waitForTimeout(300);
+  for (const sel of ['#help-close', '#tut-skip']) { const el = await page.$(sel); if (el) { await el.click().catch(() => {}); await page.waitForTimeout(100); } }
+}
+async function shippedOpen(base) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(base);
+  await shippedBoot(page);
+  return { ctx, page, errors };
+}
+async function shippedReload(page, opts = {}) { await page.reload(opts); await shippedBoot(page); }
+/** Poll `fn` (async, returns truthy when done) for up to `ms`; returns its last value. */
+async function until(fn, ms = 10000, step = 200) {
+  const end = Date.now() + ms; let v;
+  while (!(v = await fn()) && Date.now() < end) await new Promise(r => setTimeout(r, step));
+  return v;
+}
+const swControlled = page => page.evaluate(async () => {
+  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 15000))]);
+  for (let i = 0; reg && i < 100 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 100));
+  return !!navigator.serviceWorker.controller;
+});
+/** Caches, which page is on screen and which page is cached as "the page". */
+const swState = page => page.evaluate(async PAGE => {
+  const out = { shells: {}, art: [], marker: (document.documentElement.outerHTML.match(/<!--build (\w+)-->/) || [])[1] || 'orig' };
+  for (const n of await caches.keys()) {
+    const keys = await (await caches.open(n)).keys();
+    if (n === 'mft-art') out.art = keys.map(k => k.url.replace(location.origin, ''));
+    else out.shells[n] = keys.length;
+  }
+  const reg = await navigator.serviceWorker.getRegistration();
+  out.waiting = !!reg?.waiting;
+  const cached = await caches.match(PAGE);
+  out.cachedPageType = cached ? cached.headers.get('content-type') : null;
+  out.cachedPageMarker = cached ? ((await cached.clone().text()).match(/<!--build (\w+)-->/) || [])[1] || 'orig' : null;
+  return out;
+}, SHIP_PAGE);
+const shownPictures = page => page.$$eval('image[data-key]', is => is.map(i => i.getAttribute('href')).filter(h => h.includes('assets/creatures/')));
+const picturesCached = (page, hrefs) => page.evaluate(async hs => {
+  const art = await caches.open('mft-art');
+  for (const h of hs) if (!(await art.match(new URL(h, location.href).href))) return false;
+  return true;
+}, hrefs);
+/** Open the shipped build, wait for the worker to control it, reload so pictures go through it, and wait until
+ *  every shown picture is in mft-art. */
+async function shippedInstalled(base) {
+  const o = await shippedOpen(base);
+  assert(await swControlled(o.page), 'the service worker never controlled the page');
+  await shippedReload(o.page);
+  o.shown = await until(async () => { const hs = await shownPictures(o.page); return hs.length && await picturesCached(o.page, hs) ? hs : null; });
+  assert(o.shown, 'the shown creature pictures never reached mft-art');
+  return o;
+}
+const SHELL_A = `mft-shell-${/const BUILD = '(.*?)'/.exec(SW_SRC)[1]}`;
+
+await test('shipped build over http (1): the service worker installs, precaches and controls the page', async () => {
+  const { st, stop, base } = await shippedServer();
+  const { ctx, page, errors } = await shippedOpen(base);
+  try {
+    assert(await swControlled(page), 'the page is not controlled by the service worker');
+    const s = await until(async () => { const v = await swState(page); return v.shells[SHELL_A] === SW_PRECACHE.length ? v : null; });
+    assert(s, `${SHELL_A} should hold all ${SW_PRECACHE.length} precache entries`);
+    const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).active.scriptURL);
+    assert(scope === base + 'sw.js', 'worker script should be /sw.js, got ' + scope);
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); stop(); }
+});
+
+await test('shipped build over http (2): an offline reload boots with 0 console errors and pictures from mft-art', async () => {
+  const { stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    await o.ctx.setOffline(true);
+    o.errors.length = 0;
+    await shippedReload(o.page);
+    await o.page.click('#tabs .tab[data-tab="den"]'); await o.page.waitForTimeout(300);
+    await o.page.click('#tabs .tab[data-tab="menagerie"]'); await o.page.waitForTimeout(500);
+    const shown = await shownPictures(o.page);
+    assert(shown.length > 0, 'no creature pictures on screen offline');
+    assert(await picturesCached(o.page, shown), 'a picture shown offline is not in mft-art: ' + shown.join(', '));
+    assert(o.errors.length === 0, 'console errors offline: ' + o.errors.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (3): a new build with a changed picture takes over on the first reload and cleans up', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    const changed = o.shown[0].split('/').pop().split('.webp')[0];
+    st.layers = [shippedBuild('buildB', { changeKey: changed }), DIST];
+    await shippedReload(o.page);
+    assert((await swState(o.page)).marker === 'buildB', 'the first reload after a deploy should already show the new page');
+    const s = await until(async () => { const v = await swState(o.page); return Object.keys(v.shells).join() === 'mft-shell-buildB0000' ? v : null; }, 10000);
+    const last = s || await swState(o.page);
+    assert(s, `the old shell cache should be gone and only mft-shell-buildB0000 left: ${JSON.stringify(last.shells)} (waiting worker: ${last.waiting})`);
+    const stale = last.art.filter(u => u.includes(`/${changed}.webp`) && !u.endsWith('v=deadbeef'));
+    assert(stale.length === 0, 'the changed picture\'s old entry is still in mft-art: ' + stale.join(', '));
+    assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (4): a precache entry that 404s keeps the old worker, the game loads, a later good build installs', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    // A URL this browser has never fetched: an immutable file already in the HTTP cache would satisfy addAll (F6 note).
+    st.layers = [shippedBuild('buildC', { extraPrecache: 'assets/game/zz-never-fetched.webp?v=00000000' }), DIST];
+    await shippedReload(o.page);
+    await o.page.waitForTimeout(2500);
+    const c = await swState(o.page);
+    assert(c.marker === 'buildC', 'the game should load the new page even though its precache failed');
+    assert(c.shells[SHELL_A] === SW_PRECACHE.length, `the old worker's shell cache should be intact: ${JSON.stringify(c.shells)}`);
+    assert(!c.waiting, 'the broken build should not be waiting to take over');
+    assert(await o.page.$('#tabs .tab'), 'the game is not on screen');
+    st.layers = [shippedBuild('buildD'), DIST];
+    await shippedReload(o.page);
+    const d = await until(async () => { const v = await swState(o.page); return v.shells['mft-shell-buildD0000'] && !v.shells[SHELL_A] ? v : null; }, 10000);
+    assert(d, 'the later good build never installed: ' + JSON.stringify((await swState(o.page)).shells));
+    assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test(`shipped build over http (F3): a page answering after 10 s is served from the cache within ${NAV_TIMEOUT_MS} ms + 1 s, and the cache still updates`, async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    st.layers = [shippedBuild('slowB', { pageOnly: true }), DIST];
+    st.pageDelayMs = 10000;
+    const t0 = Date.now();
+    await o.page.reload({ waitUntil: 'commit', timeout: 20000 });
+    await o.page.waitForSelector('#tabs .tab', { timeout: 20000 });
+    const ms = Date.now() - t0;
+    assert(ms <= NAV_TIMEOUT_MS + 1000, `the game took ${ms} ms to appear (limit ${NAV_TIMEOUT_MS + 1000})`);
+    assert((await swState(o.page)).marker === 'orig', 'the cached page should be on screen');
+    const updated = await until(async () => (await swState(o.page)).cachedPageMarker === 'slowB', 14000, 500);
+    assert(updated, 'the late page never reached the cache');
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (F3): a page answering 503 loads the game from the cache', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    st.pageStatus = 503;
+    await o.page.reload({ waitUntil: 'commit' });
+    const shown = await o.page.waitForSelector('#tabs .tab', { timeout: 5000 }).then(() => true, () => false);
+    assert(shown, 'the 503 page was shown instead of the cached game');
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (F4): a picture opened in its own tab is not stored as the page; offline the game still loads', async () => {
+  const { stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    const img = await o.page.$eval('img.res-ico', i => i.getAttribute('src'));
+    const tab2 = await o.ctx.newPage();
+    await tab2.goto(base + img); await tab2.waitForTimeout(500); await tab2.close(); // "Open image in new tab"
+    const s = await swState(o.page);
+    assert(/^text\/html/.test(s.cachedPageType || ''), 'the cached page is now ' + s.cachedPageType);
+    await o.ctx.setOffline(true);
+    await o.page.reload({ timeout: 10000 });
+    const ok = await o.page.waitForSelector('#tabs .tab', { timeout: 5000 }).then(() => true, () => false);
+    assert(ok, 'offline, the game did not load (document is ' + await o.page.evaluate(() => document.contentType) + ')');
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (039): offline with the worker, a never-shown creature shows the no-signal shape; back online it shows the picture and mft-art holds it', async () => {
+  const { stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    await o.ctx.setOffline(true);
+    const mounted = await o.page.evaluate(async () => {
+      const { mountArt } = await import('ui');
+      const { makeBaseCreature } = await import('creature');
+      const c = { ...makeBaseCreature({ element: 'tide', rarity: 'common', seed: 5151 }), type: 'construct', cls: 'trickster', tier: 8, id: 'never-shown' };
+      const el = document.createElement('div'); el.id = 'never-box'; el.style.cssText = 'width:150px;height:150px';
+      document.getElementById('main').prepend(el); mountArt(el, c);
+      return true;
+    }).catch(e => e.message);
+    assert(mounted === true, 'could not mount a box in the shipped page: ' + mounted);
+    const nosig = await until(() => o.page.$eval('#never-box', el => el.classList.contains('art-nosignal') && el.classList.contains('art-loading') && !el.querySelector('image')), 6000);
+    assert(nosig, 'offline with the worker, a never-shown creature should show the no-signal shape (no picture node)');
+    await o.ctx.setOffline(false);
+    const href = await until(() => o.page.$eval('#never-box', el => !el.classList.contains('art-loading') && el.querySelector('image[data-key]')?.getAttribute('href')), 8000);
+    assert(href && href.includes('assets/creatures/'), 'back online, the picture was not drawn');
+    assert(await until(() => picturesCached(o.page, [href]), 5000), 'the picture drawn back online is not in mft-art: ' + href);
+    const real = o.errors.filter(e => !/Failed to load resource|net::ERR_|FetchEvent/.test(e));
+    assert(real.length === 0, 'console errors: ' + real.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (9): manifest hashes match the picture bytes and every /assets/ request carries the right ?v=', async () => {
+  const { CREATURE_ART } = await import(pathToFileURL(join(ROOT, 'js', 'art_creatures.js')).href);
+  const bad = [];
+  for (const [key, [, hash]] of Object.entries(CREATURE_ART)) {
+    const h = createHash('sha1');
+    for (const size of [256, 128]) h.update(readFileSync(join(DIST, 'assets', 'creatures', String(size), `${key}.webp`)));
+    if (h.digest('hex').slice(0, 8) !== hash) bad.push(key);
+  }
+  assert(bad.length === 0, `${bad.length} manifest hashes don't match the 256+128 bytes: ${bad.slice(0, 5).join(', ')}`);
+  const versions = JSON.parse(/const ART_VERSIONS = (\{.*?\});/s.exec(SW_SRC)[1]);
+  const vMismatch = Object.keys(CREATURE_ART).filter(k => versions[k] !== CREATURE_ART[k][1]);
+  assert(vMismatch.length === 0 && Object.keys(versions).length === Object.keys(CREATURE_ART).length, 'sw.js ART_VERSIONS differ from the manifest: ' + vMismatch.slice(0, 5).join(', '));
+  // The page as shipped: every /assets/ URL it (and its worker) asks for carries ?v= equal to the file's hash.
+  const { st, stop, base } = await shippedServer();
+  const { ctx, page, errors } = await shippedOpen(base);
+  try {
+    await swControlled(page);
+    for (const t of ['den', 'shop', 'ring', 'collection', 'objectives', 'menagerie']) {
+      await page.click(`#tabs .tab[data-tab="${t}"]`); await page.waitForTimeout(250);
+      const skip = await page.$('#tut-skip'); if (skip) { await skip.click(); await page.waitForTimeout(150); } // Cinder's Ring tour on the first Ring visit
+    }
+    await until(async () => (await swState(page)).shells[SHELL_A] === SW_PRECACHE.length);
+    const assets = st.log.filter(u => u.startsWith('/assets/'));
+    const wrong = [];
+    for (const u of assets) {
+      const url = new URL(u, base), v = url.searchParams.get('v'), p = decodeURIComponent(url.pathname);
+      const m = /^\/assets\/creatures\/(?:256|128)\/(.+)\.webp$/.exec(p);
+      const want = m ? CREATURE_ART[m[1]]?.[1] : existsSync(join(DIST, p)) ? sha1(readFileSync(join(DIST, p))) : null;
+      if (!v || v !== want) wrong.push(`${u} (want v=${want})`);
+    }
+    assert(assets.some(u => u.startsWith('/assets/creatures/')) && assets.some(u => u.startsWith('/assets/game/')), 'expected both creature and game picture requests: ' + assets.length);
+    assert(wrong.length === 0, '/assets/ requests without the right ?v=:\n' + wrong.slice(0, 8).join('\n'));
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); stop(); }
+});
+
+// Brief 038 (ADR 0012): the kill switch, built for real by `build-single.mjs --kill-sw` into a temp folder.
+let killDir = null;
+function killBuild() {
+  if (killDir) return killDir;
+  const dir = join(SHIP_TMP, 'kill');
+  execFileSync(process.execPath, [join(ROOT, 'tools', 'build-single.mjs'), '--kill-sw', '--out', dir], { stdio: 'pipe' });
+  return (killDir = dir);
+}
+const KILL_ATTR = ' data-no-sw="1"';
+
+await test('shipped build over http (kill 1): --kill-sw ships tools/sw.kill.js as sw.js and stamps the page; the normal dist/ is untouched', async () => {
+  const dir = killBuild();
+  const killSw = readFileSync(join(dir, 'sw.js'), 'utf8');
+  assert(killSw === readFileSync(join(ROOT, 'tools', 'sw.kill.js'), 'utf8'), 'the kill build\'s sw.js should be tools/sw.kill.js unchanged');
+  assert(!SW_SRC.includes('unregister') && SW_SRC.includes('const PRECACHE'), 'dist/sw.js should be the normal worker, not the kill switch');
+  const page = readFileSync(join(DIST, SHIP_PAGE), 'utf8');
+  const killPage = readFileSync(join(dir, SHIP_PAGE), 'utf8');
+  assert(!page.includes('data-no-sw'), 'the normal page must not carry data-no-sw');
+  assert(killPage.includes(KILL_ATTR), 'the kill page should carry data-no-sw');
+  assert(killPage.replace(KILL_ATTR, '') === page, 'apart from data-no-sw the kill page should be the normal page');
+  assert(readFileSync(join(dir, '_headers'), 'utf8') === readFileSync(join(DIST, '_headers'), 'utf8'), 'the kill build should ship the same _headers (its sw.js must be no-cache too)');
+});
+
+await test('shipped build over http (kill 2): a normal install, then a --kill-sw build: two reloads leave no worker and no mft- caches, the game loads from the network with 0 console errors, and a later normal build registers again', async () => {
+  const dir = killBuild();
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  // Read the worker state; the kill switch reloads the tab by itself, so an evaluate can land mid-navigation.
+  const killState = () => o.page.evaluate(async () => ({
+    reg: !!(await navigator.serviceWorker.getRegistration()),
+    controlled: !!navigator.serviceWorker.controller,
+    mft: (await caches.keys()).filter(n => n.startsWith('mft-')),
+  })).catch(() => null);
+  try {
+    const before = await killState();
+    assert(before.reg && before.controlled && before.mft.length >= 2, 'the normal build should be installed first: ' + JSON.stringify(before));
+    st.layers = [dir];
+    o.errors.length = 0;
+    await shippedReload(o.page); // reload 1: the old worker serves the kill page; the browser fetches the new sw.js
+    const gone = await until(async () => { const s = await killState(); return s && !s.reg && s.mft.length === 0 ? s : null; }, 15000, 300);
+    assert(gone, 'after reload 1 the worker should unregister and delete its caches: ' + JSON.stringify(await killState()));
+    const pageHits = st.log.filter(u => u === '/' || u.startsWith('/?')).length;
+    const logAt = st.log.length;
+    await shippedReload(o.page); // reload 2
+    const after = await killState();
+    assert(after && !after.reg && !after.controlled && after.mft.length === 0, 'after reload 2: no registration, no control, no mft- caches: ' + JSON.stringify(after));
+    assert(st.log.filter(u => u === '/' || u.startsWith('/?')).length > pageHits, 'reload 2 should fetch the page from the network');
+    assert((await swState(o.page)).marker === 'orig' && await o.page.$('meta[data-no-sw]'), 'the kill page should be on screen');
+    const shown = await until(() => shownPictures(o.page), 5000);
+    assert(shown && shown.length, 'creature pictures should still show (straight from the network)');
+    await o.page.waitForTimeout(1500); // nothing registers late
+    const still = await killState();
+    assert(still && !still.reg && still.mft.length === 0, 'the kill page must never register a worker: ' + JSON.stringify(still));
+    // A kill page that registered would fetch sw.js again (and the kill switch would reload it, over and over).
+    const swHits = st.log.slice(logAt).filter(u => u.startsWith('/sw.js'));
+    assert(swHits.length === 0, `the kill page asked for sw.js ${swHits.length} time(s): it must not register`);
+    assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
+    // Recovery is two-way: the next normal deploy brings the offline cache back.
+    st.layers = [DIST];
+    await shippedReload(o.page);
+    assert(await swControlled(o.page), 'a normal build after the kill switch should register and control the page again');
+    assert(o.errors.length === 0, 'console errors after the normal build came back: ' + o.errors.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+rmSync(SHIP_TMP, { recursive: true, force: true });
 
 await browser.close();
 server.close();
