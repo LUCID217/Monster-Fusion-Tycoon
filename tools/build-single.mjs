@@ -1,5 +1,5 @@
 // ============================================================================
-// build-single.mjs — bundle the game into ONE self-contained HTML file.
+// build-single.mjs — build the shipped game into dist/.
 //
 // No bundler, no transforms of the code itself: each js/*.js module is
 // embedded as a base64 data: URL and wired up with an import map, so real
@@ -7,28 +7,96 @@
 // Relative specifiers ('./x.js') are rewritten to bare names ('x') because
 // data: modules can't resolve relative URLs — the import map resolves them.
 //
-// Usage: node tools/build-single.mjs   → writes dist/monster-fusion-tycoon.html
-// The output runs from file:// or any static host. Source of truth stays the
-// multi-file project; rebuild after changes.
+// Brief 028 (ADR 0011): pictures are no longer inlined in the default build.
+//   node tools/build-single.mjs            → dist/ (what Netlify serves):
+//       monster-fusion-tycoon.html   the code, CSS and image tables (budget: 1 MB, check.sh)
+//       assets/game/*                the vinyl library (eggs, habitats, FX, icons, parts), from js/art_assets.js
+//       assets/creatures/{256,128}/  creature pictures (from tools/art/build_creature_art.py), loaded on demand
+//       sw.js                        offline cache, versioned by the build id
+//   node tools/build-single.mjs --offline  → dist-offline/monster-fusion-tycoon-offline.html
+//       everything inlined in one file (as before brief 028), for emailing or archiving. Not committed.
+// The output runs from file:// or any static host (the service worker only on http(s)).
+// Source of truth stays the multi-file project; rebuild after changes.
 // ============================================================================
 
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OFFLINE = process.argv.includes('--offline');
+const SIZES = [256, 128];
+const sha = (data, n = 8) => createHash('sha1').update(data).digest('hex').slice(0, n);
 
 // Rewrite relative module specifiers to bare names the import map can serve.
 const bareify = src => src
   .replace(/from '\.\/([\w-]+)\.js'/g, "from '$1'")
   .replace(/import '\.\/([\w-]+)\.js'/g, "import '$1'");
 
-const imports = {};
+/** Write a file only when its bytes change (keeps git and mtimes quiet). */
+function put(path, data) {
+  mkdirSync(dirname(path), { recursive: true });
+  if (existsSync(path) && readFileSync(path).equals(Buffer.from(data))) return;
+  writeFileSync(path, data);
+}
+
+/** Delete files in `dir` that are not in `keep` (generated folders only). */
+function prune(dir, keep) {
+  if (!existsSync(dir)) return;
+  for (const f of readdirSync(dir)) if (statSync(join(dir, f)).isFile() && !keep.has(f)) rmSync(join(dir, f));
+}
+
+const outDir = join(root, OFFLINE ? 'dist-offline' : 'dist');
+const sources = {};
 for (const f of readdirSync(join(root, 'js')).filter(f => f.endsWith('.js'))) {
-  const src = bareify(readFileSync(join(root, 'js', f), 'utf8'));
-  imports[basename(f, '.js')] =
-    'data:text/javascript;base64,' + Buffer.from(src, 'utf8').toString('base64');
+  sources[basename(f, '.js')] = readFileSync(join(root, 'js', f), 'utf8');
+}
+
+// --- Pictures ------------------------------------------------------------------
+const { CREATURE_ART } = await import(pathToFileURL(join(root, 'js', 'art_creatures.js')).href);
+const gameFiles = []; // dist-relative paths of the vinyl library (precached by the service worker)
+if (OFFLINE) {
+  // Inline every creature picture (256px) so the one file needs nothing else.
+  const inline = {};
+  for (const key of Object.keys(CREATURE_ART)) {
+    inline[key] = 'data:image/webp;base64,' + readFileSync(join(root, 'assets', 'creatures', '256', `${key}.webp`)).toString('base64');
+  }
+  const marker = 'export const CREATURE_ART_INLINE = null;';
+  if (!sources.art_creatures.includes(marker)) throw new Error('art_creatures.js has no CREATURE_ART_INLINE line');
+  sources.art_creatures = sources.art_creatures.replace(marker, `export const CREATURE_ART_INLINE = ${JSON.stringify(inline)};`);
+} else {
+  // Vinyl library: each data URI becomes a file; the module keeps the same shape with paths instead.
+  const { ART } = await import(pathToFileURL(join(root, 'js', 'art_assets.js')).href);
+  const out = {}, keep = new Set();
+  for (const [group, entries] of Object.entries(ART)) {
+    out[group] = {};
+    for (const [key, uri] of Object.entries(entries)) {
+      const m = /^data:image\/([a-z]+)(?:\+xml)?;base64,(.*)$/s.exec(uri);
+      if (!m) { out[group][key] = uri; continue; }
+      const bytes = Buffer.from(m[2], 'base64');
+      const name = `${group}-${key}.${m[1]}`;
+      put(join(outDir, 'assets', 'game', name), bytes);
+      keep.add(name);
+      const path = `assets/game/${name}?v=${sha(bytes)}`;
+      out[group][key] = path;
+      gameFiles.push(path);
+    }
+  }
+  prune(join(outDir, 'assets', 'game'), keep);
+  sources.art_assets = '// BUILT by tools/build-single.mjs from js/art_assets.js: the pictures are files in assets/game/.\n'
+    + `export const ART = ${JSON.stringify(out, null, 1)};\n`;
+  // Creature pictures: copied from assets/creatures/ (generated by tools/art/build_creature_art.py).
+  for (const size of SIZES) {
+    const want = new Set(Object.keys(CREATURE_ART).map(k => `${k}.webp`));
+    for (const f of want) put(join(outDir, 'assets', 'creatures', String(size), f), readFileSync(join(root, 'assets', 'creatures', String(size), f)));
+    prune(join(outDir, 'assets', 'creatures', String(size)), want);
+  }
+}
+
+const imports = {};
+for (const [name, src] of Object.entries(sources)) {
+  imports[name] = 'data:text/javascript;base64,' + Buffer.from(bareify(src), 'utf8').toString('base64');
 }
 
 const css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
@@ -40,16 +108,31 @@ html = html.replace(
 );
 // Build id (brief 027): a hash of everything bundled, so a bug note names the exact build. It comes
 // from the sources only (never git or the clock), so the same sources always build the same file.
+// Picture paths carry content hashes, so a changed picture changes the build id too.
 const buildId = createHash('sha1').update(JSON.stringify(imports)).update(css).update(html).digest('hex').slice(0, 10);
 html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">
-<meta name="mft-build" content="${buildId}">`);
+<meta name="mft-build" content="${buildId}"${OFFLINE ? ' data-offline-file="1"' : ''}>`);
 html = html.replace(
   '<script type="module" src="js/main.js"></script>',
   `<script type="importmap">\n${JSON.stringify({ imports }, null, 1)}\n</script>\n` +
   `<script type="module">import 'main';</script>`,
 );
 
-mkdirSync(join(root, 'dist'), { recursive: true });
-const out = join(root, 'dist', 'monster-fusion-tycoon.html');
-writeFileSync(out, html);
-console.log(`wrote ${out} (build ${buildId}, ${(html.length / 1024).toFixed(0)} KiB, ${Object.keys(imports).length} modules)`);
+const page = OFFLINE ? 'monster-fusion-tycoon-offline.html' : 'monster-fusion-tycoon.html';
+put(join(outDir, page), html);
+
+if (!OFFLINE) {
+  // Service worker (brief 028): the page and the vinyl library are precached; creature pictures are cached
+  // the first time they're shown. ART_VERSIONS lets a new build drop pictures that changed.
+  const versions = Object.fromEntries(Object.entries(CREATURE_ART).map(([k, v]) => [k, v[1]]));
+  const sw = readFileSync(join(root, 'tools', 'sw.template.js'), 'utf8')
+    .replace('__BUILD__', buildId)
+    .replace('__PAGE__', page)
+    .replace('__PRECACHE__', JSON.stringify(['./', page, ...gameFiles]))
+    .replace('__ART_VERSIONS__', JSON.stringify(versions));
+  put(join(outDir, 'sw.js'), sw);
+}
+
+const kb = n => (n / 1024).toFixed(0);
+console.log(`wrote ${join(outDir, page)} (build ${buildId}, ${kb(Buffer.byteLength(html))} KiB, ${Object.keys(imports).length} modules)`
+  + (OFFLINE ? ' [full offline file]' : `, ${gameFiles.length} game pictures, ${Object.keys(CREATURE_ART).length} creatures x ${SIZES.length} sizes, sw.js`));

@@ -388,6 +388,13 @@ export const CONFIG = {
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
   },
 
+  // ART DELIVERY (brief 028): creature pictures are files loaded when their box nears the screen. Not balance.
+  artDelivery: {
+    thumbMaxDevicePx: 128,      // boxes up to this many device pixels wide get the 128px thumbnail, else 256px
+    rootMargin: '300px',        // start loading this far before a box scrolls into view; release beyond it
+    sweepAt: 300,               // forget boxes that left the page once this many are being watched
+  },
+
   // --------------------------------------------------------------------------
   // DEV KIT (brief 027): testing tools, only with ?dev=1 and only in a DEV_KIT_BUILD. Not balance.
   // --------------------------------------------------------------------------

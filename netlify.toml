@@ -8,3 +8,15 @@
   from = "/"
   to = "/monster-fusion-tycoon.html"
   status = 200
+
+# Brief 028: pictures are requested with a content hash (?v=...), so they can be cached for a year.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# The service worker and the page must always be checked for updates.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

@@ -129,6 +129,7 @@ function boot() {
 
   mountCurrencyIcons();
   initDevKit();
+  registerOfflineCache();
   renderResources();
   switchTab('menagerie');
   startLoop();
@@ -188,3 +189,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 boot();
+
+/** Brief 028: the built game (dist/) caches itself for offline play. Only the built page has a build id, and a
+ *  service worker needs http(s), so the dev server, the tests and a file:// copy never register one. */
+function registerOfflineCache() {
+  const meta = document.querySelector('meta[name="mft-build"]');
+  if (!meta || meta.dataset.offlineFile || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  navigator.serviceWorker.register(new URL('sw.js', location.href).href).catch(() => { /* offline cache is optional */ });
+}

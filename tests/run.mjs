@@ -28,7 +28,7 @@ const { chromium } = require('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // --- tiny static server ------------------------------------------------------
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const server = createServer(async (req, res) => {
   const path = join(ROOT, decodeURIComponent(req.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html'));
   if (!path.startsWith(ROOT) || !existsSync(path)) { res.writeHead(404); return res.end(); }
@@ -784,7 +784,7 @@ await test('creature images (brief 025): every body/class/element/stage and hybr
     for (const [k, [src, uri]] of Object.entries(CREATURE_ART)) {
       const h = k.match(/^hybrid_([a-z]+)_([a-z]+)_([a-z]+)_([a-z]+)$/);
       const ok = stageRe.test(k) || (h && C.TYPES[h[1]] && C.TYPES[h[2]] && h[1] < h[2] && C.CLASSES[h[3]] && C.ELEMENTS[h[4]]);
-      if (!ok || !['a', 'p'].includes(src) || !uri.startsWith('data:image/webp;base64,')) fails.push('bad entry ' + k);
+      if (!ok || !['a', 'p'].includes(src) || !/^[0-9a-f]{8}$/.test(uri)) fails.push('bad entry ' + k); // [source, content hash] (brief 028)
       if (k.includes('pouncer')) fails.push('art key uses pouncer instead of the game key wyrm: ' + k);
     }
     // Every body x class x element x stage: the right image, or the fallback (older design, placeholder for Pouncer).
@@ -836,6 +836,66 @@ await test('creature images (brief 025): every body/class/element/stage and hybr
   assert(out.fails.length === 0, out.fails.join('\n'));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   results.push(`    (creature images: ${out.images} of ${out.n} drawn; ${out.missing} keys fall back with provisional on; ${out.hyb} hybrid images)`);
+  await ctx.close();
+});
+
+await test('art delivery (brief 028): every catalogue code has a shipped 256px and 128px picture under 60 KB, loaded by path', async () => {
+  const { stat } = await import('node:fs/promises');
+  const { CREATURE_ART, CREATURE_ART_INLINE } = await import(pathToFileURL(join(ROOT, 'js', 'art_creatures.js')).href);
+  const C = await import(pathToFileURL(join(ROOT, 'js', 'config.js')).href);
+  assert(CREATURE_ART_INLINE === null, 'the source manifest must not inline pictures (only the --offline build does)');
+  const T = C.TYPE_KEYS, codes = [];
+  for (const t of T) for (const c of C.CLASS_KEYS) for (const st of ['baby', 'kid', 'teen']) for (const e of C.ELEMENT_CYCLE) codes.push(`${t}_${c}_${st}_${e}`);
+  for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) for (const c of C.CLASS_KEYS) for (const e of C.ELEMENT_CYCLE)
+    codes.push(`hybrid_${[T[i], T[j]].sort().join('_')}_${c}_${e}`);
+  const fails = [];
+  for (const k of codes) {
+    if (!CREATURE_ART[k]) { fails.push('no picture for ' + k); continue; }
+    for (const base of ['assets', 'dist/assets']) for (const size of [256, 128]) {
+      const f = join(ROOT, base, 'creatures', String(size), `${k}.webp`);
+      try { const { size: b } = await stat(f); if (b > 60 * 1024) fails.push(`${base} ${size}px ${k}: ${b} bytes`); }
+      catch { fails.push(`missing ${base}/creatures/${size}/${k}.webp`); }
+    }
+  }
+  assert(!fails.length, fails.slice(0, 10).join(' | ') + (fails.length > 10 ? ` (+${fails.length - 10})` : ''));
+  const html = await readFile(join(ROOT, 'dist', 'monster-fusion-tycoon.html'));
+  assert(html.length <= 1024 * 1024, `page is ${html.length} bytes, over 1 MB`);
+  assert(!html.toString().includes('data:image/webp;base64,UklGR'), 'the page still inlines WebP pictures');
+  results.push(`    (${codes.length} codes, each with 2 shipped sizes; page ${(html.length / 1024).toFixed(0)} KiB)`);
+});
+
+await test('art delivery (brief 028): cards draw only when near the screen, pick 128px or 256px by box size, and release far offscreen', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:400px;overflow:auto;z-index:9999';
+    document.body.appendChild(wrap);
+    const boxes = [];
+    for (let i = 0; i < 40; i++) {
+      const el = document.createElement('div');
+      el.style.cssText = `width:${i % 2 ? 50 : 150}px;height:150px`;
+      wrap.appendChild(el);
+      mountArt(el, { ...makeBaseCreature({ element: 'tide', seed: 500 + i }), type: 'beast', cls: 'seer', tier: 1 });
+      boxes.push(el);
+    }
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    await wait(400);
+    const shown = () => boxes.filter(b => b.querySelector('image[data-key]')).length;
+    const first = shown();
+    const sizes = boxes.slice(0, 2).map(b => b.querySelector('image[data-key]')?.getAttribute('href') || '');
+    wrap.scrollTop = wrap.scrollHeight; await wait(500);
+    const releasedTop = !boxes[0].querySelector('image[data-key]');
+    const bottom = !!boxes[39].querySelector('image[data-key]');
+    wrap.remove();
+    return { first, total: boxes.length, sizes, releasedTop, bottom };
+  });
+  assert(out.first > 0 && out.first < out.total / 2, `drew ${out.first} of ${out.total} boxes before scrolling (want only those near view)`);
+  assert(/\/256\//.test(out.sizes[0]) && /\/128\//.test(out.sizes[1]), 'box sizes should pick 256px and 128px pictures: ' + out.sizes.join(' , '));
+  assert(out.releasedTop, 'the top box should be released after scrolling far away');
+  assert(out.bottom, 'the bottom box should draw once scrolled into view');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });
 

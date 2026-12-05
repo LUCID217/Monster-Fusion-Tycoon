@@ -5,7 +5,7 @@
 // a Promise. Today it resolves to procedurally-drawn SVG markup derived
 // deterministically from the creature's own data (element, type, class,
 // rarity, seed), composed in layers: body → element palette → class gear.
-// No network, no external assets.
+// Per-creature pictures are same-origin files loaded on demand (brief 028, ADR 0011); no API, no CDN.
 //
 // SWAPPING IN A REAL IMAGE API LATER (e.g. xAI Grok Imagine):
 //   - Keep the signature: generateCreatureArt(creature) -> Promise<ArtResult>
@@ -21,14 +21,14 @@
 import { STAGE_TIERS, ELEMENTS, TYPES, ART_ALLOW_PROVISIONAL } from './config.js';
 import { mulberry32 } from './rng.js';
 import { ART } from './art_assets.js';
-import { CREATURE_ART } from './art_creatures.js';
+import { CREATURE_ART, CREATURE_ART_DIR, CREATURE_ART_INLINE } from './art_creatures.js';
 import { lineageRecord } from './lineage.js';
 
 const artCache = new Map(); // identity key -> resolved ArtResult (art is deterministic, cache freely)
 
 /** Cache key = everything the art depends on (incl. which per-creature image it resolves to). */
-function artKey(c) {
-  return `${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}|${c.accentElement || ""}|${resolveCreatureArt(c)?.key || ""}`;
+function artKey(c, size = 256) {
+  return `${size}|${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}|${c.accentElement || ""}|${resolveCreatureArt(c)?.key || ""}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -55,10 +55,18 @@ export function hybridPairOf(c) {
 /** Starts from the config flag; tests flip it to check the approved-only path. Not saved. */
 export const artOptions = { allowProvisional: ART_ALLOW_PROVISIONAL, creatureImages: true };
 
+/** Where an image key's picture lives: a file loaded on demand (brief 028), sized 256 (game) or 128
+ *  (thumbnails); the content hash busts caches. The full offline build inlines data URIs instead. */
+export function creatureArtUrl(key, size = 256) {
+  const e = CREATURE_ART[key];
+  if (!e) return null;
+  return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${size === 128 ? 128 : 256}/${key}.webp?v=${e[1]}`;
+}
+
 function artEntry(key) {
   const e = CREATURE_ART[key];
   if (!e || (e[0] !== 'a' && !artOptions.allowProvisional)) return null;
-  return { key, uri: e[1], approved: e[0] === 'a' };
+  return { key, uri: creatureArtUrl(key, 256), thumb: creatureArtUrl(key, 128), approved: e[0] === 'a' };
 }
 
 /** The per-creature image for this creature, or null (then the older art is drawn).
@@ -92,8 +100,8 @@ export function artStatus(key) {
  * Deliberately async (microtask + tiny delay) so callers are forced to handle
  * the pending state — exactly what a real image API will need.
  */
-export function generateCreatureArt(creature) {
-  const key = artKey(creature);
+export function generateCreatureArt(creature, { size = 256 } = {}) {
+  const key = artKey(creature, size);
   if (artCache.has(key)) return Promise.resolve(artCache.get(key));
   return new Promise(resolve => {
     // Small artificial latency keeps the async path honest in the UI.
@@ -101,7 +109,7 @@ export function generateCreatureArt(creature) {
       // Real vinyl-toy art when every layer is available; the procedural
       // stub stays as the fallback so a missing part never breaks play.
       let svg;
-      try { svg = drawCreatureImageSVG(creature) || drawVinylSVG(creature); } catch { svg = null; }
+      try { svg = drawCreatureImageSVG(creature, size) || drawVinylSVG(creature); } catch { svg = null; }
       const result = { kind: 'svg', svg: svg || drawCreatureSVG(creature) };
       artCache.set(key, result);
       resolve(result);
@@ -390,7 +398,7 @@ function accentOf(c) {
 
 /** Brief 025: the creature's own full-colour image with the element FX behind it, the rarity aura,
  *  sparkles and tier notches. No element filter or accent markings: the image is already coloured. */
-function drawCreatureImageSVG(c) {
+function drawCreatureImageSVG(c, size = 256) {
   const art = resolveCreatureArt(c);
   const pal = ELEMENT_PALETTES[c.element];
   if (!art || !pal) return null;
@@ -399,7 +407,7 @@ function drawCreatureImageSVG(c) {
   const aura = { common: 0, uncommon: 0.14, rare: 0.22, epic: 0.32, legendary: 0.44, mythic: 0.56 }[c.rarity] ?? 0;
   if (aura > 0) parts.push(`<circle cx="50" cy="52" r="47" fill="${pal[0]}" opacity="${aura}"/>`);
   if (ART.fx?.[c.element]) parts.push(`<image href="${ART.fx[c.element]}" x="2" y="2" width="96" height="96" opacity="0.5"/>`);
-  parts.push(`<image href="${art.uri}" data-art="${art.approved ? 'approved' : 'provisional'}" data-key="${art.key}" x="2" y="2" width="96" height="92"/>`);
+  parts.push(`<image href="${size === 128 ? art.thumb : art.uri}" data-art="${art.approved ? 'approved' : 'provisional'}" data-key="${art.key}" x="2" y="2" width="96" height="92"/>`);
   if (c.rarity === 'legendary' || c.rarity === 'mythic') {
     const n = c.rarity === 'mythic' ? 6 : 4;
     for (let i = 0; i < n; i++) {
