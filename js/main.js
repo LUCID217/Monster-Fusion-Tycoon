@@ -6,12 +6,14 @@
 
 import { CONFIG, ART_ALLOW_PROVISIONAL } from './config.js';
 import { S } from './state.js';
-import { loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey } from './save.js';
+import {
+  loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey, lockedSaveText, discardLockedSave,
+} from './save.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
-  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons,
+  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText,
 } from './ui.js';
 
 // Tab modules self-register with the ui.js registry on import.
@@ -32,8 +34,10 @@ import { initDevKit, tickEconomy } from './devkit.js'; // brief 027: only shows 
 const SAVING_OFF_TEXT = {
   newer: '⚠️ Your save belongs to a newer version of the game. It is safe and untouched, ' +
     'but this page can\'t use it, so nothing you do here will be saved. Reload or update the game to get it back.',
+  // Brief 036: this one comes back on every reload, so it says how out: Start over downloads the save first.
   'backup-failed': '⚠️ Your save couldn\'t be read and there was no room to back it up. It is kept untouched, ' +
-    'and nothing you do here will be saved. Free some browser storage and reload.',
+    'and nothing you do here will be saved. To play with saving on, use ⚙️ → 🗑️ Start over: ' +
+    'it downloads your old save as a file first, then asks before deleting it.',
 };
 
 // --- New-game setup ----------------------------------------------------------
@@ -57,6 +61,25 @@ function setupFreshGame() {
   placeCreature(starters[0], homeId);
   placeCreature(starters[1], homeId);
   // starters[2] stays in reserve on purpose.
+}
+
+/**
+ * Brief 036 E2: Start over while saving is off. The protected save is downloaded first, exactly
+ * as stored; only a confirm deletes it (the only copy in this browser) and turns saving back on.
+ * Cancel changes nothing.
+ */
+function wipeWhileSavingOff(startOver) {
+  const raw = lockedSaveText();
+  if (raw === null) { toast('⚠️ The save couldn\'t be read from this browser, so nothing was deleted.', 'bad'); return; }
+  downloadText(`mft-save-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, raw);
+  confirmModal('Your save has been downloaded as a file. Deleting it removes the <b>only copy in this browser</b>: ' +
+    'only the downloaded file will be left. Delete it and start a fresh game with saving on?', () => {
+    if (!discardLockedSave()) { toast('⚠️ The save couldn\'t be deleted. Nothing changed and saving is still off.', 'bad'); return; }
+    const btn = document.getElementById('btn-save');
+    btn.textContent = '💾 Save now';
+    btn.title = '';
+    startOver();
+  }, '🗑️ Delete and start fresh');
 }
 
 // --- Boot --------------------------------------------------------------------
@@ -97,15 +120,19 @@ function boot() {
     const off = savingOffReason();
     toast(ok ? '💾 Saved.' : off ? SAVING_OFF_TEXT[off] : '⚠️ Save unavailable in this browser.', ok ? '' : 'bad');
   });
+  const startOver = () => {
+    setupFreshGame();
+    saveGame();
+    renderResources();
+    switchTab('menagerie');
+    toast('Fresh start. Welcome back, keeper. 🌱');
+    if (!tutorialRunning()) startTutorial(); // a fresh save meets Cinder again
+  };
   document.getElementById('btn-wipe').addEventListener('click', () => {
+    if (savingOffReason()) { wipeWhileSavingOff(startOver); return; }
     confirmModal('Wipe your save and start over? This cannot be undone.', () => {
       wipeSave();
-      setupFreshGame();
-      saveGame();
-      renderResources();
-      switchTab('menagerie');
-      toast('Fresh start. Welcome back, keeper. 🌱');
-      if (!tutorialRunning()) startTutorial(); // a fresh save meets Cinder again
+      startOver();
     }, '🗑️ Wipe save');
   });
   document.getElementById('btn-ring-tour').addEventListener('click', () => {

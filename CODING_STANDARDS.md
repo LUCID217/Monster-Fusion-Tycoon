@@ -23,7 +23,7 @@ Every agent reads this before writing code. The reviewer checks every change aga
 - Game logic draws randomness only from `rng.js` with a seed. `Math.random()` is allowed only for cosmetic effects that never touch state.
 - Only `state.js` holds mutable state (`S`). Logic modules change `S`; UI modules render it and call logic.
 - Anything written to the save goes through `save.js` and the schema/migration rules (ADR 0004).
-- A save the code can't use is never overwritten. A save from a newer version switches saving off for the session (a cached older page can meet one once the service worker is live). An unreadable save is copied to a timestamped backup (newest few kept) before anything writes over it; if the backup fails, saving switches off. Test it through boot plus autosave, not just the loader. (Brief 035 does the work.)
+- A save the code can't use is never overwritten. A save from a newer version switches saving off for the session (a cached older page can meet one once the service worker is live). An unreadable save is copied to a timestamped backup (newest few kept) before anything writes over it; if the backup fails, saving switches off. Old backups are pruned before the new one is written (so a full store makes room), in write order, never by the clock. Deleting a protected save means downloading it first and a plain confirm. Test it through boot plus autosave, not just the loader. (Briefs 035, 036.)
 
 ## Robustness
 - No `window.confirm/alert/prompt`, no `location.origin`, storage access only behind `storageOk()`, no external fetches or CDNs.

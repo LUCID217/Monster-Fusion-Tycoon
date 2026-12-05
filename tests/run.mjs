@@ -851,6 +851,90 @@ await test('brief 035: if the backup cannot be written, mft_save is unchanged an
 });
 
 // --- Brief 036: save safety fixes from report 048 ----------------------------------------------
+await test('brief 036: storage full with 3 old backups: the oldest is pruned first, the new backup is written and the fresh game saves', async () => {
+  const SIZE = 20000;
+  const raw = `{"version":5,"broken":"${'x'.repeat(SIZE)}",`; // unreadable
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: ([v, size]) => {
+    if (!sessionStorage.getItem('seeded')) {
+      for (let i = 1; i <= 3; i++) localStorage.setItem(`mft_save.backup.${1000 + i}`, `{"old":${i},"pad":"${'y'.repeat(size)}"}`);
+      localStorage.setItem('mft_save', v);
+      sessionStorage.setItem('seeded', '1');
+    }
+    // A store with room for the 3 old backups, the broken save and a fresh game, but not a 4th backup on top.
+    const LIMIT = size * 4 + 10000;
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, val) {
+      if (this === localStorage) {
+        let used = 0;
+        for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key !== k) used += key.length + localStorage.getItem(key).length; }
+        if (used + String(k).length + String(val).length > LIMIT) throw new DOMException('quota', 'QuotaExceededError');
+      }
+      return set.call(this, k, val);
+    };
+  }, arg: [raw, SIZE] } });
+  const out = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    const { CONFIG } = await import('/js/config.js');
+    let fresh = null; try { fresh = JSON.parse(localStorage.getItem('mft_save')); } catch { /* stays null */ }
+    return { off: save.savingOffReason(), ok: save.saveGame(), schema: CONFIG.save.schemaVersion, version: fresh && fresh.version };
+  });
+  const b = await backupsOf(page);
+  assert(out.off === null, `saving should be on: ${out.off}`);
+  assert(b.length === 3, `expected 3 backups, got ${b.map(x => x.k).join(', ')}`);
+  assert(!b.some(x => x.k === 'mft_save.backup.1001'), 'the oldest backup was not pruned');
+  assert(b[0].k === 'mft_save.backup.1002' && b[1].k === 'mft_save.backup.1003', `the two newer old backups should stay: ${b.map(x => x.k)}`);
+  assert(b[2].v === raw, 'the new backup does not hold the broken save');
+  assert(out.version === out.schema && out.ok === true, `the fresh game did not save: ${JSON.stringify(out)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 036: Wipe while saving is off downloads the exact raw save first; cancel changes nothing; confirm deletes it and turns saving on', async () => {
+  const raw = '{"version":5,"broken":true,"coins":777,';
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: v => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+    const set = Storage.prototype.setItem; // no room for a backup, ever
+    Storage.prototype.setItem = function (k, val) {
+      if (String(k).includes('.backup')) throw new DOMException('quota', 'QuotaExceededError');
+      return set.call(this, k, val);
+    };
+  }, arg: raw } });
+  assert(/Start over/.test(await page.evaluate(() => document.body.innerText)), 'the saving-off message does not point to ⚙️ → Start over (the wipe)');
+  const wipe = async () => {
+    const dl = page.waitForEvent('download', { timeout: 4000 });
+    await page.evaluate(() => document.getElementById('btn-wipe').click());
+    const d = await dl;
+    return { name: d.suggestedFilename(), text: await readFile(await d.path(), 'utf8') };
+  };
+  const state = () => page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    return { now: localStorage.getItem('mft_save'), off: save.savingOffReason(), text: document.body.innerText };
+  });
+  // Cancel: the file is offered, nothing in the browser changes.
+  let d = await wipe();
+  assert(/^mft-save-[\w-]+\.json$/.test(d.name), `download name: ${d.name}`);
+  assert(d.text === raw, `downloaded text is not the raw save: ${d.text.slice(0, 80)}`);
+  const ask = await page.textContent('#modal');
+  assert(/only copy/.test(ask), `the confirmation does not say this deletes the only copy: ${ask}`);
+  await page.click('#cfm-no');
+  let st = await state();
+  assert(st.now === raw && st.off === 'backup-failed', `cancel changed something: ${JSON.stringify({ off: st.off, same: st.now === raw })}`);
+  assert(!/Fresh start/.test(st.text), 'a "Fresh start" message was shown although nothing was deleted');
+  // Confirm: deleted, saving on, a fresh game is saved and survives a reload.
+  d = await wipe();
+  assert(d.text === raw, 'second download is not the raw save');
+  await page.click('#cfm-yes');
+  await page.waitForTimeout(200);
+  st = await state();
+  assert(st.off === null, `saving is still off: ${st.off}`);
+  assert(st.now && st.now !== raw && JSON.parse(st.now).version >= 9, 'the fresh game was not saved over the deleted save');
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  st = await state();
+  assert(st.off === null && st.now !== raw, 'after a reload saving is off again or the old save is back');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('brief 036: a backup dated in the future (phone clock once ahead) is pruned before real ones', async () => {
   const raws = ['{"version":5,"real":1,', '{"version":5,"real":2,'];
   const { page, ctx, errors } = await openPage(BASE, { init: { fn: v => {

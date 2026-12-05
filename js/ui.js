@@ -300,6 +300,19 @@ export function wireModal() {
  * embeds/viewers block native dialogs silently (confirm() returns false),
  * which makes buttons look dead. This modal works everywhere.
  */
+/** Offer `text` to the keeper as a downloaded file, exactly as given (brief 036: a save before it is deleted). */
+export function downloadText(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 export function confirmModal(messageHtml, onYes, yesLabel = 'Yes, do it') {
   const m = openModal(`
     <h3 style="margin-top:0">Are you sure?</h3>

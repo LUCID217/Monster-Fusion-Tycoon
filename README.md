@@ -308,7 +308,12 @@ source sheets are kept in `assets/_reference/`.
   `mft_save.backup.<stamp>` first (the last `CONFIG.save.maxBackups` written
   are kept; the stamp is the write time, or one past the newest stamp if that
   is later, so a phone clock that once ran ahead can't make old backups
-  outlive new ones). If that copy can't be written, saving switches off. The old single
+  outlive new ones). Old backups are pruned down to `maxBackups - 1` before
+  the write, so a full store makes room (brief 036). If the copy still can't
+  be written, saving switches off. While saving is off, ⚙️ → Start over first
+  downloads the save as `mft-save-<time>.json` (the raw text as stored), then
+  asks, saying it deletes the only copy in the browser; only a confirm deletes
+  it and turns saving back on, and Cancel changes nothing. The old single
   `mft_save.backup` key is left alone.
 - **No production rollback past PR #20.** Never roll Netlify production back
   to a deploy from before PR #20: that code backs a newer save up to the

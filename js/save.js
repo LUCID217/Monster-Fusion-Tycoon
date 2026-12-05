@@ -228,8 +228,9 @@ function listBackups(key) {
 
 /**
  * Copy raw save text to a NEW `<key>.backup.<stamp>` (never over an existing backup) and
- * read it back. On success, prune to the newest CONFIG.save.maxBackups and return the
- * backup key; on any failure return null (and leave the older backups alone).
+ * read it back; return the backup key, or null on any failure. Old backups are pruned to
+ * the last CONFIG.save.maxBackups - 1 written BEFORE the write, so a full store can make
+ * room for the new copy (brief 036 E2); if it still doesn't fit, the caller switches saving off.
  * The stamp is the time written, or one past the newest existing stamp if that is later
  * (a phone clock that once ran ahead), so stamps rise in write order and pruning keeps the
  * backups written last, not the ones dated latest (brief 036 E3).
@@ -238,6 +239,9 @@ function writeBackup(key, raw) {
   try {
     const existing = listBackups(key);
     let t = Math.max(Date.now(), existing.length ? existing[existing.length - 1].t + 1 : 0);
+    for (const old of existing.slice(0, Math.max(0, existing.length - (CONFIG.save.maxBackups - 1)))) {
+      localStorage.removeItem(old.key);
+    }
     for (let i = 0; localStorage.getItem(`${key}.backup.${t}`) !== null; i++) {
       if (i > 10000) return null; // never loop forever on a strange store
       t++;
@@ -245,10 +249,6 @@ function writeBackup(key, raw) {
     const bk = `${key}.backup.${t}`;
     localStorage.setItem(bk, raw);
     if (localStorage.getItem(bk) !== raw) return null;
-    const all = listBackups(key);
-    for (const old of all.slice(0, Math.max(0, all.length - CONFIG.save.maxBackups))) {
-      if (old.key !== bk) localStorage.removeItem(old.key);
-    }
     return bk;
   } catch {
     return null;
@@ -320,6 +320,27 @@ function adoptSave(save, raw) {
   setState(merged);
   syncIdCounter(merged.counters.creatureId ?? 1);
   return Math.max(0, (Date.now() - (merged.lastSeen || Date.now())) / 1000);
+}
+
+/** While saving is off: the protected save's text exactly as stored, or null (brief 036 E2). */
+export function lockedSaveText() {
+  if (!saveLock) return null;
+  try { return localStorage.getItem(saveLock.key); } catch { return null; }
+}
+
+/**
+ * While saving is off, the keeper may delete the protected save, but only after the UI has
+ * downloaded it and they have confirmed (brief 036 E2). Removes it, switches saving back on
+ * and starts a fresh game in memory. Returns false (and changes nothing) if it can't be removed.
+ */
+export function discardLockedSave() {
+  if (!HAS_STORAGE || !saveLock) return false;
+  try { localStorage.removeItem(saveLock.key); } catch { return false; }
+  if (localStorage.getItem(saveLock.key) !== null) return false;
+  console.warn(`MFT: the keeper deleted the save under ${saveLock.key} (downloaded first); saving is on again`);
+  saveLock = null;
+  setState(freshState());
+  return true;
 }
 
 export function wipeSave() {
