@@ -7,7 +7,7 @@
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
 import {
-  generateCreatureArt, peekCreatureArt, artKey, silhouetteSVG, artImage as artImageFn, intendedArtKey, shownCode,
+  generateCreatureArt, peekCreatureArt, artKey, artImage as artImageFn, intendedArtKey, shownCode,
 } from './art.js';
 import { rarityColor, displayName, freshName, bodyLabel } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
@@ -123,14 +123,16 @@ export function renderResources() {
 }
 
 // --- Async art mounting ------------------------------------------------------
-// Cards render a silhouette immediately; art swaps in when the promise resolves.
+// Cards show the loading shape at once (brief 039: a pale block, a CSS class on the box); art swaps in when
+// the promise resolves. A picture that fails to load is never drawn or pooled: the box keeps the loading shape
+// and asks again after CONFIG.artDelivery.retryMs and when the phone comes back online (no-signal shape meanwhile).
 
 // Brief 028: art is drawn only once its box is near the screen, and released again when it scrolls far
 // away, so a long list (Dex, Den, Menagerie) holds only the pictures in view. Boxes up to 128 device pixels
 // wide get the 128px thumbnail, bigger ones the 256px image (CONFIG.artDelivery); thumbnail lists (the Dex) always 128px.
 //
 // Tabs rebuild their HTML on every income tick. So that a rebuild never redraws a picture (no new <image>,
-// no new decode, no silhouette frame), each drawn art node is kept in a small pool keyed by creature id +
+// no new decode, no loading-shape frame), each drawn art node is kept in a small pool keyed by creature id +
 // art key (which includes the picture and its size): a re-mount of the same creature with the same art
 // moves the existing node into the new card at once. Pictures are decoded (img.decode()) before they are
 // swapped in, and the decoded images are kept in a small cache by URL, so nothing shows a blank frame.
@@ -140,6 +142,9 @@ let artObserver = null;
 const artNodes = new Map(); // poolId -> { key: artKey(creature, size), size, node }; oldest first
 const decodedImages = new Map(); // url -> Promise<HTMLImageElement> (.ready once decoded); oldest first
 const lastSize = new Map(); // art identity -> the picture size last drawn for it (for cards built off-page); oldest first
+
+const failedArt = new Map(); // brief 039: poolId -> { tries, next } for pictures that failed to load; oldest first
+const retryBoxes = new Map(); // brief 039: el -> { creature, thumb }, boxes waiting to ask again for a failed picture
 
 const lruTouch = (map, k, v, max) => { map.delete(k); map.set(k, v); while (map.size > max) map.delete(map.keys().next().value); };
 // Creature id when it has one; Dex cells and lineage snapshots (no id) by their art identity instead.
@@ -176,8 +181,53 @@ function boxSize(el, thumb) {
 const artMarkup = result => result.kind === 'url' ? `<img src="${esc(result.url)}" alt="" style="width:100%;height:100%">` : result.svg;
 const markupUrls = svg => [...svg.matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
 
+/** Brief 039: the loading shape (a pale block in the card's colours with a soft shimmer, all CSS: no body shape,
+ *  no "?"), or with noSignal the no-signal shape (the same block with a small no-signal mark). */
+function showLoading(el, noSignal = false) {
+  el.replaceChildren();
+  el.classList.add('art-loading');
+  el.classList.toggle('art-nosignal', noSignal);
+}
+const clearLoading = el => el.classList.remove('art-loading', 'art-nosignal');
+// No signal: every retry used up, or the phone says it is offline.
+const noSignal = f => !!f && (f.next === Infinity || (typeof navigator !== 'undefined' && navigator.onLine === false));
+/** Whether a box may ask for this art now: never failed, or its next retry is due. */
+const mayPaint = (creature, thumb) => { const f = failedArt.get(poolId(creature, thumb)); return !f || f.next <= Date.now(); };
+
+/** Brief 039 (report 053 F2): a picture failed to load. Nothing is drawn or pooled; the box keeps the loading
+ *  shape and waits, and is asked again after the next CONFIG.artDelivery.retryMs wait (after the last one, only
+ *  when the phone comes back online). */
+function artFailed(el, creature, thumb) {
+  const id = poolId(creature, thumb), f = failedArt.get(id) || { tries: 0, next: 0 };
+  const wait = CONFIG.artDelivery.retryMs[f.tries++];
+  f.next = wait === undefined ? Infinity : Date.now() + wait;
+  lruTouch(failedArt, id, f, CONFIG.artDelivery.nodePool);
+  el.dataset.artState = 'waiting';
+  showLoading(el, noSignal(f));
+  retryBoxes.set(el, { creature, thumb });
+  if (wait !== undefined) setTimeout(retryFailed, wait + 20);
+}
+
+/** Ask the observer about every box waiting on a failed picture: one near the screen whose retry is due is
+ *  painted again (a box on a hidden screen or far away waits until it is in view). */
+function retryFailed() {
+  for (const [el, job] of retryBoxes) {
+    if (!el.isConnected || el.dataset.artState !== 'waiting') { retryBoxes.delete(el); continue; }
+    el.classList.toggle('art-nosignal', noSignal(failedArt.get(poolId(job.creature, job.thumb))));
+    if (!artObserver) { if (mayPaint(job.creature, job.thumb)) { retryBoxes.delete(el); el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb); } continue; }
+    artObserver.unobserve(el); artObserver.observe(el); // the observer reports it again at once
+  }
+}
+
+if (typeof window !== 'undefined') {
+  // Back online: every failed picture is due now, with a fresh set of retries.
+  window.addEventListener('online', () => { for (const f of failedArt.values()) { f.tries = 0; f.next = 0; } retryFailed(); });
+  window.addEventListener('offline', retryFailed); // shows the no-signal mark on boxes still waiting
+}
+
 /** Put drawn art into its box and remember the node for reuse. */
 function showArt(el, creature, thumb, size, svg) {
+  clearLoading(el);
   el.innerHTML = svg;
   const node = el.firstElementChild;
   if (node) lruTouch(artNodes, poolId(creature, thumb), { key: artKey(creature, size), size, node }, CONFIG.artDelivery.nodePool);
@@ -189,15 +239,18 @@ function paintArt(el, creature, thumb = false) {
   el.dataset.artSize = size;
   generateCreatureArt(creature, { size }).then(async result => {
     const svg = artMarkup(result);
-    await Promise.all(markupUrls(svg).map(decodeImage)); // decode first: the swap below never shows a blank frame
+    const images = await Promise.all(markupUrls(svg).map(decodeImage)); // decode first: the swap below never shows a blank frame
     if (!el.isConnected || el.dataset.artState !== 'shown') return; // re-rendered, removed or released meanwhile
+    if (images.some(img => !img)) return artFailed(el, creature, thumb); // brief 039: never draw or pool a failed picture
+    failedArt.delete(poolId(creature, thumb));
+    retryBoxes.delete(el);
     showArt(el, creature, thumb, size, svg);
-  }).catch(() => { /* art failing must never break play — silhouette stays */ });
+  }).catch(() => { /* art failing must never break play: the loading shape stays */ });
 }
 
 /**
  * Brief 034 fix 3: when this creature's art is already worked out and every picture in it is decoded, draw it
- * now, before the next frame, instead of a silhouette that waits for the observer (whose first report comes
+ * now, before the next frame, instead of the loading shape that waits for the observer (whose first report comes
  * after paint). A box built off-page uses the size last drawn for this art. Returns whether it drew.
  */
 function drawIfReady(el, creature, thumb) {
@@ -218,7 +271,7 @@ function release(el) {
   const job = pendingArt.get(el);
   const id = job && poolId(job.creature, job.thumb);
   if (id && artNodes.get(id)?.node.parentNode === el) artNodes.delete(id); // far offscreen: let the picture go
-  el.innerHTML = silhouetteSVG();
+  showLoading(el);
 }
 
 function observer() {
@@ -227,9 +280,13 @@ function observer() {
     for (const { target: el, isIntersecting, boundingClientRect: box } of entries) {
       const job = pendingArt.get(el);
       if (!job || !el.isConnected) { artObserver.unobserve(el); watched.delete(el); continue; }
-      if (isIntersecting && el.dataset.artState !== 'shown') { el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb); }
+      if (isIntersecting && el.dataset.artState !== 'shown') {
+        // Brief 039: a picture that failed waits for its retry (or for the phone to come back online).
+        if (!mayPaint(job.creature, job.thumb)) { el.dataset.artState = 'waiting'; retryBoxes.set(el, job); continue; }
+        el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb);
+      }
       // Brief 034 fix 1: a box with no size is on a hidden screen (display:none), not scrolled away. Keep its
-      // picture, so switching back to that screen shows it at once instead of a silhouette.
+      // picture, so switching back to that screen shows it at once instead of the loading shape.
       else if (!isIntersecting && el.dataset.artState === 'shown' && (box.width > 0 || box.height > 0)) release(el);
     }
   }, { rootMargin: CONFIG.artDelivery.rootMargin });
@@ -254,7 +311,7 @@ function reusableArt(creature, thumb) {
   const old = hit.node.parentNode;
   let node = hit.node;
   if (old && old.isConnected && !onHiddenScreen(old)) node = hit.node.cloneNode(true); // still on screen
-  else if (old && old.isConnected) { old.innerHTML = silhouetteSVG(); old.dataset.artState = 'waiting'; }
+  else if (old && old.isConnected) { showLoading(old); old.dataset.artState = 'waiting'; }
   lruTouch(artNodes, id, { ...hit, node }, CONFIG.artDelivery.nodePool);
   return { size: hit.size, node };
 }
@@ -263,9 +320,14 @@ export function mountArt(el, creature, { thumb = false } = {}) {
   const io = observer();
   const reuse = reusableArt(creature, thumb);
   let drawn = !!reuse;
-  if (reuse) { el.replaceChildren(reuse.node); el.dataset.artSize = reuse.size; el.dataset.artState = 'shown'; }
+  retryBoxes.delete(el);
+  if (reuse) { clearLoading(el); el.replaceChildren(reuse.node); el.dataset.artSize = reuse.size; el.dataset.artState = 'shown'; }
   else if (drawIfReady(el, creature, thumb)) drawn = true;
-  else el.innerHTML = silhouetteSVG();
+  else {
+    const f = failedArt.get(poolId(creature, thumb)); // brief 039: a card rebuilt while its picture waits to retry
+    showLoading(el, noSignal(f));
+    if (f) retryBoxes.set(el, { creature, thumb });
+  }
   if (!io) { if (!drawn) { el.dataset.artState = 'shown'; paintArt(el, creature, thumb); } return; } // very old browser: draw now
   if (watched.size > CONFIG.artDelivery.sweepAt) {
     for (const w of watched) if (!w.isConnected) { io.unobserve(w); watched.delete(w); }

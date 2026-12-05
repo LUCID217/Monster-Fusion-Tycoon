@@ -397,6 +397,7 @@ export const CONFIG = {
     nodePool: 80,               // drawn art nodes kept for reuse when a tab re-renders (one per creature card)
     decodedCache: 48,           // decoded pictures kept in memory by URL, so a re-mount is instant
     decodeTimeoutMs: 3000,      // brief 034 fix 4: a picture download stalled this long is put in anyway, and retried next mount
+    retryMs: [2000, 5000, 15000], // brief 039: a picture that failed to load is asked for again after each wait; after the last, only when back online
   },
 
   // --------------------------------------------------------------------------

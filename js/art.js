@@ -134,15 +134,6 @@ export function placeholderSVG() {
   </svg>`;
 }
 
-/** Placeholder shown while art is pending (or if it never resolves). */
-export function silhouetteSVG() {
-  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-    <ellipse cx="50" cy="62" rx="26" ry="22" fill="#2a2f3a"/>
-    <circle cx="50" cy="34" r="15" fill="#2a2f3a"/>
-    <text x="50" y="58" text-anchor="middle" font-size="10" fill="#555c69">?</text>
-  </svg>`;
-}
-
 // ---------------------------------------------------------------------------
 // LAYERED PROCEDURAL ART (stub). 15 parts → 125 species:
 //

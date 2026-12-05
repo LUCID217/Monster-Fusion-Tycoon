@@ -1525,6 +1525,112 @@ await test('brief 034 fix 4: a stalled picture download times out: the picture i
   await ctx.close();
 });
 
+// --- Brief 039: failed pictures retry; a loading shape that doesn't look broken (report 053 F2, root cause B) ---
+// The browser logs a failed picture request as a console error ("Failed to load resource"); that one is expected
+// in these tests, because failing the request is what they do. Every other console error still fails them.
+const notPictureFailure = e => !/Failed to load resource|net::ERR_|FetchEvent/.test(e);
+
+await test('brief 039 F2: a picture whose request fails keeps the loading shape, is never pooled, and is drawn on the first retry with no reload or tab switch', async () => {
+  const { page, ctx, errors } = await openPage();
+  const retryMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.retryMs);
+  assert(Array.isArray(retryMs) && retryMs.length >= 1 && retryMs.every((ms, i) => ms > 0 && (!i || ms >= retryMs[i - 1])),
+    `CONFIG.artDelivery.retryMs should be a rising list of waits, got ${JSON.stringify(retryMs)}`);
+  let block = true, aborted = 0;
+  await ctx.route(/\/assets\/creatures\//, route => { if (block) { aborted++; return route.abort('internetdisconnected'); } return route.continue(); });
+  const before = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    window.__noReload = true;
+    window.__c = { ...makeBaseCreature({ element: 'frost', rarity: 'common', seed: 3939 }), type: 'crawler', cls: 'tender', tier: 8, id: 'retry-1' };
+    const el = document.createElement('div'); el.id = 'retry-box'; el.style.cssText = 'width:150px;height:150px';
+    document.getElementById('main').prepend(el); mountArt(el, window.__c);
+    return document.querySelector('#main .panel.active')?.id;
+  });
+  await page.waitForTimeout(Math.min(1200, retryMs[0] - 300)); // the first request has failed; the retry is not due yet
+  const during = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const el = document.getElementById('retry-box');
+    // A second box for the same creature: if the failed art had been pooled it would be moved in at once.
+    const b = document.createElement('div'); b.style.cssText = 'width:150px;height:150px'; document.getElementById('main').prepend(b);
+    mountArt(b, window.__c);
+    const pooled = !!b.querySelector('image');
+    b.remove();
+    return { image: !!el.querySelector('image'), img: !!el.querySelector('img'), loading: el.classList.contains('art-loading'), state: el.dataset.artState, pooled };
+  });
+  assert(aborted >= 1, 'the picture was never asked for');
+  assert(during.loading && !during.image && !during.img, `while the picture is failing the box should keep the loading shape with no picture node: ${JSON.stringify(during)}`);
+  assert(during.state === 'waiting', `a box whose picture failed should be waiting, state: ${during.state}`);
+  assert(!during.pooled, 'the failed art was pooled: a new box for the same creature got its broken node');
+  block = false;
+  const drawn = await page.waitForFunction(() => {
+    const el = document.getElementById('retry-box');
+    return el && el.querySelector('image[data-key]') && !el.classList.contains('art-loading');
+  }, null, { timeout: retryMs[0] + 2500 }).then(() => true, () => false);
+  assert(drawn, `the picture was not drawn within the first retry (${retryMs[0]} ms) once requests were allowed`);
+  const after = await page.evaluate(() => ({ same: window.__noReload === true, tab: document.querySelector('#main .panel.active')?.id }));
+  assert(after.same && after.tab === before, `the retry must need no reload and no tab switch: ${JSON.stringify(after)} (was ${before})`);
+  const real = errors.filter(notPictureFailure);
+  assert(!real.length, `console errors: ${real.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 039 B: a waiting box shows the pale loading shape (no "?", no body, no dark fill, still under reduced motion); undiscovered Dex cells keep "?"; offline it is the no-signal shape and back online the picture is drawn', async () => {
+  const { page, ctx, errors } = await openPage();
+  await ctx.route(/\/assets\/creatures\//, () => {}); // pictures never answer: every box waits
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { switchTab, renderActiveTab } = await import('/js/ui.js');
+    S.discovered['ember|beast|brute'] = { name: 'Test', element: 'ember', type: 'beast', cls: 'brute', rarity: 'common', tier: 1, seed: 77, firstAt: Date.now(), count: 1 };
+    switchTab('collection'); renderActiveTab();
+    await new Promise(r => setTimeout(r, 500));
+    const lum = c => { // rgb(r, g, b) in 0-255, or color(srgb r g b) in 0-1 (what color-mix() computes to)
+      const m = c.replace(/^color\(srgb/, '').match(/[\d.]+/g).map(Number), k = c.startsWith('color(') ? 1 : 255;
+      return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / k; };
+    const found = document.querySelector('#tab-collection .dex-cell.found');
+    const cs = found && getComputedStyle(found);
+    const unknown = [...document.querySelectorAll('#tab-collection .dex-cell:not(.found)')];
+    return {
+      found: !!found, loading: found?.classList.contains('art-loading'), state: found?.dataset.artState,
+      text: found ? found.querySelectorAll('text').length + (found.textContent.trim() ? 1 : 0) : -1,
+      nodes: found ? found.querySelectorAll('svg, image, img, ellipse, circle, path').length : -1,
+      darkFill: found ? [...found.querySelectorAll('[fill]')].filter(n => /^#[0-4]/i.test(n.getAttribute('fill'))).length : -1,
+      bgLum: cs ? lum(cs.backgroundColor) : 0, anim: cs?.animationName,
+      unknownCount: unknown.length, unknownAllQ: unknown.every(c => c.textContent.trim() === '?' && !c.classList.contains('art-loading')),
+    };
+  });
+  assert(out.found, 'the discovered species has no Dex cell');
+  assert(out.loading && !!out.state, `a Dex cell waiting for its picture should have the loading class: ${JSON.stringify(out)}`);
+  assert(out.text === 0 && out.nodes === 0 && out.darkFill === 0, `the loading shape must have no "?", no body shape and no dark fill: ${JSON.stringify(out)}`);
+  assert(out.bgLum > 0.8, `the loading shape should be a pale block, background luminance ${out.bgLum.toFixed(2)}`);
+  assert(out.anim === 'artshimmer', `the loading shape should shimmer, animation: ${out.anim}`);
+  assert(out.unknownCount >= 20 && out.unknownAllQ, `undiscovered Dex cells should still show "?" (and never the loading shape): ${out.unknownCount} cells`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const still = await page.$eval('#tab-collection .dex-cell.found', el => getComputedStyle(el).animationName);
+  assert(still === 'none', `the loading shape must not animate under prefers-reduced-motion, animation: ${still}`);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // Offline: the request fails, the box shows the no-signal shape; back online the picture is drawn.
+  await ctx.unroute(/\/assets\/creatures\//);
+  await ctx.setOffline(true);
+  await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'grove', rarity: 'common', seed: 6161 }), type: 'avian', cls: 'seer', tier: 8, id: 'offline-1' };
+    const el = document.createElement('div'); el.id = 'offline-box'; el.style.cssText = 'width:150px;height:150px';
+    document.getElementById('main').prepend(el); mountArt(el, c);
+  });
+  const nosig = await page.waitForFunction(() => document.getElementById('offline-box')?.classList.contains('art-nosignal'), null, { timeout: 5000 }).then(() => true, () => false);
+  const look = await page.$eval('#offline-box', el => ({ loading: el.classList.contains('art-loading'), image: !!el.querySelector('image'), mark: getComputedStyle(el, '::after').backgroundImage, anim: getComputedStyle(el).animationName }));
+  assert(nosig && look.loading && !look.image, `offline, a picture that cannot load should show the no-signal shape: ${JSON.stringify(look)}`);
+  assert(/^url\(/.test(look.mark) && look.anim === 'none', `the no-signal shape should carry its mark and not shimmer: ${JSON.stringify(look)}`);
+  await ctx.setOffline(false);
+  const back = await page.waitForFunction(() => { const el = document.getElementById('offline-box'); return el?.querySelector('image[data-key]') && !el.classList.contains('art-loading'); }, null, { timeout: 5000 }).then(() => true, () => false);
+  assert(back, 'back online, the picture was not drawn');
+  const real = errors.filter(notPictureFailure);
+  assert(!real.length, `console errors: ${real.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');
@@ -2808,6 +2914,31 @@ await test('shipped build over http (F4): a picture opened in its own tab is not
     await o.page.reload({ timeout: 10000 });
     const ok = await o.page.waitForSelector('#tabs .tab', { timeout: 5000 }).then(() => true, () => false);
     assert(ok, 'offline, the game did not load (document is ' + await o.page.evaluate(() => document.contentType) + ')');
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (039): offline with the worker, a never-shown creature shows the no-signal shape; back online it shows the picture and mft-art holds it', async () => {
+  const { stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    await o.ctx.setOffline(true);
+    const mounted = await o.page.evaluate(async () => {
+      const { mountArt } = await import('ui');
+      const { makeBaseCreature } = await import('creature');
+      const c = { ...makeBaseCreature({ element: 'tide', rarity: 'common', seed: 5151 }), type: 'construct', cls: 'trickster', tier: 8, id: 'never-shown' };
+      const el = document.createElement('div'); el.id = 'never-box'; el.style.cssText = 'width:150px;height:150px';
+      document.getElementById('main').prepend(el); mountArt(el, c);
+      return true;
+    }).catch(e => e.message);
+    assert(mounted === true, 'could not mount a box in the shipped page: ' + mounted);
+    const nosig = await until(() => o.page.$eval('#never-box', el => el.classList.contains('art-nosignal') && el.classList.contains('art-loading') && !el.querySelector('image')), 6000);
+    assert(nosig, 'offline with the worker, a never-shown creature should show the no-signal shape (no picture node)');
+    await o.ctx.setOffline(false);
+    const href = await until(() => o.page.$eval('#never-box', el => !el.classList.contains('art-loading') && el.querySelector('image[data-key]')?.getAttribute('href')), 8000);
+    assert(href && href.includes('assets/creatures/'), 'back online, the picture was not drawn');
+    assert(await until(() => picturesCached(o.page, [href]), 5000), 'the picture drawn back online is not in mft-art: ' + href);
+    const real = o.errors.filter(e => !/Failed to load resource|net::ERR_|FetchEvent/.test(e));
+    assert(real.length === 0, 'console errors: ' + real.join(' | '));
   } finally { await o.ctx.close(); stop(); }
 });
 
