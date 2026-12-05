@@ -1,0 +1,100 @@
+{
+ "tool": "tools/art/fix_from_markup.py (brief 030)",
+ "code": "hybrid_pouncer_crawler_trickster",
+ "fix": "f00",
+ "fix_file": "_fixes/hybrid_pouncer_crawler_trickster_f00.json",
+ "fix_file_sha256": "40b69a93e4c54c7d1173b30d27c1b93b8828035ecad69f66e730b035fdcbfe0d",
+ "fix_file_contents": {
+  "code": "hybrid_pouncer_crawler_trickster",
+  "fix": "f00",
+  "status": "test",
+  "author": "code self-test (brief 030)",
+  "markup_image": "_fixes/markup/hybrid_pouncer_crawler_trickster_f00.png",
+  "prompt": "2D game character art of a single cheetah cat with a curled scorpion tail ending in a stinger, chibi proportions, warm orange body, white belly, cel shaded, flat colours, clean inner lines, on all fours, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, two heads, two faces, extra eyes, extra tail, extra legs, human, collar, bell, necklace, ribbon, baby, newborn, wings, feathers, beak, separate insect, bug beside, second creature, extra animal",
+  "prompt_source": "_prompts/hybrid/hybrid_pouncer_crawler_trickster/hybrid_pouncer_crawler_trickster_r02.json style_pass, copied verbatim (no new wording)",
+  "denoise": 0.75,
+  "grow_px": 24,
+  "seeds": [
+   2222,
+   3333,
+   4444,
+   8888
+  ],
+  "notes": "Self-test of the markup loop on the known issue \"no scorpion tail\". Not a real fix request."
+ },
+ "source": "_final_art/creatures/hybrid/hybrid_pouncer_crawler_trickster_raw.png",
+ "source_sha256": "4fc2d3e00c49e2f12964c7f2ca5599cfe5ee9907f164ea636d8ebe7bfc013a19",
+ "source_was": "final",
+ "workflow": "workflows/mft_style_v2_inpaint_api.json",
+ "workflow_sha256": "0a3a9e1050dab2ba84af0a29ef69d06e4dfe67afe1c1ea62e919e909b14c47b0",
+ "config_sha256": "e57ab3cf1ea83c99092e4ccb907d24079b8ded882e33b4ae3825079b4018cc04",
+ "style_settings_from": "_prompts/hybrid/hybrid_pouncer_crawler_trickster/hybrid_pouncer_crawler_trickster_r02.json",
+ "ipadapter_refs": [
+  "_final_art/_provisional/creatures/pouncer/pouncer_trickster_ember_teen_raw.png",
+  "_final_art/_provisional/creatures/crawler/crawler_trickster_ember_teen_raw.png"
+ ],
+ "ipadapter_overrides": {
+  "weight": 0.2,
+  "weight_type": "linear"
+ },
+ "mask": {
+  "markup": "_fixes/markup/hybrid_pouncer_crawler_trickster_f00.png",
+  "markup_sha256": "41fa2ec9160e6a20f604468abeaf0da7876c70386a7cda7c259d4fe56f37b602",
+  "aligned_to": "outlined image",
+  "confidence": 1.0,
+  "scale": 1.0,
+  "offset": [
+   0.0,
+   0.0
+  ],
+  "regions": [
+   "closed loop, filled"
+  ],
+  "circled_px": 99510,
+  "mask_px": 154480,
+  "grow_px": 24
+ },
+ "denoise": 0.75,
+ "outline": {
+  "px": 14,
+  "colour": "#2A2238",
+  "trim_px": 0
+ },
+ "started": "2026-12-05T15:11:25",
+ "images": [
+  {
+   "seed": 2222,
+   "file": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_2222.png",
+   "raw_file": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_2222_raw.png",
+   "sha256": "948da6008945fa07accbdc7c62e289cd85ae7e70415e5b307f08b1562beb674e",
+   "generated_full_frame": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_2222_gen.png",
+   "seconds": 27
+  },
+  {
+   "seed": 3333,
+   "file": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_3333.png",
+   "raw_file": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_3333_raw.png",
+   "sha256": "dc8c30438797633519e5448c73f5e2dd608fc5b4b6586bf967e173f2ce226d17",
+   "generated_full_frame": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_3333_gen.png",
+   "seconds": 19
+  },
+  {
+   "seed": 4444,
+   "file": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_4444.png",
+   "raw_file": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_4444_raw.png",
+   "sha256": "bc357b721c7c3dcf9f3e5285c0421d9614a4649ea69070702bdf8411d9c05cb5",
+   "generated_full_frame": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_4444_gen.png",
+   "seconds": 19
+  },
+  {
+   "seed": 8888,
+   "file": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_8888.png",
+   "raw_file": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_8888_raw.png",
+   "sha256": "f97030fa6c736614f2619af71be58f6a7c49950f955aefbc85da43156f8ed302",
+   "generated_full_frame": "_final_art/_provisional/fixes/hybrid_pouncer_crawler_trickster_f00_8888_gen.png",
+   "seconds": 19
+  }
+ ],
+ "finished": "2026-12-05T15:12:48"
+}
