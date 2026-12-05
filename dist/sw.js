@@ -58,7 +58,8 @@ self.addEventListener('fetch', event => {
       const late = new Promise(resolve => { timer = setTimeout(resolve, NAV_TIMEOUT_MS, 'late'); });
       const first = await Promise.race([network.catch(() => 'failed'), late]);
       clearTimeout(timer);
-      if (first instanceof Response && first.ok) return first;
+      // Report 059 F5: a redirect is followed too (navigations fetch with redirect 'manual', so it is opaque).
+      if (first instanceof Response && (first.ok || first.type === 'opaqueredirect')) return first;
       const cached = (await caches.match(PAGE)) || (await caches.match('./'));
       if (cached) return cached;
       if (first === 'late') return network.catch(() => Response.error()); // nothing cached yet: keep waiting

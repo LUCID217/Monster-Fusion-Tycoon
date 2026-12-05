@@ -2834,9 +2834,10 @@ const shipCacheControl = p => {
 /** Brief 043 (from report 059's harness): what the server does with a creature picture request, set while the page
  *  is open; a request keeps the mode it arrived in. ok | close (socket closed at once: host down) | holdclose (held
  *  st.holdMs, then the socket closed: a signal that hangs, then drops) | holdsend (held st.holdMs, then sent) | hold
- *  (never answered). st.held counts held requests still open; st.sent lists every picture URL answered 200 or 304. */
+ *  (never answered). st.held counts held requests still open; st.sent lists every picture URL answered 200 or 304.
+ *  st.redirect (report 059 F5): when set, the game's address answers 302 to that path. */
 async function shippedServer() {
-  const st = { layers: [DIST], pageDelayMs: 0, pageStatus: 200, notFound: new Set(), log: [], pic: 'ok', holdMs: 6000, held: 0, sent: new Set() };
+  const st = { layers: [DIST], pageDelayMs: 0, pageStatus: 200, notFound: new Set(), log: [], pic: 'ok', holdMs: 6000, held: 0, sent: new Set(), redirect: null };
   const srv = createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     st.log.push(req.url);
@@ -2845,6 +2846,7 @@ async function shippedServer() {
     if (pic === 'close') { req.socket.destroy(); return; }
     if (pic === 'hold') { st.held++; return; }
     if (pic === 'holdclose') { st.held++; setTimeout(() => { st.held--; req.socket.destroy(); }, st.holdMs); return; }
+    if (st.redirect && (p === '/' || p === '/' + SHIP_PAGE)) { res.writeHead(302, { location: st.redirect, 'cache-control': 'no-cache' }); res.end(); return; }
     const cacheControl = shipCacheControl(p); // headers match the requested path, before the rewrite
     if (p === '/') p = '/' + SHIP_PAGE; // netlify.toml: `/` → the page, status 200
     const isPage = p === '/' + SHIP_PAGE;
@@ -3056,6 +3058,21 @@ await test('shipped build over http (F3): a page answering 503 loads the game fr
     await o.page.reload({ waitUntil: 'commit' });
     const shown = await o.page.waitForSelector('#tabs .tab', { timeout: 5000 }).then(() => true, () => false);
     assert(shown, 'the 503 page was shown instead of the cached game');
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (F5): with a cached copy, a page answering 302 sends the tab to the new address', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    const dir = join(SHIP_TMP, 'moved');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'moved.html'), '<!doctype html><title>moved</title><h1 id="moved">The game has moved</h1>');
+    st.layers = [dir, DIST];
+    st.redirect = '/moved.html';
+    await o.page.reload({ waitUntil: 'commit' });
+    const moved = await o.page.waitForSelector('#moved', { timeout: 6000 }).then(() => true, () => false);
+    assert(moved && o.page.url() === base + 'moved.html', `the tab should end on the new address, it is on ${o.page.url()} (the worker served its cached copy)`);
   } finally { await o.ctx.close(); stop(); }
 });
 
