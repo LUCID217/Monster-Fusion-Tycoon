@@ -1380,6 +1380,43 @@ await test('art delivery (brief 028 fix): a re-mount reuses the drawn node only 
   await ctx.close();
 });
 
+// --- Brief 034 Part D: smooth tab switches (report 049 quick wins 1-4) --------------------------
+const seedSixOnHabitat = page => page.evaluate(async () => {
+  const { S } = await import('/js/state.js');
+  const { makeBaseCreature } = await import('/js/creature.js');
+  const { placeCreature } = await import('/js/economy.js');
+  const { renderActiveTab } = await import('/js/ui.js');
+  const made = ['stone', 'frost', 'tide'].map(element => makeBaseCreature({ element, rarity: 'common' }));
+  for (const c of made) S.creatures[c.id] = c;
+  placeCreature(made[0], S.habitatOrder[0]);
+  renderActiveTab();
+});
+
+await test('brief 034 fix 1: a hidden screen keeps its pictures, and switching back shows no grey frame', async () => {
+  const { page, ctx, errors } = await openPage();
+  await seedSixOnHabitat(page);
+  await page.waitForFunction(() => [...document.querySelectorAll('#tab-menagerie .creature-card .art')].every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
+  const out = await page.evaluate(async () => {
+    const { switchTab } = await import('/js/ui.js');
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const arts = () => [...document.querySelectorAll('#tab-menagerie .creature-card .art')];
+    const before = arts().map(a => a.querySelector('image[data-key]'));
+    switchTab('shop'); // a screen with no creature pictures: nothing borrows from the hidden one
+    await wait(400);
+    const kept = arts().filter((a, i) => a.querySelector('image[data-key]') === before[i]).length;
+    // Back again: sample every frame for 1.5 s (past the first income tick) for boxes showing the silhouette.
+    let grey = 0, frames = 0, run = true;
+    const tick = () => { if (!run) return; frames++; grey += arts().filter(a => !a.querySelector('image[data-key]')).length; requestAnimationFrame(tick); };
+    switchTab('menagerie'); requestAnimationFrame(tick);
+    await wait(1500); run = false;
+    return { total: before.length, kept, grey, frames };
+  });
+  assert(out.kept === out.total, `the hidden screen lost ${out.total - out.kept} of ${out.total} pictures (released as if scrolled away)`);
+  assert(out.frames > 10 && out.grey === 0, `switching back showed ${out.grey} grey boxes over ${out.frames} frames`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');

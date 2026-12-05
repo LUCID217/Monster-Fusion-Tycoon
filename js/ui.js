@@ -182,11 +182,13 @@ function release(el) {
 function observer() {
   if (artObserver || typeof IntersectionObserver !== 'function') return artObserver;
   artObserver = new IntersectionObserver(entries => {
-    for (const { target: el, isIntersecting } of entries) {
+    for (const { target: el, isIntersecting, boundingClientRect: box } of entries) {
       const job = pendingArt.get(el);
       if (!job || !el.isConnected) { artObserver.unobserve(el); watched.delete(el); continue; }
       if (isIntersecting && el.dataset.artState !== 'shown') { el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb); }
-      else if (!isIntersecting && el.dataset.artState === 'shown') release(el);
+      // Brief 034 fix 1: a box with no size is on a hidden screen (display:none), not scrolled away. Keep its
+      // picture, so switching back to that screen shows it at once instead of a silhouette.
+      else if (!isIntersecting && el.dataset.artState === 'shown' && (box.width > 0 || box.height > 0)) release(el);
     }
   }, { rootMargin: CONFIG.artDelivery.rootMargin });
   return artObserver;
