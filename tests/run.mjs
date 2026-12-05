@@ -900,6 +900,81 @@ await test('art delivery (brief 028): cards draw only when near the screen, pick
   await ctx.close();
 });
 
+await test('art delivery (brief 028 fix): 10 income ticks on the habitat screen with 6 creatures make no new picture requests and no new art nodes', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { placeCreature } = await import('/js/economy.js');
+    const { renderActiveTab } = await import('/js/ui.js');
+    const made = ['stone', 'frost', 'tide'].map(element => makeBaseCreature({ element, rarity: 'common' }));
+    for (const c of made) S.creatures[c.id] = c;
+    placeCreature(made[0], S.habitatOrder[0]); // 3 in the starter habitat, 3 in the reserve pen
+    renderActiveTab();
+  });
+  const cards = () => page.$$eval('#tab-menagerie .creature-card', cs => cs.length);
+  assert(await cards() === 6, `want 6 creature cards on the habitat screen, got ${await cards()}`);
+  await page.waitForFunction(() => [...document.querySelectorAll('#tab-menagerie .creature-card .art')].every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
+  let requests = 0;
+  page.on('request', r => { if (/\/assets\/(creatures|game)\//.test(r.url())) requests++; });
+  const tickMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.economy.tickSeconds * 1000);
+  await page.evaluate(() => {
+    window.__t = { art: 0, img: 0, blank: 0, rebuilt: 0 };
+    const seen = new WeakSet([...document.querySelectorAll('#main image[data-key], #main img, #tab-menagerie .creature-card')]);
+    new MutationObserver(list => {
+      for (const rec of list) for (const n of rec.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        for (const a of [n, ...n.querySelectorAll('image[data-key], img, .creature-card')]) {
+          if (seen.has(a) || !a.matches('image[data-key], img, .creature-card')) continue;
+          seen.add(a);
+          if (a.matches('.creature-card')) window.__t.rebuilt++; else if (a.matches('img')) window.__t.img++; else window.__t.art++;
+        }
+      }
+    }).observe(document.getElementById('main'), { childList: true, subtree: true });
+    window.__tBlank = setInterval(() => { // a card showing its silhouette instead of its picture = a visible flicker
+      window.__t.blank += [...document.querySelectorAll('#tab-menagerie .creature-card .art')].filter(a => !a.querySelector('image[data-key]')).length;
+    }, 40);
+  });
+  await page.waitForTimeout(tickMs * 10 + 300);
+  const t = await page.evaluate(() => { clearInterval(window.__tBlank); return window.__t; });
+  assert(t.rebuilt >= 6 * 9, `the tick should still rebuild the cards (that is what this test guards); saw ${t.rebuilt} new cards`);
+  assert(requests === 0, `${requests} picture requests during 10 ticks (want 0)`);
+  assert(t.art === 0, `${t.art} new creature art nodes during 10 ticks (want 0: the existing node is reused)`);
+  assert(t.img === 0, `${t.img} new <img> elements during 10 ticks (want 0)`);
+  assert(t.blank === 0, `a card showed its silhouette ${t.blank} times during the ticks (flicker)`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('art delivery (brief 028 fix): a re-mount reuses the drawn node only while the art is unchanged; a second card for the same creature gets its own copy', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'grove', rarity: 'common' }), id: 'remount-test' }; // not on any tab
+    const box = () => { const el = document.createElement('div'); el.style.cssText = 'width:150px;height:150px'; document.getElementById('main').prepend(el); return el; };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const a = box(); mountArt(a, c); await wait(600);
+    const first = a.querySelector('image[data-key]');
+    a.remove();
+    const b = box(); mountArt(b, c);
+    const moved = b.querySelector('image[data-key]') === first; // synchronous: no silhouette frame
+    const d = box(); mountArt(d, c);
+    const copied = !!d.querySelector('image[data-key]') && d.querySelector('image[data-key]') !== first && b.querySelector('image[data-key]') === first;
+    const changed = { ...c, element: c.element === 'tide' ? 'ember' : 'tide' };
+    const e = box(); mountArt(e, changed);
+    const redrawn = !e.querySelector('image[data-key]');
+    for (const el of [b, d, e]) el.remove();
+    return { first: !!first, moved, copied, redrawn };
+  });
+  assert(out.first, 'the box never drew its picture');
+  assert(out.moved, 're-mounting the same creature should move its existing art node in at once');
+  assert(out.copied, 'a second card for the same creature on screen should get a copy, not steal the node');
+  assert(out.redrawn, 'a creature whose art changed must not reuse the old node');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');

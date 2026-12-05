@@ -6,7 +6,7 @@
 
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
-import { generateCreatureArt, silhouetteSVG, artImage as artImageFn, intendedArtKey, shownCode } from './art.js';
+import { generateCreatureArt, artKey, silhouetteSVG, artImage as artImageFn, intendedArtKey, shownCode } from './art.js';
 import { rarityColor, displayName, freshName, bodyLabel } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
@@ -51,10 +51,17 @@ export function renderActiveTab() {
   const fn = tabRenderers[activeTab];
   // The 1s tick re-renders the tab; keep any <details> the player opened open.
   const openIdx = [...panel.querySelectorAll('details')].map((d, i) => d.open ? i : -1).filter(i => i >= 0);
-  if (fn) fn(panel);
+  if (!fn) { panel.innerHTML = `<div class="section dim">🚧 Under construction.</div>`; return; }
+  const imgs = new Map(); // src -> the <img> elements shown before this render (reused below)
+  for (const img of panel.querySelectorAll('img[src]')) {
+    const k = img.getAttribute('src');
+    if (!imgs.has(k)) imgs.set(k, []);
+    imgs.get(k).push(img);
+  }
+  fn(panel);
+  keepImages(panel, imgs);
   const after = panel.querySelectorAll('details');
   for (const i of openIdx) if (after[i]) after[i].open = true;
-  else panel.innerHTML = `<div class="section dim">🚧 Under construction.</div>`;
 }
 
 export function wireTabs() {
@@ -114,25 +121,62 @@ export function renderResources() {
 }
 
 // --- Async art mounting ------------------------------------------------------
-// Cards render a silhouette immediately; art swaps in when the promise
-// resolves. Elements are tracked by a data-art key so re-renders reuse work.
+// Cards render a silhouette immediately; art swaps in when the promise resolves.
 
 // Brief 028: art is drawn only once its box is near the screen, and released again when it scrolls far
 // away, so a long list (Dex, Den, Menagerie) holds only the pictures in view. Boxes up to 128 device pixels
 // wide get the 128px thumbnail, bigger ones the 256px image (CONFIG.artDelivery); thumbnail lists (the Dex) always 128px.
+//
+// Tabs rebuild their HTML on every income tick. So that a rebuild never redraws a picture (no new <image>,
+// no new decode, no silhouette frame), each drawn art node is kept in a small pool keyed by creature id +
+// art key (which includes the picture and its size): a re-mount of the same creature with the same art
+// moves the existing node into the new card at once. Pictures are decoded (img.decode()) before they are
+// swapped in, and the decoded images are kept in a small cache by URL, so nothing shows a blank frame.
 const pendingArt = new WeakMap(); // el -> { creature, thumb }, for boxes waiting to come into view
 const watched = new Set(); // observed boxes, swept when they leave the page
 let artObserver = null;
+const artNodes = new Map(); // poolId -> { key: artKey(creature, size), size, node }; oldest first
+const decodedImages = new Map(); // url -> Promise<HTMLImageElement>; oldest first
+
+const lruTouch = (map, k, v, max) => { map.delete(k); map.set(k, v); while (map.size > max) map.delete(map.keys().next().value); };
+// Creature id when it has one; Dex cells and lineage snapshots (no id) by their art identity instead.
+const poolId = (creature, thumb) => `${creature.id ?? artKey(creature, 0)}|${thumb ? 1 : 0}`;
+
+/** Resolve once the picture at url is loaded and decoded (cached by URL); never rejects. */
+function decodeImage(url) {
+  let p = decodedImages.get(url);
+  if (!p) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    p = (typeof img.decode === 'function' ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; }))
+      .then(() => img, () => { decodedImages.delete(url); return null; });
+  }
+  lruTouch(decodedImages, url, p, CONFIG.artDelivery.decodedCache);
+  return p;
+}
 
 function paintArt(el, creature, thumb = false) {
   const px = (el.clientWidth || 0) * (window.devicePixelRatio || 1);
   const size = thumb || (px && px <= CONFIG.artDelivery.thumbMaxDevicePx) ? 128 : 256;
   el.dataset.artSize = size;
-  generateCreatureArt(creature, { size }).then(result => {
+  generateCreatureArt(creature, { size }).then(async result => {
+    if (result.kind === 'url') result = { kind: 'svg', svg: `<img src="${esc(result.url)}" alt="" style="width:100%;height:100%">` };
+    const urls = [...result.svg.matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
+    await Promise.all(urls.map(decodeImage)); // decode first: the swap below never shows a blank frame
     if (!el.isConnected || el.dataset.artState !== 'shown') return; // re-rendered, removed or released meanwhile
-    if (result.kind === 'svg') el.innerHTML = result.svg;
-    else if (result.kind === 'url') el.innerHTML = `<img src="${esc(result.url)}" alt="" style="width:100%;height:100%">`;
+    el.innerHTML = result.svg;
+    const node = el.firstElementChild;
+    if (node) lruTouch(artNodes, poolId(creature, thumb), { key: artKey(creature, size), size, node }, CONFIG.artDelivery.nodePool);
   }).catch(() => { /* art failing must never break play — silhouette stays */ });
+}
+
+function release(el) {
+  el.dataset.artState = 'released';
+  const job = pendingArt.get(el);
+  const id = job && poolId(job.creature, job.thumb);
+  if (id && artNodes.get(id)?.node.parentNode === el) artNodes.delete(id); // far offscreen: let the picture go
+  el.innerHTML = silhouetteSVG();
 }
 
 function observer() {
@@ -142,24 +186,49 @@ function observer() {
       const job = pendingArt.get(el);
       if (!job || !el.isConnected) { artObserver.unobserve(el); watched.delete(el); continue; }
       if (isIntersecting && el.dataset.artState !== 'shown') { el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb); }
-      else if (!isIntersecting && el.dataset.artState === 'shown') { el.dataset.artState = 'released'; el.innerHTML = silhouetteSVG(); }
+      else if (!isIntersecting && el.dataset.artState === 'shown') release(el);
     }
   }, { rootMargin: CONFIG.artDelivery.rootMargin });
   return artObserver;
 }
 
+/** The creature's already-drawn art node, if its art has not changed since; moved (or, if it is still
+ *  on screen in another card, copied) so the caller can put it straight into a new card. */
+function reusableArt(creature, thumb) {
+  const id = poolId(creature, thumb), hit = artNodes.get(id);
+  if (!hit || hit.key !== artKey(creature, hit.size)) return null;
+  lruTouch(artNodes, id, hit, CONFIG.artDelivery.nodePool);
+  const old = hit.node.parentNode;
+  return { size: hit.size, node: old && old.isConnected ? hit.node.cloneNode(true) : hit.node };
+}
+
 export function mountArt(el, creature, { thumb = false } = {}) {
-  el.innerHTML = silhouetteSVG();
   const io = observer();
-  if (!io) { el.dataset.artState = 'shown'; paintArt(el, creature, thumb); return; } // very old browser: draw now
+  const reuse = reusableArt(creature, thumb);
+  if (reuse) { el.replaceChildren(reuse.node); el.dataset.artSize = reuse.size; el.dataset.artState = 'shown'; }
+  else el.innerHTML = silhouetteSVG();
+  if (!io) { if (!reuse) { el.dataset.artState = 'shown'; paintArt(el, creature, thumb); } return; } // very old browser: draw now
   if (watched.size > CONFIG.artDelivery.sweepAt) {
     for (const w of watched) if (!w.isConnected) { io.unobserve(w); watched.delete(w); }
   }
   if (pendingArt.has(el)) io.unobserve(el);
   pendingArt.set(el, { creature, thumb });
   watched.add(el);
-  el.dataset.artState = 'waiting';
+  if (!reuse) el.dataset.artState = 'waiting';
   io.observe(el);
+}
+
+/** After a tab rebuilds its HTML: put back the <img> elements it already had for the same picture, so a
+ *  tick never re-creates (and re-decodes) an egg or icon picture. */
+function keepImages(panel, before) {
+  if (!before.size) return;
+  for (const img of panel.querySelectorAll('img[src]')) {
+    const list = before.get(img.getAttribute('src'));
+    const old = list?.shift();
+    if (!old) continue;
+    for (const a of img.attributes) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+    img.replaceWith(old);
+  }
 }
 
 // --- Creature card widget ----------------------------------------------------

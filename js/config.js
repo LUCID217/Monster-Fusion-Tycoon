@@ -393,6 +393,8 @@ export const CONFIG = {
     thumbMaxDevicePx: 128,      // boxes up to this many device pixels wide get the 128px thumbnail, else 256px
     rootMargin: '300px',        // start loading this far before a box scrolls into view; release beyond it
     sweepAt: 300,               // forget boxes that left the page once this many are being watched
+    nodePool: 80,               // drawn art nodes kept for reuse when a tab re-renders (one per creature card)
+    decodedCache: 48,           // decoded pictures kept in memory by URL, so a re-mount is instant
   },
 
   // --------------------------------------------------------------------------

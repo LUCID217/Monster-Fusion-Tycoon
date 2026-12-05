@@ -26,8 +26,9 @@ import { lineageRecord } from './lineage.js';
 
 const artCache = new Map(); // identity key -> resolved ArtResult (art is deterministic, cache freely)
 
-/** Cache key = everything the art depends on (incl. which per-creature image it resolves to). */
-function artKey(c, size = 256) {
+/** Cache key = everything the art depends on (incl. which per-creature image it resolves to, and the size).
+ *  ui.js keys its reusable art nodes by creature id + this, so a re-render reuses a picture that has not changed. */
+export function artKey(c, size = 256) {
   return `${size}|${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}|${c.accentElement || ""}|${resolveCreatureArt(c)?.key || ""}`;
 }
 
