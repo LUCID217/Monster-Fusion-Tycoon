@@ -118,6 +118,12 @@ export function generateCreatureArt(creature, { size = 256 } = {}) {
   });
 }
 
+/** Brief 034 fix 3: the art result already worked out for this creature and size, or null. A read of the
+ *  cache only: it never draws anything, so generateCreatureArt() stays the single async art boundary. */
+export function peekCreatureArt(creature, { size = 256 } = {}) {
+  return artCache.get(artKey(creature, size)) || null;
+}
+
 /** Brief 025: a neutral stand-in for a body that has no art yet (Pouncer before its art is wired):
  *  a grey silhouette with a "?". Never another body's art. */
 export function placeholderSVG() {

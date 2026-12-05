@@ -6,7 +6,9 @@
 
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
-import { generateCreatureArt, artKey, silhouetteSVG, artImage as artImageFn, intendedArtKey, shownCode } from './art.js';
+import {
+  generateCreatureArt, peekCreatureArt, artKey, silhouetteSVG, artImage as artImageFn, intendedArtKey, shownCode,
+} from './art.js';
 import { rarityColor, displayName, freshName, bodyLabel } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
@@ -136,7 +138,8 @@ const pendingArt = new WeakMap(); // el -> { creature, thumb }, for boxes waitin
 const watched = new Set(); // observed boxes, swept when they leave the page
 let artObserver = null;
 const artNodes = new Map(); // poolId -> { key: artKey(creature, size), size, node }; oldest first
-const decodedImages = new Map(); // url -> Promise<HTMLImageElement>; oldest first
+const decodedImages = new Map(); // url -> Promise<HTMLImageElement> (.ready once decoded); oldest first
+const lastSize = new Map(); // art identity -> the picture size last drawn for it (for cards built off-page); oldest first
 
 const lruTouch = (map, k, v, max) => { map.delete(k); map.set(k, v); while (map.size > max) map.delete(map.keys().next().value); };
 // Creature id when it has one; Dex cells and lineage snapshots (no id) by their art identity instead.
@@ -150,25 +153,56 @@ function decodeImage(url) {
     img.decoding = 'async';
     img.src = url;
     p = (typeof img.decode === 'function' ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; }))
-      .then(() => img, () => { decodedImages.delete(url); return null; });
+      .then(() => { p.ready = true; return img; }, () => { decodedImages.delete(url); return null; });
   }
   lruTouch(decodedImages, url, p, CONFIG.artDelivery.decodedCache);
   return p;
 }
 
-function paintArt(el, creature, thumb = false) {
+/** The picture size a box needs (128 or 256), or null while the box has no width yet (built off-page). */
+function boxSize(el, thumb) {
+  if (thumb) return 128;
   const px = (el.clientWidth || 0) * (window.devicePixelRatio || 1);
-  const size = thumb || (px && px <= CONFIG.artDelivery.thumbMaxDevicePx) ? 128 : 256;
+  return px ? (px <= CONFIG.artDelivery.thumbMaxDevicePx ? 128 : 256) : null;
+}
+const artMarkup = result => result.kind === 'url' ? `<img src="${esc(result.url)}" alt="" style="width:100%;height:100%">` : result.svg;
+const markupUrls = svg => [...svg.matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
+
+/** Put drawn art into its box and remember the node for reuse. */
+function showArt(el, creature, thumb, size, svg) {
+  el.innerHTML = svg;
+  const node = el.firstElementChild;
+  if (node) lruTouch(artNodes, poolId(creature, thumb), { key: artKey(creature, size), size, node }, CONFIG.artDelivery.nodePool);
+  lruTouch(lastSize, artKey(creature, 0), size, CONFIG.artDelivery.nodePool);
+}
+
+function paintArt(el, creature, thumb = false) {
+  const size = boxSize(el, thumb) ?? 256;
   el.dataset.artSize = size;
   generateCreatureArt(creature, { size }).then(async result => {
-    if (result.kind === 'url') result = { kind: 'svg', svg: `<img src="${esc(result.url)}" alt="" style="width:100%;height:100%">` };
-    const urls = [...result.svg.matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
-    await Promise.all(urls.map(decodeImage)); // decode first: the swap below never shows a blank frame
+    const svg = artMarkup(result);
+    await Promise.all(markupUrls(svg).map(decodeImage)); // decode first: the swap below never shows a blank frame
     if (!el.isConnected || el.dataset.artState !== 'shown') return; // re-rendered, removed or released meanwhile
-    el.innerHTML = result.svg;
-    const node = el.firstElementChild;
-    if (node) lruTouch(artNodes, poolId(creature, thumb), { key: artKey(creature, size), size, node }, CONFIG.artDelivery.nodePool);
+    showArt(el, creature, thumb, size, svg);
   }).catch(() => { /* art failing must never break play — silhouette stays */ });
+}
+
+/**
+ * Brief 034 fix 3: when this creature's art is already worked out and every picture in it is decoded, draw it
+ * now, before the next frame, instead of a silhouette that waits for the observer (whose first report comes
+ * after paint). A box built off-page uses the size last drawn for this art. Returns whether it drew.
+ */
+function drawIfReady(el, creature, thumb) {
+  const size = boxSize(el, thumb) ?? lastSize.get(artKey(creature, 0));
+  const result = size && peekCreatureArt(creature, { size });
+  if (!result) return false;
+  const svg = artMarkup(result), urls = markupUrls(svg);
+  if (!urls.every(u => decodedImages.get(u)?.ready)) return false;
+  for (const u of urls) lruTouch(decodedImages, u, decodedImages.get(u), CONFIG.artDelivery.decodedCache);
+  el.dataset.artSize = size;
+  el.dataset.artState = 'shown';
+  showArt(el, creature, thumb, size, svg);
+  return true;
 }
 
 function release(el) {
@@ -212,16 +246,18 @@ function reusableArt(creature, thumb) {
 export function mountArt(el, creature, { thumb = false } = {}) {
   const io = observer();
   const reuse = reusableArt(creature, thumb);
+  let drawn = !!reuse;
   if (reuse) { el.replaceChildren(reuse.node); el.dataset.artSize = reuse.size; el.dataset.artState = 'shown'; }
+  else if (drawIfReady(el, creature, thumb)) drawn = true;
   else el.innerHTML = silhouetteSVG();
-  if (!io) { if (!reuse) { el.dataset.artState = 'shown'; paintArt(el, creature, thumb); } return; } // very old browser: draw now
+  if (!io) { if (!drawn) { el.dataset.artState = 'shown'; paintArt(el, creature, thumb); } return; } // very old browser: draw now
   if (watched.size > CONFIG.artDelivery.sweepAt) {
     for (const w of watched) if (!w.isConnected) { io.unobserve(w); watched.delete(w); }
   }
   if (pendingArt.has(el)) io.unobserve(el);
   pendingArt.set(el, { creature, thumb });
   watched.add(el);
-  if (!reuse) el.dataset.artState = 'waiting';
+  if (!drawn) el.dataset.artState = 'waiting';
   io.observe(el);
 }
 

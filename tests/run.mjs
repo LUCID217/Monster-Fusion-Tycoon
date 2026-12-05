@@ -1447,6 +1447,32 @@ await test('brief 034 fix 2: a picture still in a hidden screen is moved, not co
   await ctx.close();
 });
 
+await test('brief 034 fix 3: an already-decoded picture is drawn at once in a new card (no grey frame), attached or not yet attached', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'frost', rarity: 'common' }), id: 'sync-a' };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const box = () => { const el = document.createElement('div'); el.style.cssText = 'width:150px;height:150px'; return el; };
+    const a = box(); document.getElementById('main').prepend(a); mountArt(a, c); await wait(600);
+    const painted = !!a.querySelector('image[data-key]');
+    const b = box(); document.getElementById('main').prepend(b);
+    mountArt(b, { ...c, id: 'sync-b' }); // same art, another creature id: a pool miss
+    const attached = !!b.querySelector('image[data-key]');
+    const d = box(); // built off-page, as creatureCard does
+    mountArt(d, { ...c, id: 'sync-d' });
+    const detached = !!d.querySelector('image[data-key]');
+    for (const el of [a, b]) el.remove();
+    return { painted, attached, detached };
+  });
+  assert(out.painted, 'the first box never drew its picture');
+  assert(out.attached, 'a new box for an already-decoded picture started grey');
+  assert(out.detached, 'a card built off-page for an already-decoded picture started grey');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');
