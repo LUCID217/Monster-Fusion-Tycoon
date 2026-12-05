@@ -73,7 +73,7 @@ self.addEventListener('fetch', event => {
       if (hit) return hit;
       try {
         const res = await fetch(req);
-        if (res.ok) art.put(req, res.clone());
+        if (res.ok) event.waitUntil(art.put(req, res.clone()).catch(() => {})); // brief 037 F9: the write lands; a full store is not an error
         return res;
       } catch {
         return new Response(SILHOUETTE, { headers: { 'Content-Type': 'image/svg+xml' } });
