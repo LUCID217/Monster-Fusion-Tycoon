@@ -1,5 +1,5 @@
 # 062: Brief 044, a missing file is never remembered for a year
-Branch: `perf/art-delivery` (PR #20), on top of `399b2a1`   Check: `bash tools/check.sh` CHECK: OK (99 tests, all green) on `fc279c0`; the report commit is docs only   Pushed: waiting for Eugene's OK in the thread   Production deploys this run: 0
+Branch: `perf/art-delivery` (PR #20), on top of `399b2a1`   Check: `bash tools/check.sh` CHECK: OK (99 tests, all green) on `21d06a4`; the report commit is docs only   Pushed: waiting for Eugene's OK in the thread   Production deploys this run: 0
 Approved by Eugene (CONFIRMED in the chain prompt, step 3; report 059 E2 Option A). Scope: report 059 F2 (Option A) and F8. Not Option B's worker guard or hashed names (brief 042).
 
 ## For Eugene (plain English)
@@ -24,6 +24,9 @@ Mutation: `dist/_headers` line 2 put back to `public, max-age=31536000, immutabl
 ### Deploy check
 - **Before the push** (`check_deploy_before.txt`): preview build `09f55f530b`, local `ef38514b3b`, `WARN` shown; page and `sw.js` ok; creature, vinyl and both missing-file 404s FAIL with `public,max-age=31536000,immutable`. `DEPLOY HEADERS: FAIL`, as expected for the old build. This also confirms report 059 F2 on today's preview.
 - **After the push:** see the section "After the push" below.
+
+### Test (3) raced once the pictures were no-cache (fixed in the test)
+After the report commit, the Stop hook's check run failed **shipped build over http (3)** once ("the changed picture's old entry is still in mft-art"). Repeat runs of that test alone: 2 failures in 7 with `/assets/*` no-cache, 0 in 10 with the old immutable rule. Cause: the test read `mft-art` as soon as the old shell cache was gone, but the worker's activate step deletes old shells first and sweeps `mft-art` after, so the test could read mid-sweep; no-cache pictures make the page's network traffic slower and that window easier to hit. A first guess (a late picture write from the replaced worker) was tried in the worker and did not stop the failures (1 in 12), so it was taken out. Fix: the test now waits until the new worker is `activated` (its whole activate step, sweep included, has finished) before reading `mft-art`. 14 in 14 pass; with the sweep's delete removed from the worker the test still fails (`…still in mft-art: …construct_seer_baby_ember.webp?v=fa3796e7…`). No worker or game code changed for this.
 
 ## Blocked
 Nothing.
