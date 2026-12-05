@@ -1,5 +1,5 @@
 # 062: Brief 044, a missing file is never remembered for a year
-Branch: `perf/art-delivery` (PR #20), on top of `399b2a1`   Check: `bash tools/check.sh` CHECK: OK (99 tests, all green) on `21d06a4`; the report commit is docs only   Pushed: waiting for Eugene's OK in the thread   Production deploys this run: 0
+Branch: `perf/art-delivery` (PR #20), on top of `399b2a1`   Check: `bash tools/check.sh` CHECK: OK (99 tests, all green) on `21d06a4`; the report commit is docs only   Pushed: yes, `c905b76` (Eugene approved in the thread); this commit pushed too   Production deploys this run: 0
 Approved by Eugene (CONFIRMED in the chain prompt, step 3; report 059 E2 Option A). Scope: report 059 F2 (Option A) and F8. Not Option B's worker guard or hashed names (brief 042).
 
 ## For Eugene (plain English)
@@ -32,10 +32,14 @@ After the report commit, the Stop hook's check run failed **shipped build over h
 Nothing.
 
 ## Needs Eugene
-- The push of `perf/art-delivery` (asked in the thread). After it: nothing beyond the planned fresh review (chain step 4), the phone re-test and the merge.
+- Nothing new. Next beyond the planned fresh review (chain step 4), the phone re-test and the merge.
 - Not new, for the release: `check_deploy.sh` must print `DEPLOY HEADERS: OK` with matching build ids on the preview before merging.
 
 ## Playbook
 - Before giving any path a long cache life, ask the host for a missing address on that path and look at what its 404 sends (Netlify applies `_headers` rules to 404s). A deploy check should probe one missing address on every long-lived path. (Report 059 retro, now in the script.)
 - A deploy check should print the deployed build id next to the local one and warn when they differ, so it can't pass against a preview that is still the previous push.
 - A test that runs a shell script against an in-process test server must spawn it asynchronously (`execFile`, not `spawnSync`), or the server can't answer.
+
+## After the push
+Pushed `perf/art-delivery` at `c905b76` with Eugene's OK in the thread (preview only, no credits). The preview served build `ef38514b3b` on the third poll (about 30 s). `bash tools/check_deploy.sh https://deploy-preview-20--monster-fusion-0125bf.netlify.app` (`check_deploy_after.txt`): build ids match (`deployed ef38514b3b, local dist/ ef38514b3b`); page, `/monster-fusion-tycoon.html`, `/sw.js`, the creature and vinyl pictures all `no-cache`; both missing-file probes `404 Cache-Control: no-cache`. **`DEPLOY HEADERS: OK`.**
+Note: the build id is made from the page and pictures, not `_headers`, so a headers-only change keeps the same id. Here the switch from `immutable` to `no-cache` on the same preview shows the new deploy is live. Production deploys this run: 0.
