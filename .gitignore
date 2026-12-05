@@ -21,3 +21,9 @@ _final_art/_provisional/_REVIEW_SHEETS/
 
 # Archived review sheets stay untracked like the live ones (brief 023)
 _archive/wyrm/sheets/
+
+# Markup fix tool (brief 030): working files; the options, their manifest and the mask preview are kept
+_final_art/_provisional/fixes/*_gen.png
+_final_art/_provisional/fixes/*_init.png
+_final_art/_provisional/fixes/*_latentmask.png
+_final_art/_provisional/fixes/*_grey.png

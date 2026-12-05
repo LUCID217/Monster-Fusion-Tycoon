@@ -45,7 +45,7 @@ def collect():
     found = sorted(d for d in os.listdir(CREATURES) if os.path.isdir(os.path.join(CREATURES, d)))
     for body in [b for b in BODIES if b in found] + [b for b in found if b not in BODIES]:
         files = sorted((f for f in os.listdir(os.path.join(CREATURES, body))
-                        if f.endswith('.png') and not f.endswith('_raw.png')), key=brief_order)
+                        if f.endswith('.png') and not f.endswith('_raw.png') and '_prev_' not in f),  # brief 030 backups skipped key=brief_order)
         if files:
             groups.append((body, [os.path.join(CREATURES, body, f) for f in files]))
     return groups
