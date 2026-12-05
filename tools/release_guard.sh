@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Brief 026: main is the release branch (a merge to main deploys). Unreviewed (provisional) creature art
 # must be off there, and so must the dev kit. Exit 1 on main while ART_ALLOW_PROVISIONAL or DEV_KIT_BUILD is true.
+# The long-lived `dev` branch (2026-12-05) carries DEV_KIT_BUILD = true for testing; the guard only enforces main,
+# so dev passes. dev is rebased onto main and never merged into it.
 #   MFT_CHECK_BRANCH  overrides the detected branch;  MFT_CONFIG  overrides js/config.js (both for tests).
 set -euo pipefail
 cd "$(dirname "$0")/.."
