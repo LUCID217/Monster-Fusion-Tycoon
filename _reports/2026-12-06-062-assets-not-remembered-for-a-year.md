@@ -32,7 +32,7 @@ After the report commit, the Stop hook's check run failed **shipped build over h
 Nothing.
 
 ## Needs Eugene
-- Nothing new. Next beyond the planned fresh review (chain step 4), the phone re-test and the merge.
+- Nothing new from this brief. Next: the planned fresh review (chain step 4), the phone re-test and the merge.
 - Not new, for the release: `check_deploy.sh` must print `DEPLOY HEADERS: OK` with matching build ids on the preview before merging.
 
 ## Playbook
