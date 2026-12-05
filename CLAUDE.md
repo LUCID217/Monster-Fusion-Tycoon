@@ -23,7 +23,7 @@ Art catalogue v1 is in the game. Briefs 028 (pictures ship as files, loaded on d
 | Build the shipped game | `node tools/build-single.mjs` → `dist/` (page + picture files + `sw.js`; `--offline` for one file, brief 028) |
 | Tests (needs the `playwright` package + Chromium) | `node tests/run.mjs` |
 | Full check (bundle + tests; must pass before any commit) | `bash tools/check.sh` (if Playwright is installed globally, set `NODE_PATH` to that `node_modules`; its version must match the installed Chromium) |
-| Deploy header check (release pre-flight: run against the preview before any release; must print `DEPLOY HEADERS: OK`) | `bash tools/check_deploy.sh https://deploy-preview-<PR>--monster-fusion-0125bf.netlify.app` (brief 040: the page and `sw.js` no-cache, `/assets/*` a year and immutable) |
+| Deploy header check (release pre-flight: run against the preview before any release; must print `DEPLOY HEADERS: OK`) | `bash tools/check_deploy.sh https://deploy-preview-<PR>--monster-fusion-0125bf.netlify.app` (briefs 040, 044: the page, `sw.js` and `/assets/*` no-cache, a missing `/assets/` file's 404 not kept; warns if the deployed build id isn't the one in `dist/`) |
 
 The dist bundle is what players load. Netlify is linked to this repo and deploys `dist/` on every merge to `main` (`netlify.toml`), so a merge is a release. **Rebuild it after every source change and commit it with that change**, so the source and the bundle never drift apart.
 

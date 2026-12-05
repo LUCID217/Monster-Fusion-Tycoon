@@ -2853,7 +2853,7 @@ await test('dist bundle loads over file:// with zero console errors', async () =
   await ctx.close();
 });
 
-await test('brief 040: dist/_headers ships the cache rules (assets a year and immutable; sw.js and the page no-cache), and netlify.toml no longer holds [[headers]]', async () => {
+await test('brief 040/044: dist/_headers ships the cache rules (assets, sw.js and the page all no-cache; never immutable), and netlify.toml no longer holds [[headers]]', async () => {
   const f = join(ROOT, 'dist', '_headers');
   assert(existsSync(f), 'dist/_headers missing: run node tools/build-single.mjs');
   const rules = {};
@@ -2862,7 +2862,10 @@ await test('brief 040: dist/_headers ships the cache rules (assets a year and im
     if (!line.trim()) continue;
     if (!/^\s/.test(line)) { cur = line.trim(); rules[cur] = ''; } else if (cur) rules[cur] += line.trim() + '\n';
   }
-  assert(/^Cache-Control: public, max-age=31536000, immutable$/m.test(rules['/assets/*'] || ''), '/assets/* should be a year and immutable, got: ' + rules['/assets/*']);
+  // Brief 044 (report 059 F2 Option A): the host puts the /assets/* rule on 404s too, so a long life would keep a
+  // missing picture missing for a year. immutable comes back only with brief 042's worker guard.
+  assert(/^Cache-Control: no-cache$/m.test(rules['/assets/*'] || ''), '/assets/* should be no-cache (brief 044), got: ' + rules['/assets/*']);
+  assert(!/immutable|max-age=[1-9]/i.test(readFileSync(f, 'utf8')), 'no rule in dist/_headers may be immutable or carry a long max-age until brief 042 adds the worker guard');
   for (const p of ['/sw.js', '/', '/monster-fusion-tycoon.html']) {
     assert(/^Cache-Control: no-cache$/m.test(rules[p] || ''), `${p} should be no-cache, got: ${rules[p]}`);
   }
@@ -2906,9 +2909,11 @@ const shipCacheControl = p => {
  *  is open; a request keeps the mode it arrived in. ok | close (socket closed at once: host down) | holdclose (held
  *  st.holdMs, then the socket closed: a signal that hangs, then drops) | holdsend (held st.holdMs, then sent) | hold
  *  (never answered). st.held counts held requests still open; st.sent lists every picture URL answered 200 or 304.
- *  st.redirect (report 059 F5): when set, the game's address answers 302 to that path. */
+ *  st.redirect (report 059 F5): when set, the game's address answers 302 to that path. 404s carry the path's
+ *  Cache-Control rule, as Netlify's do (report 059 F2); st.cc (brief 044), when set, is (path, status) → a
+ *  Cache-Control that replaces the rule (null keeps it). */
 async function shippedServer() {
-  const st = { layers: [DIST], pageDelayMs: 0, pageStatus: 200, notFound: new Set(), log: [], pic: 'ok', holdMs: 6000, held: 0, sent: new Set(), redirect: null };
+  const st = { layers: [DIST], pageDelayMs: 0, pageStatus: 200, notFound: new Set(), log: [], pic: 'ok', holdMs: 6000, held: 0, sent: new Set(), redirect: null, cc: null };
   const srv = createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     st.log.push(req.url);
@@ -2918,12 +2923,14 @@ async function shippedServer() {
     if (pic === 'hold') { st.held++; return; }
     if (pic === 'holdclose') { st.held++; setTimeout(() => { st.held--; req.socket.destroy(); }, st.holdMs); return; }
     if (st.redirect && (p === '/' || p === '/' + SHIP_PAGE)) { res.writeHead(302, { location: st.redirect, 'cache-control': 'no-cache' }); res.end(); return; }
-    const cacheControl = shipCacheControl(p); // headers match the requested path, before the rewrite
+    const ruleCc = shipCacheControl(p); // headers match the requested path, before the rewrite
+    const ccFor = status => (st.cc && st.cc(p, status)) || ruleCc;
+    const cacheControl = ccFor(200);
     if (p === '/') p = '/' + SHIP_PAGE; // netlify.toml: `/` → the page, status 200
     const isPage = p === '/' + SHIP_PAGE;
     const file = st.notFound.has(u.pathname) ? null
       : st.layers.map(d => join(d, p)).find(f => st.layers.some(d => f.startsWith(d)) && existsSync(f) && statSync(f).isFile());
-    if (!file) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found'); return; }
+    if (!file) { res.writeHead(404, { 'content-type': 'text/plain', 'cache-control': ccFor(404) }); res.end('not found'); return; }
     const body = readFileSync(file);
     const etag = `"${sha1(body, 16)}"`;
     const h = { 'content-type': SHIP_MIME[extname(file)] || 'application/octet-stream', etag,
@@ -3036,6 +3043,39 @@ async function shippedInstalled(base) {
   return o;
 }
 const SHELL_A = `mft-shell-${/const BUILD = '(.*?)'/.exec(SW_SRC)[1]}`;
+
+/** Brief 044: run tools/check_deploy.sh against a URL (async, so this process's test server can answer). */
+async function checkDeploy(base) {
+  const { execFile } = await import('node:child_process');
+  return new Promise(r => execFile('bash', ['tools/check_deploy.sh', base], { cwd: ROOT, timeout: 120000 },
+    (err, stdout, stderr) => r({ code: err ? (err.code ?? 1) : 0, out: stdout + stderr })));
+}
+
+await test('brief 044: check_deploy.sh passes on dist/, warns on a stale build, and fails when /assets/ or its 404 is kept', async () => {
+  const { st, stop, base } = await shippedServer();
+  try {
+    let r = await checkDeploy(base);
+    assert(r.code === 0 && /DEPLOY HEADERS: OK/.test(r.out), 'should pass on dist/ as built:\n' + r.out);
+    assert(!/WARN/.test(r.out), 'same build: no warning expected:\n' + r.out);
+    assert(/ok +missing +\/assets\/creatures\/256\/zz_nope/.test(r.out) && /ok +missing +\/assets\/game\/zz-nope/.test(r.out), 'both missing-file probes should run and pass:\n' + r.out);
+    // Report 059 F8: a deploy that is not the local build (a second build laid over dist/) → warning, still passes.
+    st.layers = [shippedBuild('stale044'), DIST];
+    r = await checkDeploy(base);
+    assert(r.code === 0 && /WARN.*not the one in dist/.test(r.out) && /deployed stale04400/.test(r.out), 'a different deployed build should warn and pass:\n' + r.out);
+    st.layers = [DIST];
+    // Report 059 F2: the host keeps only its 404s for a year → the missing-file probe fails (and only it).
+    st.cc = (p, status) => status === 404 && p.startsWith('/assets/') ? 'public,max-age=31536000,immutable' : null;
+    r = await checkDeploy(base);
+    assert(r.code === 1 && /FAIL +missing/.test(r.out) && !/FAIL +(creature|vinyl|page|worker)/.test(r.out), 'an immutable 404 should fail the missing-file probe:\n' + r.out);
+    st.cc = (p, status) => status === 404 && p.startsWith('/assets/') ? 'public, max-age=86400' : null;
+    r = await checkDeploy(base);
+    assert(r.code === 1 && /FAIL +missing/.test(r.out), 'a 404 kept for a day should fail too:\n' + r.out);
+    // The old brief 040 rule (pictures a year and immutable) now fails the picture checks.
+    st.cc = p => p.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : null;
+    r = await checkDeploy(base);
+    assert(r.code === 1 && /FAIL +creature/.test(r.out) && /FAIL +vinyl/.test(r.out), 'a year and immutable on /assets/ should fail:\n' + r.out);
+  } finally { stop(); }
+});
 
 await test('shipped build over http (1): the service worker installs, precaches and controls the page', async () => {
   const { st, stop, base } = await shippedServer();
