@@ -7,6 +7,7 @@ The living state of the project. `README.md` is the design reference; this file 
 - Small art polish: Crawler and Construct accent streaks look faint (Grok redo, about 8¢).
 - Sparring Ring element bonus ×1.3 is swingy; ×1.15 offered, Eugene undecided. Barcode-scanner monsters still wanted, needs its own brief.
 - Hybrid classes (parked with the secret recipes). Ads idea discussed (rewarded ads for eggs/fusions, needs an ADR to relax the no-network rule), not started.
+- **Brief 035 done (report 047, commit `2b69f63`, on `perf/art-delivery` / PR #20):** a save from a newer version switches saving off for the session (`mft_save` untouched, keeper told, "⚠️ Saving off"); an unreadable or unmigratable save goes to `mft_save.backup.<time>`, newest `CONFIG.save.maxBackups` (3) kept, and if that backup can't be written saving switches off too. GLOSSARY's "Save backup" row already matched, so it's unchanged. Eugene to review before PR #20 merges and say whether he wants a restore-from-backup button. Old single `mft_save.backup` keys from before are left alone.
 - **Brief 028 follow-up (2026-12-05):** habitat cards stuttered on the preview because every income tick redrew their pictures. Fixed with art-node reuse (by creature id + art key), decode before swap and a decoded-image cache. Measured with `tools/measure_rerender.cjs`: 60 → 0 new art nodes and 25.7 → 0.4 ms decode time per 10 ticks. See the end of report 045. Waiting for Eugene to re-test on his phone.
 
 ## State (2026-12-04, branch claude/project-thread-nejp24, not pushed)

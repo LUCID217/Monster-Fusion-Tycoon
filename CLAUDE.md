@@ -14,7 +14,7 @@ Rules and workflow for any AI agent working in this folder. **README.md is the r
 - **Netlify credits (playbook rule 12, section 9a).** Netlify production deploys cost credits (15 each, one pool shared by every ETS site): test on deploy previews, and production deploys happen only for a release Eugene has approved. `netlify.toml` deploys every merge to `main` to production, so work on a branch and merge to `main` only for a release Eugene has approved. Reports list any production deploy.
 
 ## Current milestone
-Art catalogue v1 is in the game and brief 028 (pictures ship as files, loaded on demand) is done on `perf/art-delivery`, waiting for Eugene's phone re-test and merge. Open briefs: 009 (creature redesign), 014, 015, 033, 034, 035. Kit synced to playbook: 2026-12-05. Keep this line up to date at the end of every run.
+Art catalogue v1 is in the game. Brief 028 (pictures ship as files, loaded on demand) and brief 035 (a save the game can't use is never overwritten) are done on `perf/art-delivery` (PR #20), waiting for Eugene's phone re-test, save-safety review and merge. Open briefs: 009 (creature redesign), 014, 015, 033, 034. Kit synced to playbook: 2026-12-05. Keep this line up to date at the end of every run.
 
 ## Commands (run from the repo root)
 | Task | Command |
