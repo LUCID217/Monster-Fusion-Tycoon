@@ -1,0 +1,212 @@
+{
+ "pc | as shipped (71dc393)": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "9 / 9",
+   "greyUntilMs": "0–137",
+   "handlerMs": "1.1–1.6",
+   "firstFrameMs": "6.7–27.5"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.1–1.7",
+   "firstFrameMs": "1.4–3.9"
+  },
+  "perTabFirst": {
+   "den": "4/10 boxes grey, 9 frames, until 137 ms",
+   "ring": "0/15 boxes grey, 0 frames, until 0 ms",
+   "collection": "0/3 boxes grey, 0 frames, until 0 ms"
+  }
+ },
+ "pc | 5a: no 60 ms art delay": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "5 / 5",
+   "greyUntilMs": "0–71",
+   "handlerMs": "1.1–2.2",
+   "firstFrameMs": "6.6–26.6"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.1–1.6",
+   "firstFrameMs": "1.5–3.6"
+  },
+  "perTabFirst": {
+   "den": "4/10 boxes grey, 5 frames, until 71 ms",
+   "ring": "0/15 boxes grey, 0 frames, until 0 ms",
+   "collection": "0/2 boxes grey, 0 frames, until 0 ms"
+  }
+ },
+ "pc | 5a + 5b: also pre-decode own creatures at idle": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "1.1–2.3",
+   "firstFrameMs": "6.8–30.2"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.1–2",
+   "firstFrameMs": "1.4–4.1"
+  },
+  "perTabFirst": {
+   "den": "0/10 boxes grey, 0 frames, until 0 ms",
+   "ring": "0/15 boxes grey, 0 frames, until 0 ms",
+   "collection": "0/3 boxes grey, 0 frames, until 0 ms"
+  }
+ },
+ "pc | 7: no 180 ms fade (alone)": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "8 / 8",
+   "greyUntilMs": "0–149",
+   "handlerMs": "1–1.8",
+   "firstFrameMs": "6.6–32.6"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0–1.9",
+   "firstFrameMs": "1.4–3.8"
+  },
+  "perTabFirst": {
+   "den": "4/10 boxes grey, 8 frames, until 149 ms",
+   "ring": "0/15 boxes grey, 0 frames, until 0 ms",
+   "collection": "0/3 boxes grey, 0 frames, until 0 ms"
+  }
+ },
+ "pc | 5a + 5b + 7": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "1.2–1.9",
+   "firstFrameMs": "6.7–30.4"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.2–2",
+   "firstFrameMs": "1.5–17.4"
+  },
+  "perTabFirst": {
+   "den": "0/10 boxes grey, 0 frames, until 0 ms",
+   "ring": "0/15 boxes grey, 0 frames, until 0 ms",
+   "collection": "0/2 boxes grey, 0 frames, until 0 ms"
+  }
+ },
+ "phone | as shipped (71dc393)": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "24 / 26",
+   "greyUntilMs": "121–260",
+   "handlerMs": "5.8–13.6",
+   "firstFrameMs": "38.1–129.7"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.7–13",
+   "firstFrameMs": "7–25"
+  },
+  "perTabFirst": {
+   "den": "2/6 boxes grey, 8 frames, until 249 ms",
+   "ring": "1/9 boxes grey, 7 frames, until 121 ms",
+   "collection": "5/5 boxes grey, 9 frames, until 244 ms"
+  }
+ },
+ "phone | 5a: no 60 ms art delay": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "11 / 13",
+   "greyUntilMs": "49–212",
+   "handlerMs": "8.3–14.6",
+   "firstFrameMs": "42.7–152.8"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.5–15.8",
+   "firstFrameMs": "10.6–32.5"
+  },
+  "perTabFirst": {
+   "den": "2/6 boxes grey, 4 frames, until 159 ms",
+   "ring": "1/9 boxes grey, 2 frames, until 49 ms",
+   "collection": "5/5 boxes grey, 5 frames, until 212 ms"
+  }
+ },
+ "phone | 5a + 5b: also pre-decode own creatures at idle": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "7 / 7",
+   "greyUntilMs": "0–220",
+   "handlerMs": "5.9–14",
+   "firstFrameMs": "38.8–138.7"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.5–14.5",
+   "firstFrameMs": "8.3–29.3"
+  },
+  "perTabFirst": {
+   "den": "0/6 boxes grey, 0 frames, until 0 ms",
+   "ring": "0/9 boxes grey, 0 frames, until 0 ms",
+   "collection": "5/5 boxes grey, 7 frames, until 220 ms"
+  }
+ },
+ "phone | 7: no 180 ms fade (alone)": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "27 / 27",
+   "greyUntilMs": "125–280",
+   "handlerMs": "6.8–14.9",
+   "firstFrameMs": "34.6–134.7"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.7–15.2",
+   "firstFrameMs": "7.3–28.1"
+  },
+  "perTabFirst": {
+   "den": "4/6 boxes grey, 9 frames, until 230 ms",
+   "ring": "2/9 boxes grey, 9 frames, until 157 ms",
+   "collection": "5/5 boxes grey, 9 frames, until 261 ms"
+  }
+ },
+ "phone | 5a + 5b + 7": {
+  "first": {
+   "switches": 6,
+   "greyFramesPerRun": "5 / 6",
+   "greyUntilMs": "0–204",
+   "handlerMs": "5.1–14.7",
+   "firstFrameMs": "40.9–138.5"
+  },
+  "repeat": {
+   "switches": 10,
+   "greyFramesPerRun": "0 / 0",
+   "greyUntilMs": "0–0",
+   "handlerMs": "0.7–14",
+   "firstFrameMs": "6.7–30.4"
+  },
+  "perTabFirst": {
+   "den": "0/6 boxes grey, 0 frames, until 0 ms",
+   "ring": "0/9 boxes grey, 0 frames, until 0 ms",
+   "collection": "5/5 boxes grey, 5 frames, until 194 ms"
+  }
+ }
+}

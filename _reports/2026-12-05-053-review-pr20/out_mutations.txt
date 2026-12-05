@@ -1,0 +1,11 @@
+BASELINE: green 6 tests
+E1 wording: claim the download happened: killed by report 051 E1: with downloads blocked (sandboxed frame), Start over 
+E1 copy: say copied without copying: killed by report 051 E1: with downloads blocked (sandboxed frame), Start over 
+E1 fallback: claim copied when the clipboard refused: killed by report 051 E1: with downloads blocked (sandboxed frame), Start over 
+E2 guard in main.js removed: killed by report 051 E2: Confirm deletes nothing if the stored save changed af
+E2 guard in save.js removed: killed by report 051 E2: Confirm deletes nothing if the stored save changed af
+E3/M8: discard keeps the in-memory game: killed by brief 036: Wipe while saving is off downloads the exact raw save fir
+E3/M13: Save label not restored: killed by brief 036: Wipe while saving is off downloads the exact raw save fir
+E3/M4: any backup suffix counts: killed by report 051 E3: odd backup keys (legacy single key, non-digit and 16-
+E3/M11: no read-back of the backup: killed by report 051 E3: a backup that reads back different from what was writ
+E3/M9: discard without checking the key is gone: killed by report 051 E3: if the save cannot actually be removed, Start over ch

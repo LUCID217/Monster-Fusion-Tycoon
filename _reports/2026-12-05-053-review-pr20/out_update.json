@@ -1,0 +1,142 @@
+{
+ "update": {
+  "sw": "controlled",
+  "afterInstall": {
+   "caches": {
+    "mft-shell-b4688130a9": 67,
+    "mft-art": [
+     "/assets/creatures/256/avian_guardian_baby_ember.webp?v=2b021bb8",
+     "/assets/creatures/256/construct_guardian_baby_grove.webp?v=1d548b0f",
+     "/assets/creatures/256/beast_guardian_baby_tide.webp?v=25d64f6d"
+    ]
+   },
+   "build": "b4688130a9",
+   "marker": "orig",
+   "controller": true,
+   "reg": {
+    "active": true,
+    "waiting": false,
+    "installing": false
+   },
+   "cachedPageMarker": "orig",
+   "cachedPageType": "text/html; charset=utf-8"
+  },
+  "shown": [
+   "avian_guardian_baby_ember",
+   "construct_guardian_baby_grove",
+   "beast_guardian_baby_tide"
+  ],
+  "firstReloadAfterDeploy": {
+   "marker": "buildB",
+   "build": "buildB0000"
+  },
+  "afterUpdate": {
+   "caches": {
+    "mft-art": [
+     "/assets/creatures/256/construct_guardian_baby_grove.webp?v=1d548b0f",
+     "/assets/creatures/256/beast_guardian_baby_tide.webp?v=25d64f6d",
+     "/assets/creatures/256/avian_guardian_baby_ember.webp?v=deadbeef"
+    ],
+    "mft-shell-buildB0000": 67
+   },
+   "build": "buildB0000",
+   "marker": "buildB",
+   "controller": true,
+   "reg": {
+    "active": true,
+    "waiting": false,
+    "installing": false
+   },
+   "cachedPageMarker": "buildB",
+   "cachedPageType": "text/html; charset=utf-8"
+  },
+  "changedKeyStillCachedOldV": [
+   "/assets/creatures/256/avian_guardian_baby_ember.webp?v=deadbeef"
+  ],
+  "precacheRequestsOnUpdate": 4,
+  "offlineReloadAfterUpdate": {
+   "caches": {
+    "mft-art": [
+     "/assets/creatures/256/construct_guardian_baby_grove.webp?v=1d548b0f",
+     "/assets/creatures/256/beast_guardian_baby_tide.webp?v=25d64f6d",
+     "/assets/creatures/256/avian_guardian_baby_ember.webp?v=deadbeef"
+    ],
+    "mft-shell-buildB0000": 67
+   },
+   "build": "buildB0000",
+   "marker": "buildB",
+   "controller": true,
+   "reg": {
+    "active": true,
+    "waiting": false,
+    "installing": false
+   },
+   "cachedPageMarker": "buildB",
+   "cachedPageType": "text/html; charset=utf-8"
+  },
+  "errors": []
+ },
+ "precacheFail_firstAttempt_invalid (the 404 file was already in the HTTP cache, so addAll succeeded)": {
+  "sw": "controlled",
+  "onlineWithBrokenPrecache": {
+   "caches": {
+    "mft-art": [
+     "/assets/creatures/256/wyrm_brute_baby_ember.webp?v=49bfb2d0",
+     "/assets/creatures/256/avian_seer_baby_grove.webp?v=43a8e74e",
+     "/assets/creatures/256/avian_brute_baby_tide.webp?v=5a0ee2e0"
+    ],
+    "mft-shell-buildC0000": 67
+   },
+   "build": "buildC0000",
+   "marker": "buildC",
+   "controller": true,
+   "reg": {
+    "active": true,
+    "waiting": false,
+    "installing": false
+   },
+   "cachedPageMarker": "buildC",
+   "cachedPageType": "text/html; charset=utf-8"
+  },
+  "offline": {
+   "caches": {
+    "mft-art": [
+     "/assets/creatures/256/wyrm_brute_baby_ember.webp?v=49bfb2d0",
+     "/assets/creatures/256/avian_seer_baby_grove.webp?v=43a8e74e",
+     "/assets/creatures/256/avian_brute_baby_tide.webp?v=5a0ee2e0"
+    ],
+    "mft-shell-buildC0000": 67
+   },
+   "build": "buildC0000",
+   "marker": "buildC",
+   "controller": true,
+   "reg": {
+    "active": true,
+    "waiting": false,
+    "installing": false
+   },
+   "cachedPageMarker": "buildC",
+   "cachedPageType": "text/html; charset=utf-8"
+  },
+  "afterServerFixed": {
+   "caches": {
+    "mft-art": [
+     "/assets/creatures/256/wyrm_brute_baby_ember.webp?v=49bfb2d0",
+     "/assets/creatures/256/avian_seer_baby_grove.webp?v=43a8e74e",
+     "/assets/creatures/256/avian_brute_baby_tide.webp?v=5a0ee2e0"
+    ],
+    "mft-shell-buildC0000": 67
+   },
+   "build": "buildC0000",
+   "marker": "buildC",
+   "controller": true,
+   "reg": {
+    "active": true,
+    "waiting": false,
+    "installing": false
+   },
+   "cachedPageMarker": "buildC",
+   "cachedPageType": "text/html; charset=utf-8"
+  }
+ }
+}

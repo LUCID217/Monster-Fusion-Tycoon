@@ -1,0 +1,112 @@
+{
+ "precacheFail": {
+  "sw": "controlled",
+  "onlineWithBrokenPrecache": {
+   "caches": {
+    "mft-shell-b4688130a9": 67,
+    "mft-art": [
+     "/assets/creatures/256/construct_trickster_baby_ember.webp?v=cfb449af",
+     "/assets/creatures/256/wyrm_tender_baby_grove.webp?v=2804f05a",
+     "/assets/creatures/256/construct_brute_baby_tide.webp?v=caa8de50"
+    ],
+    "mft-shell-buildC0000": 0
+   },
+   "build": "buildC0000",
+   "marker": "buildC",
+   "controller": true,
+   "reg": {
+    "active": true,
+    "waiting": false,
+    "installing": false
+   },
+   "cachedPageMarker": "buildC",
+   "cachedPageType": "text/html; charset=utf-8"
+  },
+  "offline": {
+   "caches": {
+    "mft-shell-b4688130a9": 67,
+    "mft-art": [
+     "/assets/creatures/256/construct_trickster_baby_ember.webp?v=cfb449af",
+     "/assets/creatures/256/wyrm_tender_baby_grove.webp?v=2804f05a",
+     "/assets/creatures/256/construct_brute_baby_tide.webp?v=caa8de50"
+    ],
+    "mft-shell-buildC0000": 0
+   },
+   "build": "buildC0000",
+   "marker": "buildC",
+   "controller": true,
+   "reg": {
+    "active": true,
+    "waiting": false,
+    "installing": false
+   },
+   "cachedPageMarker": "buildC",
+   "cachedPageType": "text/html; charset=utf-8"
+  },
+  "afterServerFixed": {
+   "caches": {
+    "mft-art": [
+     "/assets/creatures/256/construct_trickster_baby_ember.webp?v=cfb449af",
+     "/assets/creatures/256/wyrm_tender_baby_grove.webp?v=2804f05a",
+     "/assets/creatures/256/construct_brute_baby_tide.webp?v=caa8de50"
+    ],
+    "mft-shell-buildC0000": 67
+   },
+   "build": "buildC0000",
+   "marker": "buildC",
+   "controller": true,
+   "reg": {
+    "active": true,
+    "waiting": false,
+    "installing": false
+   },
+   "cachedPageMarker": "buildC",
+   "cachedPageType": "text/html; charset=utf-8"
+  }
+ },
+ "slowPage": {
+  "sw": "controlled",
+  "delay3000": {
+   "result": "page arrived",
+   "ms": 3024
+  },
+  "delay10000": {
+   "result": "page arrived",
+   "ms": 10021
+  },
+  "delay25000": {
+   "result": "page arrived",
+   "ms": 25020
+  },
+  "serverError503": {
+   "status": 503,
+   "gameShown": false
+  }
+ },
+ "pagePoison": {
+  "sw": "controlled",
+  "openedInNewTab": "assets/game/icon-coin.webp?v=1718439d",
+  "afterPictureTab": {
+   "caches": {
+    "mft-shell-b4688130a9": 67,
+    "mft-art": [
+     "/assets/creatures/256/avian_guardian_baby_ember.webp?v=2b021bb8",
+     "/assets/creatures/256/crawler_guardian_baby_grove.webp?v=1f32c1aa",
+     "/assets/creatures/256/crawler_seer_baby_tide.webp?v=4ef17a4e"
+    ]
+   },
+   "build": "b4688130a9",
+   "marker": "orig",
+   "controller": true,
+   "reg": {
+    "active": true,
+    "waiting": false,
+    "installing": false
+   },
+   "cachedPageMarker": "orig",
+   "cachedPageType": "image/webp"
+  },
+  "offlineLaunch": "page.waitForSelector: Timeout 5000ms exceeded.",
+  "offlineContentType": "image/webp"
+ }
+}
