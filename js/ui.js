@@ -119,14 +119,14 @@ export function renderResources() {
 
 // Brief 028: art is drawn only once its box is near the screen, and released again when it scrolls far
 // away, so a long list (Dex, Den, Menagerie) holds only the pictures in view. Boxes up to 128 device pixels
-// wide get the 128px thumbnail, bigger ones the 256px image (CONFIG.artDelivery).
-const pendingArt = new WeakMap(); // el -> creature, for boxes waiting to come into view
+// wide get the 128px thumbnail, bigger ones the 256px image (CONFIG.artDelivery); thumbnail lists (the Dex) always 128px.
+const pendingArt = new WeakMap(); // el -> { creature, thumb }, for boxes waiting to come into view
 const watched = new Set(); // observed boxes, swept when they leave the page
 let artObserver = null;
 
-function paintArt(el, creature) {
+function paintArt(el, creature, thumb = false) {
   const px = (el.clientWidth || 0) * (window.devicePixelRatio || 1);
-  const size = px && px <= CONFIG.artDelivery.thumbMaxDevicePx ? 128 : 256;
+  const size = thumb || (px && px <= CONFIG.artDelivery.thumbMaxDevicePx) ? 128 : 256;
   el.dataset.artSize = size;
   generateCreatureArt(creature, { size }).then(result => {
     if (!el.isConnected || el.dataset.artState !== 'shown') return; // re-rendered, removed or released meanwhile
@@ -139,24 +139,24 @@ function observer() {
   if (artObserver || typeof IntersectionObserver !== 'function') return artObserver;
   artObserver = new IntersectionObserver(entries => {
     for (const { target: el, isIntersecting } of entries) {
-      const creature = pendingArt.get(el);
-      if (!creature || !el.isConnected) { artObserver.unobserve(el); watched.delete(el); continue; }
-      if (isIntersecting && el.dataset.artState !== 'shown') { el.dataset.artState = 'shown'; paintArt(el, creature); }
+      const job = pendingArt.get(el);
+      if (!job || !el.isConnected) { artObserver.unobserve(el); watched.delete(el); continue; }
+      if (isIntersecting && el.dataset.artState !== 'shown') { el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb); }
       else if (!isIntersecting && el.dataset.artState === 'shown') { el.dataset.artState = 'released'; el.innerHTML = silhouetteSVG(); }
     }
   }, { rootMargin: CONFIG.artDelivery.rootMargin });
   return artObserver;
 }
 
-export function mountArt(el, creature) {
+export function mountArt(el, creature, { thumb = false } = {}) {
   el.innerHTML = silhouetteSVG();
   const io = observer();
-  if (!io) { el.dataset.artState = 'shown'; paintArt(el, creature); return; } // very old browser: draw now
+  if (!io) { el.dataset.artState = 'shown'; paintArt(el, creature, thumb); return; } // very old browser: draw now
   if (watched.size > CONFIG.artDelivery.sweepAt) {
     for (const w of watched) if (!w.isConnected) { io.unobserve(w); watched.delete(w); }
   }
   if (pendingArt.has(el)) io.unobserve(el);
-  pendingArt.set(el, creature);
+  pendingArt.set(el, { creature, thumb });
   watched.add(el);
   el.dataset.artState = 'waiting';
   io.observe(el);

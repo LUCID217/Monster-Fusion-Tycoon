@@ -877,14 +877,14 @@ await test('art delivery (brief 028): cards draw only when near the screen, pick
       const el = document.createElement('div');
       el.style.cssText = `width:${i % 2 ? 50 : 150}px;height:150px`;
       wrap.appendChild(el);
-      mountArt(el, { ...makeBaseCreature({ element: 'tide', seed: 500 + i }), type: 'beast', cls: 'seer', tier: 1 });
+      mountArt(el, { ...makeBaseCreature({ element: 'tide', seed: 500 + i }), type: 'beast', cls: 'seer', tier: 1 }, { thumb: i === 2 });
       boxes.push(el);
     }
     const wait = ms => new Promise(r => setTimeout(r, ms));
     await wait(400);
     const shown = () => boxes.filter(b => b.querySelector('image[data-key]')).length;
     const first = shown();
-    const sizes = boxes.slice(0, 2).map(b => b.querySelector('image[data-key]')?.getAttribute('href') || '');
+    const sizes = boxes.slice(0, 3).map(b => b.querySelector('image[data-key]')?.getAttribute('href') || '');
     wrap.scrollTop = wrap.scrollHeight; await wait(500);
     const releasedTop = !boxes[0].querySelector('image[data-key]');
     const bottom = !!boxes[39].querySelector('image[data-key]');
@@ -893,6 +893,7 @@ await test('art delivery (brief 028): cards draw only when near the screen, pick
   });
   assert(out.first > 0 && out.first < out.total / 2, `drew ${out.first} of ${out.total} boxes before scrolling (want only those near view)`);
   assert(/\/256\//.test(out.sizes[0]) && /\/128\//.test(out.sizes[1]), 'box sizes should pick 256px and 128px pictures: ' + out.sizes.join(' , '));
+  assert(/\/128\//.test(out.sizes[2]), 'a thumbnail list (Dex) box should always get the 128px picture: ' + out.sizes[2]);
   assert(out.releasedTop, 'the top box should be released after scrolling far away');
   assert(out.bottom, 'the bottom box should draw once scrolled into view');
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);

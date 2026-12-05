@@ -89,7 +89,7 @@ function render(panel) {
     const e = disc[cell.dataset.sig];
     const sp = ALL_SPECIES.find(x => speciesSignature(x) === cell.dataset.sig);
     // Rebuild a minimal creature-shaped object so the art stub can draw it.
-    mountArt(cell, { seed: e.seed, rarity: e.rarity, tier: e.tier, ...sp });
+    mountArt(cell, { seed: e.seed, rarity: e.rarity, tier: e.tier, ...sp }, { thumb: true }); // brief 028: Dex = 128px thumbnails
     cell.addEventListener('click', () => showSpecies(sp, e));
   });
 }
