@@ -57,8 +57,8 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, devBuild = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height: 844 } });
+async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, devBuild = false, scale = 1 } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale });
   // devBuild: serve js/config.js with DEV_KIT_BUILD on, as a test build would ship it (the release config has it off).
   if (devBuild) await ctx.route(/\/js\/config\.js(\?.*)?$/, async route => route.fulfill({ contentType: 'text/javascript',
     body: (await readFile(join(ROOT, 'js', 'config.js'), 'utf8')).replace(/^export const DEV_KIT_BUILD = (true|false);/m, 'export const DEV_KIT_BUILD = true;') }));
@@ -1705,8 +1705,9 @@ await test('brief 041 5b: with a seeded save, after idle, the first Den visit sh
   await ctx.close();
 });
 
-await test('brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the Dex page it opens on is warmed as 128px thumbnails', async () => {
-  const { page, ctx, errors } = await openPage();
+await test('brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the Dex page it opens on is warmed as 128px thumbnails (3x, a species seen but not owned)', async () => {
+  // Report 059 P3: at 3x cards use the 256px file, so only the Dex warm can ready the 128px one; the species is not owned.
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
   const out = await page.evaluate(async () => {
     const { CONFIG } = await import('/js/config.js');
     const { S } = await import('/js/state.js'); const { makeBaseCreature } = await import('/js/creature.js');
@@ -1715,19 +1716,89 @@ await test('brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the 
     const { peekCreatureArt } = await import('/js/art.js');
     const many = Array.from({ length: CONFIG.artDelivery.warmMax + 6 }, (_, i) => ({ ...makeBaseCreature({ element: 'grove', rarity: 'common', seed: 500 + i }), type: ['beast', 'avian', 'crawler', 'construct'][i % 4], id: 'cap-' + i }));
     const warmed = await warmArt(many);
-    const dex = makeBaseCreature({ element: 'frost', rarity: 'common', seed: 8080 });
-    S.creatures[dex.id] = dex; registerDiscovery(dex);
+    const { TYPE_KEYS, CLASS_KEYS } = await import('/js/config.js');
+    const { speciesSignature } = await import('/js/creature.js');
+    // The Dex opens on the first element with a find: ember, once an ember species is seen.
+    const sp = TYPE_KEYS.flatMap(type => CLASS_KEYS.map(cls => ({ element: 'ember', type, cls }))).find(x => !S.discovered[speciesSignature(x)]);
+    const dex = { ...makeBaseCreature({ element: 'ember', rarity: 'common', seed: 8080 }), type: sp.type, cls: sp.cls };
+    registerDiscovery(dex); // seen (a share, a fusion that left the roster), not owned
+    const owned = Object.values(S.creatures).some(c => speciesSignature(c) === speciesSignature(dex));
     await warmSoon();
-    const e = Object.values(S.discovered).find(d => d.element === 'frost' && d.type === dex.type && d.cls === dex.cls);
+    const e = S.discovered[speciesSignature(dex)];
     const cell = { seed: e.seed, rarity: e.rarity, tier: e.tier, element: e.element, type: e.type, cls: e.cls };
     const el = document.createElement('div'); el.style.cssText = 'width:60px;height:60px'; document.getElementById('main').prepend(el);
     mountArt(el, cell, { thumb: true }); // drawn at once, before any frame, only if warmed
     const now = !!el.querySelector('image[data-key]') && /\/128\//.test(el.querySelector('image[data-key]').getAttribute('href'));
     el.remove();
-    return { max: CONFIG.artDelivery.warmMax, warmed, thumbReady: !!peekCreatureArt(cell, { size: 128 }), now };
+    return { max: CONFIG.artDelivery.warmMax, warmed, owned, dpr: devicePixelRatio, thumbReady: !!peekCreatureArt(cell, { size: 128 }), now };
   });
+  assert(out.dpr === 3 && !out.owned, `the test needs a 3x screen and a species that is not owned: ${JSON.stringify(out)}`);
   assert(out.warmed === out.max, `warmArt should stop at warmMax (${out.max}), warmed ${out.warmed}`);
   assert(out.thumbReady && out.now, `the Dex page's found cell should be warmed at 128px and draw at once: ${JSON.stringify(out)}`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own creatures left of CONFIG.artDelivery.decodedCache', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
+  await page.click('#tabs .tab[data-tab="shop"]'); // no creature cards or Dex cells on screen
+  const idleMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.warmIdleMs);
+  await page.waitForTimeout(idleMs + 1000); // the boot warm is done
+  const out = await page.evaluate(async () => {
+    const { CONFIG, TYPE_KEYS, CLASS_KEYS } = await import('/js/config.js');
+    const { S } = await import('/js/state.js'); const { makeBaseCreature, speciesSignature } = await import('/js/creature.js');
+    const { registerDiscovery } = await import('/js/fusion.js');
+    const { warmSoon } = await import('/js/ui.js'); const { peekCreatureArt } = await import('/js/art.js');
+    const species = el => TYPE_KEYS.flatMap(type => CLASS_KEYS.map(cls => ({ element: el, type, cls })));
+    // warmMax creatures of other elements, newest last, so the own warm takes its whole share...
+    species('frost').concat(species('tide')).slice(0, CONFIG.artDelivery.warmMax).forEach((sp, i) => {
+      const c = { ...makeBaseCreature({ element: sp.element, rarity: 'common', seed: 9100 + i }), type: sp.type, cls: sp.cls };
+      S.creatures[c.id] = c; registerDiscovery(c);
+    });
+    // ...and the whole ember Dex page seen but not owned, as legendaries: the best specimen wins the Dex cell, so
+    // every cell has a seed the boot warm never saw. More cells than the decoded cache has room left for.
+    species('ember').forEach((sp, i) => registerDiscovery({ ...makeBaseCreature({ element: 'ember', rarity: 'legendary', seed: 9300 + i }), type: sp.type, cls: sp.cls }));
+    await warmSoon();
+    const cells = species('ember').map(sp => { const e = S.discovered[speciesSignature(sp)]; return { seed: e.seed, rarity: e.rarity, tier: e.tier, ...sp }; });
+    return {
+      cache: CONFIG.artDelivery.decodedCache, warmMax: CONFIG.artDelivery.warmMax, dex: cells.length,
+      legendary: cells.every(c => c.rarity === 'legendary'),
+      thumbs: cells.filter(c => peekCreatureArt(c, { size: 128 })).length,
+    };
+  });
+  assert(out.legendary && out.warmMax + out.dex > out.cache, `the test needs fresh Dex cells and more of them than the cache has room left for: ${JSON.stringify(out)}`);
+  assert(out.thumbs > 0 && out.thumbs <= out.cache - out.warmMax, `the Dex warm worked out ${out.thumbs} thumbnails; the own warm took ${out.warmMax}, so at most ${out.cache - out.warmMax} fit in decodedCache (${out.cache})`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 041 (report 059 P5): after a fusion, the newborn\'s card picture is decoded at the next idle moment and its card draws at once', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
+  await page.click('#tabs .tab[data-tab="shop"]'); // nothing on screen draws the newborn: only the warm can ready it
+  const idleMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.warmIdleMs);
+  await page.waitForTimeout(idleMs + 1000); // the boot warm is done
+  await page.evaluate(async () => {
+    const { S, spend } = await import('/js/state.js');
+    const { startFusion } = await import('/js/fusion.js');
+    S.resources.coins = 1e6; S.resources.essence = 1e4;
+    const [a, b] = Object.keys(S.creatures);
+    startFusion(a, b, spend);
+    S.pendingFusion.resolveAt = 0; // the main loop resolves it on its next tick
+  });
+  const born = await until(() => page.evaluate(async () => { const { S } = await import('/js/state.js'); return !S.pendingFusion && Object.keys(S.creatures).at(-1); }), 5000);
+  assert(born, 'the fusion never resolved');
+  await page.waitForTimeout(idleMs + 1500); // the idle warm has run and its pictures are decoded
+  const out = await page.evaluate(async id => {
+    const { S } = await import('/js/state.js'); const { mountArt } = await import('/js/ui.js');
+    const card = document.createElement('div'); card.className = 'creature-card';
+    card.innerHTML = '<div class="art"></div>'; document.getElementById('main').prepend(card);
+    const el = card.firstElementChild;
+    mountArt(el, S.creatures[id]); // drawn at once, before any frame, only if warmed
+    const now = { drawn: !el.classList.contains('art-loading') && !!el.firstElementChild, picture: !!el.querySelector('image[data-key]') };
+    card.remove();
+    return now;
+  }, born);
+  assert(out.drawn, `the newborn's card should draw at once after the idle warm: ${JSON.stringify(out)}`);
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });
@@ -3000,6 +3071,13 @@ await test('shipped build over http (3): a new build with a changed picture take
   const o = await shippedInstalled(base);
   try {
     const changed = o.shown[0].split('/').pop().split('.webp')[0];
+    // Report 059 W6: a picture cached earlier, unchanged by the update and not on this screen (so nothing asks for it
+    // again after the update), must still be in mft-art afterwards.
+    const versions = JSON.parse(/const ART_VERSIONS = (\{.*?\});/s.exec(SW_SRC)[1]);
+    const keep = Object.keys(versions).find(k => k !== changed && !o.shown.some(h => h.includes(`/${k}.webp`)));
+    const keepHref = o.shown[0].replace(`/${changed}.webp`, `/${keep}.webp`).replace(/v=[0-9a-f]+/, `v=${versions[keep]}`);
+    await o.page.evaluate(h => fetch(h).then(r => r.blob()), keepHref);
+    assert(await until(() => picturesCached(o.page, [keepHref]), 5000), 'the extra picture never reached mft-art: ' + keepHref);
     st.layers = [shippedBuild('buildB', { changeKey: changed }), DIST];
     await shippedReload(o.page);
     assert((await swState(o.page)).marker === 'buildB', 'the first reload after a deploy should already show the new page');
@@ -3008,6 +3086,7 @@ await test('shipped build over http (3): a new build with a changed picture take
     assert(s, `the old shell cache should be gone and only mft-shell-buildB0000 left: ${JSON.stringify(last.shells)} (waiting worker: ${last.waiting})`);
     const stale = last.art.filter(u => u.includes(`/${changed}.webp`) && !u.endsWith('v=deadbeef'));
     assert(stale.length === 0, 'the changed picture\'s old entry is still in mft-art: ' + stale.join(', '));
+    assert(await picturesCached(o.page, [keepHref]), 'an unchanged picture was dropped from mft-art by the update: ' + keepHref);
     assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
   } finally { await o.ctx.close(); stop(); }
 });
@@ -3019,7 +3098,14 @@ await test('shipped build over http (4): a precache entry that 404s keeps the ol
     // A URL this browser has never fetched: an immutable file already in the HTTP cache would satisfy addAll (F6 note).
     st.layers = [shippedBuild('buildC', { extraPrecache: 'assets/game/zz-never-fetched.webp?v=00000000' }), DIST];
     await shippedReload(o.page);
-    await o.page.waitForTimeout(2500);
+    // Report 059 F7: wait until the server was asked for the missing file and the install has settled (no worker
+    // installing, the active worker activated), instead of a fixed wait that a slow machine could outrun.
+    const missing = '/assets/game/zz-never-fetched.webp?v=00000000';
+    const settled = await until(async () => st.log.includes(missing) && await o.page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      return !!reg && !reg.installing && reg.active?.state === 'activated';
+    }).catch(() => false), 15000);
+    assert(settled, `the new worker's install never asked for ${missing} and settled`);
     const c = await swState(o.page);
     assert(c.marker === 'buildC', 'the game should load the new page even though its precache failed');
     assert(c.shells[SHELL_A] === SW_PRECACHE.length, `the old worker's shell cache should be intact: ${JSON.stringify(c.shells)}`);
@@ -3058,6 +3144,10 @@ await test('shipped build over http (F3): a page answering 503 loads the game fr
     await o.page.reload({ waitUntil: 'commit' });
     const shown = await o.page.waitForSelector('#tabs .tab', { timeout: 5000 }).then(() => true, () => false);
     assert(shown, 'the 503 page was shown instead of the cached game');
+    // Report 059 W9: the 503 answer is never stored as the page; the cached copy is still the game.
+    await o.page.waitForTimeout(1000); // the worker's late write, if it made one, has landed
+    const cached = await o.page.evaluate(async PAGE => { const r = await caches.match(PAGE); return r ? (await r.text()).includes('name="mft-build"') : null; }, SHIP_PAGE);
+    assert(cached === true, 'after the 503 the cached page is no longer the game (' + cached + ')');
   } finally { await o.ctx.close(); stop(); }
 });
 
@@ -3404,9 +3494,14 @@ await test('shipped build over http (kill 2): a normal install, then a --kill-sw
     assert(before.reg && before.controlled && before.mft.length >= 2, 'the normal build should be installed first: ' + JSON.stringify(before));
     st.layers = [dir];
     o.errors.length = 0;
+    const pageHitsBefore = st.log.filter(u => u === '/' || u.startsWith('/?')).length;
     await shippedReload(o.page); // reload 1: the old worker serves the kill page; the browser fetches the new sw.js
     const gone = await until(async () => { const s = await killState(); return s && !s.reg && s.mft.length === 0 ? s : null; }, 15000, 300);
     assert(gone, 'after reload 1 the worker should unregister and delete its caches: ' + JSON.stringify(await killState()));
+    // Report 059 K2: the kill switch reloads the open tab by itself (a second page request after reload 1's).
+    const selfReload = await until(() => st.log.filter(u => u === '/' || u.startsWith('/?')).length >= pageHitsBefore + 2, 10000);
+    assert(selfReload, 'the kill switch did not reload the open tab by itself');
+    await shippedBoot(o.page);
     const pageHits = st.log.filter(u => u === '/' || u.startsWith('/?')).length;
     const logAt = st.log.length;
     await shippedReload(o.page); // reload 2
