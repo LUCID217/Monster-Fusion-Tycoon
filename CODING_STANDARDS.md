@@ -30,6 +30,7 @@ Every agent reads this before writing code. The reviewer checks every change aga
 - Zero console errors and no horizontal overflow at 390px wide (the smoke test checks both).
 - No hard-coded screen size: lay out from the viewport, and check narrow phones (390px) and wider screens.
 - Every action works with touch, mouse and keyboard. No hover-only information.
+- A picture is drawn and kept only after its bytes arrived; a timeout shows the loading shape and never stands in for success. (Brief 043.)
 - Check any plugin, browser or third-party API call against the pinned version's own type definitions or docs, never memory, and add a test that fails on the wrong call.
 
 ## Tests

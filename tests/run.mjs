@@ -1495,12 +1495,14 @@ await test('brief 034 fix 3: an already-decoded picture is drawn at once in a ne
   await ctx.close();
 });
 
-await test('brief 034 fix 4: a stalled picture download times out: the picture is put in anyway and the next mount retries', async () => {
+// Brief 043 (report 059 E1, approved by Eugene 2026-12-06): this test used to expect a stalled picture to be put in
+// at the decode timeout. A timeout never stands in for success: the box keeps the loading shape until the bytes arrive.
+await test('brief 034 fix 4 (brief 043): a picture download stalled past the decode timeout keeps the loading shape, with no picture node, and is drawn when it arrives', async () => {
   const { page, ctx, errors } = await openPage();
   const timeoutMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.decodeTimeoutMs);
   assert(timeoutMs > 0 && timeoutMs <= 5000, `CONFIG.artDelivery.decodeTimeoutMs should be a few seconds, got ${timeoutMs}`);
-  let requests = 0;
-  await ctx.route(/\/assets\/creatures\//, route => { requests++; if (requests === 1) return; route.continue(); }); // the first request never answers
+  let held = null, requests = 0;
+  await ctx.route(/\/assets\/creatures\//, route => { requests++; if (!held) { held = route; return; } route.continue(); }); // the first request is held
   const mount = id => page.evaluate(async id => {
     const { mountArt } = await import('/js/ui.js');
     const { makeBaseCreature } = await import('/js/creature.js');
@@ -1508,19 +1510,23 @@ await test('brief 034 fix 4: a stalled picture download times out: the picture i
     const el = document.createElement('div'); el.id = 'stall-' + id; el.style.cssText = 'width:150px;height:150px';
     document.getElementById('main').prepend(el); mountArt(el, c);
   }, id);
+  const look = id => page.$eval('#stall-' + id, el => ({ loading: el.classList.contains('art-loading'), image: !!el.querySelector('image, img') }));
   await mount('s1');
   await page.waitForTimeout(timeoutMs + 800);
-  assert(await page.$eval('#stall-s1', el => !!el.querySelector('image[data-key]')), 'the box stayed grey after the download stalled past the timeout');
-  // The next mount must start a new decode, not wait on the stalled one. (Chromium joins a second request for
-  // the same URL onto the stalled one, so count the game's decode attempts, not network requests.)
-  await page.evaluate(() => {
-    const Orig = window.Image; window.__decodes = 0;
-    window.Image = function (...a) { window.__decodes++; return new Orig(...a); };
-  });
-  await mount('s2');
-  await page.waitForTimeout(600);
-  const decodes = await page.evaluate(() => window.__decodes);
-  assert(requests >= 1 && decodes >= 1, `the next mount did not retry the stalled picture (${decodes} new decode attempts)`);
+  const stalled = await look('s1');
+  assert(held, 'the picture was never asked for');
+  assert(stalled.loading && !stalled.image, `past the decode timeout the stalled box should keep the loading shape with no picture node: ${JSON.stringify(stalled)}`);
+  await mount('s2'); // a second card for the same picture while it is still coming: it waits on the same download
+  await page.waitForTimeout(300);
+  const second = await look('s2');
+  assert(second.loading && !second.image, `a second card for the stalled picture should keep the loading shape too: ${JSON.stringify(second)}`);
+  await held.continue(); // the bytes arrive
+  const drawn = await page.waitForFunction(() => ['s1', 's2'].every(id => {
+    const el = document.getElementById('stall-' + id);
+    return el && el.querySelector('image[data-key]') && !el.classList.contains('art-loading');
+  }), null, { timeout: 5000 }).then(() => true, () => false);
+  assert(drawn, 'the stalled picture was not drawn on both cards once its bytes arrived');
+  assert(requests === 1, `the stalled picture should be asked for once (both cards wait on one download), saw ${requests} requests`);
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });
@@ -2825,12 +2831,20 @@ const shipCacheControl = p => {
   return r?.headers['cache-control'] || 'public, max-age=0, must-revalidate'; // Netlify's default
 };
 
+/** Brief 043 (from report 059's harness): what the server does with a creature picture request, set while the page
+ *  is open; a request keeps the mode it arrived in. ok | close (socket closed at once: host down) | holdclose (held
+ *  st.holdMs, then the socket closed: a signal that hangs, then drops) | holdsend (held st.holdMs, then sent) | hold
+ *  (never answered). st.held counts held requests still open; st.sent lists every picture URL answered 200 or 304. */
 async function shippedServer() {
-  const st = { layers: [DIST], pageDelayMs: 0, pageStatus: 200, notFound: new Set(), log: [] };
+  const st = { layers: [DIST], pageDelayMs: 0, pageStatus: 200, notFound: new Set(), log: [], pic: 'ok', holdMs: 6000, held: 0, sent: new Set() };
   const srv = createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     st.log.push(req.url);
     let p = decodeURIComponent(u.pathname);
+    const pic = p.startsWith('/assets/creatures/') ? st.pic : 'ok';
+    if (pic === 'close') { req.socket.destroy(); return; }
+    if (pic === 'hold') { st.held++; return; }
+    if (pic === 'holdclose') { st.held++; setTimeout(() => { st.held--; req.socket.destroy(); }, st.holdMs); return; }
     const cacheControl = shipCacheControl(p); // headers match the requested path, before the rewrite
     if (p === '/') p = '/' + SHIP_PAGE; // netlify.toml: `/` → the page, status 200
     const isPage = p === '/' + SHIP_PAGE;
@@ -2843,9 +2857,11 @@ async function shippedServer() {
       'cache-control': cacheControl };
     const send = () => {
       if (isPage && st.pageStatus !== 200) { res.writeHead(st.pageStatus, { 'content-type': 'text/html' }); res.end('<h1>server error</h1>'); return; }
+      st.sent.add(req.url.slice(1));
       if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); res.end(); return; }
       res.writeHead(200, h); res.end(body);
     };
+    if (pic === 'holdsend') { st.held++; setTimeout(() => { st.held--; send(); }, st.holdMs); return; }
     if (isPage && st.pageDelayMs) setTimeout(send, st.pageDelayMs); else send();
   });
   await new Promise(r => srv.listen(0, r));
@@ -3081,6 +3097,150 @@ await test('shipped build over http (039): offline with the worker, a never-show
     assert(await until(() => picturesCached(o.page, [href]), 5000), 'the picture drawn back online is not in mft-art: ' + href);
     const real = o.errors.filter(e => !/Failed to load resource|net::ERR_|FetchEvent/.test(e));
     assert(real.length === 0, 'console errors: ' + real.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+// --- Brief 043 (report 059 F1, F3, F4): stalled downloads and used-up retries, on the shipped build at 3× ---------
+/** Open the shipped build, wait for its worker to control the page, and seed report 049's save (4 habitats, 16
+ *  creatures this browser has never shown, 12 placed). The caller sets st.pic and reloads. */
+async function shippedSeeded(base, seedBase) {
+  const o = await shippedOpen(base);
+  assert(await swControlled(o.page), 'the service worker never controlled the page');
+  await o.page.evaluate(async seedBase => {
+    const { S } = await import('state'); const { makeBaseCreature } = await import('creature');
+    const { placeCreature, buyHabitat } = await import('economy'); const { saveGame } = await import('save');
+    const { registerDiscovery } = await import('fusion');
+    S.resources.coins = 1e9;
+    for (const b of ['volcanic', 'tundra', 'reef']) buyHabitat(b);
+    S.resources.coins = 5e5;
+    const els = ['ember', 'stone', 'frost', 'tide', 'grove'], rar = ['common', 'uncommon', 'rare', 'common'];
+    for (let i = 0; i < 16; i++) {
+      const c = makeBaseCreature({ element: els[i % 5], rarity: rar[i % 4], seed: seedBase + i * 7919 });
+      S.creatures[c.id] = c; registerDiscovery(c);
+      if (i < 12) placeCreature(c, S.habitatOrder[i % S.habitatOrder.length]); else c.habitatId = null;
+    }
+    S.tutorial.done = true; if (S.battle?.tour) S.battle.tour.done = true;
+    saveGame();
+  }, seedBase);
+  return o;
+}
+/** Reload without waiting for the load event (held picture requests would hold it), back on the habitat screen. */
+async function shippedReloadHeld(page) {
+  await page.reload({ waitUntil: 'commit' });
+  await shippedBoot(page);
+  await page.click('#tabs .tab[data-tab="menagerie"]');
+  await page.evaluate(() => { window.__noReload = true; });
+}
+/** The creature art boxes of the active screen. dead: picture nodes (anywhere on the screen) for a file the server
+ *  never sent; on screen: loading (loading shape), nosignal, drawn (a picture the server sent), blank (neither). */
+const artLook = (page, st) => page.evaluate(sent => {
+  sent = new Set(sent);
+  const out = { onScreen: 0, loading: 0, nosignal: 0, drawn: 0, blank: 0, dead: 0, broken: 0, deadExample: null };
+  for (const el of document.querySelectorAll('#main .panel.active .creature-card .art')) {
+    const pics = [...el.querySelectorAll('image, img')].map(n => n.getAttribute('href') || n.getAttribute('src') || '').filter(h => h.includes('assets/creatures/'));
+    const dead = pics.filter(h => !sent.has(h));
+    out.dead += dead.length; if (dead.length && !out.deadExample) out.deadExample = dead[0];
+    out.broken += [...el.querySelectorAll('img')].filter(i => i.complete && !i.naturalWidth).length;
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 0 && r.bottom > 0 && r.top < innerHeight)) continue;
+    out.onScreen++;
+    if (el.classList.contains('art-loading')) { out.loading++; if (el.classList.contains('art-nosignal')) out.nosignal++; }
+    else if (pics.length && !dead.length) out.drawn++;
+    else if (!el.firstElementChild) out.blank++;
+  }
+  return out;
+}, [...st.sent]);
+/** Look at the screen every 250 ms until done() is truthy or ms pass, keeping the worst dead/blank/broken counts.
+ *  Returns whether done() came true. */
+async function watchArt(page, st, worst, done, ms) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const l = await artLook(page, st);
+    for (const k of ['dead', 'blank', 'broken']) if (l[k] > worst[k]) { worst[k] = l[k]; worst[k + 'At'] = l; }
+    if (await done(l)) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, 250));
+  }
+}
+const allDrawn = l => l.onScreen > 0 && l.drawn === l.onScreen;
+const pageMs = page => page.evaluate(() => performance.now());
+/** Live <div class="art"> boxes no longer in the page, after a forced garbage collection (report 059's measure). */
+async function detachedArt(cdp) {
+  await cdp.send('HeapProfiler.collectGarbage');
+  const proto = await cdp.send('Runtime.evaluate', { expression: 'HTMLDivElement.prototype' });
+  const objs = await cdp.send('Runtime.queryObjects', { prototypeObjectId: proto.result.objectId });
+  const r = await cdp.send('Runtime.callFunctionOn', { objectId: objs.objects.objectId, returnByValue: true,
+    functionDeclaration: 'function(){ return this.filter(e => !e.isConnected && e.classList.contains("art")).length; }' });
+  await cdp.send('Runtime.releaseObject', { objectId: objs.objects.objectId }).catch(() => {});
+  return r.result.value;
+}
+const shippedErrors = o => o.errors.filter(notPictureFailure);
+
+await test('shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedSeeded(base, 424200);
+  try {
+    const { retryMs, decodeTimeoutMs } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+    assert(st.holdMs > decodeTimeoutMs + 1500, 'the hold must outlast the decode timeout');
+    st.pic = 'holdclose';
+    await shippedReloadHeld(o.page);
+    const worst = { dead: 0, blank: 0, broken: 0 };
+    await watchArt(o.page, st, worst, async () => await pageMs(o.page) > decodeTimeoutMs + 1500, 10000); // past the decode timeout, before the holds end
+    const during = await artLook(o.page, st);
+    assert(worst.dead === 0, `past the decode timeout, a held download was drawn: a picture node for a file that has not arrived: ${JSON.stringify(worst.deadAt)}`);
+    assert(st.held > 0 && during.loading > 0, `no download was held past the decode timeout: ${JSON.stringify(during)} (held ${st.held})`);
+    st.pic = 'ok'; // the signal is back for new requests; the held ones still close when their hold ends
+    await watchArt(o.page, st, worst, () => st.held === 0, st.holdMs + 3000);
+    const drawn = await watchArt(o.page, st, worst, allDrawn, retryMs[0] + 3000);
+    assert(worst.dead === 0, `a picture node for a file that never arrived: ${JSON.stringify(worst.deadAt)}`);
+    assert(worst.blank === 0 && worst.broken === 0, `a card went blank or showed a broken picture: ${JSON.stringify(worst)}`);
+    assert(drawn, `the pictures were not drawn within the first retry (${retryMs[0]} ms + 3 s) of the holds ending: ${JSON.stringify(await artLook(o.page, st))}`);
+    assert(await o.page.evaluate(() => window.__noReload === true), 'the page reloaded');
+    assert(shippedErrors(o).length === 0, 'console errors: ' + shippedErrors(o).join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (043 F1b): picture downloads held 6 s then sent show the loading shape until they arrive, then the picture, with one request each', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedSeeded(base, 757500);
+  try {
+    const { decodeTimeoutMs } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+    st.pic = 'holdsend';
+    const logAt = st.log.length;
+    await shippedReloadHeld(o.page);
+    const worst = { dead: 0, blank: 0, broken: 0 };
+    await watchArt(o.page, st, worst, async () => await pageMs(o.page) > decodeTimeoutMs + 1500, 10000);
+    const during = await artLook(o.page, st);
+    assert(worst.dead === 0, `past the decode timeout, a held download was drawn: a picture node for a file that has not arrived: ${JSON.stringify(worst.deadAt)}`);
+    assert(st.held > 0 && during.loading > 0, `no download was held past the decode timeout: ${JSON.stringify(during)} (held ${st.held})`);
+    await watchArt(o.page, st, worst, () => st.held === 0, st.holdMs + 3000);
+    const drawn = await watchArt(o.page, st, worst, allDrawn, 2500);
+    assert(worst.dead === 0, `a picture node before its file arrived: ${JSON.stringify(worst.deadAt)}`);
+    assert(worst.blank === 0 && worst.broken === 0, `a card went blank or showed a broken picture while it waited: ${JSON.stringify(worst)}`);
+    assert(drawn, `the pictures were not drawn once they arrived: ${JSON.stringify(await artLook(o.page, st))}`);
+    const counts = {};
+    for (const u of st.log.slice(logAt)) if (u.startsWith('/assets/creatures/')) counts[u] = (counts[u] || 0) + 1;
+    const twice = Object.entries(counts).filter(([, n]) => n > 1);
+    assert(Object.keys(counts).length > 0 && twice.length === 0, `each picture should be asked for once: ${JSON.stringify(twice.slice(0, 3))}`);
+    assert(shippedErrors(o).length === 0, 'console errors: ' + shippedErrors(o).join(' | '));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+await test('shipped build over http (043 F1c): picture downloads that never answer keep the loading shape: never a blank card or a broken picture', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedSeeded(base, 868600);
+  try {
+    const { decodeTimeoutMs } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+    st.pic = 'hold';
+    await shippedReloadHeld(o.page);
+    const worst = { dead: 0, blank: 0, broken: 0 };
+    await watchArt(o.page, st, worst, () => false, decodeTimeoutMs + 5000);
+    const end = await artLook(o.page, st);
+    assert(worst.dead === 0, `a picture node for a file that never arrived: ${JSON.stringify(worst.deadAt)}`);
+    assert(st.held > 0 && end.loading > 0, `no download was held: ${JSON.stringify(end)} (held ${st.held})`);
+    assert(worst.blank === 0 && worst.broken === 0, `a card went blank or showed a broken picture: ${JSON.stringify(worst)}`);
+    assert(end.loading + end.drawn === end.onScreen, `every card on screen should show the loading shape or a picture that arrived: ${JSON.stringify(end)}`);
+    assert(shippedErrors(o).length === 0, 'console errors: ' + shippedErrors(o).join(' | '));
   } finally { await o.ctx.close(); stop(); }
 });
 
