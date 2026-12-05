@@ -17,7 +17,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
 
 ## Deploy
 
-`netlify.toml` publishes `dist/` and serves the game page at `/`. The Netlify site is linked to this repo, so every merge to `main` goes live at https://monster-fusion-0125bf.netlify.app within a minute.
+`netlify.toml` publishes `dist/` and serves the game page at `/`. The Netlify site is linked to this repo, so every merge to `main` goes live at https://monster-fusion-0125bf.netlify.app within a minute. Cache headers come from `dist/_headers`, written by the build (brief 040); `bash tools/check_deploy.sh <url>` checks what a deploy actually sends.
 
 **What ships (brief 028, ADR 0011):** `dist/monster-fusion-tycoon.html` (code, CSS and image tables; under 1 MB, enforced by `check.sh`), the picture files `dist/assets/creatures/{256,128}/<key>.webp` (each under 60 KB) and `dist/assets/game/` (the vinyl library), and `dist/sw.js` (offline cache). Creature pictures load only when their card nears the screen, and each is cached the first time it's shown, so the game works offline after the first play. `node tools/build-single.mjs --offline` makes the old everything-in-one file in `dist-offline/` (not committed) for emailing or archiving. If a shipped worker ever breaks, `node tools/build-single.mjs --kill-sw` builds the recovery release: its `sw.js` (`tools/sw.kill.js`) deletes the game's caches and unregisters itself, and the page never registers (brief 038, ADR 0012; deploying it needs Eugene's approval).
 

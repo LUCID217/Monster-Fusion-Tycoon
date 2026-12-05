@@ -37,7 +37,7 @@ Every agent reads this before writing code. The reviewer checks every change aga
 - Every hard rule and balance guard in `CLAUDE.md` has a test. Never weaken a test to make it pass.
 - A test may name a spec number when its purpose is to pin the spec (say so in the message); otherwise read it from `CONFIG`.
 - `tools/check.sh` must pass before any commit.
-- Test the build you ship. Where the shipped `dist/` differs from the source the tests load (service worker, cache headers, hashed or lazy-loaded files, http(s)-only paths), the check must exercise the shipped build too, or a green check proves nothing about it.
+- Test the build you ship. Where the shipped `dist/` differs from the source the tests load (service worker, cache headers, hashed or lazy-loaded files, http(s)-only paths), the check must exercise the shipped build too, or a green check proves nothing about it; and the host's headers, with a script run against the preview (`tools/check_deploy.sh`).
 
 ## Scope
 - Build only what the current brief asks for. Ideas go in `NOTES.md` under "Ideas".
