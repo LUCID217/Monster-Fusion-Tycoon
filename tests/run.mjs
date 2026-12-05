@@ -3124,7 +3124,11 @@ await test('shipped build over http (3): a new build with a changed picture take
     const s = await until(async () => { const v = await swState(o.page); return Object.keys(v.shells).join() === 'mft-shell-buildB0000' ? v : null; }, 10000);
     const last = s || await swState(o.page);
     assert(s, `the old shell cache should be gone and only mft-shell-buildB0000 left: ${JSON.stringify(last.shells)} (waiting worker: ${last.waiting})`);
-    const stale = last.art.filter(u => u.includes(`/${changed}.webp`) && !u.endsWith('v=deadbeef'));
+    // Brief 044: the activate step deletes old shells first and sweeps mft-art after, so wait until the new worker
+    // is 'activated' (its whole activate step, sweep included, has finished) before reading mft-art.
+    assert(await until(() => o.page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated'), 10000), 'the new worker never finished activating');
+    const art = (await swState(o.page)).art;
+    const stale = art.filter(u => u.includes(`/${changed}.webp`) && !u.endsWith('v=deadbeef'));
     assert(stale.length === 0, 'the changed picture\'s old entry is still in mft-art: ' + stale.join(', '));
     assert(await picturesCached(o.page, [keepHref]), 'an unchanged picture was dropped from mft-art by the update: ' + keepHref);
     assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
