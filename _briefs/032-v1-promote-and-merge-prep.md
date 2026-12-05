@@ -1,6 +1,7 @@
 # 032: v1: promote the whole catalogue, switch off test art, get the PR ready to merge
 
 **Written:** 2026-12-05 by Claude (chat). **Pasting this with CONFIRMED is Eugene's approval of the whole catalogue as v1.** Fixes after that go through the markup tool (brief 030).
+**Status:** done (2026-12-05, see report `_reports/2026-12-05-044-v1-promote-and-merge-prep.md`)
 **Run after:** 029 (Pouncer names everywhere) and 031 (last fixes). Stop if either hasn't been done.
 
 ## 1. Promote everything to final (v1)
