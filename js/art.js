@@ -12,7 +12,7 @@
 //     where ArtResult = { kind: 'svg'|'url', svg?: string, url?: string }.
 //   - Replace the body with a fetch to YOUR OWN server proxy which holds the
 //     key and calls the image API. Return { kind:'url', url } instead.
-//   - Callers already render both kinds and show a silhouette until the
+//   - Callers already render both kinds and show the loading shape until the
 //     promise resolves, so no caller changes are needed.
 //   // TODO: route through server proxy before wiring a real key.
 //   //       NEVER put an API key in this file or anywhere client-side.
