@@ -1,0 +1,46 @@
+{
+ "code": "avian_brute_baby",
+ "revision": "r06",
+ "status": "reviewed",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "r05 (seed 1111 picked)",
+ "changes": [
+  "Rendering words swapped: 'vinyl toy figure', 'glossy plastic' -> '2D game character art', 'cel shaded', 'flat colours', 'clean inner lines'",
+  "Removed 'thick bold outline' (code draws the outline now, 14px)",
+  "Negative adds 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render",
+  "Everything else as r05: subject, features, colours, seeds, reference at 0.3"
+ ],
+ "why": "Eugene: r05 1111 is the right design but looks like a fast-food promo toy, not game art. Test whether the rendering words alone move it to a game look while keeping the design. Seed 1111 is the one to compare first.",
+ "positive": "2D game character art of a single baby eagle chick, cel shaded, flat colours, hooked orange beak, heavy brow ridge, tiny horn tufts, chubby chibi body, wings folded at sides, three-toed feet, warm orange body, white belly, big amber eyes, clean inner lines, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, owl, penguin, puffin, songbird, sparrow, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, snarling, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, fur, four legs, purple, violet, lavender, purple wings",
+ "seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  6666,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_avian.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "review": {
+  "date": "2026-12-03",
+  "per_seed": {
+   "1111": "game look achieved, but wings spread wide and brute build lost; reads as griffin chick, not the r05 1111 design",
+   "2222": "realistic eagle proportions, long legs: not chibi",
+   "3333": "wings spread, mostly white",
+   "4444": "brow present but owl drift",
+   "6666": "wings spread",
+   "8888": "best: chunky, wings folded, hooked beak, orange over white belly; different bird from the pick"
+  },
+  "verdict": "Rendering words worked: clearly 2D game art, no longer a toy photo. Design drifted: spread wings back on 3 of 6, brute chunkiness and brow mostly lost.",
+  "pick": null,
+  "notes": "Next: r07 redraws the approved r05 1111 image in this style (img2img), so the design stays locked."
+ }
+}

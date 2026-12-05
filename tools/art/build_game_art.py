@@ -19,13 +19,14 @@ def square_body(path, S=256):
 def has_alpha(im): return im.getchannel('A').getbbox() is not None
 
 out = {'body': {}, 'design': {}, 'marks': {}, 'fx': {}, 'egg': {}, 'icon': {}, 'habitat': {}}
-for k in ['beast', 'avian', 'crawler', 'construct', 'wyrm']:
+# Brief 025: no wyrm. Its snake art is archived in _archive/wyrm/game_assets/; Pouncer art comes later.
+for k in ['beast', 'avian', 'crawler', 'construct']:
     out['body'][k] = uri(square_body(f'assets/bodies/body_{k}.png'))
 # Brief 005: hand-designed body x class creatures (class grown into the anatomy) + the accent
 # markings layer cut from the same render. Both use square_body on same-size sources, so they stay
 # registered. The old class gear (assets/gear/) is no longer packed; the plain bodies stay for Cinder.
 import os
-for t in ['beast', 'avian', 'crawler', 'construct', 'wyrm']:
+for t in ['beast', 'avian', 'crawler', 'construct']:
     for c in ['brute', 'guardian', 'tender', 'seer', 'trickster']:
         d, m = f'assets/designs/design_{t}_{c}.png', f'assets/markings/marks_{t}_{c}.png'
         if not os.path.exists(d): continue

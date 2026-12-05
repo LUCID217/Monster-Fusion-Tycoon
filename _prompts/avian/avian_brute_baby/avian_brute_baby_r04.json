@@ -1,0 +1,46 @@
+{
+ "code": "avian_brute_baby",
+ "revision": "r04",
+ "status": "reviewed",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "r03",
+ "changes": [
+  "Removed the colour words 'dark plum' (outline) and 'lilac' from the positive; outline is now just 'thick bold outline'",
+  "Negative adds purple, violet, lavender, purple wings, two characters",
+  "Seed 5555 replaced by 8888 (5555 gave two figures in r02 and r03)",
+  "IP-Adapter unchanged (avian ref, 0.5)"
+ ],
+ "why": "Test whether the purple comes from our colour words. Compare r04 with r05 (same prompt, weaker reference) to see how much comes from the reference.",
+ "positive": "vinyl toy figure of a single baby eagle chick, hooked orange beak, heavy brow ridge, tiny horn tufts, thick bold outline, chubby body, wings folded at sides, three-toed feet, warm orange body, white belly, big amber eyes, glossy plastic, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, owl, penguin, puffin, songbird, sparrow, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, snarling, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, fur, four legs, purple, violet, lavender, purple wings",
+ "seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  6666,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_avian.png"
+  ],
+  "weight": 0.5,
+  "weight_type": "style transfer"
+ },
+ "review": {
+  "date": "2026-12-03",
+  "per_seed": {
+   "1111": "brow, orange/white, wings slightly spread",
+   "2222": "eagle, side-on again",
+   "3333": "lovely eagle chick, front, but mostly white",
+   "4444": "eagle chick, mostly white",
+   "6666": "parrot drift",
+   "8888": "duck/robin drift"
+  },
+  "verdict": "No purple on any seed at the same reference weight, so the purple came from our colour words. Spread wings mostly gone. White dominates over orange.",
+  "pick": null,
+  "notes": "Compared with r05 to isolate the reference weight."
+ }
+}

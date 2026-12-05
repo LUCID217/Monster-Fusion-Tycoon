@@ -13,11 +13,11 @@
 // ============================================================================
 
 import {
-  CONFIG, ELEMENT_CYCLE, CLASS_RECIPES, feedsTarget, overcomesTarget,
+  CONFIG, ELEMENT_CYCLE, CLASS_RECIPES, feedsTarget, overcomesTarget, BODY_ENABLED, activeTypeKeys,
 } from './config.js';
 import { S, tutorialFreeFusion } from './state.js';
 import { mulberry32, hashStr, pick } from './rng.js';
-import { nextCreatureId, speciesName, speciesSignature } from './creature.js';
+import { nextCreatureId, creatureName, pairOfTypes, speciesSignature } from './creature.js';
 import { rollTraits, fusionMods } from './traits.js';
 import { recordFusion } from './lineage.js';
 
@@ -71,6 +71,25 @@ function rarerParent(a, b) {
 }
 
 /**
+ * Brief 025: a disabled body (BODY_ENABLED) is never a fusion result. Its share goes to the other
+ * parent's body; two parents of disabled bodies give an even spread over the enabled bodies.
+ * Lives inside fusionOdds, so the den preview and the roll still read one source.
+ */
+function withoutDisabledBodies(typeOdds) {
+  const live = Object.keys(typeOdds).filter(t => BODY_ENABLED[t] !== false);
+  if (live.length === Object.keys(typeOdds).length) return typeOdds;
+  const out = {};
+  if (live.length) {
+    const total = live.reduce((n, t) => n + typeOdds[t], 0);
+    for (const t of live) out[t] = typeOdds[t] / total;
+  } else {
+    const keys = activeTypeKeys();
+    for (const t of keys) out[t] = 1 / keys.length;
+  }
+  return out;
+}
+
+/**
  * Everything knowable about a pairing BEFORE the seed is rolled. computeChild
  * reads its numbers from here, so the den preview can never drift from the
  * real odds. Returns:
@@ -98,7 +117,7 @@ export function fusionOdds(a, b) {
   }
   mutationChance = Math.min(1, mutationChance);
 
-  const typeOdds = {};
+  let typeOdds = {};
   if (a.type === b.type) typeOdds[a.type] = 1;
   else {
     const rarer = rarerParent(a, b);
@@ -107,6 +126,7 @@ export function fusionOdds(a, b) {
     typeOdds[first.type] = w;
     typeOdds[second.type] = 1 - w;
   }
+  typeOdds = withoutDisabledBodies(typeOdds);
 
   const cls = CLASS_RECIPES[a.cls]?.[b.cls] || a.cls;
   const upgradeBonus = fusionMods(a, b).upgradeBonus
@@ -206,7 +226,7 @@ export function computeChild(a, b, childSeed) {
   const accent = accentElementFor(a, b, element, rarity);
   if (accent) child.accentElement = accent;
   child.traits = rollTraits(child);
-  child.name = speciesName(child);
+  child.name = creatureName(child, pairOfTypes(a.type, b.type)); // brief 029: hybrid family names follow the art
   return child;
 }
 

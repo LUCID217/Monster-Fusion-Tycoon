@@ -1,0 +1,56 @@
+{
+ "code": "wyrm_guardian_grove_teen",
+ "revision": "r02",
+ "status": "reviewed",
+ "author": "Claude (chat)",
+ "date": "2026-12-04",
+ "stage": "teen",
+ "batch": "wyrm-review-r02",
+ "parent": "wyrm_guardian_grove_teen_r01",
+ "changes": [
+  "frill described as anatomy and size: 'huge round neck frill spread wide around its head like an umbrella, frill wider than its body', 'mouth open'",
+  "kid ref 0.3 → 0.15 (the spiky guardian kid pulled crests instead of a frill)",
+  "negative adds spiky crest, spikes, horns, sitting"
+ ],
+ "why": "r01: no seed had a frill. The spiky kid ref at 0.3 overrode it.",
+ "positive": "vinyl toy figure of a single young adult frill-necked lizard, huge round neck frill spread wide around its head like an umbrella, frill wider than its body, mouth open, on all fours, head one quarter of body height, leaf green body, pale belly, glossy plastic, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, fur, mammal ears, dragon wings, baby, newborn, egg, orange, red-orange, spiky crest, spikes, horns, spiked back, sitting on haunches, standing upright, bipedal",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/_provisional/creatures/wyrm/wyrm_guardian_kid_raw.png"
+  ],
+  "weight": 0.15,
+  "weight_type": "linear",
+  "greyscale": true
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single young adult frill-necked lizard, huge round neck frill spread wide around its head like an umbrella, frill wider than its body, mouth open, on all fours, head one quarter of body height, leaf green body, pale belly, cel shaded, flat colours, clean inner lines, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, fur, mammal ears, dragon wings, baby, newborn, egg, orange, red-orange, spiky crest, spikes, horns, spiked back, sitting on haunches, standing upright, bipedal",
+  "denoise": 0.7,
+  "seed": 1111,
+  "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": "2026-12-04",
+  "verdict": "rewrite",
+  "pick": null,
+  "per_seed": {
+   "2222": "no frill",
+   "3333": "back spines, no frill",
+   "4444": "crocodile, no frill",
+   "8888": "no frill"
+  },
+  "notes": "Still no frill on any seed, even with the size described and spikes in the negative. The model doesn't know the anatomy from a description. Rewritten as r03."
+ },
+ "tokens": {
+  "design": 66,
+  "style": 71,
+  "note": "estimated (words + punctuation)"
+ }
+}

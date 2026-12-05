@@ -1,0 +1,57 @@
+{
+ "code": "beast_tender_stone_teen",
+ "brief": "019 (approved in brief 020)",
+ "note": "beast_tender_stone_teen_raw.png has no whiskers: they are drawn after the outline. To rebuild beast_tender_stone_teen.png: add_outline(raw, px, colour, trim_px) from tools/art/outline.py, then draw these whiskers (tools/art/brief_019.py draw_whiskers). The raw is already trimmed and inpainted.",
+ "outline": {
+  "px": 14,
+  "colour": "#2A2238",
+  "trim_px": 9,
+  "trim_keep_px": 2
+ },
+ "whiskers": {
+  "count_per_side": 3,
+  "width_px": 4,
+  "colour": "#2A2238",
+  "root_dx": 44,
+  "root_dy": [
+   -9,
+   0,
+   9
+  ],
+  "lengths_px": [
+   90,
+   110,
+   90
+  ],
+  "angles_deg": [
+   15,
+   0,
+   -15
+  ],
+  "tip_droop": 0.1,
+  "mirror_axis_x": 192,
+  "supersample": 4,
+  "note": "drawn after the outline as an overlay; mirrored about a vertical axis through the nose pad; angles from horizontal, fanning outward; quadratic curve with the tip drooping by tip_droop x length"
+ },
+ "nose_centre": [
+  192,
+  526
+ ],
+ "inpaint": {
+  "cheek_box_xyxy": [
+   226,
+   474,
+   425,
+   540
+  ],
+  "nose_centre": [
+   192,
+   526
+  ],
+  "nose_clear_px": 44,
+  "rule": "luminance more than 22 below an 11px median, figure only, dilated 2px",
+  "mask_px": 2347,
+  "mask_file": "output/monster-fusion/brief019/wombat/inpaint_mask.png"
+ },
+ "source_manifest": "output/monster-fusion/brief019/wombat/manifest.json"
+}

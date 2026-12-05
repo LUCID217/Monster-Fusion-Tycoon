@@ -1,0 +1,392 @@
+{
+ "3": {
+  "class_type": "KSampler",
+  "_meta": {
+   "title": "KSampler"
+  },
+  "inputs": {
+   "seed": 1111,
+   "steps": 25,
+   "cfg": 6.0,
+   "sampler_name": "dpmpp_2m",
+   "scheduler": "karras",
+   "denoise": 1.0,
+   "model": [
+    "27",
+    0
+   ],
+   "positive": [
+    "6",
+    0
+   ],
+   "negative": [
+    "7",
+    0
+   ],
+   "latent_image": [
+    "5",
+    0
+   ]
+  }
+ },
+ "4": {
+  "class_type": "CheckpointLoaderSimple",
+  "_meta": {
+   "title": "Load Checkpoint"
+  },
+  "inputs": {
+   "ckpt_name": "sd_xl_base_1.0.safetensors"
+  }
+ },
+ "5": {
+  "class_type": "EmptyLatentImage",
+  "_meta": {
+   "title": "Latent 1024x1024"
+  },
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  }
+ },
+ "6": {
+  "class_type": "CLIPTextEncode",
+  "_meta": {
+   "title": "Positive"
+  },
+  "inputs": {
+   "text": "cute chibi fire chubby four-legged beast, sturdy quadruped standing on all fours, rounded hippo-like snout, small rounded ears, short thick legs, little stub tail, warm orange and red body, small flickering flame tuft on its head, glowing ember belly, oversized head, big round shiny eyes, friendly smile, vinyl toy figure, glossy plastic, thick dark purple outline, chunky rounded forms, flat two-tone shading, full body, centered, plain white background",
+   "clip": [
+    "4",
+    1
+   ]
+  }
+ },
+ "7": {
+  "class_type": "CLIPTextEncode",
+  "_meta": {
+   "title": "Negative"
+  },
+  "inputs": {
+   "text": "scary, menacing, angry, evil, demon, aggressive, snarling, sharp teeth, fangs, spikes, realistic, gritty, photo, blurry, lowres, jpeg artifacts, watermark, text, signature, deformed, extra limbs, cropped, scenery, busy background, cast shadow, grey, monochrome, wings, standing upright, bipedal, multiple characters, character sheet, multiple views, turnaround, collage, sticker border",
+   "clip": [
+    "4",
+    1
+   ]
+  }
+ },
+ "8": {
+  "class_type": "VAEDecode",
+  "_meta": {
+   "title": "VAE Decode"
+  },
+  "inputs": {
+   "samples": [
+    "3",
+    0
+   ],
+   "vae": [
+    "4",
+    2
+   ]
+  }
+ },
+ "9": {
+  "class_type": "SaveImage",
+  "_meta": {
+   "title": "Save Image (RGBA PNG)"
+  },
+  "inputs": {
+   "filename_prefix": "monster-fusion/style-v1-sprite/beast_ember_s1111",
+   "images": [
+    "13",
+    0
+   ]
+  }
+ },
+ "10": {
+  "class_type": "LoadBackgroundRemovalModel",
+  "_meta": {
+   "title": "Load BiRefNet"
+  },
+  "inputs": {
+   "bg_removal_name": "birefnet.safetensors"
+  }
+ },
+ "11": {
+  "class_type": "RemoveBackground",
+  "_meta": {
+   "title": "Remove Background"
+  },
+  "inputs": {
+   "bg_removal_model": [
+    "10",
+    0
+   ],
+   "image": [
+    "8",
+    0
+   ]
+  }
+ },
+ "12": {
+  "class_type": "InvertMask",
+  "_meta": {
+   "title": "Invert Mask"
+  },
+  "inputs": {
+   "mask": [
+    "11",
+    0
+   ]
+  }
+ },
+ "13": {
+  "class_type": "JoinImageWithAlpha",
+  "_meta": {
+   "title": "Join Image with Alpha"
+  },
+  "inputs": {
+   "image": [
+    "8",
+    0
+   ],
+   "alpha": [
+    "12",
+    0
+   ]
+  }
+ },
+ "20": {
+  "class_type": "IPAdapterModelLoader",
+  "_meta": {
+   "title": "IPAdapter Model (SDXL plus, ViT-H)"
+  },
+  "inputs": {
+   "ipadapter_file": "ip-adapter-plus_sdxl_vit-h.safetensors"
+  }
+ },
+ "21": {
+  "class_type": "CLIPVisionLoader",
+  "_meta": {
+   "title": "CLIP Vision ViT-H"
+  },
+  "inputs": {
+   "clip_name": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+  }
+ },
+ "27": {
+  "class_type": "IPAdapterAdvanced",
+  "_meta": {
+   "title": "IPAdapter style transfer (5 v1 refs)"
+  },
+  "inputs": {
+   "model": [
+    "4",
+    0
+   ],
+   "ipadapter": [
+    "20",
+    0
+   ],
+   "image": [
+    "63",
+    0
+   ],
+   "clip_vision": [
+    "21",
+    0
+   ],
+   "weight": 0.5,
+   "weight_type": "style transfer",
+   "combine_embeds": "average",
+   "start_at": 0.0,
+   "end_at": 1.0,
+   "embeds_scaling": "V only"
+  }
+ },
+ "40": {
+  "class_type": "LoadImage",
+  "_meta": {
+   "title": "Style v1 ref: beast"
+  },
+  "inputs": {
+   "image": "mft_ref_v1_beast.png"
+  }
+ },
+ "41": {
+  "class_type": "LoadImage",
+  "_meta": {
+   "title": "Style v1 ref: wyrm"
+  },
+  "inputs": {
+   "image": "mft_ref_v1_wyrm.png"
+  }
+ },
+ "42": {
+  "class_type": "LoadImage",
+  "_meta": {
+   "title": "Style v1 ref: avian"
+  },
+  "inputs": {
+   "image": "mft_ref_v1_avian.png"
+  }
+ },
+ "43": {
+  "class_type": "LoadImage",
+  "_meta": {
+   "title": "Style v1 ref: crawler"
+  },
+  "inputs": {
+   "image": "mft_ref_v1_crawler.png"
+  }
+ },
+ "44": {
+  "class_type": "LoadImage",
+  "_meta": {
+   "title": "Style v1 ref: construct"
+  },
+  "inputs": {
+   "image": "mft_ref_v1_construct.png"
+  }
+ },
+ "50": {
+  "class_type": "PrepImageForClipVision",
+  "_meta": {
+   "title": "Prep ref: beast"
+  },
+  "inputs": {
+   "image": [
+    "40",
+    0
+   ],
+   "interpolation": "LANCZOS",
+   "crop_position": "pad",
+   "sharpening": 0.0
+  }
+ },
+ "51": {
+  "class_type": "PrepImageForClipVision",
+  "_meta": {
+   "title": "Prep ref: wyrm"
+  },
+  "inputs": {
+   "image": [
+    "41",
+    0
+   ],
+   "interpolation": "LANCZOS",
+   "crop_position": "pad",
+   "sharpening": 0.0
+  }
+ },
+ "52": {
+  "class_type": "PrepImageForClipVision",
+  "_meta": {
+   "title": "Prep ref: avian"
+  },
+  "inputs": {
+   "image": [
+    "42",
+    0
+   ],
+   "interpolation": "LANCZOS",
+   "crop_position": "pad",
+   "sharpening": 0.0
+  }
+ },
+ "53": {
+  "class_type": "PrepImageForClipVision",
+  "_meta": {
+   "title": "Prep ref: crawler"
+  },
+  "inputs": {
+   "image": [
+    "43",
+    0
+   ],
+   "interpolation": "LANCZOS",
+   "crop_position": "pad",
+   "sharpening": 0.0
+  }
+ },
+ "54": {
+  "class_type": "PrepImageForClipVision",
+  "_meta": {
+   "title": "Prep ref: construct"
+  },
+  "inputs": {
+   "image": [
+    "44",
+    0
+   ],
+   "interpolation": "LANCZOS",
+   "crop_position": "pad",
+   "sharpening": 0.0
+  }
+ },
+ "60": {
+  "class_type": "ImageBatch",
+  "_meta": {
+   "title": "Batch style refs"
+  },
+  "inputs": {
+   "image1": [
+    "50",
+    0
+   ],
+   "image2": [
+    "51",
+    0
+   ]
+  }
+ },
+ "61": {
+  "class_type": "ImageBatch",
+  "_meta": {
+   "title": "Batch style refs"
+  },
+  "inputs": {
+   "image1": [
+    "60",
+    0
+   ],
+   "image2": [
+    "52",
+    0
+   ]
+  }
+ },
+ "62": {
+  "class_type": "ImageBatch",
+  "_meta": {
+   "title": "Batch style refs"
+  },
+  "inputs": {
+   "image1": [
+    "61",
+    0
+   ],
+   "image2": [
+    "53",
+    0
+   ]
+  }
+ },
+ "63": {
+  "class_type": "ImageBatch",
+  "_meta": {
+   "title": "Batch style refs"
+  },
+  "inputs": {
+   "image1": [
+    "62",
+    0
+   ],
+   "image2": [
+    "54",
+    0
+   ]
+  }
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "code": "wyrm_guardian_grove_teen",
+ "revision": "r03",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-04",
+ "stage": "teen",
+ "batch": "wyrm-review-r02",
+ "parent": "wyrm_guardian_grove_teen_r02",
+ "changes": [
+  "species name 'frill-necked lizard' → 'frilled lizard' (more common name)",
+  "frill described as 'giant round skin collar fanned open around its neck'",
+  "orange collar edge to make it read",
+  "three-quarter front view so the disc faces camera",
+  "no IP-Adapter ref at all (was kid 0.15)"
+ ],
+ "why": "r02: 0 of 4 seeds had a frill. If r03 also fails, Eugene decides whether to swap the species (e.g. leaf-tailed gecko).",
+ "positive": "vinyl toy figure of a single young adult frilled lizard, giant round skin collar fanned open around its neck, mouth open, on all fours, head one quarter of body height, leaf green body, orange collar edge, pale belly, glossy plastic, three-quarter front view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, fur, mammal ears, dragon wings, baby, newborn, egg, orange, red-orange, spiky crest, spikes, horns, spiked back, sitting on haunches, standing upright, bipedal",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [],
+  "weight": 0,
+  "weight_type": "none",
+  "greyscale": false,
+  "note": "no ref for r03"
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single young adult frilled lizard, giant round skin collar fanned open around its neck, mouth open, on all fours, head one quarter of body height, leaf green body, orange collar edge, pale belly, cel shaded, flat colours, clean inner lines, three-quarter front view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, fur, mammal ears, dragon wings, baby, newborn, egg, orange, red-orange, spiky crest, spikes, horns, spiked back, sitting on haunches, standing upright, bipedal",
+  "denoise": 0.7,
+  "seed": 1111,
+  "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 60,
+  "style": 65,
+  "note": "estimated"
+ }
+}

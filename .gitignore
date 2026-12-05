@@ -1,0 +1,23 @@
+# Generated ComfyUI images (provenance lives in configs/ and each run's manifest.json)
+output/
+
+# ComfyUI scratch tools copied from the shared workspace; tools/art/comfy_style_v1.py replaces them
+/comfy_client.py
+/batch_mft_elements.py
+/batch_fire_creatures.py
+/weight_test.py
+/make_contact_sheet.py
+/workflows/sdxl_txt2img_api.json
+/workflows/sdxl_txt2img_transparent_api.json
+/workflows/sdxl_ipadapter_style_transparent_api.json
+
+# Large raw FX archive; the extracted vinyl-toy FX images are committed
+/Anchor Art/fx_particles.zip
+
+__pycache__/
+
+# Review sheets: regenerable working files (brief 018)
+_final_art/_provisional/_REVIEW_SHEETS/
+
+# Archived review sheets stay untracked like the live ones (brief 023)
+_archive/wyrm/sheets/

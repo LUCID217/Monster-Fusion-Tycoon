@@ -1,0 +1,44 @@
+{
+ "code": "avian_guardian_kid",
+ "revision": "r01",
+ "status": "reviewed",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "none: grown from the approved avian_guardian_baby",
+ "single_pass": true,
+ "changes": [
+  "New method test: one img2img pass from the finished baby, in game style, instead of design + style passes"
+ ],
+ "why": "The brief wants the kid to keep the baby's face and markings, just older. Starting from the approved baby locks that in. If 0.55 is too close to the baby or 0.65 drifts, we'll know which way to move.",
+ "positive": "2D game character art of a single young hornbill, chibi proportions, cel shaded, flat colours, big curved beak with a hard casque ridge on top, sturdy wide stance, taller with longer legs, wings folded at sides, three-toed feet, warm orange body, white belly, big dark eyes, clean inner lines, three-quarter view, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, four legs, purple, violet, lavender, helmet, goggles, visor, hat",
+ "img2img": {
+  "init_image": "_final_art/creatures/avian/avian_guardian_baby_raw.png (composited on white)",
+  "denoise": [
+   0.55,
+   0.65
+  ]
+ },
+ "seeds": [
+  1111,
+  2222,
+  3333
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_avian.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "review": {
+  "date": "2026-12-03",
+  "per_seed": {},
+  "verdict": "Rejected (Eugene): all 6 well made but read as the baby again. img2img at 0.55-0.65 keeps the baby's silhouette and proportions; prompt can't change shape.",
+  "pick": null,
+  "notes": "r02: baby as IP-Adapter content reference, fresh design pass with explicit half-grown proportions and growth markers."
+ },
+ "tokens": {
+  "single": 75
+ }
+}

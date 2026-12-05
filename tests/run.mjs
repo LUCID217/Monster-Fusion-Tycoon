@@ -50,8 +50,11 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false } = {}) {
+async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, devBuild = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
+  // devBuild: serve js/config.js with DEV_KIT_BUILD on, as a test build would ship it (the release config has it off).
+  if (devBuild) await ctx.route(/\/js\/config\.js(\?.*)?$/, async route => route.fulfill({ contentType: 'text/javascript',
+    body: (await readFile(join(ROOT, 'js', 'config.js'), 'utf8')).replace(/^export const DEV_KIT_BUILD = (true|false);/m, 'export const DEV_KIT_BUILD = true;') }));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -408,9 +411,16 @@ await test('tutorial: a new keeper is walked through every core action by doing 
   await next();
   await tab('shop'); await page.waitForTimeout(300);
   const eggs0 = await page.evaluate(async () => (await import('/js/state.js')).S.counters.eggsBought);
-  const coinsBeforeEgg = (await st()).coins;
-  await page.click('#buy-egg'); await page.waitForTimeout(300);
-  assert((await st()).coins === coinsBeforeEgg, 'tutorial egg was not free');
+  // Coins are read right before and right after the (synchronous) buy, in one step: an uncommon+ egg
+  // pays reserve upkeep from the next economy tick, which is not the egg's price (brief 025 flake fix).
+  const egg = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const before = S.resources.coins;
+    document.getElementById('buy-egg').click();
+    return { before, after: S.resources.coins, used: S.tutorial.freeEggUsed };
+  });
+  await page.waitForTimeout(300);
+  assert(egg.after === egg.before && egg.used, `tutorial egg was not free (${egg.before} -> ${egg.after})`);
   assert(await page.$('#hatch:not(.hidden)'), 'egg did not open the hatch screen');
   for (let i = 0; i < C.taps; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(120); }
   await page.waitForSelector('#hatch-done', { state: 'visible' });
@@ -565,6 +575,7 @@ await test('playtest: 60 fusions through the real pipeline, art + share + save o
     const { generateCreatureArt } = await import('/js/art.js');
     const { exportCreature, decodeShareString } = await import('/js/share.js');
     const { saveGame } = await import('/js/save.js');
+    const { speciesName } = await import('/js/creature.js');
     const fails = [];
     S.resources.coins = 1e9; S.resources.essence = 1e7;
     for (let i = 0; i < 60; i++) {
@@ -582,7 +593,9 @@ await test('playtest: 60 fusions through the real pipeline, art + share + save o
       const art = await generateCreatureArt(child);
       if (art.kind !== 'svg' || !art.svg.includes('<svg')) fails.push('art failed');
       const back = decodeShareString(exportCreature(child));
-      if (!back.ok || back.creature.name !== child.name) fails.push('share failed');
+      // Lineage does not travel in share strings, so an imported hybrid draws its body image and takes
+      // that body's species name (brief 029: names follow the art on the receiving side too).
+      if (!back.ok || back.creature.name !== speciesName(child)) fails.push('share failed');
       for (const v of Object.values(S.resources)) if (!Number.isFinite(v) || v < 0) fails.push('bad resource ' + v);
     }
     if (!saveGame()) fails.push('save failed');
@@ -719,23 +732,27 @@ for (const [label, raw] of [
   });
 }
 
-await test('art: a designed creature for all 125 species, plain body for Cinder, procedural fallback if a part is missing', async () => {
+await test('art: older layered designs (creature images off): a design for all 100 non-Pouncer species, Pouncer placeholder, Cinder plain body, procedural fallback', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const C = await import('/js/config.js');
-    const { generateCreatureArt } = await import('/js/art.js');
+    const { generateCreatureArt, artOptions } = await import('/js/art.js');
     const { makeBaseCreature } = await import('/js/creature.js');
     const fails = [];
+    artOptions.creatureImages = false; // the brief 005 path, still the fallback when a creature has no image
     let seed = 1;
     for (const element of C.ELEMENT_CYCLE) for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) {
       const r = await generateCreatureArt({ ...makeBaseCreature({ element, seed: seed++ }), type, cls });
+      // Brief 025: Pouncer (key wyrm) has no old-style design; it draws the neutral placeholder, never a snake or a beast.
+      if (type === 'wyrm') { if (!r.svg.includes('data-placeholder')) fails.push(`${element}/wyrm/${cls}: no placeholder`); continue; }
       const imgs = (r.svg.match(/<image /g) || []).length;
       // Brief 005: fx + one hand-designed body x class creature, recoloured by the element filter.
       const tinted = (r.svg.match(/<image [^>]*filter="url\(#mf-/g) || []).length;
       if (r.kind !== 'svg' || !r.svg.includes('data-design') || imgs !== 2 || tinted !== 1) fails.push(`${element}/${type}/${cls}: ${imgs} image layers, ${tinted} recoloured`);
     }
+    artOptions.creatureImages = true;
     const cinder = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 7 }), type: 'beast', cls: 'none' });
-    if (!cinder.svg.includes('<image ') || cinder.svg.includes('data-design')) fails.push('class-less Cinder should use the plain body');
+    if (!cinder.svg.includes('<image ') || cinder.svg.includes('data-design') || cinder.svg.includes('data-art')) fails.push('class-less Cinder should use the plain body');
     const odd = await generateCreatureArt({ ...makeBaseCreature({ element: 'ember', seed: 9 }), type: 'nosuchbody', cls: 'brute' });
     if (!odd.svg.includes('<svg') || odd.svg.includes('<image ')) fails.push('fallback did not use procedural art');
     return fails.slice(0, 8);
@@ -745,13 +762,291 @@ await test('art: a designed creature for all 125 species, plain body for Cinder,
   await ctx.close();
 });
 
+await test('creature images (brief 025): every body/class/element/stage and hybrid resolves to its own image or the documented fallback', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { generateCreatureArt, resolveCreatureArt, stageOf, artOptions } = await import('/js/art.js');
+    const { CREATURE_ART } = await import('/js/art_creatures.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { S } = await import('/js/state.js');
+    const fails = [], missing = [];
+    const A = C.STAGE_TIERS;
+    const tiers = { baby: [1, A.babyMaxTier], kid: [A.babyMaxTier + 1, A.kidMaxTier], teen: [A.kidMaxTier + 1, C.CONFIG.fusion.maxTier] };
+    // Brief 026: tiers 1-3 baby, 4-6 kid, 7+ teen (one constant; Eugene's call pending).
+    if (A.babyMaxTier !== 3 || A.kidMaxTier !== 6) fails.push('STAGE_TIERS should be 1-3 / 4-6 / 7+: ' + JSON.stringify(A));
+    for (const [t, want] of [[1, 'baby'], [3, 'baby'], [4, 'kid'], [6, 'kid'], [7, 'teen'], [12, 'teen']])
+      if (stageOf({ tier: t }) !== want) fails.push(`tier ${t} should draw the ${want}`);
+    for (const [st, [lo, hi]] of Object.entries(tiers)) for (let t = lo; t <= hi; t++)
+      if (stageOf({ tier: t }) !== st) fails.push(`tier ${t} should be ${st}`);
+    // The generated table only uses known keys.
+    const stageRe = new RegExp(`^(${C.TYPE_KEYS.join('|')})_(${C.CLASS_KEYS.join('|')})_(baby|kid|teen)_(${C.ELEMENT_CYCLE.join('|')})$`);
+    for (const [k, [src, uri]] of Object.entries(CREATURE_ART)) {
+      const h = k.match(/^hybrid_([a-z]+)_([a-z]+)_([a-z]+)_([a-z]+)$/);
+      const ok = stageRe.test(k) || (h && C.TYPES[h[1]] && C.TYPES[h[2]] && h[1] < h[2] && C.CLASSES[h[3]] && C.ELEMENTS[h[4]]);
+      if (!ok || !['a', 'p'].includes(src) || !uri.startsWith('data:image/webp;base64,')) fails.push('bad entry ' + k);
+      if (k.includes('pouncer')) fails.push('art key uses pouncer instead of the game key wyrm: ' + k);
+    }
+    // Every body x class x element x stage: the right image, or the fallback (older design, placeholder for Pouncer).
+    let n = 0, seed = 1, images = 0;
+    for (const allow of [true, false]) {
+      artOptions.allowProvisional = allow;
+      for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) for (const element of C.ELEMENT_CYCLE) for (const [st, [tier]] of Object.entries(tiers)) {
+        const c = { ...makeBaseCreature({ element, seed: seed++ }), type, cls, tier };
+        const key = `${type}_${cls}_${st}_${element}`;
+        const e = CREATURE_ART[key];
+        const want = e && (e[0] === 'a' || allow) ? key : null;
+        const got = resolveCreatureArt(c)?.key || null;
+        if (got !== want) fails.push(`${key} (provisional ${allow}): resolved ${got}`);
+        const svg = (await generateCreatureArt(c)).svg; n++;
+        if (want) { images++; if (!svg.includes(`data-key="${key}"`) || svg.includes('data-design') || svg.includes('filter="url(#mf-')) fails.push(`${key}: image not drawn alone`); }
+        else {
+          if (allow) missing.push(key);
+          const fb = type === 'wyrm' ? 'data-placeholder' : 'data-design';
+          if (!svg.includes(fb)) fails.push(`${key}: no image and no ${fb} fallback`);
+        }
+        if (want && e[0] === 'p' && !svg.includes('data-art="provisional"')) fails.push(key + ': provisional not marked');
+      }
+    }
+    artOptions.allowProvisional = C.ART_ALLOW_PROVISIONAL;
+    // Approved Avian and Beast art is complete: no gap there, ever.
+    for (const k of missing) if (/^(avian|beast)_/.test(k)) fails.push('approved body missing ' + k);
+    // Hybrids: a child fused from two different bodies (lineage ledger) draws its pair's hybrid image.
+    const pairs = [];
+    for (let i = 0; i < C.TYPE_KEYS.length; i++) for (let j = i + 1; j < C.TYPE_KEYS.length; j++) pairs.push([C.TYPE_KEYS[i], C.TYPE_KEYS[j]]);
+    let hyb = 0;
+    for (const [x, y] of pairs) for (const cls of C.CLASS_KEYS) for (const element of C.ELEMENT_CYCLE) {
+      const c = { ...makeBaseCreature({ element, seed: seed++ }), type: y, cls, tier: 2 };
+      S.lineage[c.id] = { at: 0, a: { id: -1, type: x, element, cls }, b: { id: -2, type: y, element, cls } };
+      const pair = [x, y].sort().join('_');
+      const hk = `hybrid_${pair}_${cls}_${element}`;
+      const got = resolveCreatureArt(c)?.key;
+      const want = CREATURE_ART[hk] ? hk : (CREATURE_ART[`${y}_${cls}_baby_${element}`] ? `${y}_${cls}_baby_${element}` : undefined);
+      if (got !== want) fails.push(`${hk}: resolved ${got}, want ${want}`);
+      if (got === hk) hyb++;
+      delete S.lineage[c.id];
+    }
+    // Same-body fusions and roots never draw a hybrid.
+    const same = { ...makeBaseCreature({ element: 'tide', seed: 77 }), type: 'beast', cls: 'seer', tier: 3 };
+    S.lineage[same.id] = { at: 0, a: { id: -1, type: 'beast' }, b: { id: -2, type: 'beast' } };
+    if (resolveCreatureArt(same)?.key !== 'beast_seer_baby_tide') fails.push('same-body fusion should draw its stage image');
+    delete S.lineage[same.id];
+    return { fails: fails.slice(0, 12), n, images, missing: missing.length, hyb };
+  });
+  assert(out.fails.length === 0, out.fails.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  results.push(`    (creature images: ${out.images} of ${out.n} drawn; ${out.missing} keys fall back with provisional on; ${out.hyb} hybrid images)`);
+  await ctx.close();
+});
+
+await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { writeFileSync, mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const cfg = await readFile(join(ROOT, 'js', 'config.js'), 'utf8');
+  const dir = mkdtempSync(join(tmpdir(), 'mft-guard-'));
+  const LINES = { art: /^export const ART_ALLOW_PROVISIONAL = (true|false);/m, dev: /^export const DEV_KIT_BUILD = (true|false);/m };
+  for (const [k, re] of Object.entries(LINES)) assert(re.test(cfg), `config.js no longer has the ${k} flag line the guard reads`);
+  const make = (name, art, dev) => {
+    const f = join(dir, `${name}.js`);
+    writeFileSync(f, cfg.replace(LINES.art, `export const ART_ALLOW_PROVISIONAL = ${art};`).replace(LINES.dev, `export const DEV_KIT_BUILD = ${dev};`));
+    return f;
+  };
+  const run = (branch, config) => spawnSync('bash', ['tools/release_guard.sh'], { cwd: ROOT, env: { ...process.env, MFT_CHECK_BRANCH: branch, MFT_CONFIG: config } }).status;
+  assert(run('main', make('art', true, false)) === 1, 'guard should fail on main with provisional art on');
+  assert(run('main', make('dev', false, true)) === 1, 'guard should fail on main with the dev kit on');
+  assert(run('main', make('off', false, false)) === 0, 'guard should pass on main with both off');
+  assert(run('claude/some-branch', make('both', true, true)) === 0, 'guard should pass on a working branch');
+});
+
+await test('dev kit (brief 032): the release build (DEV_KIT_BUILD off) never shows the kit, even with ?dev=1', async () => {
+  const cfg = await readFile(join(ROOT, 'js', 'config.js'), 'utf8');
+  if (/^export const DEV_KIT_BUILD = true;/m.test(cfg)) { results.push('    (skipped: this is a dev-kit build)'); return; }
+  const { page, ctx, errors } = await openPage(BASE + '?dev=1');
+  assert(!(await page.$('#devkit-btn')) && !(await page.$('#devkit')), 'the dev kit showed in a release build');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('dev kit (brief 027): hidden without ?dev=1, remembered once opened, ?dev=0 turns it off', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { devBuild: true });
+  assert(!(await page.$('#devkit-btn')) && !(await page.$('#devkit')), 'the dev kit is reachable without the flag');
+  assert(await page.evaluate(() => localStorage.getItem('mft_dev')) === null, 'a dev flag was stored without ?dev=1');
+  await page.goto(BASE + '?dev=1'); await page.waitForSelector('#devkit-btn');
+  await page.goto(BASE); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(200);
+  assert(await page.$('#devkit-btn'), 'the dev flag set through ?dev=1 was not remembered');
+  await page.goto(BASE + '?dev=0'); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(200);
+  assert(!(await page.$('#devkit-btn')), '?dev=0 did not turn the dev kit off');
+  await page.goto(BASE); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(200);
+  assert(!(await page.$('#devkit-btn')), 'the dev kit came back after ?dev=0');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('dev kit (brief 027): spawned creatures are valid and survive a save + reload; the panel fits 390px', async () => {
+  const { page, ctx, errors } = await openPage(BASE + '?dev=1', { devBuild: true });
+  const res = await page.evaluate(async () => {
+    const dk = await import('/js/devkit.js');
+    const { TYPE_KEYS, CLASS_KEYS, ELEMENT_CYCLE, CONFIG } = await import('/js/config.js');
+    const { S } = await import('/js/state.js');
+    const { saveGame } = await import('/js/save.js');
+    const { hybridPairOf } = await import('/js/art.js');
+    const made = [], bad = [];
+    TYPE_KEYS.forEach((type, i) => CLASS_KEYS.forEach((cls, j) => {
+      const c = dk.spawnCreature({ type, cls, element: ELEMENT_CYCLE[(i + j) % ELEMENT_CYCLE.length],
+        tier: 1 + ((i * 5 + j) % CONFIG.fusion.maxTier), rarity: CONFIG.rarity.order[(i + j) % CONFIG.rarity.order.length],
+        partner: TYPE_KEYS[(i + 1) % TYPE_KEYS.length] });
+      made.push(c.id);
+      const p = dk.creatureProblems(c);
+      if (p.length) bad.push(`${c.id}: ${p.join(',')}`);
+      if (hybridPairOf(c) === null) bad.push(`${c.id}: spawned with a partner but is not a hybrid`);
+    }));
+    saveGame();
+    return { made, bad, snap: JSON.stringify(made.map(id => S.creatures[id])) };
+  });
+  assert(!res.bad.length, `invalid spawns: ${res.bad.join(' | ')}`);
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  const after = await page.evaluate(async made => {
+    const dk = await import('/js/devkit.js');
+    const { S } = await import('/js/state.js');
+    return { snap: JSON.stringify(made.map(id => S.creatures[id])), bad: made.filter(id => !S.creatures[id] || dk.creatureProblems(S.creatures[id]).length) };
+  }, res.made);
+  assert(!after.bad.length, `spawns broken after reload: ${after.bad.join(', ')}`);
+  assert(after.snap === res.snap, 'spawned creatures changed across a save + reload');
+  // The panel and its busiest sections fit a phone.
+  await page.click('#devkit-btn'); await page.waitForTimeout(250);
+  for (const sec of ['gallery', 'spawn', 'fusion', 'res', 'time', 'progress', 'save', 'toggles']) {
+    await page.click(`[data-sec="${sec}"] summary`); await page.waitForTimeout(sec === 'gallery' ? 400 : 60);
+  }
+  await page.click('#ft-go'); await page.click('#pr-go'); await page.waitForTimeout(200);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(over <= 0, `horizontal overflow of ${over}px with the dev kit open`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('dev kit (brief 027): dev and real saves stay separate', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { devBuild: true });
+  const real = await page.evaluate(async () => {
+    const { saveGame } = await import('/js/save.js'); saveGame();
+    return localStorage.getItem('mft_save');
+  });
+  assert(real, 'no real save was written');
+  await page.goto(BASE + '?dev=1'); await page.waitForSelector('#devkit-btn');
+  const skip = await page.$('#tut-skip'); if (skip) await skip.click();
+  const devId = await page.evaluate(async () => {
+    const dk = await import('/js/devkit.js'); const { saveGame } = await import('/js/save.js');
+    const c = dk.spawnCreature({ type: 'beast', cls: 'brute', element: 'ember', tier: 7, rarity: 'mythic' });
+    dk.fastForward(3600);
+    const { S } = await import('/js/state.js'); S.resources.coins = 123456789;
+    saveGame();
+    return c.id;
+  });
+  const keys = await page.evaluate(() => ({ real: localStorage.getItem('mft_save'), dev: localStorage.getItem('mft_dev_save') }));
+  assert(keys.dev && keys.dev.includes(devId), 'the dev save did not get the spawned creature');
+  assert(!keys.real.includes(devId) && !keys.real.includes('123456789'), 'the real save was changed by the dev kit');
+  // Switch to the real save: the game loads it, and the kit's tools that change the game are off.
+  await page.evaluate(async () => { const { setDevSlot } = await import('/js/devflags.js'); setDevSlot('real'); });
+  await page.reload(); await page.waitForSelector('#devkit-btn'); await page.waitForTimeout(300);
+  const onReal = await page.evaluate(async id => {
+    const { S } = await import('/js/state.js');
+    document.getElementById('devkit-btn').click();
+    return { has: !!S.creatures[id], coins: S.resources.coins, spawnOff: document.getElementById('sp-one').disabled };
+  }, devId);
+  assert(!onReal.has && onReal.coins !== 123456789, 'switching to the real save still shows dev save data');
+  assert(onReal.spawnOff, 'spawning is not switched off on the real save');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('dev kit (brief 027): "run all pairs" covers every body pair, and no hybrid falls back', async () => {
+  const { page, ctx, errors } = await openPage(BASE + '?dev=1', { devBuild: true });
+  const out = await page.evaluate(async () => {
+    const dk = await import('/js/devkit.js');
+    const { TYPE_KEYS, CLASS_KEYS, ELEMENT_CYCLE } = await import('/js/config.js');
+    const fails = [];
+    let tables = 0;
+    for (const cls of CLASS_KEYS) for (const el of ELEMENT_CYCLE) {
+      const rows = dk.allPairsTable(cls, el);
+      tables++;
+      const seen = new Set(rows.map(r => `${r.a}|${r.b}`));
+      for (const a of TYPE_KEYS) for (const b of TYPE_KEYS) if (!seen.has(`${a}|${b}`)) fails.push(`${cls}/${el}: no row ${a} x ${b}`);
+      if (rows.length !== TYPE_KEYS.length ** 2) fails.push(`${cls}/${el}: ${rows.length} rows`);
+      for (const r of rows) {
+        if ((r.a !== r.b) !== (r.pair !== null)) fails.push(`${cls}/${el} ${r.a}x${r.b}: pair ${r.pair}`);
+        if (r.pair && !r.intended.startsWith(`hybrid_${r.pair}_`)) fails.push(`${r.a}x${r.b}: intended ${r.intended}`);
+        if (r.fallback) fails.push(`${r.a}x${r.b} ${cls}/${el}: ${r.intended} draws ${r.drawnKey}`);
+      }
+    }
+    const keys = dk.allArtKeys();
+    return { fails, tables, keys: keys.length, missing: keys.filter(k => k.status === 'missing').map(k => k.key) };
+  });
+  assert(out.tables === 25, `ran ${out.tables} tables`);
+  assert(!out.fails.length, out.fails.slice(0, 8).join(' | '));
+  assert(out.keys === 625, `the gallery lists ${out.keys} images, expected 625 (375 stage + 250 hybrid)`);
+  assert(!out.missing.length, `missing art: ${out.missing.slice(0, 8).join(', ')}`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('body switch (brief 025): a body switched off is never hatched, fused or a rival; old ones load and draw a placeholder', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { computeChild, fusionOdds } = await import('/js/fusion.js');
+    const { makeOpponent } = await import('/js/battle.js');
+    const { generateCreatureArt } = await import('/js/art.js');
+    const { artOptions } = await import('/js/art.js');
+    const fails = [];
+    const was = C.BODY_ENABLED.wyrm;
+    C.BODY_ENABLED.wyrm = false; // the switch is read at call time; restored below
+    if (C.activeTypeKeys().includes('wyrm') || C.activeTypeKeys().length !== 4) fails.push('activeTypeKeys ' + C.activeTypeKeys());
+    const seen = new Set();
+    for (let s = 1; s <= 3000; s++) seen.add(makeBaseCreature({ seed: s }).type);
+    if (seen.has('wyrm')) fails.push('a new creature was a wyrm');
+    if (seen.size !== 4) fails.push('new creatures should cover the 4 enabled bodies: ' + [...seen]);
+    const mk = (type, rarity = 'common', seed = 7) => ({ ...makeBaseCreature({ element: 'ember', rarity, seed }), type, cls: 'brute', traits: [] });
+    for (const [a, b] of [[mk('wyrm', 'rare'), mk('beast')], [mk('beast', 'rare'), mk('wyrm')], [mk('wyrm'), mk('wyrm', 'common', 9)]]) {
+      const o = fusionOdds(a, b);
+      if ('wyrm' in o.typeOdds) fails.push('wyrm in fusion odds ' + JSON.stringify(o.typeOdds));
+      const sum = Object.values(o.typeOdds).reduce((n, p) => n + p, 0);
+      if (Math.abs(sum - 1) > 1e-9) fails.push('type odds do not sum to 1: ' + JSON.stringify(o.typeOdds));
+      for (let s = 0; s < 300; s++) if (computeChild(a, b, s).type === 'wyrm') { fails.push('fusion made a wyrm'); break; }
+    }
+    if (JSON.stringify(fusionOdds(mk('wyrm', 'rare'), mk('beast')).typeOdds) !== '{"beast":1}') fails.push('wyrm + beast should always give beast');
+    for (let s = 0; s < 500; s++) if (makeOpponent(mk('beast'), s).type === 'wyrm') { fails.push('a Ring rival was a wyrm'); break; }
+    // A saved wyrm draws its approved Pouncer image (brief 032: the whole catalogue is approved)...
+    const { CREATURE_ART } = await import('/js/art_creatures.js');
+    const { resolveCreatureArt } = await import('/js/art.js');
+    const old = { ...mk('wyrm', 'epic', 11), cls: 'seer', accentElement: 'tide' };
+    artOptions.allowProvisional = false;
+    const key = resolveCreatureArt(old)?.key;
+    const drawn = await generateCreatureArt(old);
+    if (!key || CREATURE_ART[key][0] !== 'a' || !drawn.svg.includes('<image ')) fails.push('an old wyrm should draw its approved Pouncer image, got ' + key);
+    // ...and one with no image to draw (hidden here) gets the placeholder.
+    const saved = CREATURE_ART[key];
+    delete CREATURE_ART[key];
+    const art = await generateCreatureArt({ ...old, seed: old.seed + 1 });
+    CREATURE_ART[key] = saved;
+    artOptions.allowProvisional = C.ART_ALLOW_PROVISIONAL;
+    if (!art.svg.includes('data-placeholder') || art.svg.includes('<image ')) fails.push('an old wyrm with no art should draw the placeholder only');
+    C.BODY_ENABLED.wyrm = was;
+    return fails;
+  });
+  assert(out.length === 0, out.join(' | '));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('art: designed body x class creatures and two-tone accent markings (brief 005)', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const C = await import('/js/config.js');
-    const { generateCreatureArt } = await import('/js/art.js');
+    const { generateCreatureArt, artOptions } = await import('/js/art.js');
     const { makeBaseCreature } = await import('/js/creature.js');
     const fails = [];
+    artOptions.creatureImages = false; // brief 025: accents belong to the older layered designs only
     const art = async (o) => (await generateCreatureArt({ ...makeBaseCreature({ element: 'frost', seed: 5 }), type: 'beast', ...o })).svg;
     for (const cls of C.CLASS_KEYS) {
       const plain = await art({ cls, rarity: 'legendary' });
@@ -762,6 +1057,9 @@ await test('art: designed body x class creatures and two-tone accent markings (b
       const same = await art({ cls, rarity: 'mythic', accentElement: 'frost' });
       if (same.includes('data-accent')) fails.push(`beast/${cls}: accent drawn for same element`);
     }
+    artOptions.creatureImages = true;
+    const img = await art({ cls: 'brute', rarity: 'legendary', accentElement: 'ember' });
+    if (!img.includes('data-art') || img.includes('data-accent')) fails.push('a creature image should draw without the accent markings layer');
     return fails;
   });
   assert(out.length === 0, out.join('\n'));
@@ -1418,6 +1716,152 @@ await test('ring tour: waits until the first-run tutorial is over; v8 saves meet
   assert(/Sparring Ring/.test(await p1.textContent('#tut-text')), 'existing keeper should meet the ring tour');
   assert(errors.length === 0 && e1.length === 0, 'console errors: ' + [...errors, ...e1].join(' | '));
   await c1.close();
+});
+
+// Brief 029: Pouncer names everywhere. Words that must never name a Pouncer (or show at all, for wyrm).
+const REPTILE_RE = /wyrm|drake|serpent|coil|slither|basilisk|naga|lizard|snake|scorchcoil|bouldrake|brinecoil|vinecoil/i;
+
+await test('names follow the art: every catalogue code (bodies, stages, elements, hybrids) has the name and body label of the image it draws', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { S } = await import('/js/state.js');
+    const { makeBaseCreature, displayName, bodyLabel, creatureName, freshName, pairOfTypes } = await import('/js/creature.js');
+    const { intendedArtKey, hybridPairOf, stageOf } = await import('/js/art.js');
+    const { computeChild } = await import('/js/fusion.js');
+    const RE = /wyrm|drake|serpent|coil|slither|basilisk|naga|lizard|snake|scorchcoil|bouldrake|brinecoil|vinecoil/i;
+    const fails = [], examples = [];
+    const tiers = { baby: 1, kid: C.STAGE_TIERS.babyMaxTier + 1, teen: C.STAGE_TIERS.kidMaxTier + 1 };
+    let seed = 9000, n = 0;
+    // Single-body codes: name = BODY_NAMES[element][body] + class, label = that body.
+    for (const type of C.TYPE_KEYS) for (const cls of C.CLASS_KEYS) for (const element of C.ELEMENT_CYCLE) for (const [st, tier] of Object.entries(tiers)) {
+      const c = { ...makeBaseCreature({ element, seed: seed++ }), type, cls, tier };
+      const key = intendedArtKey(c); n++;
+      if (key !== `${type}_${cls}_${st}_${element}` || stageOf(c) !== st) fails.push('code ' + key);
+      const want = `${C.BODY_NAMES[element][type]} ${C.CLASSES[cls].label}`;
+      if (displayName(c) !== want) fails.push(`${key}: shows ${displayName(c)}, want ${want}`);
+      if (bodyLabel(c) !== `${C.TYPES[type].icon} ${C.TYPES[type].label}`) fails.push(`${key}: label ${bodyLabel(c)}`);
+      if (RE.test(displayName(c)) || RE.test(bodyLabel(c))) fails.push(`${key}: reptile word in ${displayName(c)} / ${bodyLabel(c)}`);
+      if (type === 'wyrm' && !bodyLabel(c).includes('Pouncer')) fails.push(`${key}: Pouncer art without the Pouncer label`);
+    }
+    // Hybrid codes: the name's pair, the label's pair and the art's pair are one and the same.
+    const fam = C.HYBRID_FAMILY_NAMES;
+    const FAMILIES = { avian_wyrm: 'Griffkit', beast_wyrm: 'Chimurr', crawler_wyrm: 'Carapurr', construct_wyrm: 'Cogwhisker',
+      avian_beast: 'Skyhoof', avian_construct: 'Cogwing', avian_crawler: 'Chitterwing', beast_construct: 'Ironhide',
+      beast_crawler: 'Manticor', construct_crawler: 'Boltbug' };
+    if (JSON.stringify(Object.entries(fam).sort()) !== JSON.stringify(Object.entries(FAMILIES).sort()))
+      fails.push('family names ' + JSON.stringify(fam));
+    for (let i = 0; i < C.TYPE_KEYS.length; i++) for (let j = 0; j < C.TYPE_KEYS.length; j++) {
+      const x = C.TYPE_KEYS[i], y = C.TYPE_KEYS[j];
+      if (x === y) continue;
+      for (const cls of C.CLASS_KEYS) for (const element of C.ELEMENT_CYCLE) {
+        const c = { ...makeBaseCreature({ element, seed: seed++ }), type: y, cls, tier: 4 };
+        S.lineage[c.id] = { at: 0, a: { id: -1, type: x, element, cls }, b: { id: -2, type: y, element, cls } };
+        const pair = [x, y].sort().join('_'); n++;
+        const key = intendedArtKey(c);
+        if (key !== `hybrid_${pair}_${cls}_${element}` || hybridPairOf(c) !== pair || pairOfTypes(x, y) !== pair) fails.push(`pair mismatch ${key} / ${hybridPairOf(c)}`);
+        const name = displayName(c), label = bodyLabel(c);
+        // Every pair has a family, and no element word is ever in it.
+        if (!fam[pair]) fails.push(`${pair}: no family name`);
+        if (C.ELEMENT_CYCLE.some(e => (fam[pair] || '').toLowerCase().includes(e))) fails.push(`${pair}: element in the family name`);
+        const want = `${fam[pair]} ${C.CLASSES[cls].label}`;
+        if (name !== want) fails.push(`${key}: shows ${name}, want ${want}`);
+        if (label !== pair.split('_').map(k => `${C.TYPES[k].icon} ${C.TYPES[k].label}`).join(' × ')) fails.push(`${key}: label ${label}`);
+        if (RE.test(name) || RE.test(label)) fails.push(`${key}: reptile word in ${name} / ${label}`);
+        if (pair.includes('wyrm') && (!fam[pair] || !label.includes('Pouncer'))) fails.push(`${key}: Pouncer hybrid without its family name or label`);
+        delete S.lineage[c.id];
+      }
+    }
+    // A real fusion stores the same name the UI shows (lineage snapshots keep it).
+    for (const [p1, p2] of Object.keys(fam).map(k => k.split('_'))) for (const [ta, tb] of [[p1, p2], [p2, p1]]) {
+      const a = { ...makeBaseCreature({ element: 'ember', seed: seed++ }), type: ta, cls: 'seer' };
+      const b = { ...makeBaseCreature({ element: 'frost', seed: seed++ }), type: tb, cls: 'seer' };
+      for (let s = 0; s < 6; s++) {
+        const ch = computeChild(a, b, 4242 + s);
+        const want = creatureName(ch, pairOfTypes(ta, tb));
+        if (ch.name !== want || !ch.name.startsWith(fam[pairOfTypes(ta, tb)])) fails.push(`fused ${ta}+${tb}: stored ${ch.name}`);
+        if (examples.length < 20 && !examples.includes(ch.name)) examples.push(ch.name);
+      }
+    }
+    // Saves made before the rename: the stored name stays, the UI shows the current one.
+    const old = { ...makeBaseCreature({ element: 'ember', seed: 31 }), type: 'wyrm', cls: 'brute', name: 'Scorchcoil Brute' };
+    if (displayName(old) !== 'Emberclaw Brute' || old.name !== 'Scorchcoil Brute') fails.push('old save name ' + displayName(old));
+    if (freshName('Glaciwyrm Seer') !== 'Frostwhisker Seer' || freshName('Cragmaw Brute') !== 'Cragmaw Brute') fails.push('freshName');
+    return { fails: fails.slice(0, 15), n, examples };
+  });
+  assert(out.fails.length === 0, out.fails.join('\n'));
+  // 375 single-body codes + 20 ordered body pairs × 25 (parent order never changes the name or the art).
+  assert(out.n === 375 + 500, `checked ${out.n} codes, want 875`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('no Wyrm on screen: an old save with Wyrm-era names, a Pouncer hybrid and its lineage render with no reptile word', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const ui = await import('/js/ui.js');
+    const { showLineageModal } = await import('/js/ui_lineage.js');
+    const hid = S.habitatOrder[0];
+    // An old-save Pouncer (stored Wyrm-era name, legacy archetype name) and a Griffkit fused from it.
+    const oldCat = { ...makeBaseCreature({ element: 'frost', seed: 71 }), type: 'wyrm', cls: 'seer', name: 'Glaciwyrm Seer', legacyName: 'Air Wyrm', habitatId: hid };
+    const bird = { ...makeBaseCreature({ element: 'ember', seed: 72 }), type: 'avian', cls: 'seer', habitatId: hid };
+    const kid = { ...makeBaseCreature({ element: 'frost', seed: 73 }), type: 'avian', cls: 'seer', tier: 2, name: 'Sleetwing Seer', parents: ['Glaciwyrm Seer', 'Flarewing Seer'], habitatId: hid };
+    for (const c of [oldCat, bird, kid]) S.creatures[c.id] = c;
+    S.lineage[kid.id] = { at: 0, a: { ...oldCat, traits: [] }, b: { ...bird, traits: [] } };
+    document.body.classList.add('dk-codes');
+    const seen = [];
+    const grab = () => {
+      seen.push(document.body.innerText);
+      document.querySelectorAll('[title],[alt],[data-code],[aria-label]').forEach(el => {
+        for (const a of ['title', 'alt', 'data-code', 'aria-label']) if (el.hasAttribute(a)) seen.push(el.getAttribute(a));
+      });
+    };
+    for (const t of ['menagerie', 'den', 'ring', 'collection']) { ui.switchTab(t); await new Promise(r => setTimeout(r, 200)); grab(); }
+    for (const c of [oldCat, kid]) { ui.showCreatureModal(c); await new Promise(r => setTimeout(r, 150)); grab(); ui.closeModal(); }
+    showLineageModal(kid); await new Promise(r => setTimeout(r, 150)); grab(); ui.closeModal();
+    const all = seen.join('\n');
+    return {
+      bad: [...new Set((all.match(/[^\n]{0,30}(wyrm|drake|serpent|coil|slither|basilisk|naga|lizard|snake)[^\n]{0,30}/gi) || []))].slice(0, 8),
+      griffkit: all.includes('Griffkit Seer'), frost: all.includes('Frostwhisker Seer'), pouncerCode: all.includes('pouncer_seer_'),
+    };
+  });
+  assert(out.bad.length === 0, 'reptile words on screen: ' + out.bad.join(' | '));
+  assert(out.griffkit && out.frost, `expected Griffkit Seer and Frostwhisker Seer on screen (${JSON.stringify(out)})`);
+  assert(out.pouncerCode, 'creature codes should read pouncer, not wyrm');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('built bundle: no player-visible "wyrm" (only allowlisted internal identifiers)', async () => {
+  const html = await readFile(join(ROOT, 'dist', 'monster-fusion-tycoon.html'), 'utf8');
+  const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+  // Outside the modules: HTML and CSS must not say it at all.
+  const shell = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, '');
+  assert(!/wyrm/i.test(shell), 'the page shell or CSS says wyrm');
+  // Inside the modules: every code line (comments stripped) that mentions wyrm must be an internal identifier.
+  const ALLOW = [
+    /^\s*wyrm:\s/,                                     // TYPES key (ADR 0010)
+    /BODY_ENABLED = \{[^}]*\bwyrm: true/,              // body switch key
+    /^\s*\w+:\s*\{[^}]*\bwyrm:\s*'[A-Z]/,              // BODY_NAMES row (value is the cat name)
+    /^\s*(Drake|Wyrm|Serpent):\s*\['wyrm'/,            // LEGACY_ARCHETYPE_MAP: MFT1 import lookup, never rendered
+    /^\s*(avian|beast|crawler|construct)_wyrm:\s*'/,   // HYBRID_FAMILY_NAMES keys
+    /^\s*Scorchcoil: 'Emberclaw'/,                     // RETIRED_BODY_NAMES lookup keys
+    /type === 'wyrm'|type !== 'wyrm'|\.wyrm\b/,        // key comparisons
+    /replace\(\/wyrm\/g, 'pouncer'\)/,                 // shownCode
+  ];
+  const bad = [];
+  for (const [mod, uri] of Object.entries(map)) {
+    if (mod === 'art_creatures' || mod === 'art_assets') continue; // image tables: keys are lookups, never rendered
+    const src = Buffer.from(uri.split(',')[1], 'base64').toString('utf8');
+    for (const raw of src.split(/\r?\n/)) {
+      const line = raw.replace(/\/\/.*$/, '');
+      if (/^\s*(\*|\/\*)/.test(line) || !/wyrm/i.test(line)) continue;
+      if (!ALLOW.some(re => re.test(line))) bad.push(`${mod}: ${line.trim().slice(0, 120)}`);
+    }
+  }
+  assert(bad.length === 0, 'unexpected wyrm in the bundle:\n' + bad.join('\n'));
 });
 
 await test('dist bundle loads over file:// with zero console errors', async () => {

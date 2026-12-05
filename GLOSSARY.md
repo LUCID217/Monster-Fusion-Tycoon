@@ -8,7 +8,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Creature** | One individual the player owns | `creature` (`creature.js`) |
 | **Species** | One of the 125 element × body type × class combinations | `species` |
 | **Element** | Ember, Stone, Frost, Tide, Grove | `element`, `ELEMENTS`, `ELEMENT_CYCLE` |
-| **Body type** | Beast, Wyrm, Avian, Crawler, Construct (the art body base) | `type`, `TYPES`, `TYPE_KEYS`. Legacy: `archetype` (pre-v5 saves only) |
+| **Body type** | Beast, Pouncer, Avian, Crawler, Construct (the art body base). Pouncer's key is still `wyrm` (ADR 0010) | `type`, `TYPES`, `TYPE_KEYS`. Legacy: `archetype` (pre-v5 saves only) |
 | **Class** | Brute, Guardian, Tender, Seer, Trickster: gear plus a tycoon role | `cls` (the creature field; `class` is a JS reserved word), `CLASSES`, `CLASS_KEYS` |
 | **Rarity** | Common, uncommon, rare, epic, legendary, mythic ("legendary+" = legendary and mythic) | `rarity`, `CONFIG.rarity.order` |
 | **Trait** | A boon or a burden. Counts per rarity are in `CONFIG.traits.countsByRarity` (uncommon/rare roll one boon; burdens start at epic); effect sizes in `CONFIG.traits.effects` | `traits`, `TRAITS`, `rollTraits()` (`traits.js`) |
@@ -56,6 +56,8 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Save backup** | An unreadable save kept as `mft_save.backup.<time>` (newest `CONFIG.save.maxBackups`); a newer-version save switches saving off instead | `save.js` |
 | **Objectives** | Date-seeded dailies and lifetime milestones | `objectives.js` |
 | **Schema version / Migration** | Save format version and its forward upgrade steps | `CONFIG.save.schemaVersion`, `MIGRATIONS` |
+| **Dev kit** | In-game testing tools, only with `?dev=1` in a `DEV_KIT_BUILD` (brief 027, `DEVKIT.md`) | `devkit.js`, `devKitOn()` |
+| **Dev save / real save** | The dev kit's separate save slot (`mft_dev_save`) vs the keeper's normal save (`mft_save`) | `devSlot()`, `saveKey()` |
 
 ## Sparring Ring
 | Term | Meaning | In code |

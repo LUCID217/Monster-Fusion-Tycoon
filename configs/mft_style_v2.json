@@ -1,0 +1,214 @@
+{
+ "style": "mft_style_v2",
+ "comfy_url": "http://127.0.0.1:8189",
+ "frozen": false,
+ "status": "APPROVED by Eugene on 2026-12-03 as the two-pass method (brief 013).",
+ "approved": {
+  "by": "Eugene",
+  "date": "2026-12-03",
+  "method": "two-pass",
+  "design_pass": "txt2img from the prompt file, 6 seeds, avian v1 reference at IP-Adapter weight 0.3 (style transfer); Eugene picks a seed",
+  "style_pass": "img2img from the picked design cut-out (no outline, on white) with the file's style_pass block, denoise 0.65",
+  "outline": "14px #2A2238, drawn by code after the cut-out",
+  "proven_on": "avian_brute_baby: design r05 seed 1111, style r07 seed 1111 denoise 0.65",
+  "runner": "tools/art/comfy_style_v2.py --prompt-file <file> | --batch <files> | --prompt-file <file> --style-pass --pick <seed>"
+ },
+ "derived_from": {
+  "style": "mft_style_v1",
+  "config_sha256": "edd3fb152574c03fcb03b3df24ce365d3eea7646e2be0329ffe1ad1ce7b7a22e",
+  "changes": [
+   "prompt is per monster: a `subject` from configs/mft_style_v2_monsters.json (brief 009 wording) instead of v1's per-type description",
+   "multi-tone colour wording (element main colour, white belly, lilac second tone, real eye colour) instead of v1's element phrase; no painted flames, ice or leaves (FX are a code overlay)",
+   "one fixed neutral pose in the positive prompt (standing, front three-quarter view, calm and friendly)",
+   "IP-Adapter reference per body = that body's v1 reference alone (brief 009 'Reference: body reference'), not the 5-way average",
+   "negatives = v1 sprite negatives plus painted-FX and ground-line terms"
+  ],
+  "unchanged": "model, IP-Adapter weight 0.5 style transfer, sampler (25 steps, cfg 6, dpmpp_2m karras, 1024\u00b2), BiRefNet cut-out, workflow file and reference images"
+ },
+ "freeze_rule": "Overnight/unattended runs may change only seed, element and type. Prompts, negatives, weights, model, sampler settings and references need Eugene's approval and a new style version.",
+ "model": {
+  "checkpoint": "sd_xl_base_1.0.safetensors",
+  "ipadapter": "ip-adapter-plus_sdxl_vit-h.safetensors",
+  "clip_vision": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+  "bg_removal": "birefnet.safetensors"
+ },
+ "ipadapter": {
+  "weight": 0.5,
+  "weight_type": "style transfer",
+  "combine_embeds": "average",
+  "start_at": 0.0,
+  "end_at": 1.0,
+  "embeds_scaling": "V only"
+ },
+ "ref_prep": {
+  "interpolation": "LANCZOS",
+  "crop_position": "pad",
+  "sharpening": 0.0
+ },
+ "outline": {
+  "enabled": true,
+  "px": 14,
+  "trim_px": 0,
+  "trim_keep_px": 2,
+  "trim_note": "Brief 019 (Eugene, 2026-12-04): before the stroke, an opening of the alpha with a 9px disc; pixels further than 2px from the opened mask are removed. Stops whiskers and stray strands becoming thick outlined spikes. Brief 020: OFF by default (0) because it also blunts real horn/crest/tail tips; a prompt file switches it on with \"outline\": {\"trim_px\": 9}.",
+  "colour": "#2A2238",
+  "approved": "Eugene, 2026-12-03: 14px on the 1024 image (brief 011 test, r03 seeds 2222/3333 at 10/14/18px)",
+  "note": "Outer stroke drawn in code after the BiRefNet cut-out (tools/art/outline.py). Prompts no longer ask for an outline. Needs ComfyUI's venv Python (Pillow, numpy, scipy)."
+ },
+ "sampler": {
+  "steps": 25,
+  "cfg": 6.0,
+  "sampler_name": "dpmpp_2m",
+  "scheduler": "karras",
+  "denoise": 1.0,
+  "width": 1024,
+  "height": 1024,
+  "default_seed": 1111
+ },
+ "references": [
+  {
+   "file": "mft_ref_v1_beast.png",
+   "repo_path": "assets/_reference/style_v1/mft_ref_v1_beast.png",
+   "sha256": "61fb37fa3cec28436abc2ca06d8a50cebdff3e431109740a18c52d25b344870c",
+   "source": "type-test-ember/beast_ember_s1111_00001_.png"
+  },
+  {
+   "file": "mft_ref_v1_wyrm.png",
+   "repo_path": "assets/_reference/style_v1/mft_ref_v1_wyrm.png",
+   "sha256": "53b9d97064646280fedbea503d8ef3b6cab166e43590fde7bd22eb9420af2c85",
+   "source": "type-test-ember/wyrm_ember_s1111_00001_.png (single figure #2, top-left of the 6-view sheet)"
+  },
+  {
+   "file": "mft_ref_v1_avian.png",
+   "repo_path": "assets/_reference/style_v1/mft_ref_v1_avian.png",
+   "sha256": "0c0c816f6616cee6d71b721bab8fbf30a0c576a53ef546e01e489f2df9b8892e",
+   "source": "type-test-ember/avian_ember_s1111_00001_.png"
+  },
+  {
+   "file": "mft_ref_v1_crawler.png",
+   "repo_path": "assets/_reference/style_v1/mft_ref_v1_crawler.png",
+   "sha256": "40931e006682b41accf30521fcba20cbf90f21f4e9227cc2630217aefa8790ff",
+   "source": "type-test-ember/crawler_ember_s1111_00001_.png"
+  },
+  {
+   "file": "mft_ref_v1_construct.png",
+   "repo_path": "assets/_reference/style_v1/mft_ref_v1_construct.png",
+   "sha256": "cc607aab6a29dd2d72a9de4044dd1627e77488c66c2865a829c198af37d154e4",
+   "source": "type-test-ember/construct_ember_s1111_00001_.png (front figure of the 3-view sheet)"
+  }
+ ],
+ "type_references": {
+  "avian": [
+   {
+    "file": "mft_ref_v1_avian.png",
+    "repo_path": "assets/_reference/style_v1/mft_ref_v1_avian.png",
+    "sha256": "0c0c816f6616cee6d71b721bab8fbf30a0c576a53ef546e01e489f2df9b8892e",
+    "source": "type-test-ember/avian_ember_s1111_00001_.png"
+   }
+  ],
+  "beast": [
+   {
+    "file": "mft_ref_v1_beast.png",
+    "repo_path": "assets/_reference/style_v1/mft_ref_v1_beast.png",
+    "sha256": "61fb37fa3cec28436abc2ca06d8a50cebdff3e431109740a18c52d25b344870c",
+    "source": "type-test-ember/beast_ember_s1111_00001_.png"
+   }
+  ],
+  "wyrm": [
+   {
+    "file": "mft_ref_v1_wyrm.png",
+    "repo_path": "assets/_reference/style_v1/mft_ref_v1_wyrm.png",
+    "sha256": "53b9d97064646280fedbea503d8ef3b6cab166e43590fde7bd22eb9420af2c85",
+    "source": "type-test-ember/wyrm_ember_s1111_00001_.png (single figure #2, top-left of the 6-view sheet)"
+   }
+  ],
+  "construct": [
+   {
+    "file": "mft_ref_v1_construct.png",
+    "repo_path": "assets/_reference/style_v1/mft_ref_v1_construct.png",
+    "sha256": "cc607aab6a29dd2d72a9de4044dd1627e77488c66c2865a829c198af37d154e4",
+    "source": "type-test-ember/construct_ember_s1111_00001_.png (front figure of the 3-view sheet)"
+   }
+  ],
+  "crawler": [
+   {
+    "file": "mft_ref_v1_crawler.png",
+    "repo_path": "assets/_reference/style_v1/mft_ref_v1_crawler.png",
+    "sha256": "40931e006682b41accf30521fcba20cbf90f21f4e9227cc2630217aefa8790ff",
+    "source": "type-test-ember/crawler_ember_s1111_00001_.png"
+   }
+  ]
+ },
+ "default_seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  6666,
+  8888
+ ],
+ "prompt": {
+  "positive_template": "cute chibi vinyl toy figure of a {subject}, {body_phrase}, {colour_phrase}, standing, front three-quarter view, calm friendly expression, oversized head, big round shiny eyes, glossy plastic, thick dark purple outline, chunky rounded forms, flat two-tone shading, single character, full body, centered, plain white background",
+  "negative_template": "scary, menacing, angry, evil, demon, aggressive, snarling, sharp teeth, fangs, spikes, realistic, gritty, photo, blurry, lowres, jpeg artifacts, watermark, text, signature, deformed, extra limbs, cropped, scenery, busy background, cast shadow, ground, floor, grey, monochrome, flames, fire, smoke, ice crystals, leaves around, sparkles, particles, multiple characters, character sheet, multiple views, turnaround, collage, sticker border, {type_negative_extra}"
+ },
+ "bodies": {
+  "avian": {
+   "phrase": "round chick body, stubby little wings, three-toed bird feet",
+   "negative_extra": "bear, teddy bear, round ears, paws, fur, four legs"
+  },
+  "beast": {
+   "phrase": "chubby four-legged body, standing on all fours, short thick legs",
+   "negative_extra": "wings, standing upright, bipedal"
+  },
+  "wyrm": {
+   "phrase": "long low scaly body, chibi head",
+   "negative_extra": "bear, teddy bear, round ears, wings"
+  },
+  "construct": {
+   "phrase": "chunky robot toy body, rounded panels and rivets",
+   "negative_extra": "bear, teddy bear, round ears, fur, wings"
+  },
+  "crawler": {
+   "phrase": "chunky shelled bug body, rounded shell, a few short thick legs",
+   "negative_extra": "bear, teddy bear, round ears, spider, long thin legs, wings"
+  }
+ },
+ "colours": {
+  "ember": "warm orange and red-orange main colour, white belly, natural amber eyes",
+  "stone": "sandy beige and earthy brown main colour, white belly, natural dark eyes",
+  "frost": "pale icy blue main colour, white belly, natural dark eyes",
+  "tide": "teal and aqua main colour, white belly, natural dark eyes",
+  "grove": "leaf green main colour, white belly, natural dark eyes"
+ },
+ "monsters_file": "configs/mft_style_v2_monsters.json",
+ "workflow": {
+  "path": "workflows/mft_style_v1_api.json",
+  "sha256": "9bf091ac18556dd6de1734fd4a101b7c54b4fa25714dcf0698f1e91c8f2e1bdf",
+  "runner_sets_only": [
+   "6.text (positive)",
+   "7.text (negative)",
+   "3.seed",
+   "9.filename_prefix"
+  ]
+ },
+ "workflow_img2img": {
+  "path": "workflows/mft_style_v2_img2img_api.json",
+  "sha256": "e35c868c4230ae0f613242c610ef80767307d6c20145fa6f238e25c4f02c12f9",
+  "derived_from": "workflows/mft_style_v1_api.json: EmptyLatentImage (5) replaced by LoadImage (100) -> VAEEncode (101) -> KSampler latent_image (brief 012)",
+  "runner_sets_only": [
+   "6.text (positive)",
+   "7.text (negative)",
+   "3.seed",
+   "3.denoise",
+   "100.image (init on white, 1024x1024)",
+   "9.filename_prefix"
+  ]
+ },
+ "decisions_2026_12_03": [
+  "Lilac second tone dropped: palette is the element colour, white belly and real eye colour.",
+  "Outline drawn by code (14px, #2A2238), not asked for in the prompt.",
+  "Render style: 2D game art (cel shaded, flat colours), not vinyl toy or glossy plastic product photos; chibi/chunky proportions stay.",
+  "Default seeds: 5555 dropped (two figures in r02 and r03), 8888 instead; 7777 stays skipped.",
+  "Prompts come only from _prompts/ files (brief 010); prompt.positive_template/negative_template are used only by the deprecated --monster path."
+ ]
+}

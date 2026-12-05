@@ -12,6 +12,7 @@ import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, t
 import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult } from './battle.js';
 import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft } from './sparring.js';
 import { saveGame } from './save.js';
+import { displayName } from './creature.js';
 
 registerTab('ring', render);
 
@@ -46,9 +47,9 @@ function render(panel) {
         : `All ${B.rewards.dailyRewardedWins} paid wins used today. Spar for fun, rewards return tomorrow.`}</div>
     </div>
     ${picked ? `<div class="section" id="ring-pick">
-      <div class="row spread"><b>${esc(picked.name)}</b><span class="dim">${elementIcons(picked)} T${picked.tier}</span></div>
+      <div class="row spread"><b>${esc(displayName(picked))}</b><span class="dim">${elementIcons(picked)} T${picked.tier}</span></div>
       ${movesHtml(picked)}
-      <div class="dim" style="font-size:.78rem;margin:6px 0">⏸️ While it spars, ${esc(picked.name)} earns nothing in its habitat.
+      <div class="dim" style="font-size:.78rem;margin:6px 0">⏸️ While it spars, ${esc(displayName(picked))} earns nothing in its habitat.
         ${left > 0 ? `A win pays <b>${fmt(winReward(picked).coins)} 🪙 + ${winReward(picked).essence} 💠</b>.` : ''}</div>
       <button id="btn-spar" class="primary" style="width:100%;padding:12px;font-size:1rem">🥊 Spar!</button>
     </div>` : ''}
@@ -179,7 +180,7 @@ function winBanner(b, res) {
     ${confetti()}
     <div class="fb-icon">🏆</div>
     <div class="fb-title">VICTORY!</div>
-    <div class="fb-sub">${esc(b.you.c.name)} wins!</div>
+    <div class="fb-sub">${esc(displayName(b.you.c))} wins!</div>
     ${r ? `<div class="fb-reward"><span>+${fmt(r.coins)} 🪙</span><span>+${r.essence} 💠</span></div>`
       : `<div class="fb-sub">Bragging rights! Paid wins come back tomorrow.</div>`}
     ${S.battle.streak > 1 ? `<div class="fb-streak">🔥 ${S.battle.streak} wins in a row!</div>` : ''}
@@ -197,8 +198,8 @@ function closeBanner(b) {
     <div class="fb-icon">💪</div>
     <div class="fb-title">${title}</div>
     <div class="fb-sub">${close
-      ? `${esc(b.foe.c.name)} was down to just ${left}% HP!`
-      : `${esc(b.you.c.name)} gave it everything. Next one's yours!`}</div>
+      ? `${esc(displayName(b.foe.c))} was down to just ${left}% HP!`
+      : `${esc(displayName(b.you.c))} gave it everything. Next one's yours!`}</div>
     <div class="fb-tip">Tip: tap a special as soon as its energy is ready. Rematches are free!</div>
     <div class="fb-actions"><button id="fight-again" class="primary">🥊 Rematch</button><button id="fight-leave">Back to the ring</button></div>
   </div>`;
@@ -208,7 +209,7 @@ function sideHtml(f, label) {
   const el = ELEMENTS[f.c.element];
   return `<div class="fart"></div>
     <div class="finfo">
-      <div class="fname"><span class="dim">${label}</span> <b>${esc(f.c.name)}</b> ${el ? el.icon : ''} <span class="fx"></span></div>
+      <div class="fname"><span class="dim">${label}</span> <b>${esc(displayName(f.c))}</b> ${el ? el.icon : ''} <span class="fx"></span></div>
       <div class="bar hp"><div></div></div><div class="num tiny hp-num"></div>
       <div class="bar en"><div></div></div><div class="num tiny en-num"></div>
     </div>`;

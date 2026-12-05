@@ -12,10 +12,10 @@
 // All numbers live in CONFIG.battle.
 // ============================================================================
 
-import { CONFIG, ELEMENT_CYCLE, TYPE_KEYS, CLASS_KEYS, overcomesTarget } from './config.js';
+import { CONFIG, ELEMENT_CYCLE, activeTypeKeys, CLASS_KEYS, overcomesTarget } from './config.js';
 import { mulberry32, pick } from './rng.js';
 import { rollTraits } from './traits.js';
-import { speciesName } from './creature.js';
+import { speciesName, displayName } from './creature.js';
 
 const B = CONFIG.battle;
 const DEBUFFS = ['burn', 'chill', 'vulnerable', 'taunted', 'weakened'];
@@ -119,7 +119,7 @@ export function makeOpponent(fighter, seed) {
     id: 'rival',
     seed: (seed ^ 0x51a7) >>> 0,
     element: pick(rng, ELEMENT_CYCLE),
-    type: pick(rng, TYPE_KEYS),
+    type: pick(rng, activeTypeKeys()),
     cls: pick(rng, CLASS_KEYS),
     tier: fighter.tier,
     rarity: fighter.rarity,
@@ -191,7 +191,7 @@ function hit(b, atk, def, m, events) {
   if (!m.power) return 0;
   if (!m.builder && def.status.foresight) {
     delete def.status.foresight;
-    events.push({ kind: 'dodge', side: def.side, text: `${def.c.name} saw it coming and dodged!` });
+    events.push({ kind: 'dodge', side: def.side, text: `${displayName(def.c)} saw it coming and dodged!` });
     return 0;
   }
   const matchup = matchupMult(atk.c.element, def.c.element);
@@ -203,15 +203,15 @@ function hit(b, atk, def, m, events) {
   if (def.shield > 0) {
     const absorbed = Math.min(def.shield, toHp);
     def.shield -= absorbed; toHp -= absorbed;
-    if (absorbed) events.push({ kind: 'shield', side: def.side, amount: absorbed, text: `${def.c.name}'s shield soaks ${absorbed}.` });
+    if (absorbed) events.push({ kind: 'shield', side: def.side, amount: absorbed, text: `${displayName(def.c)}'s shield soaks ${absorbed}.` });
   }
   def.hp = Math.max(0, def.hp - toHp);
   events.push({ kind: 'damage', side: def.side, amount: dmg, crit, matchup, text:
-    `${dmg} damage to ${def.c.name}${crit ? ', critical!' : ''}${matchup > 1 ? ' (super effective)' : matchup < 1 ? ' (resisted)' : ''}.` });
+    `${dmg} damage to ${displayName(def.c)}${crit ? ', critical!' : ''}${matchup > 1 ? ' (super effective)' : matchup < 1 ? ' (resisted)' : ''}.` });
   if (def.status.thorns && dmg > 0) {
     const back = Math.max(1, Math.round(dmg * def.status.thorns.reflect));
     atk.hp = Math.max(0, atk.hp - back);
-    events.push({ kind: 'damage', side: atk.side, amount: back, text: `Thorns prick ${atk.c.name} for ${back}.` });
+    events.push({ kind: 'damage', side: atk.side, amount: back, text: `Thorns prick ${displayName(atk.c)} for ${back}.` });
   }
   return dmg;
 }
@@ -232,11 +232,11 @@ export function stepBattle(b, tap = null) {
   if (f.status.burn) {
     const d = Math.min(f.hp, f.status.burn.dmg);
     f.hp -= d;
-    events.push({ kind: 'damage', side: f.side, amount: d, text: `${f.c.name} burns for ${d}.` });
+    events.push({ kind: 'damage', side: f.side, amount: d, text: `${displayName(f.c)} burns for ${d}.` });
   }
   if (f.passives.regenPct && f.hp > 0) {
     const h = Math.min(f.maxHp - f.hp, Math.round(f.maxHp * f.passives.regenPct));
-    if (h > 0) { f.hp += h; events.push({ kind: 'heal', side: f.side, amount: h, text: `${f.c.name} regrows ${h} HP.` }); }
+    if (h > 0) { f.hp += h; events.push({ kind: 'heal', side: f.side, amount: h, text: `${displayName(f.c)} regrows ${h} HP.` }); }
   }
 
   if (f.hp > 0) {
@@ -249,7 +249,7 @@ export function stepBattle(b, tap = null) {
       id = chooseRivalMove(b, f, o);
     }
     const m = B.moves[id];
-    events.push({ kind: 'move', side: f.side, move: id, text: `${f.c.name}: ${m.icon} ${m.name}` });
+    events.push({ kind: 'move', side: f.side, move: id, text: `${displayName(f.c)}: ${m.icon} ${m.name}` });
     if (!m.builder) f.energy = clampEnergy(f.energy - moveCostOf(f.c, id));
 
     const dealt = hit(b, f, o, m, events);
@@ -259,32 +259,32 @@ export function stepBattle(b, tap = null) {
     }
     if (m.lifesteal && dealt) {
       const h = Math.min(f.maxHp - f.hp, Math.round(dealt * m.lifesteal));
-      if (h > 0) { f.hp += h; events.push({ kind: 'heal', side: f.side, amount: h, text: `${f.c.name} drinks back ${h} HP.` }); }
+      if (h > 0) { f.hp += h; events.push({ kind: 'heal', side: f.side, amount: h, text: `${displayName(f.c)} drinks back ${h} HP.` }); }
     }
     if (m.healPct) {
       const h = Math.min(f.maxHp - f.hp, Math.round(f.maxHp * m.healPct));
       f.hp += h;
-      events.push({ kind: 'heal', side: f.side, amount: h, text: `${f.c.name} heals ${h} HP.` });
+      events.push({ kind: 'heal', side: f.side, amount: h, text: `${displayName(f.c)} heals ${h} HP.` });
     }
     if (m.cleanse) {
       for (const k of DEBUFFS) delete f.status[k];
-      events.push({ kind: 'status', side: f.side, text: `${f.c.name} is cleansed.` });
+      events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} is cleansed.` });
     }
     if (m.shieldPct) {
       f.shield = Math.round(f.maxHp * m.shieldPct);
-      events.push({ kind: 'status', side: f.side, text: `${f.c.name} raises a ${f.shield} shield.` });
+      events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} raises a ${f.shield} shield.` });
     }
-    if (m.thorns) { f.status.thorns = { ...m.thorns }; fresh.add('thorns'); events.push({ kind: 'status', side: f.side, text: `${f.c.name} grows thorns.` }); }
-    if (m.foresight) { f.status.foresight = { ...m.foresight }; fresh.add('foresight'); events.push({ kind: 'status', side: f.side, text: `${f.c.name} foresees the next big hit.` }); }
+    if (m.thorns) { f.status.thorns = { ...m.thorns }; fresh.add('thorns'); events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} grows thorns.` }); }
+    if (m.foresight) { f.status.foresight = { ...m.foresight }; fresh.add('foresight'); events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} foresees the next big hit.` }); }
     if (o.hp > 0) {
       for (const k of ['burn', 'chill', 'vulnerable', 'taunted', 'weakened']) {
-        if (m[k]) { o.status[k] = { ...m[k] }; events.push({ kind: 'status', side: o.side, text: `${o.c.name} is ${k === 'taunted' ? 'taunted' : k === 'vulnerable' ? 'exposed' : k}.` }); }
+        if (m[k]) { o.status[k] = { ...m[k] }; events.push({ kind: 'status', side: o.side, text: `${displayName(o.c)} is ${k === 'taunted' ? 'taunted' : k === 'vulnerable' ? 'exposed' : k}.` }); }
       }
       if (m.drain) {
         const took = Math.min(o.energy, m.drain);
         o.energy = clampEnergy(o.energy - took);
         f.energy = clampEnergy(f.energy + took);
-        events.push({ kind: 'status', side: o.side, text: `${f.c.name} drains ${took} energy.` });
+        events.push({ kind: 'status', side: o.side, text: `${displayName(f.c)} drains ${took} energy.` });
       }
       if (m.swap) {
         const mine = {}, theirs = {};
@@ -293,7 +293,7 @@ export function stepBattle(b, tap = null) {
         Object.assign(o.status, theirs); Object.assign(f.status, mine);
         for (const k of Object.keys(mine)) fresh.add(k);
         if (o.shield) { f.shield += o.shield; o.shield = 0; }
-        events.push({ kind: 'status', side: f.side, text: `${f.c.name} swaps fortunes!` });
+        events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} swaps fortunes!` });
       }
     }
   }
@@ -314,7 +314,7 @@ export function stepBattle(b, tap = null) {
     b.winner = b.you.hp / b.you.maxHp > b.foe.hp / b.foe.maxHp ? 'you' : 'foe';
     events.push({ kind: 'timeout', text: 'Time! The fight goes to the judges.' });
   }
-  if (b.over) events.push({ kind: 'end', winner: b.winner, text: b.winner === 'you' ? `${b.you.c.name} wins!` : `${b.foe.c.name} wins.` });
+  if (b.over) events.push({ kind: 'end', winner: b.winner, text: b.winner === 'you' ? `${displayName(b.you.c)} wins!` : `${displayName(b.foe.c)} wins.` });
   b.log.push(...events);
   return events;
 }

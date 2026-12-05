@@ -1,0 +1,51 @@
+{
+ "code": "crawler_guardian_grove_teen",
+ "revision": "r02",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-05",
+ "stage": "teen",
+ "batch": "v1-fixes",
+ "parent": "crawler_guardian_grove_teen_r01",
+ "changes": [
+  "insect anatomy spelled out; 'standing' → 'on its six legs'",
+  "negative adds the wrong animal",
+  "kid ref 0.15"
+ ],
+ "why": "r01: all 4 seeds were turtles. The model reads 'tortoise beetle' as a tortoise. Now described as an insect, with turtle and tortoise in the negative.",
+ "positive": "vinyl toy figure of a single young adult tortoise beetle insect, round flat leaf beetle, wide clear see-through rim around its domed shell, six short insect legs, two antennae, small insect head, leaf green body, pale underside, glossy plastic, on its six legs, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, spider, long thin legs, moth, butterfly, wings spread, fur, feathers, insect realism, baby, newborn, egg, orange, red-orange, turtle, tortoise, reptile, turtle head, turtle legs, hexagon shell plates",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/_provisional/creatures/crawler/crawler_guardian_kid_raw.png"
+  ],
+  "weight": 0.15,
+  "weight_type": "linear",
+  "greyscale": true
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single young adult tortoise beetle insect, round flat leaf beetle, wide clear see-through rim around its domed shell, six short insect legs, two antennae, small insect head, leaf green body, pale underside, cel shaded, flat colours, clean inner lines, on its six legs, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, spider, long thin legs, moth, butterfly, wings spread, fur, feathers, insect realism, baby, newborn, egg, orange, red-orange, turtle, tortoise, reptile, turtle head, turtle legs, hexagon shell plates",
+  "denoise": 0.7,
+  "seed": 1111,
+  "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 65,
+  "style": 70,
+  "note": "estimated"
+ }
+}

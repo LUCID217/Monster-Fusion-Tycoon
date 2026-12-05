@@ -1,0 +1,56 @@
+{
+ "code": "wyrm_brute_ember_teen",
+ "revision": "r02",
+ "status": "reviewed",
+ "author": "Claude (chat)",
+ "date": "2026-12-04",
+ "stage": "teen",
+ "batch": "wyrm-review-r02",
+ "parent": "wyrm_brute_ember_teen_r01",
+ "changes": [
+  "'standing' → 'low heavy body on four bowed legs'; added long thick neck, forked tongue, small eyes",
+  "kid ref 0.3 → 0.15 (gecko kid → monitor is a different build)",
+  "negative adds gecko, big round eyes, sitting, upright"
+ ],
+ "why": "r01: all 4 seeds were the kid gecko made bigger. Rule from Avian: 0.15 when the teen's build differs from the kid's.",
+ "positive": "vinyl toy figure of a single young adult perentie monitor lizard, low heavy body on four bowed legs, long thick neck, long powerful tail, forked tongue, heavy brow ridge, small eyes, head one quarter of body height, warm orange body, pale belly, glossy plastic, three-quarter side view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, fur, mammal ears, dragon wings, baby, newborn, egg, gecko, big round eyes, huge eyes, sitting on haunches, standing upright, bipedal, snake",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/_provisional/creatures/wyrm/wyrm_brute_kid_raw.png"
+  ],
+  "weight": 0.15,
+  "weight_type": "linear",
+  "greyscale": false
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single young adult perentie monitor lizard, low heavy body on four bowed legs, long thick neck, long powerful tail, forked tongue, heavy brow ridge, small eyes, head one quarter of body height, warm orange body, pale belly, cel shaded, flat colours, clean inner lines, three-quarter side view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, wings, feathers, fur, mammal ears, dragon wings, baby, newborn, egg, gecko, big round eyes, huge eyes, sitting on haunches, standing upright, bipedal, snake",
+  "denoise": 0.65,
+  "seed": 1111,
+  "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": "2026-12-04",
+  "verdict": "pick",
+  "pick": 3333,
+  "per_seed": {
+   "2222": "still gecko-ish",
+   "3333": "long low monitor, long neck and tail, one head: best",
+   "4444": "too upright, dinosaur-like",
+   "8888": "ok, plainer"
+  },
+  "notes": "All 4 are monitors now (kid ref 0.15 worked). Tail checked: trails behind, one head."
+ },
+ "tokens": {
+  "design": 66,
+  "style": 71,
+  "note": "estimated (words + punctuation)"
+ }
+}

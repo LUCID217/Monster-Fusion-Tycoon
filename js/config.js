@@ -387,7 +387,38 @@ export const CONFIG = {
     revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
   },
+
+  // --------------------------------------------------------------------------
+  // DEV KIT (brief 027): testing tools, only with ?dev=1 and only in a DEV_KIT_BUILD. Not balance.
+  // --------------------------------------------------------------------------
+  devkit: {
+    saveKey: 'mft_dev_save',    // the dev save slot; the real save stays under save.key
+    flagKey: 'mft_dev',         // localStorage: '1' once ?dev=1 was opened (?dev=0 clears it)
+    slotKey: 'mft_dev_slot',    // localStorage: 'dev' (default) or 'real' while the kit is on
+    fastForwardSec: [3600, 86400], // the "+1 hour" and "+1 day" buttons
+    addCoins: [1000, 100000],   // "+" buttons per currency
+    addEssence: [50, 1000],
+    addRelics: [5, 50],
+    gallerySize: 72,            // gallery tile px
+  },
+
 };
+
+// STAGE_TIERS (brief 026): which growth-stage picture a creature shows, by fusion tier (the game has no
+// creature level). Tiers 1-3 baby, 4-6 kid, 7+ teen. Eugene's final call is pending: change it here only.
+// (Brief 025 had 1-4 / 5-9 / 10-12.) Display only: nothing saved depends on it.
+export const STAGE_TIERS = {
+  babyMaxTier: 3,               // tiers 1-3 draw the baby
+  kidMaxTier: 6,                // tiers 4-6 draw the kid; 7 and up the teen
+};
+
+// TEST BUILD ONLY (brief 025): also show provisional (not yet approved) creature art, and the
+// "TEST ART" badge. Turn off before a real release: then only approved art is drawn.
+export const ART_ALLOW_PROVISIONAL = false;
+
+// TEST BUILD ONLY (brief 027): the dev kit can be opened with ?dev=1. Turn off before a real release:
+// then the kit never loads, even with the flag. tools/release_guard.sh fails on main while it is true.
+export const DEV_KIT_BUILD = false;
 
 // ----------------------------------------------------------------------------
 // ELEMENTS — the 5-element cycle (identity data, not balance).
@@ -424,12 +455,21 @@ export function overcomesTarget(el) {
 // ----------------------------------------------------------------------------
 export const TYPES = {
   beast:     { icon: '🐾', label: 'Beast' },
-  wyrm:      { icon: '🐉', label: 'Wyrm' },
+  wyrm:      { icon: '🐈', label: 'Pouncer' },  // key stays 'wyrm' (saved data); shown as Pouncer, ADR 0010
   avian:     { icon: '🪶', label: 'Avian' },
   crawler:   { icon: '🦂', label: 'Crawler' },
   construct: { icon: '🗿', label: 'Construct' },
 };
 export const TYPE_KEYS = Object.keys(TYPES);
+
+// BODY SWITCH (brief 025). A disabled body is never made new: not hatched, not bought, not a
+// fusion result, not a Ring rival. Creatures of it already in a save still load and play, and
+// draw a neutral placeholder until the body has art. The key, dex slots and saves are untouched.
+// Pouncer ('wyrm', ADR 0010) was off until its art was wired in; on again since brief 025 part D
+// (every Pouncer stage has an image, provisional for now).
+export const BODY_ENABLED = { beast: true, wyrm: true, avian: true, crawler: true, construct: true };
+/** The body keys new creatures may have, in TYPES order. Read at call time, so the switch is live. */
+export const activeTypeKeys = () => TYPE_KEYS.filter(k => BODY_ENABLED[k] !== false);
 
 // ----------------------------------------------------------------------------
 // CLASSES — gear set + tycoon role (numbers live in CONFIG.classes).
@@ -465,11 +505,35 @@ export const CLASS_RECIPES = {
 // 25 × 5 classes = the 125 base species, e.g. "Cinderhound Brute".
 // ----------------------------------------------------------------------------
 export const BODY_NAMES = {
-  ember: { beast: 'Cinderhound', wyrm: 'Scorchcoil', avian: 'Flarewing', crawler: 'Ashmite',    construct: 'Kilnheart' },
-  stone: { beast: 'Cragmaw',     wyrm: 'Bouldrake',  avian: 'Slatebeak', crawler: 'Gravelback', construct: 'Pillarborn' },
-  frost: { beast: 'Rimefang',    wyrm: 'Glaciwyrm',  avian: 'Sleetwing', crawler: 'Icetick',    construct: 'Shardsentry' },
-  tide:  { beast: 'Surfmane',    wyrm: 'Brinecoil',  avian: 'Spraywing', crawler: 'Reefcrab',   construct: 'Coralforge' },
-  grove: { beast: 'Mossback',    wyrm: 'Vinecoil',   avian: 'Leafwing',  crawler: 'Thornmite',  construct: 'Barkwarden' },
+  ember: { beast: 'Cinderhound', wyrm: 'Emberclaw',  avian: 'Flarewing', crawler: 'Ashmite',    construct: 'Kilnheart' },
+  stone: { beast: 'Cragmaw',     wyrm: 'Pebblepaw',  avian: 'Slatebeak', crawler: 'Gravelback', construct: 'Pillarborn' },
+  frost: { beast: 'Rimefang',    wyrm: 'Frostwhisker', avian: 'Sleetwing', crawler: 'Icetick',    construct: 'Shardsentry' },
+  tide:  { beast: 'Surfmane',    wyrm: 'Tidepounce', avian: 'Spraywing', crawler: 'Reefcrab',   construct: 'Coralforge' },
+  grove: { beast: 'Mossback',    wyrm: 'Fernprowl',  avian: 'Leafwing',  crawler: 'Thornmite',  construct: 'Barkwarden' },
+};
+
+// HYBRID FAMILY NAMES (brief 029). A creature fused from two different bodies draws the pair's
+// hybrid image (art.js hybridPairOf, read from the lineage ledger); for these pairs its name
+// follows that art: "<family> <class>", e.g. "Griffkit Seer". Keys are the sorted game body keys
+// ('wyrm' = Pouncer, ADR 0010). Every one of the 10 pairs has a family; no element in the name.
+export const HYBRID_FAMILY_NAMES = {
+  avian_wyrm: 'Griffkit',      // winged cat
+  beast_wyrm: 'Chimurr',       // cat with a Beast partner's feature (horns, hump, fringe)
+  crawler_wyrm: 'Carapurr',    // shell-backed / bug-feature cat
+  construct_wyrm: 'Cogwhisker', // clockwork cat
+  avian_beast: 'Skyhoof',
+  avian_construct: 'Cogwing',
+  avian_crawler: 'Chitterwing',
+  beast_construct: 'Ironhide',
+  beast_crawler: 'Manticor',
+  construct_crawler: 'Boltbug',
+};
+
+// Pouncer names before brief 024 (the Wyrm era). Creatures and lineage records keep the name
+// they were made with (saved data, append-only ledger), so the UI swaps these at render time.
+// Lookup keys only: never shown.
+export const RETIRED_BODY_NAMES = {
+  Scorchcoil: 'Emberclaw', Bouldrake: 'Pebblepaw', Glaciwyrm: 'Frostwhisker', Brinecoil: 'Tidepounce', Vinecoil: 'Fernprowl',
 };
 
 // ----------------------------------------------------------------------------

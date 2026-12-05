@@ -1,0 +1,46 @@
+{
+ "code": "avian_brute_baby",
+ "revision": "r05",
+ "status": "reviewed",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "r04 (run side by side)",
+ "changes": [
+  "Identical to r04 except IP-Adapter weight 0.5 -> 0.3"
+ ],
+ "why": "The avian reference has spread lilac wings. If r05 has fewer spread wings and less purple than r04, the reference is the cause and we need a new avian reference (folded wings, orange), not more prompt words.",
+ "positive": "vinyl toy figure of a single baby eagle chick, hooked orange beak, heavy brow ridge, tiny horn tufts, thick bold outline, chubby body, wings folded at sides, three-toed feet, warm orange body, white belly, big amber eyes, glossy plastic, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, owl, penguin, puffin, songbird, sparrow, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, snarling, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, fur, four legs, purple, violet, lavender, purple wings",
+ "seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  6666,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_avian.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "review": {
+  "date": "2026-12-03",
+  "per_seed": {
+   "1111": "PICKED: front three-quarter, orange main colour, white chest, hooked beak, heavy brow, chunky brute, single figure, reads at 64px",
+   "2222": "eagle, side-on",
+   "3333": "mostly white chick",
+   "4444": "mostly white chick",
+   "6666": "scale texture, parrot-ish",
+   "8888": "duck drift"
+  },
+  "verdict": "Weight 0.3 gives orange as the main colour and stronger brows, but a more realistic plastic look. Eugene picked seed 1111 for the design.",
+  "pick": {
+   "seed": 1111,
+   "outline_px": 14
+  },
+  "notes": "Eugene approved the design (shape, features, colours) but said the render looks like a fast-food promo toy rather than video game art. Re-render the same design in a game style (r06) before it's ticked in brief 009."
+ }
+}

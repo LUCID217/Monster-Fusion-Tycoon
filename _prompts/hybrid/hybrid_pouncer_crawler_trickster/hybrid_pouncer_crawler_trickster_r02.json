@@ -1,0 +1,52 @@
+{
+ "code": "hybrid_pouncer_crawler_trickster",
+ "revision": "r02",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-04",
+ "stage": "hybrid",
+ "batch": "pouncer-fixes",
+ "parent": "hybrid_pouncer_crawler_trickster_r01",
+ "changes": [
+  "concept rewritten as specific anatomy from the partner body",
+  "negative adds separate insect / second creature"
+ ],
+ "why": "r01: shell faint or missing, and one seed had a separate bug beside it. The partner feature is described as anatomy; 'separate insect, bug beside' added to the negative.",
+ "positive": "vinyl toy figure of a single cheetah cat with a curled scorpion tail ending in a stinger, chibi proportions, warm orange body, white belly, glossy plastic, on all fours, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, two heads, two faces, extra eyes, extra tail, extra legs, human, collar, bell, necklace, ribbon, baby, newborn, wings, feathers, beak, separate insect, bug beside, second creature, extra animal",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/_provisional/creatures/pouncer/pouncer_trickster_ember_teen_raw.png",
+   "_final_art/_provisional/creatures/crawler/crawler_trickster_ember_teen_raw.png"
+  ],
+  "weight": 0.2,
+  "weight_type": "linear",
+  "greyscale": false,
+  "note": "two refs, 0.2 each"
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single cheetah cat with a curled scorpion tail ending in a stinger, chibi proportions, warm orange body, white belly, cel shaded, flat colours, clean inner lines, on all fours, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, two heads, two faces, extra eyes, extra tail, extra legs, human, collar, bell, necklace, ribbon, baby, newborn, wings, feathers, beak, separate insect, bug beside, second creature, extra animal",
+  "denoise": 0.65,
+  "seed": 1111,
+  "init_image": "the picked design seed, cut-out without outline, on white"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ },
+ "tokens": {
+  "design": 45,
+  "style": 50,
+  "note": "estimated"
+ }
+}

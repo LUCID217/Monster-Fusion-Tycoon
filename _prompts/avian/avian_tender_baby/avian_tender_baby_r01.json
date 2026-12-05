@@ -1,0 +1,51 @@
+{
+ "code": "avian_tender_baby",
+ "revision": "r01",
+ "status": "reviewed",
+ "author": "Claude (chat)",
+ "date": "2026-12-03",
+ "parent": "none: first prompt, built on the method proven on avian_brute_baby (r05 design, r07 style)",
+ "changes": [
+  "Two-pass file: design pass (txt2img) + style_pass (img2img from Eugene's pick)"
+ ],
+ "why": "Batch 1 (Avian babies). Class trait named as concrete parts. Negative blocks drift to look-alike birds, not the hen itself.",
+ "positive": "vinyl toy figure of a single baby hen chick, short orange beak, soft fluffy round body, gentle eyes, leafy sprout on head, chubby body, wings folded at sides, three-toed feet, warm orange body, white belly, big dark eyes, glossy plastic, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, four legs, purple, violet, lavender, eagle, owl, duck, parrot",
+ "seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  6666,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_avian.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "style_pass": {
+  "positive": "2D game character art of a single baby hen chick, cel shaded, flat colours, short orange beak, soft fluffy round body, gentle eyes, leafy sprout on head, chubby chibi body, wings folded at sides, three-toed feet, warm orange body, white belly, big dark eyes, clean inner lines, standing, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, four legs, purple, violet, lavender, eagle, owl, duck, parrot",
+  "denoise": 0.65,
+  "seed": 1111,
+  "init_image": "the design-pass seed Eugene picks (cut-out without outline, on white)"
+ },
+ "review": {
+  "date": "2026-12-03",
+  "per_seed": {
+   "6666": "PICKED design"
+  },
+  "verdict": "Design approved (seed 6666). Style pass at 0.65 stayed glossy plastic, belly went murky grey.",
+  "pick": {
+   "seed": 6666
+  },
+  "notes": "Style redone in r02 at 0.70 / 0.75."
+ },
+ "tokens": {
+  "design": 67,
+  "style": 74
+ }
+}

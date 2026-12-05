@@ -22,10 +22,24 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
 ## The game
 
 - **Species: 5 × 5 × 5 = 125.** Every creature is an **element** (Ember,
-  Stone, Frost, Tide, Grove) × a **body type** (Beast, Wyrm, Avian, Crawler,
+  Stone, Frost, Tide, Grove) × a **body type** (Beast, Pouncer, Avian, Crawler,
   Construct) × a **class** (Brute, Guardian, Tender, Seer, Trickster). The set
   is finite and knowable; dice, colour/pattern variants, traits and lineage
   depth keep individuals varied inside it.
+- **Names follow the art** (brief 029). A creature is "<body name> <class>",
+  e.g. "Cinderhound Brute" (`BODY_NAMES`). A creature fused from two different
+  bodies draws that pair's hybrid image and takes the pair's family name
+  (`HYBRID_FAMILY_NAMES`, no element in it), whichever body it rolls: Avian +
+  Pouncer **Griffkit**, Pouncer + Beast **Chimurr**, Pouncer + Crawler
+  **Carapurr**, Pouncer + Construct **Cogwhisker**, Avian + Beast **Skyhoof**,
+  Avian + Construct **Cogwing**, Avian + Crawler **Chitterwing**, Beast +
+  Construct **Ironhide**, Beast + Crawler **Manticor**, Crawler + Construct
+  **Boltbug** ("Griffkit Seer"). The den preview names the family before you
+  fuse. Its body line reads "Avian × Pouncer". The UI
+  shows names through `displayName()` (creature.js), worked out at render time
+  from config and the art's pair, so creatures saved with Wyrm-era names show
+  the current ones (the stored name is never changed). Share strings carry no
+  lineage, so an imported hybrid draws its body image and takes that body's name.
 - **Breeding Den** — pick two parents (the roster sorts by newest, tier,
   rarity or power and filters by element), pay coins + essence, watch the
   ritual resolve. Parents are consumed. The child resolves **one axis at a time**:
@@ -169,6 +183,7 @@ monster-fusion-tycoon/
     traits.js        — passive boons/burdens + aggregated effect queries
     art.js           — generateCreatureArt() async boundary (vinyl-toy art; procedural SVG fallback)
     art_assets.js    — GENERATED: the art in assets/ as inline WebP (tools/art/build_game_art.py)
+    art_creatures.js — GENERATED: one image per creature from _final_art/ (tools/art/build_creature_art.py)
     fusion.js        — deterministic fusion + discovery log registration
     economy.js       — habitats, happiness, revenue/maintenance tick, offline
     shop.js          — eggs, resource exchange, staff logic
@@ -191,6 +206,8 @@ monster-fusion-tycoon/
     ui_hatch.js      — tap-to-hatch reveal for every egg
     ui_tutorial.js   — Cinder's guided first run (spotlight + speech bubble)
     main.js          — bootstrap + 1s game loop + autosave
+    devflags.js      — dev kit on/off (?dev=1) and which save slot is live (brief 027)
+    devkit.js        — the dev kit panel: gallery, spawn, fusion tester, time, saves (see DEVKIT.md)
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
   tools/build-single.mjs — bundles everything into dist/monster-fusion-tycoon.html
 ```

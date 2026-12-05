@@ -18,15 +18,73 @@
 //   //       NEVER put an API key in this file or anywhere client-side.
 // ============================================================================
 
-import { ELEMENTS } from './config.js';
+import { STAGE_TIERS, ELEMENTS, TYPES, ART_ALLOW_PROVISIONAL } from './config.js';
 import { mulberry32 } from './rng.js';
 import { ART } from './art_assets.js';
+import { CREATURE_ART } from './art_creatures.js';
+import { lineageRecord } from './lineage.js';
 
 const artCache = new Map(); // identity key -> resolved ArtResult (art is deterministic, cache freely)
 
-/** Cache key = everything the art depends on. */
+/** Cache key = everything the art depends on (incl. which per-creature image it resolves to). */
 function artKey(c) {
-  return `${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}|${c.accentElement || ""}`;
+  return `${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}|${c.accentElement || ""}|${resolveCreatureArt(c)?.key || ""}`;
+}
+
+// ---------------------------------------------------------------------------
+// PER-CREATURE ART (brief 025): one full-colour image per body x class x stage x element, plus the
+// cross-body hybrids, from js/art_creatures.js (generated from _final_art/). Approved art first;
+// provisional art only while ART_ALLOW_PROVISIONAL is on; otherwise the older layered design below.
+// ---------------------------------------------------------------------------
+
+/** Growth stage from the tier (the game has no creature level; see STAGE_TIERS in config.js). */
+export function stageOf(c) {
+  const t = c.tier || 1;
+  return t <= STAGE_TIERS.babyMaxTier ? 'baby' : t <= STAGE_TIERS.kidMaxTier ? 'kid' : 'teen';
+}
+
+/** 'avian_wyrm'-style pair (sorted game keys) when this creature was fused from two different bodies,
+ *  read from the append-only lineage ledger; null for eggs, imports, same-body fusions. */
+export function hybridPairOf(c) {
+  const rec = c.id != null ? lineageRecord(c.id) : null;
+  const a = rec?.a?.type, b = rec?.b?.type;
+  if (!a || !b || a === b || !TYPES[a] || !TYPES[b]) return null;
+  return [a, b].sort().join('_');
+}
+
+/** Starts from the config flag; tests flip it to check the approved-only path. Not saved. */
+export const artOptions = { allowProvisional: ART_ALLOW_PROVISIONAL, creatureImages: true };
+
+function artEntry(key) {
+  const e = CREATURE_ART[key];
+  if (!e || (e[0] !== 'a' && !artOptions.allowProvisional)) return null;
+  return { key, uri: e[1], approved: e[0] === 'a' };
+}
+
+/** The per-creature image for this creature, or null (then the older art is drawn).
+ *  Fused cross-body hybrids use their hybrid image; if that is missing, the body's stage image. */
+export function resolveCreatureArt(c, pair = hybridPairOf(c)) {
+  if (!artOptions.creatureImages || !TYPES[c.type] || !ELEMENTS[c.element] || !c.cls || c.cls === 'none') return null;
+  return (pair && artEntry(`hybrid_${pair}_${c.cls}_${c.element}`))
+    || artEntry(`${c.type}_${c.cls}_${stageOf(c)}_${c.element}`);
+}
+
+/** The image key this creature is meant to draw (its hybrid key when fused from two bodies), whether
+ *  or not the image exists. Pass `pair` to ask about a creature that has no lineage record yet. */
+export function intendedArtKey(c, pair = hybridPairOf(c)) {
+  return pair ? `hybrid_${pair}_${c.cls}_${c.element}` : `${c.type}_${c.cls}_${stageOf(c)}_${c.element}`;
+}
+
+/** An image key as people see it (dev kit, creature codes, bug notes): the Pouncer's internal `wyrm`
+ *  key reads `pouncer`, as in the art pipeline's file names (brief 029). Lookups keep the real key. */
+export function shownCode(key) {
+  return String(key ?? '').replace(/wyrm/g, 'pouncer');
+}
+
+/** 'approved' | 'provisional' | 'missing' for an image key (ignores the provisional switch). */
+export function artStatus(key) {
+  const e = CREATURE_ART[key];
+  return !e ? 'missing' : e[0] === 'a' ? 'approved' : 'provisional';
 }
 
 /**
@@ -43,12 +101,22 @@ export function generateCreatureArt(creature) {
       // Real vinyl-toy art when every layer is available; the procedural
       // stub stays as the fallback so a missing part never breaks play.
       let svg;
-      try { svg = drawVinylSVG(creature); } catch { svg = null; }
+      try { svg = drawCreatureImageSVG(creature) || drawVinylSVG(creature); } catch { svg = null; }
       const result = { kind: 'svg', svg: svg || drawCreatureSVG(creature) };
       artCache.set(key, result);
       resolve(result);
     }, 60);
   });
+}
+
+/** Brief 025: a neutral stand-in for a body that has no art yet (Pouncer before its art is wired):
+ *  a grey silhouette with a "?". Never another body's art. */
+export function placeholderSVG() {
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" data-placeholder="no-art">
+    <ellipse cx="50" cy="64" rx="28" ry="22" fill="#8a8f99" stroke="#2A2238" stroke-width="3"/>
+    <circle cx="50" cy="34" r="17" fill="#8a8f99" stroke="#2A2238" stroke-width="3"/>
+    <text x="50" y="72" text-anchor="middle" font-size="26" font-weight="bold" fill="#2A2238">?</text>
+  </svg>`;
 }
 
 /** Placeholder shown while art is pending (or if it never resolves). */
@@ -112,17 +180,8 @@ export const BODIES = {
     head: { x: 35, y: 36, r: 15 }, hand: { x: 74, y: 70 }, top: { x: 36, y: 22 },
     belly: { cx: 54, cy: 60, rx: 22, ry: 14 },
   }),
-  wyrm: p => ({
-    svg: `
-      <path d="M18 84 Q50 98 80 82 Q90 72 76 66 Q50 76 30 66 Q16 70 18 84 Z" fill="${p.shade}" ${st(p)}/>
-      <path d="M28 66 Q50 76 74 64 Q80 52 68 48 Q50 56 36 48 Q24 52 28 66 Z" fill="${p.base}" ${st(p)}/>
-      <path d="M38 50 Q50 54 64 46 Q66 38 58 34 L44 36 Q36 40 38 50 Z" fill="${p.base}" ${st(p)}/>
-      <path d="M40 22 L36 8 L46 18 Z M60 22 L64 8 L54 18 Z" fill="${p.accent}" ${st(p)}/>
-      <ellipse cx="50" cy="28" rx="15" ry="12" fill="${p.base}" ${st(p)}/>
-      <path d="M40 60 Q50 64 62 58" fill="none" stroke="${p.hi}" stroke-width="2.5" stroke-linecap="round"/>`,
-    head: { x: 50, y: 27, r: 13 }, hand: { x: 80, y: 62 }, top: { x: 50, y: 15 },
-    belly: { cx: 50, cy: 64, rx: 22, ry: 10 },
-  }),
+  // wyrm (Pouncer): no procedural body. The old snake is in _archive/wyrm/game_assets/ (brief 025);
+  // a wyrm creature without art draws placeholderSVG().
   avian: p => ({
     svg: `
       <path d="M40 82 L34 92 M58 82 L64 92" ${st(p)} stroke="${p.accent}" stroke-width="4"/>
@@ -205,6 +264,8 @@ function drawCreatureSVG(c) {
   const rng = mulberry32((c.seed >>> 0) ^ 0xa47);
   const variant = variantRoll(c.seed);
   const p = paletteFor(c.element, variant);
+  // A known body with no procedural drawing (Pouncer) gets the placeholder, never a beast.
+  if (TYPES[c.type] && !BODIES[c.type]) return placeholderSVG();
   const body = (BODIES[c.type] || BODIES.beast)(p);
   const parts = [];
 
@@ -325,6 +386,32 @@ export const ELEMENT_PALETTES = {
 function accentOf(c) {
   const a = c.accentElement;
   return a && a !== c.element && ELEMENT_PALETTES[a] ? a : null;
+}
+
+/** Brief 025: the creature's own full-colour image with the element FX behind it, the rarity aura,
+ *  sparkles and tier notches. No element filter or accent markings: the image is already coloured. */
+function drawCreatureImageSVG(c) {
+  const art = resolveCreatureArt(c);
+  const pal = ELEMENT_PALETTES[c.element];
+  if (!art || !pal) return null;
+  const rng = mulberry32((c.seed >>> 0) ^ 0xa47);
+  const parts = [];
+  const aura = { common: 0, uncommon: 0.14, rare: 0.22, epic: 0.32, legendary: 0.44, mythic: 0.56 }[c.rarity] ?? 0;
+  if (aura > 0) parts.push(`<circle cx="50" cy="52" r="47" fill="${pal[0]}" opacity="${aura}"/>`);
+  if (ART.fx?.[c.element]) parts.push(`<image href="${ART.fx[c.element]}" x="2" y="2" width="96" height="96" opacity="0.5"/>`);
+  parts.push(`<image href="${art.uri}" data-art="${art.approved ? 'approved' : 'provisional'}" data-key="${art.key}" x="2" y="2" width="96" height="92"/>`);
+  if (c.rarity === 'legendary' || c.rarity === 'mythic') {
+    const n = c.rarity === 'mythic' ? 6 : 4;
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + rng();
+      const sx = 50 + Math.cos(ang) * 46, sy = 50 + Math.sin(ang) * 44;
+      parts.push(`<path d="M${sx.toFixed(1)} ${(sy - 3).toFixed(1)} l1.8 3 -1.8 3 -1.8 -3 Z" fill="#FFF6C8" stroke="${PLUM}" stroke-width="0.8"/>`);
+    }
+  }
+  for (let i = 0; i < Math.min(c.tier || 1, 12); i++) {
+    parts.push(`<rect x="${(20 + i * 5.2).toFixed(1)}" y="96" width="3.4" height="3.4" rx="1" fill="${pal[1]}" stroke="${PLUM}" stroke-width="0.6"/>`);
+  }
+  return `<svg viewBox="-2 -2 104 104" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
 }
 
 /** Compose the vinyl creature, or return null if a required layer is missing. */
