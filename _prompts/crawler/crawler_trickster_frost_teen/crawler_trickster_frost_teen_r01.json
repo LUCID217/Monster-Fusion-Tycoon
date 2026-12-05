@@ -1,7 +1,7 @@
 {
  "code": "crawler_trickster_frost_teen",
  "revision": "r01",
- "status": "ready",
+ "status": "reviewed",
  "author": "Claude (chat)",
  "date": "2026-12-03",
  "stage": "teen",
@@ -35,11 +35,11 @@
   "init_image": "the auto-picked (or Eugene-picked) design seed, cut-out without outline, on white"
  },
  "review": {
-  "date": null,
+  "date": "2026-12-05",
   "per_seed": {},
-  "verdict": null,
-  "pick": null,
-  "notes": null
+  "verdict": "re-pick",
+  "pick": 4444,
+  "notes": "Auto-pick 2222 has a mammal-like face. 4444 has a proper weevil snout and antennae."
  },
  "tokens": {
   "design": 57,
