@@ -13,7 +13,7 @@ import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
-  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText,
+  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText,
 } from './ui.js';
 
 // Tab modules self-register with the ui.js registry on import.
@@ -73,14 +73,28 @@ function wipeWhileSavingOff(startOver) {
   const raw = lockedSaveText();
   if (raw === null) { toast('⚠️ The save couldn\'t be read from this browser, so nothing was deleted.', 'bad'); return; }
   downloadText(`mft-save-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, raw);
-  confirmModal('Your save has been downloaded as a file. Deleting it removes the <b>only copy in this browser</b>: ' +
-    'only the downloaded file will be left. Delete it and start a fresh game with saving on?', () => {
+  // Report 051 E1: the page can't see whether the download was saved, so it never says it was; a copy is the second way out.
+  const m = confirmModal('A download of your save was started. <b>Check you have the file before confirming</b>, ' +
+    'or copy the save text and keep it somewhere safe. Deleting it removes the <b>only copy in this browser</b>. ' +
+    'Delete it and start a fresh game with saving on?' +
+    '<div style="margin-top:10px"><button id="cfm-copy">📋 Copy save text</button></div><div id="cfm-copy-out"></div>', () => {
     if (!discardLockedSave()) { toast('⚠️ The save couldn\'t be deleted. Nothing changed and saving is still off.', 'bad'); return; }
     const btn = document.getElementById('btn-save');
     btn.textContent = '💾 Save now';
     btn.title = '';
     startOver();
   }, '🗑️ Delete and start fresh');
+  m.querySelector('#cfm-copy').addEventListener('click', async () => {
+    const out = m.querySelector('#cfm-copy-out');
+    if (await copyText(raw)) { out.textContent = '📋 Save text copied. Paste it somewhere safe before confirming.'; return; }
+    // The clipboard refused: show the text to copy by hand, never claim it was copied.
+    out.innerHTML = '<div class="dim" style="margin:8px 0 4px">Copying isn\'t allowed here. Select all the text below and copy it yourself:</div>' +
+      '<textarea id="cfm-text" readonly rows="4" style="width:100%;box-sizing:border-box;font-size:.7rem"></textarea>';
+    const t = out.querySelector('#cfm-text');
+    t.value = raw;
+    t.focus();
+    t.select();
+  });
 }
 
 // --- Boot --------------------------------------------------------------------

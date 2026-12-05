@@ -295,12 +295,11 @@ export function wireModal() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 }
 
-/**
- * In-game confirmation dialog. Never use window.confirm(): sandboxed
- * embeds/viewers block native dialogs silently (confirm() returns false),
- * which makes buttons look dead. This modal works everywhere.
- */
-/** Offer `text` to the keeper as a downloaded file, exactly as given (brief 036: a save before it is deleted). */
+const DOWNLOAD_URL_LIFETIME_MS = 10000; // how long a download's blob URL stays valid (not tuning)
+
+/** Start a download of `text` as a file, exactly as given (brief 036: a save before it is deleted). The page
+ *  can't see whether the browser saved it (sandboxed embeds and some in-app browsers drop it silently), so
+ *  callers must never tell the keeper it was saved (report 051). */
 export function downloadText(filename, text) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const a = document.createElement('a');
@@ -310,9 +309,23 @@ export function downloadText(filename, text) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
 }
 
+/** Copy `text` to the clipboard. Resolves true only once the browser confirms it; false where it refuses. */
+export async function copyText(text) {
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return false;
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { return false; }
+}
+
+/**
+ * In-game confirmation dialog. Never use window.confirm(): sandboxed
+ * embeds/viewers block native dialogs silently (confirm() returns false),
+ * which makes buttons look dead. This modal works everywhere. Returns the modal element.
+ */
 export function confirmModal(messageHtml, onYes, yesLabel = 'Yes, do it') {
   const m = openModal(`
     <h3 style="margin-top:0">Are you sure?</h3>
@@ -323,6 +336,7 @@ export function confirmModal(messageHtml, onYes, yesLabel = 'Yes, do it') {
     </div>`);
   m.querySelector('#cfm-no').addEventListener('click', closeModal);
   m.querySelector('#cfm-yes').addEventListener('click', () => { closeModal(); onYes(); });
+  return m;
 }
 
 /** Detail modal for a creature: art, stats, income breakdown, actions. */

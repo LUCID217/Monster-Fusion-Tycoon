@@ -983,6 +983,55 @@ await test('brief 036 follow-up: Start over while a newer-version save has savin
 });
 
 // --- Report 051: fixes from the fresh review of brief 036 ---------------------------------------
+await test('report 051 E1: with downloads blocked (sandboxed frame), Start over claims no download, says to check the file, and Copy save text gives the exact stored text', async () => {
+  const raw = '{"version":5,"broken":"sandbox",';
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route(/__sandbox\.html$/, r => r.fulfill({ contentType: 'text/html',
+    body: `<!doctype html><iframe id="f" sandbox="allow-scripts allow-same-origin" src="${BASE}" style="width:390px;height:800px;border:0"></iframe>` }));
+  await ctx.addInitScript(v => {
+    if (location.pathname.endsWith('__sandbox.html')) return;
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, val) {
+      if (String(k).includes('.backup')) throw new DOMException('quota', 'QuotaExceededError');
+      return set.call(this, k, val);
+    };
+    // A clipboard we can read back; __copyFail makes it refuse, as a locked-down browser would.
+    window.__copied = null;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: t => (window.__copyFail ? Promise.reject(new Error('blocked')) : (window.__copied = t, Promise.resolve())) } });
+  }, raw);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  let downloads = 0;
+  page.on('download', () => { downloads++; });
+  await page.goto(BASE + '__sandbox.html');
+  const frame = await (await page.waitForSelector('#f')).contentFrame();
+  await frame.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  for (const sel of ['#help-close', '#tut-skip']) { const el = await frame.$(sel); if (el) { await el.click(); await page.waitForTimeout(100); } }
+  await frame.evaluate(() => document.getElementById('btn-wipe').click());
+  await page.waitForTimeout(600);
+  assert(downloads === 0, 'precondition: the sandboxed frame should block the download');
+  const ask = await frame.textContent('#modal');
+  assert(!/has been downloaded/i.test(ask), `the dialog claims a download it can't see: ${ask}`);
+  assert(/check you have the file/i.test(ask), `the dialog does not ask the keeper to check the file: ${ask}`);
+  assert(await frame.$('#cfm-copy'), 'no "Copy save text" button in the dialog');
+  await frame.click('#cfm-copy'); await page.waitForTimeout(200);
+  assert(await frame.evaluate(() => window.__copied) === raw, 'Copy save text did not copy the exact stored text');
+  // Where the clipboard refuses, the text is shown to copy by hand, never claimed as copied.
+  await frame.evaluate(() => { window.__copyFail = true; });
+  await frame.click('#cfm-copy'); await page.waitForTimeout(200);
+  const shown = await frame.evaluate(() => { const t = document.querySelector('#cfm-text'); return t ? t.value : null; });
+  assert(shown === raw, `with the clipboard blocked the save text is not shown to copy: ${String(shown).slice(0, 60)}`);
+  await frame.click('#cfm-no');
+  const st = await frame.evaluate(async () => ({ now: localStorage.getItem('mft_save'), off: (await import('/js/save.js')).savingOffReason() }));
+  assert(st.now === raw && st.off === 'backup-failed', 'copying or cancelling changed the save');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('report 051 E3: odd backup keys (legacy single key, non-digit and 16-digit suffixes) are never pruned or changed', async () => {
   const raws = [1, 2, 3, 4].map(n => `{"version":5,"odd":${n},`);
   const odd = { 'mft_save.backup': 'LEGACY', 'mft_save.backup.foo': 'FOO', 'mft_save.backup.': 'EMPTY', 'mft_save.backup.1234567890123456': 'SIXTEEN' };

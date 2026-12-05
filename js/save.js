@@ -338,7 +338,7 @@ export function discardLockedSave() {
   if (!HAS_STORAGE || !saveLock || saveLock.reason !== 'backup-failed') return false;
   try { localStorage.removeItem(saveLock.key); } catch { return false; }
   if (localStorage.getItem(saveLock.key) !== null) return false;
-  console.warn(`MFT: the keeper deleted the save under ${saveLock.key} (downloaded first); saving is on again`);
+  console.warn(`MFT: the keeper deleted the save under ${saveLock.key} after it was offered as a download and copy; saving is on again`);
   saveLock = null;
   setState(freshState());
   return true;
