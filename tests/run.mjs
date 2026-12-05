@@ -1417,6 +1417,36 @@ await test('brief 034 fix 1: a hidden screen keeps its pictures, and switching b
   await ctx.close();
 });
 
+await test('brief 034 fix 2: a picture still in a hidden screen is moved, not copied, and the pool follows the copy on screen', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'stone', rarity: 'common' }), id: 'move-test' };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const holder = () => { const h = document.createElement('div'); document.getElementById('main').prepend(h); return h; };
+    const box = h => { const el = document.createElement('div'); el.style.cssText = 'width:150px;height:150px'; h.appendChild(el); return el; };
+    const hA = holder(), a = box(hA); mountArt(a, c); await wait(600);
+    const first = a.querySelector('image[data-key]');
+    hA.style.display = 'none'; // its screen is hidden, the box is still in the page
+    const hB = holder(), b = box(hB); mountArt(b, c);
+    const moved = !!first && b.querySelector('image[data-key]') === first;
+    const leftBehind = a.dataset.artState;
+    const hC = holder(), d = box(hC); mountArt(d, c); // b is on screen: d gets a copy
+    const copy = d.querySelector('image[data-key]');
+    hB.style.display = 'none'; hC.style.display = 'none';
+    const hE = holder(), e = box(hE); mountArt(e, c); // the pool now points at the copy (the newest on screen)
+    const follows = !!copy && copy !== first && e.querySelector('image[data-key]') === copy;
+    for (const h of [hA, hB, hC, hE]) h.remove();
+    return { moved, leftBehind, follows };
+  });
+  assert(out.moved, 'a picture in a hidden box should be moved into the new card, not cloned');
+  assert(out.leftBehind === 'waiting', `the hidden box should wait to redraw if it comes back, state: ${out.leftBehind}`);
+  assert(out.follows, 'after copying for a second card on screen, the pool should point at the copy');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on', async () => {
   const { spawnSync } = await import('node:child_process');
   const { writeFileSync, mkdtempSync } = await import('node:fs');

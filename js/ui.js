@@ -194,14 +194,19 @@ function observer() {
   return artObserver;
 }
 
-/** The creature's already-drawn art node, if its art has not changed since; moved (or, if it is still
- *  on screen in another card, copied) so the caller can put it straight into a new card. */
+/** The creature's already-drawn art node, if its art has not changed since, so the caller can put it straight
+ *  into a new card. Brief 034 fix 2: it is moved, even out of a box on a hidden screen (which then waits to
+ *  redraw if it comes back); only a box still visible on screen keeps it, and the new card gets a copy. Either
+ *  way the pool then points at the node in the new card, so the next re-render finds the one on screen. */
 function reusableArt(creature, thumb) {
   const id = poolId(creature, thumb), hit = artNodes.get(id);
   if (!hit || hit.key !== artKey(creature, hit.size)) return null;
-  lruTouch(artNodes, id, hit, CONFIG.artDelivery.nodePool);
   const old = hit.node.parentNode;
-  return { size: hit.size, node: old && old.isConnected ? hit.node.cloneNode(true) : hit.node };
+  let node = hit.node;
+  if (old && old.isConnected && old.getClientRects().length > 0) node = hit.node.cloneNode(true); // still on screen
+  else if (old && old.isConnected) { old.innerHTML = silhouetteSVG(); old.dataset.artState = 'waiting'; }
+  lruTouch(artNodes, id, { ...hit, node }, CONFIG.artDelivery.nodePool);
+  return { size: hit.size, node };
 }
 
 export function mountArt(el, creature, { thumb = false } = {}) {
