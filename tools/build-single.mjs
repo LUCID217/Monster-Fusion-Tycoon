@@ -15,17 +15,26 @@
 //       sw.js                        offline cache, versioned by the build id
 //   node tools/build-single.mjs --offline  → dist-offline/monster-fusion-tycoon-offline.html
 //       everything inlined in one file (as before brief 028), for emailing or archiving. Not committed.
+//   node tools/build-single.mjs --kill-sw  → dist/ as above, but dist/sw.js is tools/sw.kill.js (it deletes the
+//       game's caches and unregisters itself) and the page is stamped data-no-sw so it never registers a worker.
+//       Recovery from a broken worker only (brief 038, ADR 0012): deploying it needs Eugene's approval.
+//       check.sh rebuilds dist/ normally, and fails if a kill build was committed.
+//   --out <dir> writes the build to <dir> instead of dist/ (the tests build the kill switch into a temp folder).
 // The output runs from file:// or any static host (the service worker only on http(s)).
 // Source of truth stays the multi-file project; rebuild after changes.
 // ============================================================================
 
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, rmSync, statSync } from 'node:fs';
-import { dirname, join, basename } from 'node:path';
+import { dirname, join, basename, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OFFLINE = process.argv.includes('--offline');
+const KILL_SW = process.argv.includes('--kill-sw');
+const OUT_ARG = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : null;
+if (KILL_SW && OFFLINE) throw new Error('--kill-sw is for the served build (dist/); the --offline file never registers a worker');
+if (process.argv.includes('--out') && !OUT_ARG) throw new Error('--out needs a folder');
 const SIZES = [256, 128];
 const sha = (data, n = 8) => createHash('sha1').update(data).digest('hex').slice(0, n);
 
@@ -47,7 +56,7 @@ function prune(dir, keep) {
   for (const f of readdirSync(dir)) if (statSync(join(dir, f)).isFile() && !keep.has(f)) rmSync(join(dir, f));
 }
 
-const outDir = join(root, OFFLINE ? 'dist-offline' : 'dist');
+const outDir = OUT_ARG ? resolve(OUT_ARG) : join(root, OFFLINE ? 'dist-offline' : 'dist');
 const sources = {};
 for (const f of readdirSync(join(root, 'js')).filter(f => f.endsWith('.js'))) {
   sources[basename(f, '.js')] = readFileSync(join(root, 'js', f), 'utf8');
@@ -111,7 +120,7 @@ html = html.replace(
 // Picture paths carry content hashes, so a changed picture changes the build id too.
 const buildId = createHash('sha1').update(JSON.stringify(imports)).update(css).update(html).digest('hex').slice(0, 10);
 html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">
-<meta name="mft-build" content="${buildId}"${OFFLINE ? ' data-offline-file="1"' : ''}>`);
+<meta name="mft-build" content="${buildId}"${OFFLINE ? ' data-offline-file="1"' : ''}${KILL_SW ? ' data-no-sw="1"' : ''}>`);
 html = html.replace(
   '<script type="module" src="js/main.js"></script>',
   `<script type="importmap">\n${JSON.stringify({ imports }, null, 1)}\n</script>\n` +
@@ -121,7 +130,10 @@ html = html.replace(
 const page = OFFLINE ? 'monster-fusion-tycoon-offline.html' : 'monster-fusion-tycoon.html';
 put(join(outDir, page), html);
 
-if (!OFFLINE) {
+if (KILL_SW) {
+  // Brief 038 (ADR 0012): the kill switch, copied unchanged. Same URL as the normal worker, so phones pick it up.
+  put(join(outDir, 'sw.js'), readFileSync(join(root, 'tools', 'sw.kill.js')));
+} else if (!OFFLINE) {
   // Service worker (brief 028): the page and the vinyl library are precached; creature pictures are cached
   // the first time they're shown. ART_VERSIONS lets a new build drop pictures that changed.
   const versions = Object.fromEntries(Object.entries(CREATURE_ART).map(([k, v]) => [k, v[1]]));
@@ -135,4 +147,5 @@ if (!OFFLINE) {
 
 const kb = n => (n / 1024).toFixed(0);
 console.log(`wrote ${join(outDir, page)} (build ${buildId}, ${kb(Buffer.byteLength(html))} KiB, ${Object.keys(imports).length} modules)`
-  + (OFFLINE ? ' [full offline file]' : `, ${gameFiles.length} game pictures, ${Object.keys(CREATURE_ART).length} creatures x ${SIZES.length} sizes, sw.js`));
+  + (OFFLINE ? ' [full offline file]' : `, ${gameFiles.length} game pictures, ${Object.keys(CREATURE_ART).length} creatures x ${SIZES.length} sizes, sw.js`)
+  + (KILL_SW ? ' [KILL SWITCH: sw.js unregisters the worker; recovery only, ADR 0012]' : ''));

@@ -261,6 +261,7 @@ boot();
  *  service worker needs http(s), so the dev server, the tests and a file:// copy never register one. */
 function registerOfflineCache() {
   const meta = document.querySelector('meta[name="mft-build"]');
-  if (!meta || meta.dataset.offlineFile || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  // data-no-sw: a kill-switch build (brief 038, ADR 0012) never registers; its sw.js removes the old worker.
+  if (!meta || meta.dataset.offlineFile || meta.dataset.noSw || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
   navigator.serviceWorker.register(new URL('sw.js', location.href).href).catch(() => { /* offline cache is optional */ });
 }
