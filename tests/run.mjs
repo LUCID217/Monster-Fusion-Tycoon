@@ -732,6 +732,122 @@ for (const [label, raw] of [
   });
 }
 
+// --- Brief 035: a save the game can't use is never overwritten --------------------------------
+// Seeds `raw` under mft_save before page scripts on the first `loads` navigations of the context.
+const seedEachLoad = (raw, loads = 1) => ({
+  fn: ([v, n]) => {
+    const i = Number(sessionStorage.getItem('seedN') || 0);
+    if (i < n) { localStorage.setItem('mft_save', typeof v === 'string' ? v : v[i]); sessionStorage.setItem('seedN', String(i + 1)); }
+  },
+  arg: [raw, loads],
+});
+const backupsOf = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup.'))
+  .map(k => ({ k, t: Number(k.slice('mft_save.backup.'.length)), v: localStorage.getItem(k) })).sort((a, b) => a.t - b.t));
+
+await test('brief 035: a newer-version save stays byte-identical through boot, 10 ticks, autosave, manual save and wipe; the keeper is told', async () => {
+  const raw = JSON.stringify({ version: 999, resources: { coins: 4242 }, futureField: { keep: 'me' } });
+  const { page, ctx, errors } = await openPage(BASE, { init: seedEachLoad(raw) });
+  const toasts = await page.evaluate(() => document.body.innerText);
+  assert(/newer version of the game/.test(toasts), 'no "newer version" warning was shown');
+  assert(/Saving off/.test(await page.textContent('#btn-save')), 'the save button does not say saving is off');
+  const tickMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.economy.tickSeconds * 1000);
+  const autosaveMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.save.autosaveSeconds * 1000);
+  // 10 ticks, then past the autosave point (real timers: the loop must run, not be stubbed).
+  await page.waitForTimeout(tickMs * 10 + 200);
+  const out = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    const { S } = await import('/js/state.js');
+    // The autosave and every other in-game saver go through saveGame(); force the autosave branch's call too.
+    const autosave = save.saveGame();
+    document.getElementById('btn-save').click();                      // manual save
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));            // tab hidden / closed path
+    delete document.visibilityState;
+    save.wipeSave();                                                   // Start over must not remove it either
+    const storeSet = save.storeSet('mft_save', '{"version":9}');      // dev-kit slot tools / import
+    const storeDel = save.storeSet('mft_save', null);
+    return { autosave, storeSet, storeDel, reason: save.savingOffReason(), coins: S.resources.coins,
+      now: localStorage.getItem('mft_save'), backups: Object.keys(localStorage).filter(k => k.includes('.backup')) };
+  });
+  assert(out.now === raw, `mft_save changed: ${String(out.now).slice(0, 120)}`);
+  assert(out.autosave === false && out.storeSet === false && out.storeDel === false, `a write was allowed: ${JSON.stringify(out)}`);
+  assert(out.reason === 'newer', `saving-off reason: ${out.reason}`);
+  assert(out.backups.length === 0, `a newer save should not be backed up: ${out.backups}`);
+  assert(out.coins !== 4242, 'the newer save was adopted into the game');
+  // A real autosave interval on top (the loop's own call), then reload: still untouched, still off.
+  await page.waitForTimeout(Math.min(autosaveMs, 21000) + 500);
+  assert(await page.evaluate(() => localStorage.getItem('mft_save')) === raw, 'the autosave overwrote the newer save');
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  assert(await page.evaluate(() => localStorage.getItem('mft_save')) === raw, 'the newer save changed across a reload');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 035: an unreadable save goes to a timestamped backup; four failures keep the newest 3', async () => {
+  const raws = [1, 2, 3, 4].map(n => `{"version":5,"broken":${n},`);
+  const { page, ctx, errors } = await openPage(BASE, { init: seedEachLoad(raws, 4) });
+  let b = await backupsOf(page);
+  assert(b.length === 1 && b[0].v === raws[0], `first backup: ${JSON.stringify(b)}`);
+  assert(/couldn't be read/.test(await page.evaluate(() => document.body.innerText)), 'the keeper was not told about the backup');
+  // The fresh game may save over mft_save now that the copy is confirmed.
+  const saved = await page.evaluate(async () => { const { saveGame, savingOffReason } = await import('/js/save.js'); return { ok: saveGame(), off: savingOffReason() }; });
+  assert(saved.ok && saved.off === null, `saving should be on after a confirmed backup: ${JSON.stringify(saved)}`);
+  for (let i = 1; i < 4; i++) {
+    await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(150);
+  }
+  b = await backupsOf(page);
+  assert(b.length === 3, `expected exactly 3 backups, got ${b.length}: ${b.map(x => x.k).join(', ')}`);
+  assert(JSON.stringify(b.map(x => x.v)) === JSON.stringify(raws.slice(1)), `not the newest three: ${JSON.stringify(b.map(x => x.v))}`);
+  assert(new Set(b.map(x => x.t)).size === 3, 'two backups share a timestamp');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 035: an unmigratable save is backed up too, and an existing backup is never overwritten', async () => {
+  const raw = JSON.stringify({ version: 0, resources: { coins: 1 } }); // no migration from v0
+  const { page, ctx, errors } = await openPage(BASE, {
+    init: { fn: v => { if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('mft_save', v);
+      // A backup already sits at every timestamp around now: the new one must find a free key.
+      const t = Date.now(); for (let i = -2; i < 2000; i++) localStorage.setItem(`mft_save.backup.${t + i}`, 'OLD');
+      sessionStorage.setItem('seeded', '1'); } }, arg: raw },
+  });
+  const b = await backupsOf(page);
+  assert(b.length === 3, `pruned to 3: ${b.length}`);
+  assert(b[b.length - 1].v === raw, 'the newest backup is not the unmigratable save');
+  assert(b.slice(0, -1).every(x => x.v === 'OLD'), 'an existing backup was overwritten');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 035: if the backup cannot be written, mft_save is unchanged and saving is off', async () => {
+  const raw = '{"version":5,"broken":true,';
+  const { page, ctx, errors } = await openPage(BASE, {
+    init: { fn: v => {
+      if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); }
+      // Storage full for backups.
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, val) {
+        if (String(k).includes('.backup')) throw new DOMException('quota', 'QuotaExceededError');
+        return set.call(this, k, val);
+      };
+    }, arg: raw },
+  });
+  await page.waitForTimeout(1200); // a couple of ticks
+  const out = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    document.getElementById('btn-save').click();
+    return { ok: save.saveGame(), off: save.savingOffReason(), now: localStorage.getItem('mft_save'),
+      backups: Object.keys(localStorage).filter(k => k.includes('.backup')), text: document.body.innerText };
+  });
+  assert(out.now === raw, 'mft_save changed although no backup exists');
+  assert(out.ok === false && out.off === 'backup-failed', `saving should be off: ${JSON.stringify({ ok: out.ok, off: out.off })}`);
+  assert(out.backups.length === 0, `unexpected backups: ${out.backups}`);
+  assert(/no room to back it up/.test(out.text), 'the keeper was not told saving is off');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('art: older layered designs (creature images off): a design for all 100 non-Pouncer species, Pouncer placeholder, Cinder plain body, procedural fallback', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {

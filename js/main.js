@@ -6,7 +6,7 @@
 
 import { CONFIG, ART_ALLOW_PROVISIONAL } from './config.js';
 import { S } from './state.js';
-import { loadGame, saveGame, wipeSave, storageOk } from './save.js';
+import { loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey } from './save.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
@@ -27,6 +27,14 @@ import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js'; // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
+
+// Brief 035: what the keeper is told when saving is switched off for this session.
+const SAVING_OFF_TEXT = {
+  newer: '⚠️ Your save belongs to a newer version of the game. It is safe and untouched, ' +
+    'but this page can\'t use it, so nothing you do here will be saved. Reload or update the game to get it back.',
+  'backup-failed': '⚠️ Your save couldn\'t be read and there was no room to back it up. It is kept untouched, ' +
+    'and nothing you do here will be saved. Free some browser storage and reload.',
+};
 
 // --- New-game setup ----------------------------------------------------------
 
@@ -86,7 +94,8 @@ function boot() {
   // Menu actions.
   document.getElementById('btn-save').addEventListener('click', () => {
     const ok = saveGame(); // once: calling it twice wrote the save twice per click
-    toast(ok ? '💾 Saved.' : '⚠️ Save unavailable in this browser.', ok ? '' : 'bad');
+    const off = savingOffReason();
+    toast(ok ? '💾 Saved.' : off ? SAVING_OFF_TEXT[off] : '⚠️ Save unavailable in this browser.', ok ? '' : 'bad');
   });
   document.getElementById('btn-wipe').addEventListener('click', () => {
     confirmModal('Wipe your save and start over? This cannot be undone.', () => {
@@ -125,6 +134,14 @@ function boot() {
     document.getElementById('btn-save').title = 'Saving unavailable here';
     toast('⚠️ This viewer can\'t save progress. The game is fully playable, ' +
       'but download the file and open it in a browser to keep your menagerie.', 'bad');
+  } else if (savingOffReason()) {
+    // Brief 035: the save here can't be used by this page, so it is kept untouched and nothing saves.
+    document.getElementById('btn-save').textContent = '⚠️ Saving off';
+    document.getElementById('btn-save').title = 'Saving is off to keep your save safe';
+    toast(SAVING_OFF_TEXT[savingOffReason()], 'bad');
+  } else if (savedBackupKey()) {
+    toast('⚠️ Your old save couldn\'t be read, so a fresh game has started. ' +
+      'A copy of the old save is kept safely in this browser.', 'bad');
   }
 
   mountCurrencyIcons();

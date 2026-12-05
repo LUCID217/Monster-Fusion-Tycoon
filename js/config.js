@@ -368,6 +368,7 @@ export const CONFIG = {
                                 // v8: `battle` record (Sparring Ring: wins, streak, daily paid wins)
                                 // v9: `battle.tour` (Cinder's Ring tour progress)
     autosaveSeconds: 20,
+    maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<time>; the newest this many stay
   },
 
   // --------------------------------------------------------------------------
