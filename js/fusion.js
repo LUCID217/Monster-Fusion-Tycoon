@@ -7,9 +7,15 @@
 // (see art.js); the game is playable even if art never resolves.
 //
 // Parents are CONSUMED by fusion — that's the core roster tradeoff.
-// v5 (5/5/5): a species is element × type × class — 125 in all. Each axis
+// v5 (5/5/5): a base species is element × type × class — 125 in all. Each axis
 // resolves independently (see computeChild); dice, variants, traits and
 // lineage depth keep individuals varied inside that finite, knowable set.
+// A child of two different bodies is a hybrid species (250 more; brief 046).
+//
+// FROZEN FOR THE v9 → v10 SAVE STEP (ADR 0013): that step replays old fusions with
+// computeChild() to find hybrids that were sold. If the element, body, class or
+// rarity dice (or the numbers they read) ever change, that step must stop replaying
+// or keep a copy of today's dice.
 // ============================================================================
 
 import {
@@ -20,6 +26,7 @@ import { mulberry32, hashStr, pick } from './rng.js';
 import { nextCreatureId, creatureName, pairOfTypes, speciesSignature } from './creature.js';
 import { rollTraits, fusionMods } from './traits.js';
 import { recordFusion } from './lineage.js';
+import { hybridPairOf } from './art.js';
 
 const F = CONFIG.fusion;
 const R = CONFIG.rarity;
@@ -290,9 +297,15 @@ export function tryResolveFusion() {
   return child;
 }
 
-/** Record a species in the collection log (also used for eggs/starters/imports). */
+/**
+ * Record a species in the Dex (eggs, starters and fusions). A creature fused from two different bodies
+ * fills its hybrid species' slot, never a base slot (brief 046): its pair comes from the lineage ledger,
+ * so a fusion must be recorded there first (tryResolveFusion does). A hybrid entry also holds its `pair`;
+ * its `type` is the body the best specimen took after.
+ */
 export function registerDiscovery(c) {
-  const sig = speciesSignature(c);
+  const pair = hybridPairOf(c);
+  const sig = speciesSignature(c, pair);
   const entry = S.discovered[sig];
   if (entry) {
     entry.count++;
@@ -300,7 +313,7 @@ export function registerDiscovery(c) {
     const ord = R.order;
     if (ord.indexOf(c.rarity) > ord.indexOf(entry.rarity)
       || (c.rarity === entry.rarity && c.tier > entry.tier)) {
-      entry.rarity = c.rarity; entry.tier = c.tier; entry.seed = c.seed;
+      entry.rarity = c.rarity; entry.tier = c.tier; entry.seed = c.seed; entry.type = c.type;
     }
     return false; // already known
   }
@@ -309,6 +322,7 @@ export function registerDiscovery(c) {
     rarity: c.rarity, seed: c.seed, tier: c.tier,
     firstAt: Date.now(), count: 1,
   };
+  if (pair) S.discovered[sig].pair = pair;
   // New species pay an essence bounty — exploration feeds the breeding loop.
   S.resources.essence += CONFIG.economy.discoveryEssenceBonus;
   S.counters.discoveries++;

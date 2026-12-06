@@ -1,23 +1,23 @@
 // ============================================================================
-// dex.js — the storybook Dex's species list, and the PROPOSED rebuild of hybrid
-// discoveries (brief 046 Part A).
+// dex.js — the storybook Dex's species list, and the Dex rebuild that the
+// v9 → v10 save step runs once (brief 046, ADR 0013).
 //
-// Today a creature fused from two different bodies (a hybrid: Skyhoof, Griffkit, ...)
-// is filed in the Dex under the body it took after, `element|type|cls`, so the 250
-// hybrid species have no slots of their own. This module lists all 375 species
-// (per element: 25 base + 50 hybrid) and works out, from what a save already holds,
-// which hybrids a keeper has made.
+// Up to save v9 a creature fused from two different bodies (a hybrid: Skyhoof,
+// Griffkit, ...) was filed in the Dex under the body it took after, `element|type|cls`,
+// so the 250 hybrid species had no slots of their own. This module lists all 375
+// species (per element: 25 base + 50 hybrid) and works out, from what a v9 save
+// holds, which hybrids its keeper has made.
 //
-// PART A: nothing here writes to the save. rebuildDex() is pure: it reads a
-// save-shaped object and returns a new discovery map. Only the dev kit's Dex
-// prototype (ui_collection.js) and the tests call it. Part B's migration would run
-// the same rule once, after Eugene approves it (report 065).
+// rebuildDex() is pure: it reads a save-shaped object and returns a new discovery
+// map. applyDexRebuild() is the v9 → v10 step's Dex part (save.js calls it). From
+// v10 on, new hybrids are filed under their own key as they are made
+// (fusion.js registerDiscovery); nothing here runs again.
 // ============================================================================
 
 import {
   CONFIG, ELEMENT_CYCLE, ELEMENTS, TYPE_KEYS, TYPES, CLASS_KEYS, CLASSES, CLASS_RECIPES, HYBRID_FAMILY_NAMES,
 } from './config.js';
-import { pairOfTypes, creatureName, speciesName } from './creature.js';
+import { pairOfTypes, creatureName, speciesName, speciesSignature, HYBRID_KEY_PREFIX } from './creature.js';
 import { computeChild } from './fusion.js';
 import { hashStr } from './rng.js';
 
@@ -26,15 +26,14 @@ import { hashStr } from './rng.js';
 /** The hybrid pairs ('avian_beast', ...) in the order CONFIG lists their families. */
 export const HYBRID_PAIRS = Object.keys(HYBRID_FAMILY_NAMES);
 
-const HYBRID_PREFIX = 'hybrid:';
-
-/** A species' Dex key. Base: 'ember|beast|brute' (as today). Hybrid: 'ember|hybrid:avian_beast|brute'. */
+/** A species' Dex key, for a species that is no creature ({ element, type, cls } or { element, pair, cls }).
+ *  Base: 'ember|beast|brute'. Hybrid: 'ember|hybrid:avian_beast|brute'. Built by creature.js speciesSignature(). */
 export function dexKey(sp) {
-  return `${sp.element}|${sp.pair ? HYBRID_PREFIX + sp.pair : sp.type}|${sp.cls}`;
+  return speciesSignature(sp, sp.pair || null);
 }
 
 /** Whether a Dex key is a hybrid species' key. */
-export const isHybridKey = key => String(key).split('|')[1]?.startsWith(HYBRID_PREFIX) === true;
+export const isHybridKey = key => String(key).split('|')[1]?.startsWith(HYBRID_KEY_PREFIX) === true;
 
 const PAGE_NUMERALS = ['I', 'II', 'III', 'IV'];
 
@@ -58,7 +57,7 @@ export const DEX_PAGES = (() => {
 export const DEX_PER_ELEMENT = DEX_PAGES.reduce((n, p) => n + p.rows.length, 0) * CLASS_KEYS.length;
 export const DEX_TOTAL = DEX_PER_ELEMENT * ELEMENT_CYCLE.length;
 
-// --- The proposed rebuild (brief 046 Part A step 1) ------------------------------
+// --- The Dex rebuild (brief 046; the rule Eugene approved in report 065) ----------
 
 const isSpecies = c => !!c && !!ELEMENTS[c.element] && !!TYPES[c.type] && !!CLASSES[c.cls];
 const rarityIdx = c => CONFIG.rarity.order.indexOf(c.rarity);
@@ -92,16 +91,20 @@ function replayChild(rec, seed) {
  * A replay is used only if (a) replaying every known child gives that child back (the fusion rules have not
  * changed since), and (b) every count the sold child could have had gives the same answer.
  * Fills f.child for the ones it can prove; the rest stay null.
+ * The search is bounded by CONFIG.save.dexReplayBudget seeds tried: a save whose fusion counter is far from
+ * its ledger (a hand-edited counter) must not hold the game up at boot. Out of budget counts as "can't prove".
  */
 function replaySoldChildren(fusions, save, old) {
-  const total = Math.max(Number(save.counters?.fusions) || 0, 0);
+  const total = Math.max(Math.floor(Number(save.counters?.fusions)) || 0, 0);
   // Counts that could have sealed a ledger fusion: the pending fusion took the last one.
   const lastFree = total - 1 - (save.pendingFusion ? 1 : 0);
+  let budget = CONFIG.save.dexReplayBudget;
   let guess = 0;
   for (const f of fusions) {
     f.n = null;
     if (!f.child || !Number.isInteger(f.child.seed) || !replayable(f.rec)) continue;
     for (let k = 0; k < total; k++) { // try the expected count first, then the rest
+      if (--budget < 0) return false;
       const n = (guess + k) % total;
       if (sealedSeed(f.rec, n) === f.child.seed) { f.n = n; guess = n + 1; break; }
     }
@@ -120,7 +123,8 @@ function replaySoldChildren(fusions, save, old) {
     const hi = to < fusions.length - 1 ? fusions[to + 1].n - 1 : lastFree;
     const sold = fusions.slice(from, to + 1).filter(f => !f.child);
     const slack = (hi - lo + 1) - sold.length; // counts in the gap that no sold child used
-    if (slack < 0) continue;
+    if (slack < 0 || slack >= budget) continue;
+    budget -= slack + 1;
     const first = lo + sold.indexOf(fusions[i]);
     const answers = [];
     for (let n = first; n <= first + slack; n++) {
@@ -134,7 +138,7 @@ function replaySoldChildren(fusions, save, old) {
 }
 
 /**
- * PROPOSED rebuild: the Dex a v9 save would have had if hybrids had always had their own slots.
+ * The Dex rebuild: the Dex a v9 save would have had if hybrids had always had their own slots.
  * Reads only: owned creatures, the pending fusion's parents, the lineage ledger, the discovery log and the
  * fusion counter. Returns a NEW map (the save is not changed) and what it could and could not prove:
  *   discovered  the new map: base keys as today, plus 'element|hybrid:<pair>|cls' keys
@@ -244,4 +248,27 @@ export function rebuildDex(save) {
     replayTrusted, already: false,
     hybridCount: Object.keys(hybrids).length,
   };
+}
+
+/**
+ * The Dex part of the v9 → v10 save step (brief 046, ADR 0013). Changes `save` in place:
+ *   dexV9       the v9 discovery log, kept whole as its own copy (so a later version can run a corrected rule)
+ *   discovered  the rebuilt Dex (rebuildDex)
+ * If the rebuild throws on a strange save, the Dex stays as it was (hybrids start empty) and the save is
+ * marked `dexRebuild: 'retry'` for a later version: a rebuild fault must never make a save unreadable.
+ * `rebuild` is passed in only by the test of that path. Returns what the rebuild found, or null.
+ */
+export function applyDexRebuild(save, rebuild = rebuildDex) {
+  const v9 = save.discovered !== null && typeof save.discovered === 'object' && !Array.isArray(save.discovered) ? save.discovered : {};
+  save.dexV9 = JSON.parse(JSON.stringify(v9)); // its own copy: the live Dex entries keep counting, this never changes
+  try {
+    const found = rebuild({ ...save, discovered: v9 });
+    save.discovered = found.discovered;
+    return found;
+  } catch (e) {
+    save.discovered = v9;
+    save.dexRebuild = 'retry';
+    console.warn(`MFT: the Dex rebuild failed (${e && e.message}); hybrids start empty, the v9 Dex is kept in dexV9`);
+    return null;
+  }
 }

@@ -19,13 +19,14 @@ import { switchTab, renderResources, renderActiveTab, toast, fmt } from './ui.js
 import { isHatchOpen } from './ui_hatch.js';
 import { setRingVisitHook, setFightHold } from './ui_battle.js';
 import { activeSpar } from './sparring.js';
+import { DEX_TOTAL } from './dex.js';
 
 const T = () => S.tutorial;
 const $ = sel => document.querySelector(sel);
 const tabBtn = t => $(`#tabs .tab[data-tab="${t}"]`);
 const onTab = t => $('#tabs .tab.active')?.dataset.tab === t;
 const hasOpenSlot = () => S.habitatOrder.some(hid => creaturesInHabitat(hid).length < habitatCapacity(S.habitats[hid]));
-const SPECIES = 125;
+const SPECIES = DEX_TOTAL; // every species in the Dex, hybrids included (brief 046)
 
 // --- The script ----------------------------------------------------------------
 // say:    Cinder's line (string or fn).

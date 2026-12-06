@@ -1,14 +1,20 @@
 // ============================================================================
-// tests/dex_seed.mjs — the seeded Dex test save for brief 046 (storybook Dex).
+// tests/dex_seed.mjs — the seeded Dex test script for brief 046 (storybook Dex).
 //
 // buildDexTestSave() runs IN THE PAGE (pass it to page.evaluate). It plays a fixed
-// script through the real game functions (hatch, fuse, sell), so the save it leaves
-// in `S` is exactly what a v9 game writes. Beside it, it keeps its own tally of what
-// the Dex would hold if hybrids had always had their own slots: `truth`, made from
-// each creature at the moment it was made, never from the ledger. The rebuild in
-// js/dex.js must give that same answer from the save alone.
+// script through the real game functions (hatch, fuse, sell). Beside it, it keeps
+// its own tally of what the Dex should hold with hybrids in their own slots:
+// `truth`, made from each creature at the moment it was made, never from the ledger.
 //
-// The script covers what brief 046 Part A asks for, and two more:
+// Two uses:
+//   - Played on today's game (save v10+), the live Dex must equal `truth`: hybrids
+//     are filed under their own keys as they are made.
+//   - Played on the v9 game (commit b2b98c5) it left the save frozen in
+//     tests/fixtures/dex_v9_save.json, where hybrids sit in base slots. The v9 -> v10
+//     save step (js/dex.js rebuildDex) must give that same `truth` from the save alone.
+//     Never regenerate that file with newer code.
+//
+// The script covers what brief 046 asks for, and two more:
 //   a base discovery; a hybrid still owned; a hybrid that was fused away; a base slot
 //   that both a base creature and a hybrid filled; base slots that only a hybrid filled;
 //   a hybrid that was SOLD; a hybrid waiting in the den as a pending fusion's parent;

@@ -18,10 +18,12 @@ export function nextCreatureId() {
 export function syncIdCounter(n) { idCounter = Math.max(idCounter, n); }
 
 // --- Species naming ---------------------------------------------------------
-// v5: a species is element × type × class (125 of them). The body name comes
+// v5: a base species is element × type × class (125 of them). The body name comes
 // from the 5×5 BODY_NAMES table (element × type) and the class is the title,
 // e.g. "Cinderhound Brute". Every individual of a species shares the name —
 // individuality lives in stats, colour/pattern variant, traits and lineage.
+// v10 (brief 046): a creature fused from two different bodies is a hybrid species,
+// element × hybrid family × class (250 more, e.g. "Skyhoof Guardian"): 375 in all.
 
 /** Deterministic species name. */
 export function speciesName(c) {
@@ -70,9 +72,17 @@ export function bodyLabel(c) {
   return pair ? pair.split('_').map(lbl).join(' × ') : lbl(c?.type);
 }
 
-/** Species signature — the collection/dex key: "element|type|cls". */
-export function speciesSignature(c) {
-  return `${c.element}|${c.type}|${c.cls}`;
+/** What marks the middle part of a hybrid species' Dex key ('ember|hybrid:avian_beast|guardian'). */
+export const HYBRID_KEY_PREFIX = 'hybrid:';
+
+/**
+ * Species signature: the Dex key (ADR 0013). A base species is "element|type|cls"; a creature fused from
+ * two different bodies is a hybrid species, "element|hybrid:<pair>|cls", where the pair is the two body
+ * keys sorted (the string the art uses). `pair` defaults to the creature's own, read from the lineage
+ * ledger; pass null for the base key whatever the creature is, or a pair for a species that is no creature.
+ */
+export function speciesSignature(c, pair = hybridPairOf(c)) {
+  return `${c.element}|${pair ? HYBRID_KEY_PREFIX + pair : c.type}|${c.cls}`;
 }
 
 /** Colour/pattern variant (0..2) — part of the cheap variation layer.

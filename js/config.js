@@ -254,7 +254,7 @@ export const CONFIG = {
     },
     // Milestone thresholds → each step pays milestoneRelics
     fusionMilestones: [1, 5, 15, 40, 100, 250],
-    discoveryMilestones: [3, 8, 20, 50, 120],
+    discoveryMilestones: [9, 24, 60, 150, 360],  // brief 046: ×3 for the 375-species Dex (were 3, 8, 20, 50, 120)
     coinMilestones: [1000, 10000, 100000, 1000000],
     eggMilestones: [3, 10, 25, 60],
     habitatMilestones: [2, 4, 7, 10],
@@ -358,7 +358,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 9,          // bump + add a migration in save.js when shape changes
+    schemaVersion: 10,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -367,8 +367,11 @@ export const CONFIG = {
                                 // v7: optional creature `accentElement` (two-tone, brief 005)
                                 // v8: `battle` record (Sparring Ring: wins, streak, daily paid wins)
                                 // v9: `battle.tour` (Cinder's Ring tour progress)
+                                // v10: hybrid species have their own Dex keys ('element|hybrid:<pair>|cls');
+                                //      `dexV9` keeps the v9 discovery log (brief 046, ADR 0013)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
+    dexReplayBudget: 2000000,   // brief 046: seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
   },
 
   // --------------------------------------------------------------------------
