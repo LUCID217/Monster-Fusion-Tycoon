@@ -387,6 +387,11 @@ export const CONFIG = {
     revealPops: 3,              // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
+    // Storybook Dex (brief 046): turning a page by swipe or drag.
+    dexSwipeFraction: 0.18,     // a drag past this share of the page's width turns the page; less springs back
+    dexTapSlopPx: 8,            // a press that moves less than this is a tap, not a drag
+    dexEdgeDrag: 0.3,           // how far the first and last page follow a drag that has nowhere to go (share of the drag)
+    dexTurnMs: 220,             // length of the page-turn slide (none under prefers-reduced-motion)
   },
 
   // ART DELIVERY (brief 028): creature pictures are files loaded when their box nears the screen. Not balance.

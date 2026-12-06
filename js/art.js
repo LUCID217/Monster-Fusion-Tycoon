@@ -47,6 +47,11 @@ export function stageOf(c) {
 /** 'avian_wyrm'-style pair (sorted game keys) when this creature was fused from two different bodies,
  *  read from the append-only lineage ledger; null for eggs, imports, same-body fusions. */
 export function hybridPairOf(c) {
+  // Brief 046: a Dex cell for a hybrid species is no creature (no id, no ledger record), so it names its pair itself.
+  if (c.id == null && c.dexPair) {
+    const [x, y] = String(c.dexPair).split('_');
+    return TYPES[x] && TYPES[y] && x < y && `${x}_${y}` === c.dexPair ? c.dexPair : null;
+  }
   const rec = c.id != null ? lineageRecord(c.id) : null;
   const a = rec?.a?.type, b = rec?.b?.type;
   if (!a || !b || a === b || !TYPES[a] || !TYPES[b]) return null;

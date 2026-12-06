@@ -28,6 +28,8 @@ import { createRequire } from 'node:module';
 import { dirname, join, extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { buildDexTestSave } from './dex_seed.mjs'; // brief 046: the seeded Dex test save (runs in the page)
+
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -2809,6 +2811,209 @@ await test('no Wyrm on screen: an old save with Wyrm-era names, a Pouncer hybrid
   assert(out.pouncerCode, 'creature codes should read pouncer, not wyrm');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+// --- Brief 046 Part A: storybook Dex (design check and dev-kit prototype; no save changes) --------------------
+
+await test('brief 046 A: the proposed Dex rebuild gives the seeded test save exactly the base and hybrid discoveries it made, and changes nothing', async () => {
+  const { page, ctx, errors } = await openPage();
+  const built = await page.evaluate(buildDexTestSave);
+  const out = await page.evaluate(async ({ save, made }) => {
+    const { rebuildDex, isHybridKey, DEX_TOTAL, DEX_PER_ELEMENT, DEX_PAGES } = await import('/js/dex.js');
+    const { hybridPairOf } = await import('/js/art.js');
+    const { ELEMENT_CYCLE } = await import('/js/config.js');
+    const split = r => {
+      const base = {}, hybrid = {};
+      for (const [k, e] of Object.entries(r.discovered)) (isHybridKey(k) ? hybrid : base)[k] = e.count;
+      return { base, hybrid };
+    };
+    const v9 = JSON.parse(save);
+    const main = rebuildDex(v9);
+    const untouched = JSON.stringify(v9) === save;
+    // Run on its own answer: nothing is taken off twice.
+    const again = rebuildDex({ ...JSON.parse(save), discovered: main.discovered });
+    // Three fusions from before the ledger existed (counted, never recorded).
+    const older = JSON.parse(save); older.counters.fusions += 3;
+    // The fusion rules changed since: a known child no longer matches its replay, so no replay is trusted.
+    const changed = JSON.parse(save);
+    changed.creatures[made.owned.id].element = ELEMENT_CYCLE.find(e => e !== made.owned.element);
+    const changedOut = rebuildDex(changed);
+    // A save with no hybrids at all.
+    const plain = JSON.parse(save); plain.lineage = {}; plain.pendingFusion = null;
+    return {
+      size: [DEX_TOTAL, DEX_PER_ELEMENT, DEX_PAGES.map(p => `${p.title}:${p.rows.length}`).join(',')],
+      main: { ...split(main), moved: main.moved, shared: main.shared, unsure: main.unsure, lost: main.lost, replayed: main.replayed },
+      entries: main.discovered, untouched,
+      againSame: JSON.stringify(again.discovered) === JSON.stringify(main.discovered) && again.already === true,
+      older: split(rebuildDex(older)),
+      changed: { lost: changedOut.lost, unsure: changedOut.unsure, trusted: changedOut.replayTrusted, keys: Object.keys(changedOut.discovered) },
+      plainSame: JSON.stringify(rebuildDex(plain).discovered) === JSON.stringify(plain.discovered),
+      pairs: [hybridPairOf({ dexPair: 'avian_beast' }), hybridPairOf({ id: 'c1', dexPair: 'avian_beast' }),
+        hybridPairOf({ dexPair: 'beast_avian' }), hybridPairOf({ dexPair: 'avian_avian' }), hybridPairOf({ dexPair: 'avian_beast_wyrm' })],
+    };
+  }, built);
+  const sorted = o => JSON.stringify(Object.fromEntries(Object.entries(o).sort()));
+  const { made, truth } = built;
+  assert(out.size[0] === 375 && out.size[1] === 75 && out.size[2] === 'Base:5,Hybrids I:5,Hybrids II:5', `the Dex should be 375 species, 75 an element, on 3 pages of 5 rows (brief 046 pins this): ${out.size}`);
+  assert(Object.keys(truth.hybrid).length === 4 && truth.hybrid[made.owned.key] === 2, 'the test save should hold 4 hybrid species, one of them made twice');
+  assert(sorted(out.main.base) === sorted(truth.base), `base discoveries differ from what the save made:\n${sorted(out.main.base)}\n${sorted(truth.base)}`);
+  assert(sorted(out.main.hybrid) === sorted(truth.hybrid), `hybrid discoveries differ from what the save made:\n${sorted(out.main.hybrid)}\n${sorted(truth.hybrid)}`);
+  // Each case the brief names.
+  assert(out.main.hybrid[made.owned.key] === 2, 'the hybrid that is still owned (and its twin) should fill one hybrid slot, seen twice');
+  assert(out.main.hybrid[made.fusedAway.key] === 1, 'the hybrid that was fused away should fill its hybrid slot');
+  assert(out.main.hybrid[made.pendingParent.key] === 1, 'the hybrid waiting in the den as a pending parent should fill its hybrid slot');
+  assert(out.main.hybrid[made.sold.key] === 1 && out.main.replayed.join() === made.sold.id, 'the sold hybrid should be recovered by replaying its sealed seed');
+  assert(out.main.shared.includes(made.sharedBase) && out.main.base[made.sharedBase] === 3, 'a base slot a base creature and a hybrid both filled stays found, with only the base sightings');
+  assert(sorted(Object.fromEntries(out.main.moved.map(k => [k, 1]))) === sorted({ [made.fusedAway.baseKey]: 1, [made.sold.baseKey]: 1 }),
+    `the base slots only a hybrid filled should go back to undiscovered: ${out.main.moved}`);
+  assert(out.main.base[made.sameBody.key] === 1, 'a same-body fusion is a base creature, not a hybrid');
+  assert(!out.main.lost.length && !out.main.unsure.length, `nothing should be unproven in the test save: lost ${out.main.lost}, unsure ${out.main.unsure}`);
+  // Best specimens: the hybrid slot shows the rarer twin; the shared base slot shows a base creature again.
+  const hy = out.entries[made.owned.key], sh = out.entries[made.sharedBase];
+  assert(hy.rarity === made.again.rarity && hy.seed === made.again.seed && hy.name === 'Skyhoof Guardian' && hy.pair === 'avian_beast', `hybrid entry: ${JSON.stringify(hy)}`);
+  assert(sh.rarity === 'common' && sh.tier === 1 && sh.seed !== made.again.seed && sh.seed !== made.owned.seed, `the shared base slot should show a base creature, not the hybrid: ${JSON.stringify(sh)}`);
+  assert(out.untouched, 'rebuildDex changed the save it was given');
+  assert(out.againSame, 'running the rebuild on its own answer changed it');
+  assert(sorted(out.older.base) === sorted(truth.base) && sorted(out.older.hybrid) === sorted(truth.hybrid), 'fusions from before the ledger should not change the answer here');
+  assert(!out.changed.trusted && out.changed.lost.join() === made.sold.id && out.changed.unsure.includes(made.sold.baseKey)
+    && out.changed.keys.includes(made.sold.baseKey) && !out.changed.keys.includes(made.sold.key),
+    `when replays can't be trusted the sold hybrid is not guessed and its base slot is kept: ${JSON.stringify(out.changed)}`);
+  assert(out.plainSame, 'a save with no hybrids should come back unchanged');
+  assert(JSON.stringify(out.pairs) === JSON.stringify(['avian_beast', null, null, null, null]), `only an id-less Dex cell may name its own pair, and only a real one: ${out.pairs}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 046 A: storybook Dex prototype (dev kit only): 3 pages an element, arrows, dots, keys, drag and swipe turn the page, x / 375, a hybrid opens its window; the save keeps its v9 Dex; 390px', async () => {
+  const { page, ctx, errors } = await openPage(BASE + '?dev=1', { devBuild: true });
+  const built = await page.evaluate(buildDexTestSave);
+  const before = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    S.pendingFusion.resolveAt = Date.now() + 1e9; // the pending fusion must not resolve mid-test
+    return JSON.stringify(S.discovered);
+  });
+  await page.click('#tabs .tab[data-tab="collection"]');
+  await page.click('.dex-tab[data-el="ember"]');
+  const state = () => page.evaluate(() => {
+    const strip = document.getElementById('dex-strip'), pages = [...strip.children];
+    return {
+      title: document.getElementById('dex-page-title').textContent, count: document.getElementById('dex-page-count').textContent,
+      on: pages.findIndex(p => !p.inert), dot: [...document.querySelectorAll('.dex-dot')].findIndex(d => d.classList.contains('active')),
+      prevOff: document.getElementById('dex-prev').disabled, nextOff: document.getElementById('dex-next').disabled,
+      shift: Math.round(-strip.getBoundingClientRect().left / strip.parentElement.clientWidth + strip.parentElement.getBoundingClientRect().left / strip.parentElement.clientWidth),
+      modal: !document.getElementById('modal-backdrop').classList.contains('hidden'),
+    };
+  });
+  const settled = async want => { await page.waitForTimeout(350); const s = await state(); assert(s.on === want && s.dot === want && s.shift === want, `expected page ${want}: ${JSON.stringify(s)}`); return s; };
+  const shape = await page.evaluate(() => ({
+    text: document.getElementById('tab-collection').textContent,
+    pages: [...document.querySelectorAll('#dex-strip .dex-page')].map(p => p.querySelectorAll('.dex-cell').length),
+    rows: [...document.querySelectorAll('#dex-strip .dex-page')].map(p => [...p.querySelectorAll('.dex-head small')].slice(5).map(x => x.textContent).join(',')),
+    tab: document.querySelector('.dex-tab.active').textContent.replace(/\s+/g, ' '),
+  }));
+  assert(/\/ 375 species/.test(shape.text), 'the storybook Dex should count x / 375 species');
+  assert(shape.pages.join() === '25,25,25', `each element should have 3 pages of 25 cells: ${shape.pages}`);
+  assert(shape.rows[0] === 'Beast,Pouncer,Avian,Crawler,Construct' && shape.rows[1] === 'Griffkit,Chimurr,Carapurr,Cogwhisker,Skyhoof'
+    && shape.rows[2] === 'Cogwing,Chitterwing,Ironhide,Manticor,Boltbug', `page rows: ${JSON.stringify(shape.rows)}`);
+  assert(/\/75/.test(shape.tab), `the element tab should count out of 75: ${shape.tab}`);
+  let s = await settled(0);
+  assert(s.title === 'Base' && s.prevOff && !s.nextOff, `page 1: ${JSON.stringify(s)}`);
+  // Arrow buttons.
+  await page.click('#dex-next'); s = await settled(1);
+  assert(s.title === 'Hybrids I' && !s.prevOff && !s.nextOff, `page 2: ${JSON.stringify(s)}`);
+  // Arrow keys.
+  await page.keyboard.press('ArrowRight'); s = await settled(2);
+  assert(s.title === 'Hybrids II' && s.nextOff, `page 3: ${JSON.stringify(s)}`);
+  await page.keyboard.press('ArrowRight'); await settled(2); // nowhere further to go
+  await page.keyboard.press('ArrowLeft'); await settled(1);
+  // Page dots.
+  await page.click('.dex-dot[data-page="0"]'); await settled(0);
+  // Mouse drag: a long drag left turns the page, a short one springs back, and neither opens a creature.
+  const box = await page.$eval('#dex-viewport', el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  const drag = async (fromX, toX) => {
+    const y = box.y + box.h * 0.3;
+    await page.mouse.move(box.x + box.w * fromX, y); await page.mouse.down();
+    for (let i = 1; i <= 6; i++) await page.mouse.move(box.x + box.w * (fromX + (toX - fromX) * i / 6), y);
+    await page.mouse.up();
+  };
+  await drag(0.8, 0.3); s = await settled(1);
+  assert(!s.modal, 'a drag opened a creature window');
+  await drag(0.6, 0.52); await settled(1); // 8% of the width: under CONFIG.ui.dexSwipeFraction
+  await drag(0.3, 0.8); await settled(0);
+  await drag(0.3, 0.8); await settled(0); // first page: nowhere to go
+  // A small drag that starts and ends on one found creature is still a drag: it must not open that creature.
+  const cell = await page.$eval('#dex-strip .dex-page:not([inert]) .dex-cell.found', el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await page.mouse.move(cell.x + cell.w * 0.2, cell.y + cell.h / 2); await page.mouse.down();
+  for (let i = 1; i <= 4; i++) await page.mouse.move(cell.x + cell.w * (0.2 + 0.14 * i), cell.y + cell.h / 2);
+  await page.mouse.up();
+  s = await settled(0);
+  assert(cell.w * 0.56 > 8 && !s.modal, `a small drag inside a creature's cell opened its window (cell ${Math.round(cell.w)}px wide)`);
+  // Touch swipe (real touch input through the browser, with vertical scrolling left to the page).
+  const cdp = await ctx.newCDPSession(page);
+  const swipe = async (fromX, toX) => {
+    const y = Math.round(box.y + box.h * 0.3), at = f => [{ x: Math.round(box.x + box.w * f), y }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(fromX) });
+    for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(fromX + (toX - fromX) * i / 6) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await swipe(0.8, 0.3); s = await settled(1);
+  assert(!s.modal, 'a swipe opened a creature window');
+  // A found hybrid opens its window with the hybrid picture and family name (the Skyhoof Guardian the save made twice).
+  await page.click(`#dex-strip .dex-cell.found[data-key="${built.made.owned.key}"]`);
+  await page.waitForSelector('#modal .art-big [data-key]');
+  const win = await page.evaluate(() => ({ name: document.querySelector('#modal h2').textContent, text: document.getElementById('modal').textContent.replace(/\s+/g, ' '),
+    art: document.querySelector('#modal .art-big [data-key]').dataset.key }));
+  assert(win.name === 'Skyhoof Guardian' && win.art === 'hybrid_avian_beast_guardian_ember' && /Avian × .*Beast/.test(win.text) && /Seen 2 times/.test(win.text),
+    `hybrid window: ${JSON.stringify(win)}`);
+  await page.keyboard.press('ArrowRight'); await settled(1); // arrow keys do nothing under a window
+  await page.click('#sp-close');
+  // Keyboard: a found creature takes focus and Enter opens it; cells on the pages off screen can't be tabbed into.
+  const keyed = await page.evaluate(key => {
+    const cell = document.querySelector(`#dex-strip .dex-cell.found[data-key="${key}"]`);
+    cell.focus();
+    const off = document.querySelector('#dex-strip .dex-page[inert] .dex-cell.found');
+    off?.focus();
+    return { onCell: document.activeElement === cell, offPages: document.querySelectorAll('#dex-strip .dex-page[inert]').length };
+  }, built.made.owned.key);
+  assert(keyed.onCell && keyed.offPages === 2, `a found cell should take focus and the two pages off screen should not: ${JSON.stringify(keyed)}`);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(100);
+  assert((await state()).modal && await page.textContent('#modal h2') === 'Skyhoof Guardian', 'Enter on a focused creature did not open its window');
+  await page.click('#sp-close');
+  // The cell shows the hybrid's 128px picture; the base slot only that family filled is a "?" again.
+  await page.waitForSelector(`#dex-strip .dex-cell.found[data-key="${built.made.owned.key}"] [data-key]`);
+  const cells = await page.evaluate(({ hybridKey, movedKey }) => {
+    const img = document.querySelector(`#dex-strip .dex-cell.found[data-key="${hybridKey}"] [data-key]`);
+    return { href: img.getAttribute('href'), moved: !!document.querySelector(`#dex-strip .dex-cell.found[data-key="${movedKey}"]`),
+      over: document.documentElement.scrollWidth - window.innerWidth };
+  }, { hybridKey: built.made.owned.key, movedKey: built.made.fusedAway.baseKey });
+  assert(/\/128\/hybrid_avian_beast_guardian_ember\.webp/.test(cells.href), `the hybrid cell should draw the 128px hybrid thumbnail: ${cells.href}`);
+  assert(!cells.moved, 'a base slot only a hybrid filled should show as undiscovered');
+  assert(cells.over <= 0, `horizontal overflow of ${cells.over}px on the storybook Dex`);
+  // Nothing was written: the live state and a manual save still hold the v9 Dex, with no hybrid keys.
+  const after = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { saveGame } = await import('/js/save.js');
+    const { CONFIG } = await import('/js/config.js');
+    saveGame();
+    const stored = JSON.parse(localStorage.getItem(CONFIG.devkit.saveKey));
+    return { live: JSON.stringify(S.discovered), stored: JSON.stringify(stored.discovered), version: stored.version, schema: CONFIG.save.schemaVersion, real: localStorage.getItem(CONFIG.save.key) };
+  });
+  assert(after.live === before && after.stored === before, 'the prototype changed the discovery log');
+  assert(!/hybrid:/.test(after.stored) && after.version === 9 && after.schema === 9, `Part A must not change the save: v${after.version}, schema ${after.schema}`);
+  assert(after.real === null, 'the dev kit prototype wrote to the real save');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+
+  // The release build (no dev kit) keeps the Dex it has today, even with ?dev=1 and the same save.
+  const rel = await openPage(BASE + '?dev=1');
+  await rel.page.evaluate(buildDexTestSave);
+  await rel.page.click('#tabs .tab[data-tab="collection"]');
+  const old = await rel.page.evaluate(() => ({ text: document.getElementById('tab-collection').textContent, strip: !!document.getElementById('dex-strip'), grid: !!document.getElementById('dex-grid') }));
+  assert(/\/ 125 species/.test(old.text) && !old.strip && old.grid, 'the release build should still show the 125-species Dex');
+  await rel.page.keyboard.press('ArrowRight');
+  assert(rel.errors.length === 0, 'console errors: ' + rel.errors.join(' | '));
+  await rel.ctx.close();
 });
 
 await test('built bundle: no player-visible "wyrm" (only allowlisted internal identifiers)', async () => {
