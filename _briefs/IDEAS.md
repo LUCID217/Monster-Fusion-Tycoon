@@ -3,6 +3,7 @@
 Eugene's ideas waiting for a design or build brief. Not approved work: nothing here is built until a brief for it is written and he pastes CONFIRMED. Add new ideas at the bottom of their section.
 
 ## Growth and the Sparring Ring (design brief first, paper only)
+047's stage cards wait for the Ring and growth design (brief 052).
 - **Decided by Eugene (2026-12-07):** fusing or hatching gives a creature its species. Kid and teen stages are unlocked by **levelling up through sparring**.
 - **Decided by Eugene (2026-12-07): two ladders, "the 5 tiers and the 15 levels players are used to".** Five rarity tiers (common → uncommon → …): getting the same monster again contributes to its tier. Fifteen levels from sparring drive growth.
   - Open: what today's "T1, T2" tier (fusion depth on cards) becomes, so players don't see three numbers; whether fusion still rolls rarity or only duplicates raise it; whether a duplicate is used up (fed in) or only counted (economy: selling duplicates for coins today, and the old free-egg sell loop); rarity per creature or per species.
