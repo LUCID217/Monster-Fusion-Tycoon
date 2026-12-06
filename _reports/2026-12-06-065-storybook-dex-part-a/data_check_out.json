@@ -1,0 +1,515 @@
+{
+  "made": {
+    "owned": {
+      "id": "cmxb82wqw_7",
+      "key": "ember|hybrid:avian_beast|guardian",
+      "baseKey": "ember|avian|guardian",
+      "pair": "avian_beast",
+      "element": "ember",
+      "type": "avian",
+      "cls": "guardian",
+      "rarity": "common",
+      "tier": 2,
+      "seed": 3416734020
+    },
+    "fusedAway": {
+      "id": "cmxb82wqx_a",
+      "key": "ember|hybrid:avian_wyrm|seer",
+      "baseKey": "ember|wyrm|seer",
+      "pair": "avian_wyrm",
+      "element": "ember",
+      "type": "wyrm",
+      "cls": "seer",
+      "rarity": "common",
+      "tier": 2,
+      "seed": 3935415223
+    },
+    "sameBody": {
+      "id": "cmxb82wqx_c",
+      "key": "ember|wyrm|trickster",
+      "baseKey": "ember|wyrm|trickster",
+      "pair": null,
+      "element": "ember",
+      "type": "wyrm",
+      "cls": "trickster",
+      "rarity": "common",
+      "tier": 3,
+      "seed": 54151020
+    },
+    "sold": {
+      "id": "cmxb82wqx_g",
+      "key": "frost|hybrid:construct_crawler|brute",
+      "baseKey": "frost|crawler|brute",
+      "pair": "construct_crawler",
+      "element": "frost",
+      "type": "crawler",
+      "cls": "brute",
+      "rarity": "uncommon",
+      "tier": 2,
+      "seed": 52432053
+    },
+    "again": {
+      "id": "cmxb82wqx_j",
+      "key": "ember|hybrid:avian_beast|guardian",
+      "baseKey": "ember|avian|guardian",
+      "pair": "avian_beast",
+      "element": "ember",
+      "type": "avian",
+      "cls": "guardian",
+      "rarity": "uncommon",
+      "tier": 2,
+      "seed": 1203189790
+    },
+    "pendingParent": {
+      "id": "cmxb82wqx_m",
+      "key": "grove|hybrid:beast_construct|seer",
+      "baseKey": "grove|beast|seer",
+      "pair": "beast_construct",
+      "element": "grove",
+      "type": "beast",
+      "cls": "seer",
+      "rarity": "rare",
+      "tier": 2,
+      "seed": 2501025953
+    },
+    "sharedBase": "ember|avian|guardian"
+  },
+  "truth": {
+    "base": {
+      "tide|crawler|seer": 2,
+      "ember|avian|guardian": 3,
+      "ember|beast|guardian": 2,
+      "ember|avian|brute": 1,
+      "ember|wyrm|guardian": 1,
+      "ember|wyrm|brute": 1,
+      "ember|wyrm|trickster": 1,
+      "frost|construct|tender": 1,
+      "frost|crawler|seer": 1,
+      "grove|beast|seer": 1,
+      "grove|construct|seer": 1,
+      "grove|crawler|seer": 1
+    },
+    "hybrid": {
+      "ember|hybrid:avian_beast|guardian": 2,
+      "ember|hybrid:avian_wyrm|seer": 1,
+      "frost|hybrid:construct_crawler|brute": 1,
+      "grove|hybrid:beast_construct|seer": 1
+    }
+  },
+  "before": {
+    "tide|crawler|seer": {
+      "count": 2,
+      "name": "Reefcrab Seer",
+      "rarity": "common",
+      "tier": 1
+    },
+    "ember|avian|guardian": {
+      "count": 5,
+      "name": "Flarewing Guardian",
+      "rarity": "uncommon",
+      "tier": 2
+    },
+    "ember|beast|guardian": {
+      "count": 2,
+      "name": "Cinderhound Guardian",
+      "rarity": "common",
+      "tier": 1
+    },
+    "ember|avian|brute": {
+      "count": 1,
+      "name": "Flarewing Brute",
+      "rarity": "common",
+      "tier": 1
+    },
+    "ember|wyrm|guardian": {
+      "count": 1,
+      "name": "Emberclaw Guardian",
+      "rarity": "common",
+      "tier": 1
+    },
+    "ember|wyrm|seer": {
+      "count": 1,
+      "name": "Griffkit Seer",
+      "rarity": "common",
+      "tier": 2
+    },
+    "ember|wyrm|brute": {
+      "count": 1,
+      "name": "Emberclaw Brute",
+      "rarity": "common",
+      "tier": 1
+    },
+    "ember|wyrm|trickster": {
+      "count": 1,
+      "name": "Emberclaw Trickster",
+      "rarity": "common",
+      "tier": 3
+    },
+    "frost|construct|tender": {
+      "count": 1,
+      "name": "Shardsentry Tender",
+      "rarity": "common",
+      "tier": 1
+    },
+    "frost|crawler|seer": {
+      "count": 1,
+      "name": "Icetick Seer",
+      "rarity": "common",
+      "tier": 1
+    },
+    "frost|crawler|brute": {
+      "count": 1,
+      "name": "Boltbug Brute",
+      "rarity": "uncommon",
+      "tier": 2
+    },
+    "grove|beast|seer": {
+      "count": 2,
+      "name": "Mossback Seer",
+      "rarity": "rare",
+      "tier": 2
+    },
+    "grove|construct|seer": {
+      "count": 1,
+      "name": "Barkwarden Seer",
+      "rarity": "common",
+      "tier": 1
+    },
+    "grove|crawler|seer": {
+      "count": 1,
+      "name": "Thornmite Seer",
+      "rarity": "common",
+      "tier": 1
+    }
+  },
+  "main": {
+    "base": {
+      "tide|crawler|seer": 2,
+      "ember|avian|guardian": 3,
+      "ember|beast|guardian": 2,
+      "ember|avian|brute": 1,
+      "ember|wyrm|guardian": 1,
+      "ember|wyrm|brute": 1,
+      "ember|wyrm|trickster": 1,
+      "frost|construct|tender": 1,
+      "frost|crawler|seer": 1,
+      "grove|beast|seer": 1,
+      "grove|construct|seer": 1,
+      "grove|crawler|seer": 1
+    },
+    "hybrid": {
+      "ember|hybrid:avian_beast|guardian": 2,
+      "ember|hybrid:avian_wyrm|seer": 1,
+      "frost|hybrid:construct_crawler|brute": 1,
+      "grove|hybrid:beast_construct|seer": 1
+    },
+    "moved": [
+      "ember|wyrm|seer",
+      "frost|crawler|brute"
+    ],
+    "shared": [
+      "ember|avian|guardian",
+      "grove|beast|seer"
+    ],
+    "unsure": [],
+    "lost": [],
+    "replayed": [
+      "cmxb82wqx_g"
+    ],
+    "replayTrusted": true
+  },
+  "entries": {
+    "tide|crawler|seer": {
+      "name": "Reefcrab Seer",
+      "element": "tide",
+      "type": "crawler",
+      "cls": "seer",
+      "rarity": "common",
+      "seed": 4600,
+      "tier": 1,
+      "firstAt": 1796524127816,
+      "count": 2
+    },
+    "ember|avian|guardian": {
+      "name": "Flarewing Guardian",
+      "element": "ember",
+      "type": "avian",
+      "cls": "guardian",
+      "rarity": "common",
+      "seed": 4607,
+      "tier": 1,
+      "firstAt": 1796524127816,
+      "count": 3
+    },
+    "ember|beast|guardian": {
+      "name": "Cinderhound Guardian",
+      "element": "ember",
+      "type": "beast",
+      "cls": "guardian",
+      "rarity": "common",
+      "seed": 4603,
+      "tier": 1,
+      "firstAt": 1796524127816,
+      "count": 2
+    },
+    "ember|avian|brute": {
+      "name": "Flarewing Brute",
+      "element": "ember",
+      "type": "avian",
+      "cls": "brute",
+      "rarity": "common",
+      "seed": 4604,
+      "tier": 1,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "ember|wyrm|guardian": {
+      "name": "Emberclaw Guardian",
+      "element": "ember",
+      "type": "wyrm",
+      "cls": "guardian",
+      "rarity": "common",
+      "seed": 4605,
+      "tier": 1,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "ember|wyrm|brute": {
+      "name": "Emberclaw Brute",
+      "element": "ember",
+      "type": "wyrm",
+      "cls": "brute",
+      "rarity": "common",
+      "seed": 4606,
+      "tier": 1,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "ember|wyrm|trickster": {
+      "name": "Emberclaw Trickster",
+      "element": "ember",
+      "type": "wyrm",
+      "cls": "trickster",
+      "rarity": "common",
+      "seed": 54151020,
+      "tier": 3,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "frost|construct|tender": {
+      "name": "Shardsentry Tender",
+      "element": "frost",
+      "type": "construct",
+      "cls": "tender",
+      "rarity": "common",
+      "seed": 4608,
+      "tier": 1,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "frost|crawler|seer": {
+      "name": "Icetick Seer",
+      "element": "frost",
+      "type": "crawler",
+      "cls": "seer",
+      "rarity": "common",
+      "seed": 4609,
+      "tier": 1,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "grove|beast|seer": {
+      "name": "Mossback Seer",
+      "element": "grove",
+      "type": "beast",
+      "cls": "seer",
+      "rarity": "common",
+      "seed": 4612,
+      "tier": 1,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "grove|construct|seer": {
+      "name": "Barkwarden Seer",
+      "element": "grove",
+      "type": "construct",
+      "cls": "seer",
+      "rarity": "common",
+      "seed": 4613,
+      "tier": 1,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "grove|crawler|seer": {
+      "name": "Thornmite Seer",
+      "element": "grove",
+      "type": "crawler",
+      "cls": "seer",
+      "rarity": "common",
+      "seed": 4614,
+      "tier": 1,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "ember|hybrid:avian_beast|guardian": {
+      "name": "Skyhoof Guardian",
+      "element": "ember",
+      "type": "avian",
+      "cls": "guardian",
+      "pair": "avian_beast",
+      "rarity": "uncommon",
+      "seed": 1203189790,
+      "tier": 2,
+      "firstAt": 1796524127816,
+      "count": 2
+    },
+    "ember|hybrid:avian_wyrm|seer": {
+      "name": "Griffkit Seer",
+      "element": "ember",
+      "type": "wyrm",
+      "cls": "seer",
+      "pair": "avian_wyrm",
+      "rarity": "common",
+      "seed": 3935415223,
+      "tier": 2,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "frost|hybrid:construct_crawler|brute": {
+      "name": "Boltbug Brute",
+      "element": "frost",
+      "type": "crawler",
+      "cls": "brute",
+      "pair": "construct_crawler",
+      "rarity": "uncommon",
+      "seed": 52432053,
+      "tier": 2,
+      "firstAt": 1796524127817,
+      "count": 1
+    },
+    "grove|hybrid:beast_construct|seer": {
+      "name": "Ironhide Seer",
+      "element": "grove",
+      "type": "beast",
+      "cls": "seer",
+      "pair": "beast_construct",
+      "rarity": "rare",
+      "seed": 2501025953,
+      "tier": 2,
+      "firstAt": 1796524127817,
+      "count": 1
+    }
+  },
+  "preLedger": {
+    "base": {
+      "tide|crawler|seer": 2,
+      "ember|avian|guardian": 3,
+      "ember|beast|guardian": 2,
+      "ember|avian|brute": 1,
+      "ember|wyrm|guardian": 1,
+      "ember|wyrm|brute": 1,
+      "ember|wyrm|trickster": 1,
+      "frost|construct|tender": 1,
+      "frost|crawler|seer": 1,
+      "grove|beast|seer": 1,
+      "grove|construct|seer": 1,
+      "grove|crawler|seer": 1
+    },
+    "hybrid": {
+      "ember|hybrid:avian_beast|guardian": 2,
+      "ember|hybrid:avian_wyrm|seer": 1,
+      "frost|hybrid:construct_crawler|brute": 1,
+      "grove|hybrid:beast_construct|seer": 1
+    },
+    "moved": [
+      "ember|wyrm|seer",
+      "frost|crawler|brute"
+    ],
+    "shared": [
+      "ember|avian|guardian",
+      "grove|beast|seer"
+    ],
+    "unsure": [],
+    "lost": [],
+    "replayed": [
+      "cmxb82wqx_g"
+    ],
+    "replayTrusted": true
+  },
+  "rulesChanged": {
+    "base": {
+      "tide|crawler|seer": 2,
+      "ember|avian|guardian": 4,
+      "ember|beast|guardian": 2,
+      "ember|avian|brute": 1,
+      "ember|wyrm|guardian": 1,
+      "ember|wyrm|brute": 1,
+      "ember|wyrm|trickster": 1,
+      "frost|construct|tender": 1,
+      "frost|crawler|seer": 1,
+      "frost|crawler|brute": 1,
+      "grove|beast|seer": 1,
+      "grove|construct|seer": 1,
+      "grove|crawler|seer": 1
+    },
+    "hybrid": {
+      "stone|hybrid:avian_beast|guardian": 1,
+      "ember|hybrid:avian_wyrm|seer": 1,
+      "ember|hybrid:avian_beast|guardian": 1,
+      "grove|hybrid:beast_construct|seer": 1
+    },
+    "moved": [
+      "ember|wyrm|seer"
+    ],
+    "shared": [
+      "ember|avian|guardian",
+      "grove|beast|seer"
+    ],
+    "unsure": [
+      "frost|crawler|brute"
+    ],
+    "lost": [
+      "cmxb82wqx_g"
+    ],
+    "replayed": [],
+    "replayTrusted": false
+  },
+  "twice": true,
+  "ledger": [
+    {
+      "child": "cmxb82wqw_7",
+      "a": "ember|avian|guardian",
+      "b": "ember|beast|guardian"
+    },
+    {
+      "child": "cmxb82wqx_a",
+      "a": "ember|avian|brute",
+      "b": "ember|wyrm|guardian"
+    },
+    {
+      "child": "cmxb82wqx_c",
+      "a": "ember|wyrm|seer",
+      "b": "ember|wyrm|brute"
+    },
+    {
+      "child": "cmxb82wqx_g",
+      "a": "frost|construct|tender",
+      "b": "frost|crawler|seer"
+    },
+    {
+      "child": "cmxb82wqx_j",
+      "a": "ember|avian|guardian",
+      "b": "ember|beast|guardian"
+    },
+    {
+      "child": "cmxb82wqx_m",
+      "a": "grove|beast|seer",
+      "b": "grove|construct|seer"
+    }
+  ],
+  "owned": 6,
+  "fusions": 7,
+  "pending": true,
+  "matchesTruth": true,
+  "preLedgerMatchesTruth": true
+}

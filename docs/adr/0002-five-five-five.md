@@ -7,3 +7,5 @@
 **Why:** fusion should *feel* limitless without *being* limitless: a finite, learnable set that 15 art parts can cover, varied by dice, traits and lineage. Frost replaced Iron to suit the vinyl-toy style.
 
 **Don't:** add elements, types or classes, or make outcomes non-deterministic. Secret recipes are a later pass on top of the 125, not a change to them.
+
+**Addendum (2026-12-06, brief 046):** these 125 are the **base species**. Creatures fused from two different bodies are hybrid species with their own Dex slots (250 more, 375 in all): ADR 0013. The three axes and the fusion rules here are unchanged.

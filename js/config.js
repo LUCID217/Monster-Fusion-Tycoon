@@ -254,7 +254,7 @@ export const CONFIG = {
     },
     // Milestone thresholds → each step pays milestoneRelics
     fusionMilestones: [1, 5, 15, 40, 100, 250],
-    discoveryMilestones: [3, 8, 20, 50, 120],
+    discoveryMilestones: [9, 24, 60, 150, 360],  // brief 046: ×3 for the 375-species Dex (were 3, 8, 20, 50, 120)
     coinMilestones: [1000, 10000, 100000, 1000000],
     eggMilestones: [3, 10, 25, 60],
     habitatMilestones: [2, 4, 7, 10],
@@ -358,7 +358,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 9,          // bump + add a migration in save.js when shape changes
+    schemaVersion: 10,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -367,8 +367,11 @@ export const CONFIG = {
                                 // v7: optional creature `accentElement` (two-tone, brief 005)
                                 // v8: `battle` record (Sparring Ring: wins, streak, daily paid wins)
                                 // v9: `battle.tour` (Cinder's Ring tour progress)
+                                // v10: hybrid species have their own Dex keys ('element|hybrid:<pair>|cls');
+                                //      `dexV9` keeps the v9 discovery log (brief 046, ADR 0013)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
+    dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
   },
 
   // --------------------------------------------------------------------------
@@ -387,6 +390,11 @@ export const CONFIG = {
     revealPops: 3,              // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
+    // Storybook Dex (brief 046): turning a page by swipe or drag.
+    dexSwipeFraction: 0.18,     // a drag past this share of the page's width turns the page; less springs back
+    dexTapSlopPx: 8,            // a press that moves less than this is a tap, not a drag
+    dexEdgeDrag: 0.3,           // how far the first and last page follow a drag that has nowhere to go (share of the drag)
+    dexTurnMs: 220,             // length of the page-turn slide (none under prefers-reduced-motion)
   },
 
   // ART DELIVERY (brief 028): creature pictures are files loaded when their box nears the screen. Not balance.

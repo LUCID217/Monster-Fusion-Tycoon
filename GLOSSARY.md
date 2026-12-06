@@ -6,7 +6,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | Term | Meaning | In code |
 | --- | --- | --- |
 | **Creature** | One individual the player owns | `creature` (`creature.js`) |
-| **Species** | One of the 125 element × body type × class combinations | `species` |
+| **Species** | One of the 375 kinds in the Dex: a base species or a hybrid species (below) | `speciesSignature()` (`creature.js`) |
 | **Element** | Ember, Stone, Frost, Tide, Grove | `element`, `ELEMENTS`, `ELEMENT_CYCLE` |
 | **Body type** | Beast, Pouncer, Avian, Crawler, Construct (the art body base). Pouncer's key is still `wyrm` (ADR 0010) | `type`, `TYPES`, `TYPE_KEYS`. Legacy: `archetype` (pre-v5 saves only) |
 | **Class** | Brute, Guardian, Tender, Seer, Trickster: gear plus a tycoon role | `cls` (the creature field; `class` is a JS reserved word), `CLASSES`, `CLASS_KEYS` |
@@ -51,9 +51,15 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | Term | Meaning | In code |
 | --- | --- | --- |
 | **Lineage** | Append-only ancestry ledger, childId → parent snapshots | `S.lineage`, `lineage.js` |
-| **Dex / Collection** | The 125-slot species list | `ui_collection.js` |
+| **Dex / Collection** | The species list: 375 slots, 75 an element | `ui_collection.js`, `S.discovered` |
+| **Base species** | One of the 125 element × body type × class combinations (ADR 0002). Dex key `element|type|cls` | `speciesSignature()`, `speciesName()` |
+| **Hybrid species** | Element × hybrid family × class (250), for a creature fused from two different bodies. Dex key `element|hybrid:<pair>|cls` (ADR 0013). It never fills a base slot | `speciesSignature()`, `isHybridKey()`, `creatureName()` |
+| **Hybrid family** | The name of a pair of bodies (Skyhoof = Avian × Beast; 10 families). The pair is the two body keys sorted, e.g. `avian_beast` | `HYBRID_FAMILY_NAMES`, `hybridPairOf()`, `pairOfTypes()` |
+| **Dex page / Storybook Dex** | Each element's Dex is three pages turned by swipe, drag, arrows, dots or arrow keys: Base, Hybrids I, Hybrids II (five rows of five classes each) | `DEX_PAGES`, `DEX_TOTAL` (`dex.js`), `renderBook()` (`ui_collection.js`) |
+| **Dex rebuild** | What the save's 9 → 10 step does once: works out from a v9 save's creatures, ledger and discovery log which hybrid species the keeper has made and which base slots only a hybrid filled. A sold hybrid is found by replaying its sealed fusion | `rebuildDex()`, `applyDexRebuild()` (`dex.js`) |
+| **v9 Dex log** | The discovery log as it was before the Dex rebuild, kept unchanged inside the save so a later version can run a corrected rule | `S.dexV9` |
 | **Share string** | Offline export of one creature (MFT2; MFT1 legacy). Imports are **view-only** (ADR 0007) | `share.js` |
-| **Save backup** | An unreadable save kept as `mft_save.backup.<stamp>` (the last `CONFIG.save.maxBackups` written; stamps rise in write order); a newer-version save switches saving off instead | `save.js` |
+| **Save backup** | A save kept as `mft_save.backup.<stamp>` (the last `CONFIG.save.maxBackups` written; stamps rise in write order): an unreadable save, or a save as it was before the 9 → 10 step (brief 046). A newer-version save switches saving off instead | `save.js` |
 | **Objectives** | Date-seeded dailies and lifetime milestones | `objectives.js` |
 | **Schema version / Migration** | Save format version and its forward upgrade steps | `CONFIG.save.schemaVersion`, `MIGRATIONS` |
 | **Dev kit** | In-game testing tools, only with `?dev=1` in a `DEV_KIT_BUILD` (brief 027, `DEVKIT.md`) | `devkit.js`, `devKitOn()` |

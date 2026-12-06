@@ -15,7 +15,8 @@ import {
 import { S, freshState } from './state.js';
 import { saveGame, loadGame, wipeSave, storageOk, storeSet } from './save.js';
 import { devKitOn, devSlot, setDevSlot, saveKey, devRuntime } from './devflags.js';
-import { makeBaseCreature, speciesName, speciesSignature, creatureName, pairOfTypes, displayName } from './creature.js';
+import { makeBaseCreature, speciesName, creatureName, pairOfTypes, displayName } from './creature.js';
+import { DEX_PAGES, dexKey } from './dex.js';
 import { rollTraits } from './traits.js';
 import { computeChild, childSeedFor, fusionOdds, registerDiscovery } from './fusion.js';
 import { recordFusion } from './lineage.js';
@@ -159,13 +160,15 @@ export function allPairsTable(cls, element) {
 
 // --- Progress ------------------------------------------------------------------------
 
+/** Fill every Dex slot that is still empty: all the base and hybrid species (brief 046). Returns how many it added. */
 export function unlockDex() {
   let n = 0;
-  for (const element of ELEMENT_CYCLE) for (const type of TYPE_KEYS) for (const cls of CLASS_KEYS) {
-    const c = { element, type, cls };
-    const sig = speciesSignature(c);
+  for (const element of ELEMENT_CYCLE) for (const page of DEX_PAGES) for (const row of page.rows) for (const cls of CLASS_KEYS) {
+    // A hybrid species' entry holds its pair, and the body its best specimen took after (here: the pair's first).
+    const sp = row.pair ? { element, type: row.pair.split('_')[0], cls, pair: row.pair } : { element, type: row.type, cls };
+    const sig = dexKey(sp);
     if (S.discovered[sig]) continue;
-    S.discovered[sig] = { name: speciesName(c), element, type, cls, rarity: 'common', seed: 0, tier: 1, firstAt: Date.now(), count: 1 };
+    S.discovered[sig] = { name: creatureName(sp, row.pair || null), ...sp, rarity: 'common', seed: 0, tier: 1, firstAt: Date.now(), count: 1 };
     n++;
   }
   return n;

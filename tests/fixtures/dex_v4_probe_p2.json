@@ -1,0 +1,156 @@
+{
+  "note": "Review 067 probe P2 (report 067 F2, brief 048 step 1). A v4 save from before the 5/5/5 model. cX (fire+water Drake, seed 1) remaps to tide|wyrm|brute by its own seed; its old discovery entry holds a sibling seed (3) that remaps to ember. cT is a hatched Aqua Drake: the one base creature in tide|wyrm|brute. Seeds 1 and 3 were found with legacy.js remapElements([fire, water], seed). Never regenerate; lastSeen is set by the test.",
+  "owned": {
+    "base": "cT",
+    "hybrid": "cX"
+  },
+  "save": {
+    "version": 4,
+    "resources": {
+      "coins": 1234,
+      "essence": 50,
+      "relics": 2
+    },
+    "creatures": {
+      "cX": {
+        "id": "cX",
+        "seed": 1,
+        "elements": [
+          "fire",
+          "water"
+        ],
+        "archetype": "Drake",
+        "tier": 2,
+        "rarity": "common",
+        "stats": {
+          "power": 30,
+          "charm": 30,
+          "vitality": 30
+        },
+        "parents": [
+          "Old p1",
+          "Old p2"
+        ],
+        "habitatId": null,
+        "bornAt": 1,
+        "fusedCount": 0,
+        "traits": [],
+        "name": "Old cX"
+      },
+      "cT": {
+        "id": "cT",
+        "seed": 7001,
+        "elements": [
+          "water"
+        ],
+        "archetype": "Drake",
+        "tier": 1,
+        "rarity": "common",
+        "stats": {
+          "power": 30,
+          "charm": 30,
+          "vitality": 30
+        },
+        "parents": null,
+        "habitatId": null,
+        "bornAt": 1,
+        "fusedCount": 0,
+        "traits": [],
+        "name": "Old cT"
+      }
+    },
+    "habitats": {
+      "h1": {
+        "id": "h1",
+        "biome": "meadow",
+        "level": 1,
+        "decorations": 0,
+        "name": "Meadow Pen"
+      }
+    },
+    "habitatOrder": [
+      "h1"
+    ],
+    "collectPool": 0,
+    "discovered": {
+      "fire+water|Drake": {
+        "name": "Pyro-Aqua Drake",
+        "elements": [
+          "fire",
+          "water"
+        ],
+        "archetype": "Drake",
+        "rarity": "rare",
+        "seed": 3,
+        "tier": 2,
+        "firstAt": 10,
+        "count": 2
+      },
+      "water|Drake": {
+        "name": "Aqua Drake",
+        "elements": [
+          "water"
+        ],
+        "archetype": "Drake",
+        "rarity": "common",
+        "seed": 7001,
+        "tier": 1,
+        "firstAt": 5,
+        "count": 1
+      }
+    },
+    "lineage": {
+      "cX": {
+        "at": 100,
+        "a": {
+          "id": "p1",
+          "name": "Old p1",
+          "tier": 1,
+          "rarity": "common",
+          "elements": [
+            "fire"
+          ],
+          "archetype": "Drake",
+          "seed": 5,
+          "traits": [],
+          "mutated": false
+        },
+        "b": {
+          "id": "p2",
+          "name": "Old p2",
+          "tier": 1,
+          "rarity": "common",
+          "elements": [
+            "water"
+          ],
+          "archetype": "Golem",
+          "seed": 6,
+          "traits": [],
+          "mutated": false
+        }
+      }
+    },
+    "pendingFusion": null,
+    "counters": {
+      "fusions": 2,
+      "eggsBought": 1,
+      "coinsEarned": 5000,
+      "creatureId": 10,
+      "collects": 3,
+      "habitatsBuilt": 1,
+      "discoveries": 2,
+      "habitatUpgrades": 0
+    },
+    "upgrades": {
+      "autoCollector": false,
+      "groundskeeper": false,
+      "fusionRitualist": false
+    },
+    "objectives": {
+      "dailyDate": null,
+      "daily": [],
+      "milestonesClaimed": {}
+    },
+    "lastSeen": 0
+  }
+}

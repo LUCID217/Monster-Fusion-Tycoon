@@ -390,6 +390,26 @@ h3 { font-size: 1rem; }
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%237d7190'%3E%3Crect x='3' y='15' width='4' height='6' rx='1'/%3E%3Crect x='10' y='10' width='4' height='11' rx='1'/%3E%3Crect x='17' y='5' width='4' height='16' rx='1'/%3E%3C/g%3E%3Cpath d='M3 3l18 18' stroke='%23e0475f' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 @media (prefers-reduced-motion: reduce) { .art-loading { animation: none; background-image: none; } }
+/* Storybook Dex (brief 046, dev-kit prototype): each element is a strip of pages turned by swipe, drag, arrows or keys. */
+.dex-book { padding-bottom: 8px; }
+.dex-pagebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.dex-pagetitle { text-align: center; font-size: .95rem; }
+.dex-arrow { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.5rem; line-height: 1; border-radius: 12px; }
+.dex-arrow:disabled { opacity: .35; cursor: default; }
+.dex-viewport { overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.dex-strip { display: flex; transition: transform var(--dex-turn, 220ms) ease-out; will-change: transform; }
+.dex-strip.dex-still { transition: none; }
+.dex-page { flex: 0 0 100%; min-width: 0; padding: 0 1px; }
+.dex-grid.dex-hybrids { grid-template-columns: 58px repeat(5, 1fr); }
+.dex-family { font-size: .82rem; letter-spacing: -1px; }
+.dex-family small { letter-spacing: 0; overflow-wrap: normal; }
+.dex-dots { display: flex; justify-content: center; gap: 4px; margin-top: 8px; }
+.dex-dot { width: 32px; height: 32px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; }
+.dex-dot::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
+.dex-dot.active::before { width: 11px; height: 11px; background: var(--el, var(--accent)); }
+.dex-hint { font-size: .76rem; text-align: center; }
+.dex-cell.found:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .dex-strip { transition: none; } }
 .dex-progress { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; margin-top: 6px; }
 .dex-progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--gold)); }
 

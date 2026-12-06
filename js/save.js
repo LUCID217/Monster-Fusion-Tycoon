@@ -13,6 +13,12 @@ import { biomeName } from './economy.js';
 
 import { rollTraits } from './traits.js';
 import { saveKey } from './devflags.js'; // brief 027: the dev kit's separate save slot (real save otherwise)
+import { applyDexRebuild } from './dex.js';
+
+// The discovery milestone steps up to save v9 (brief 046: CONFIG's steps were scaled for the 375-species Dex).
+const DISCOVERY_STEPS_V9 = [3, 8, 20, 50, 120];
+// Steps that re-file data a keeper can see: the save as stored is copied to a timestamped backup before they run.
+const BACKUP_BEFORE_STEPS = [9];
 
 // Each entry migrates FROM that version TO version+1. Add one per schema bump.
 const MIGRATIONS = {
@@ -67,7 +73,7 @@ const MIGRATIONS = {
     const merged = {};
     for (const e of Object.values(save.discovered || {})) {
       remapCreatureShape(e);
-      const sig = speciesSignature(e);
+      const sig = speciesSignature(e, null); // always a base key: hybrid keys come only from the v9 -> v10 step
       const prev = merged[sig];
       if (!prev) {
         merged[sig] = { ...e, name: speciesName(e) };
@@ -124,6 +130,33 @@ const MIGRATIONS = {
     save.battle = save.battle || {};
     save.battle.tour = { done: false, step: 0, base: null };
     save.version = 9;
+    return save;
+  },
+  // v9 -> v10: hybrid species get their own Dex slots (brief 046, ADR 0013). Up to v9 a creature fused from two
+  // different bodies was filed under the body it took after. The v9 discovery log is kept whole as `dexV9`, and
+  // `discovered` becomes the rebuilt Dex (dex.js): hybrids under 'element|hybrid:<pair>|cls', the base slots only a
+  // hybrid ever filled back to undiscovered, anything that can't be proved left as it was. Creatures, the lineage
+  // ledger, counters, essence and relics are untouched: no bounty is paid for a rebuilt hybrid.
+  // The discovery milestone steps were scaled for the bigger Dex at the same time; a step the keeper had claimed
+  // counts as claimed at its new number (the old marks stay), so no step pays twice.
+  // A step the keeper had reached under the old numbers but not claimed stays claimable (brief 048, Eugene's call
+  // on report 067 E3): its new number is marked owed in `objectives.milestonesOwed`, which makes it claimable now.
+  // Claiming it marks the new number claimed, so it pays once, and never again when the new number is reached.
+  9: (save) => {
+    applyDexRebuild(save);
+    const claimed = save.objectives?.milestonesClaimed;
+    if (isPlainObject(claimed)) {
+      const oldFound = Object.keys(save.dexV9).length; // the species count the old steps were measured against
+      const owed = isPlainObject(save.objectives.milestonesOwed) ? save.objectives.milestonesOwed : {};
+      DISCOVERY_STEPS_V9.forEach((old, i) => {
+        const now = CONFIG.objectives.discoveryMilestones[i];
+        if (now === undefined) return;
+        if (claimed[`discovery_${old}`]) claimed[`discovery_${now}`] = true;
+        else if (oldFound >= old && !claimed[`discovery_${now}`]) owed[`discovery_${now}`] = true;
+      });
+      save.objectives.milestonesOwed = owed;
+    }
+    save.version = 10;
     return save;
   },
 };
@@ -199,10 +232,12 @@ export function loadGame() {
     return 0;
   }
   if (!raw) return 0;
+  migrationBackupKey = null;
   try {
     return adoptSave(JSON.parse(raw), raw);
   } catch (e) {
-    return startFreshKeepingBackup(raw, `unreadable save (${e && e.message})`);
+    // A migration that threw after its backup was written: that copy is the backup, not a second one.
+    return startFreshKeepingBackup(raw, `unreadable save (${e && e.message})`, migrationBackupKey);
   }
 }
 
@@ -211,6 +246,9 @@ const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray
 /** Set by loadGame when an unreadable save was backed up this session (the key it went to), for the UI. */
 let lastBackupKey = null;
 export function savedBackupKey() { return lastBackupKey; }
+
+/** The backup written before this load's migration (BACKUP_BEFORE_STEPS), or null. */
+let migrationBackupKey = null;
 
 /** The stamped backups of a save key, in write order (oldest first): [{ key, t }]. Only plain
  *  digit stamps count, so the old single `<key>.backup` key and odd suffixes are never touched. */
@@ -278,9 +316,9 @@ function startFreshSavingOff(why) {
  * save over it. If the backup can't be written (storage full), saving switches off
  * instead, so the only copy is never lost (brief 035).
  */
-function startFreshKeepingBackup(raw, why) {
+function startFreshKeepingBackup(raw, why, already = null) {
   const key = saveKey();
-  const bk = writeBackup(key, raw);
+  const bk = already || writeBackup(key, raw);
   if (!bk) {
     console.warn(`MFT: ${why}; the backup could not be written, so saving is off and ${key} is left untouched`);
     return lockSaving(key, 'backup-failed');
@@ -299,10 +337,19 @@ function adoptSave(save, raw) {
   if (save.version > CONFIG.save.schemaVersion) {
     return startFreshSavingOff(`save from a newer version (v${save.version}, this game is v${CONFIG.save.schemaVersion})`);
   }
+  // Brief 046: before a step that re-files what the keeper sees, keep the save exactly as stored in a timestamped
+  // backup (brief 036 rules). If that copy can't be written the migration still runs (report 065 E4): the step
+  // keeps the old form inside the save.
+  const key = saveKey();
+  const backsUp = BACKUP_BEFORE_STEPS.some(v => v >= save.version && v < CONFIG.save.schemaVersion);
+  if (backsUp) {
+    migrationBackupKey = writeBackup(key, raw);
+    if (!migrationBackupKey) console.warn(`MFT: the backup before migrating ${key} could not be written; migrating anyway`);
+  }
   // Run migrations forward one version at a time.
   while (save.version < CONFIG.save.schemaVersion) {
     const step = MIGRATIONS[save.version];
-    if (!step) return startFreshKeepingBackup(raw, `no migration from v${save.version}`);
+    if (!step) return startFreshKeepingBackup(raw, `no migration from v${save.version}`, migrationBackupKey); // one copy, not two
     save = step(save);
   }
   // Backfill: top-level fields, and one level down for nested objects
@@ -319,7 +366,32 @@ function adoptSave(save, raw) {
   merged.habitatOrder = merged.habitatOrder.filter(id => merged.habitats[id]);
   setState(merged);
   syncIdCounter(merged.counters.creatureId ?? 1);
+  if (backsUp) persistMigrated(key, migrationBackupKey);
   return Math.max(0, (Date.now() - (merged.lastSeen || Date.now())) / 1000);
+}
+
+/**
+ * Brief 046: write a save that has just come through a backed-up migration step, at once, so the next load
+ * doesn't migrate (and back up) again. `lastSeen` is left as loaded, so this load still counts the offline time.
+ * If the migrated save doesn't fit, the backup just written is given up to make room and the write is tried
+ * again: until it succeeds the save as it was is still under the live key, and the migrated save keeps the old
+ * form inside it (report 065 E4: migrate anyway). Returns whether the migrated save is stored.
+ */
+function persistMigrated(key, backupKey) {
+  const text = JSON.stringify(S);
+  const write = () => {
+    try { localStorage.setItem(key, text); return localStorage.getItem(key) === text; } catch { return false; }
+  };
+  if (write()) return true;
+  if (backupKey) {
+    try { localStorage.removeItem(backupKey); } catch { /* ignore */ }
+    if (write()) {
+      console.warn(`MFT: the migrated save only fits without its backup, so ${backupKey} was removed`);
+      return true;
+    }
+  }
+  console.warn(`MFT: the migrated save could not be written to ${key}; the stored save is unchanged`);
+  return false;
 }
 
 /** While saving is off: the protected save's text exactly as stored, or null (brief 036 E2). */

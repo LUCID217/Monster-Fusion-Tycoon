@@ -47,6 +47,12 @@ export function stageOf(c) {
 /** 'avian_wyrm'-style pair (sorted game keys) when this creature was fused from two different bodies,
  *  read from the append-only lineage ledger; null for eggs, imports, same-body fusions. */
 export function hybridPairOf(c) {
+  // Brief 046: a Dex cell for a hybrid species is no creature (no id, no ledger record), so it names its pair itself.
+  // Anything with an id is a real creature and reads the ledger only.
+  if (c.id == null && c.dexPair) {
+    const [x, y] = String(c.dexPair).split('_');
+    return TYPES[x] && TYPES[y] && x < y && `${x}_${y}` === c.dexPair ? c.dexPair : null;
+  }
   const rec = c.id != null ? lineageRecord(c.id) : null;
   const a = rec?.a?.type, b = rec?.b?.type;
   if (!a || !b || a === b || !TYPES[a] || !TYPES[b]) return null;
@@ -137,7 +143,7 @@ export function placeholderSVG() {
 }
 
 // ---------------------------------------------------------------------------
-// LAYERED PROCEDURAL ART (stub). 15 parts → 125 species:
+// LAYERED PROCEDURAL ART (stub). 15 parts → 125 base species:
 //
 //   1. BODY    (5, by type)    — silhouette + anchor points, drawn in palette slots
 //   2. PALETTE (5, by element) — fills those slots: base / shade / accent / highlight
@@ -345,7 +351,7 @@ function variantRoll(seed) {
 
 // ---------------------------------------------------------------------------
 // VINYL-TOY ART (real assets from assets/, packed into art_assets.js).
-// Same 15 parts → 125 species, now as images:
+// Same 15 parts → 125 base species, now as images:
 //   body (greyscale, gradient-mapped to the element palette)
 //   + element FX behind it + class gear on the body's anchors.
 // Anchors are in the 0-100 space of the square body canvas (measured once

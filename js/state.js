@@ -20,7 +20,10 @@ export function freshState() {
     habitatOrder: [],     // display order of habitat ids
     pendingFusion: null,  // { parentSnapshotA, parentSnapshotB, startedAt, resolveAt, childSeed } | null
     collectPool: 0,       // uncollected coins (manual-collect grind loop)
-    discovered: {},       // speciesSignature ('element|type|cls') -> { name, element, type, cls, rarity, tier, seed, firstAt, count }
+    discovered: {},       // the Dex: speciesSignature -> { name, element, type, cls, rarity, tier, seed, firstAt, count }.
+                          // Base species 'element|type|cls'; hybrid species 'element|hybrid:<pair>|cls', whose entry also
+                          // holds `pair` (v10+, ADR 0013). Saves that came through v9 also carry `dexV9` (the v9 discovery
+                          // log, never changed) and, only if the rebuild failed, `dexRebuild: 'retry'`.
     lineage: {},          // childId -> { at, a: parentSnap, b: parentSnap } — ancestry ledger (v4+)
     upgrades: {           // one-time shop purchases
       autoCollector: false,
@@ -41,6 +44,7 @@ export function freshState() {
       dailyDate: null,    // 'YYYY-MM-DD' the current dailies were rolled for
       daily: [],          // [{ id, kind, target, progress, done, claimed }]
       milestonesClaimed: {}, // e.g. { 'fusion_5': true }
+      milestonesOwed: {},    // v10: steps claimable before they are reached, e.g. { 'discovery_60': true } (brief 048)
     },
     tutorial: {           // Cinder's guided first run (v6+)
       done: false,        // finished or skipped
