@@ -4251,6 +4251,80 @@ await test('shipped build over http (kill 2): a normal install, then a --kill-sw
   } finally { await o.ctx.close(); stop(); }
 });
 
+// --- Brief 051 (review 070 E2): the v9 → v10 save step as players get it, in the shipped bundle -------------------
+// dist/ over http with its service worker in control, and the same saves through the source modules (the main test
+// server), must give the same migrated save. Saves are seeded before the page's script runs (review 070's lesson: a
+// save set in storage and then reloaded is overwritten by the page's own save on unload). Starting point: review
+// 070's probe_dist.mjs.
+await test('shipped build over http (051): dist/ is a fresh build of the sources, and its v9 → v10 step gives the same Dex, dexV9, owed and claimed steps, relics and backup as the sources on the frozen v9 save, the P2 probe and an owed-step save', async () => {
+  // 1. dist/ must be what the sources build today (byte for byte), so a stale bundle fails here even if the
+  //    behaviour below happens to agree. The build is deterministic (check.sh relies on that too).
+  const fresh = join(SHIP_TMP, 'fresh051');
+  execFileSync(process.execPath, [join(ROOT, 'tools', 'build-single.mjs'), '--out', fresh], { cwd: ROOT, stdio: 'pipe' });
+  for (const f of [SHIP_PAGE, 'sw.js', '_headers'])
+    assert(readFileSync(join(fresh, f)).equals(readFileSync(join(DIST, f))), `dist/${f} is stale: it is not what the sources build now (run node tools/build-single.mjs and commit dist/)`);
+  // 2. The step itself, in both builds.
+  const { ELEMENT_CYCLE, TYPES, CLASSES } = await configModule();
+  const entry = (element, type, cls, seed, count) => ({ name: 'x', element, type, cls, rarity: 'common', seed, tier: 1, firstAt: 1, count });
+  const SAVES = {
+    frozenV9: dexV9Raw(),
+    p2: (() => { const s = JSON.parse(JSON.stringify(DEX_P2.save)); s.lastSeen = Date.now(); return JSON.stringify(s); })(),
+    // Claimed old steps 3 and 8 with 20 base species found: step 9 carries as claimed, step 24 is owed (brief 048 F4).
+    owed20: dexV9Raw(s => {
+      s.lineage = {}; s.pendingFusion = null;
+      s.objectives.milestonesClaimed = { discovery_3: true, discovery_8: true };
+      for (const element of ELEMENT_CYCLE) for (const type of Object.keys(TYPES)) for (const cls of Object.keys(CLASSES))
+        if (Object.keys(s.discovered).length < 20) s.discovered[`${element}|${type}|${cls}`] ??= entry(element, type, cls, 4242, 1);
+    }),
+  };
+  // Clear storage and seed the save once, before the page's script runs on the next load.
+  const seedClean = raw => ({ fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); } }, arg: raw });
+  const readMigrated = page => page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('mft_save'));
+    const backups = Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup')).map(k => localStorage.getItem(k));
+    return { version: s.version, discovered: s.discovered, dexV9: s.dexV9 ?? null, owed: s.objectives?.milestonesOwed ?? null,
+      claimed: s.objectives?.milestonesClaimed ?? null, relics: s.resources?.relics ?? null, rebuild: s.dexRebuild ?? null,
+      backups, sw: !!navigator.serviceWorker?.controller };
+  });
+  async function migrate(base, raw, withWorker) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    try {
+      if (withWorker) { // a first visit installs the worker; the seeded load is then served through it
+        const p0 = await ctx.newPage();
+        await p0.goto(base); await p0.waitForSelector('#tabs .tab');
+        assert(await swControlled(p0), 'the service worker never controlled the first visit');
+        await p0.close();
+      }
+      const sd = seedClean(raw); await ctx.addInitScript(sd.fn, sd.arg);
+      const page = await ctx.newPage();
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+      await page.goto(base); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(500);
+      return { ...(await readMigrated(page)), errors };
+    } finally { await ctx.close(); }
+  }
+  const { stop, base } = await shippedServer();
+  try {
+    for (const [name, raw] of Object.entries(SAVES)) {
+      const d = await migrate(base, raw, true);
+      const s = await migrate(BASE, raw, false);
+      const seededCount = Object.keys(JSON.parse(raw).discovered || {}).length;
+      assert(d.sw, `${name}: the dist page was not under the service worker`);
+      assert(d.version === 10 && s.version === 10, `${name}: both should migrate to v10 (dist ${d.version}, source ${s.version})`);
+      // The seeded save is the one that loaded: its v9 log is kept as dexV9 (a fresh game would have none).
+      assert(d.dexV9 && Object.keys(d.dexV9).length === seededCount, `${name}: dist dexV9 should hold the seeded ${seededCount} entries: ${d.dexV9 && Object.keys(d.dexV9).length}`);
+      for (const f of ['discovered', 'dexV9', 'owed', 'claimed', 'relics', 'rebuild'])
+        assert(canon(d[f]) === canon(s[f]), `${name}: ${f} differs between dist/ and the sources:\n dist   ${canon(d[f]).slice(0, 400)}\n source ${canon(s[f]).slice(0, 400)}`);
+      // The backup made before the step is the save exactly as stored, in both.
+      assert(d.backups.length === 1 && s.backups.length === 1, `${name}: one backup each expected (dist ${d.backups.length}, source ${s.backups.length})`);
+      assert(d.backups[0] === raw && s.backups[0] === raw, `${name}: the backup should be the seeded save byte for byte`);
+      assert(d.errors.length === 0 && s.errors.length === 0, `${name}: console errors: ${[...d.errors, ...s.errors].join(' | ')}`);
+      if (name === 'owed20') assert(d.owed && Object.keys(d.owed).length > 0, `owed20 should leave an owed step to compare: ${JSON.stringify(d.owed)}`);
+    }
+  } finally { stop(); }
+});
+
 rmSync(SHIP_TMP, { recursive: true, force: true });
 
 await browser.close();
