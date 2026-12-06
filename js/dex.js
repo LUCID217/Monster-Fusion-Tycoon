@@ -126,13 +126,15 @@ function replaySoldChildren(fusions, save, old) {
     if (slack < 0 || slack >= budget) continue;
     budget -= slack + 1;
     const first = lo + sold.indexOf(fusions[i]);
-    const answers = [];
-    for (let n = first; n <= first + slack; n++) {
+    // Compared as they come (report 067 F3): the first candidate that disagrees ends the search.
+    let answer = null, same = true;
+    for (let n = first; n <= first + slack && same; n++) {
       const c = replayChild(fusions[i].rec, sealedSeed(fusions[i].rec, n));
-      if (c && old[dexKey(c)]) answers.push(c); // every creature made was logged under its base key
+      if (!c || !old[dexKey(c)]) continue; // every creature made was logged under its base key
+      if (!answer) answer = c;
+      else if (dexKey(c) !== dexKey(answer) || c.rarity !== answer.rarity) same = false;
     }
-    const same = answers.length > 0 && answers.every(c => dexKey(c) === dexKey(answers[0]) && c.rarity === answers[0].rarity);
-    if (same) { fusions[i].child = answers[0]; fusions[i].replayed = true; }
+    if (answer && same) { fusions[i].child = answer; fusions[i].replayed = true; }
   }
   return true;
 }
@@ -142,8 +144,10 @@ function replaySoldChildren(fusions, save, old) {
  * Reads only: owned creatures, the pending fusion's parents, the lineage ledger, the discovery log and the
  * fusion counter. Returns a NEW map (the save is not changed) and what it could and could not prove:
  *   discovered  the new map: base keys as today, plus 'element|hybrid:<pair>|cls' keys
- *   moved       base keys only hybrids ever filled: gone from the new map (back to undiscovered)
+ *   moved       base keys only hybrids ever filled and no base creature in the save proves: gone from the new map
+ *               (back to undiscovered)
  *   shared      base keys both a base creature and a hybrid filled: kept, with the hybrids' sightings taken off
+ *               (at least 1 while a base creature of that species is still in the save)
  *   unsure      base keys kept because a sold hybrid that could not be replayed may be all that filled them
  *   lost        fusion ids of sold hybrids whose element could not be proved (no hybrid slot credited)
  *   replayed    fusion ids of sold children recovered by replaying their sealed seed
@@ -227,12 +231,16 @@ export function rebuildDex(save) {
       if (count !== null && maybe[key] && count - maybe[key] <= 0) unsure.push(key);
       continue;
     }
-    if (count - h <= 0) { moved.push(key); continue; } // only hybrids ever filled it: back to undiscovered
-    const next = { ...e, name: speciesName(e), count: count - h };
+    // A base creature the save still holds is proof whatever the counts say (report 067 F2: in a save from
+    // before the 5/5/5 model a hybrid's sighting can sit in another slot than the hybrid). Only a slot with no
+    // such creature, that only hybrids ever filled, goes back to undiscovered.
+    const proof = baseKnown[key];
+    if (count - h <= 0 && !proof) { moved.push(key); continue; }
+    const next = { ...e, name: speciesName(e), count: Math.max(count - h, 1) };
     if (hybridSeeds[key].has(e.seed)) {
       // The best specimen on record was a hybrid: show the best base one the save still describes, or,
       // if every base one was sold, the plainest (its real rarity is not recorded anywhere).
-      const b = baseKnown[key];
+      const b = proof;
       next.rarity = b ? b.rarity : CONFIG.rarity.order[0];
       next.tier = b ? (b.tier || 1) : 1;
       if (b) next.seed = b.seed;

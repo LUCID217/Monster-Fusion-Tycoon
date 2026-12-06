@@ -75,14 +75,17 @@ export function milestoneList() {
     { key: 'eggs', label: 'Eggs hatched', value: S.counters.eggsBought, steps: O.eggMilestones },
     { key: 'habitats', label: 'Habitats built', value: S.counters.habitatsBuilt, steps: O.habitatMilestones },
   ];
+  // Steps reached under the old discovery numbers but not claimed then (brief 048): claimable now, once.
+  const owed = S.objectives.milestonesOwed || {};
   const list = [];
   for (const def of defs) {
     for (const step of def.steps) {
       const id = `${def.key}_${step}`;
+      const carried = !!owed[id] && def.value < step;
       list.push({
-        id, label: `${def.label}: ${step.toLocaleString()}`,
+        id, label: `${def.label}: ${step.toLocaleString()}${carried ? ' (reached before the Dex grew)' : ''}`,
         value: Math.min(def.value, step), target: step,
-        done: def.value >= step,
+        done: def.value >= step || carried,
         claimed: !!S.objectives.milestonesClaimed[id],
       });
     }
@@ -94,6 +97,7 @@ export function claimMilestone(id) {
   const m = milestoneList().find(x => x.id === id);
   if (!m || !m.done || m.claimed) return { ok: false, why: 'Not ready.' };
   S.objectives.milestonesClaimed[id] = true;
+  if (S.objectives.milestonesOwed) delete S.objectives.milestonesOwed[id];
   S.resources.relics += O.milestoneRelics;
   return { ok: true, relics: O.milestoneRelics };
 }

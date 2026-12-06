@@ -371,7 +371,7 @@ export const CONFIG = {
                                 //      `dexV9` keeps the v9 discovery log (brief 046, ADR 0013)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
-    dexReplayBudget: 2000000,   // brief 046: seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
+    dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
   },
 
   // --------------------------------------------------------------------------

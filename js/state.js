@@ -44,6 +44,7 @@ export function freshState() {
       dailyDate: null,    // 'YYYY-MM-DD' the current dailies were rolled for
       daily: [],          // [{ id, kind, target, progress, done, claimed }]
       milestonesClaimed: {}, // e.g. { 'fusion_5': true }
+      milestonesOwed: {},    // v10: steps claimable before they are reached, e.g. { 'discovery_60': true } (brief 048)
     },
     tutorial: {           // Cinder's guided first run (v6+)
       done: false,        // finished or skipped

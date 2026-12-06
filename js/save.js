@@ -139,14 +139,22 @@ const MIGRATIONS = {
   // ledger, counters, essence and relics are untouched: no bounty is paid for a rebuilt hybrid.
   // The discovery milestone steps were scaled for the bigger Dex at the same time; a step the keeper had claimed
   // counts as claimed at its new number (the old marks stay), so no step pays twice.
+  // A step the keeper had reached under the old numbers but not claimed stays claimable (brief 048, Eugene's call
+  // on report 067 E3): its new number is marked owed in `objectives.milestonesOwed`, which makes it claimable now.
+  // Claiming it marks the new number claimed, so it pays once, and never again when the new number is reached.
   9: (save) => {
     applyDexRebuild(save);
     const claimed = save.objectives?.milestonesClaimed;
     if (isPlainObject(claimed)) {
+      const oldFound = Object.keys(save.dexV9).length; // the species count the old steps were measured against
+      const owed = isPlainObject(save.objectives.milestonesOwed) ? save.objectives.milestonesOwed : {};
       DISCOVERY_STEPS_V9.forEach((old, i) => {
         const now = CONFIG.objectives.discoveryMilestones[i];
-        if (claimed[`discovery_${old}`] && now !== undefined) claimed[`discovery_${now}`] = true;
+        if (now === undefined) return;
+        if (claimed[`discovery_${old}`]) claimed[`discovery_${now}`] = true;
+        else if (oldFound >= old && !claimed[`discovery_${now}`]) owed[`discovery_${now}`] = true;
       });
+      save.objectives.milestonesOwed = owed;
     }
     save.version = 10;
     return save;

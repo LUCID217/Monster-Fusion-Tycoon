@@ -2931,7 +2931,7 @@ await test('brief 046: the Dex rebuild gives the frozen v9 test save exactly the
     `when replays can't be trusted the sold hybrid is not guessed and its base slot is kept: ${JSON.stringify(out.changed)}`);
   assert(out.plainSame, 'a save with no hybrids should come back unchanged');
   // The budget: the sold hybrid is not guessed (its base slot stays), the hybrids the save still describes are filed, and it is quick.
-  assert(out.huge.budget === 2000000, `the replay budget is pinned at 2,000,000 seeds (brief 046): ${out.huge.budget}`);
+  assert(out.huge.budget === 50000, `the replay budget is pinned at 50,000 seeds (brief 048, was 2,000,000): ${out.huge.budget}`);
   assert(out.huge.ms < 5000, `a save with a huge fusion counter took ${Math.round(out.huge.ms)} ms to rebuild: the search has no bound`);
   assert(!out.huge.trusted && out.huge.lost.join() === made.sold.id && out.huge.keys.includes(made.sold.baseKey) && !out.huge.keys.includes(made.sold.key)
     && out.huge.hybrid[made.owned.key] === 2 && out.huge.hybrid[made.fusedAway.key] === 1 && out.huge.hybrid[made.pendingParent.key] === 1
@@ -3178,6 +3178,165 @@ await test('brief 046: a fresh fusion that makes a Skyhoof Guardian fills the hy
     && !best.base[0] && !best.base[1], `the hybrid entry should show its best specimen with that specimen's body, and fill no base slot: ${JSON.stringify(best)}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+// --- Brief 048: Dex rebuild fixes from review 067 (F1 to F5) -----------------------------------------------
+const DEX_P2 = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'dex_v4_probe_p2.json'), 'utf8'));
+const dexModule = () => import(pathToFileURL(join(ROOT, 'js', 'dex.js')).href);
+const configModule = () => import(pathToFileURL(join(ROOT, 'js', 'config.js')).href);
+
+await test('brief 048 step 1 (report 067 F2): a v4 save keeps a base species found while its base creature is still owned, whatever the counts say', async () => {
+  const save = JSON.parse(JSON.stringify(DEX_P2.save)); save.lastSeen = Date.now();
+  const raw = JSON.stringify(save);
+  const { page, ctx, errors } = await openPage(BASE, { init: seedOnce(raw) });
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { dexKey } = await import('/js/dex.js');
+    return { version: S.version, owned: Object.fromEntries(Object.values(S.creatures).map(c => [c.id, dexKey(c)])),
+      dex: Object.fromEntries(Object.entries(S.discovered).map(([k, e]) => [k, { count: e.count, seed: e.seed, rarity: e.rarity }])),
+      v9: Object.fromEntries(Object.entries(S.dexV9).map(([k, e]) => [k, e.count])) };
+  });
+  const base = DEX_P2.owned.base, hybrid = DEX_P2.owned.hybrid;
+  assert(out.version === 10, `the v4 save should come through every step to v10: ${out.version}`);
+  assert(out.owned[base] === 'tide|wyrm|brute' && out.owned[hybrid] === 'tide|wyrm|brute', `the probe's two creatures should both be tide|wyrm|brute: ${JSON.stringify(out.owned)}`);
+  assert(out.v9['tide|wyrm|brute'] === 1, `the v9 log should hold one sighting in tide|wyrm|brute (the trap): ${JSON.stringify(out.v9)}`);
+  const e = out.dex['tide|wyrm|brute'];
+  assert(e && e.count >= 1, `tide|wyrm|brute must stay found while its Aqua Drake is owned: ${JSON.stringify(out.dex)}`);
+  assert(e.seed === save.creatures[base].seed && e.rarity === 'common', `its best specimen should be the owned base creature, not the hybrid: ${JSON.stringify(e)}`);
+  assert(Object.keys(out.dex).some(k => k.includes('|hybrid:') && k.startsWith('tide|')), `the fused creature should still get its hybrid slot: ${Object.keys(out.dex)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 048 step 2 (report 067 F1, Eugene accepted): a hybrid bred back with a parent body folds two hybrid-only base slots into one hybrid slot: 4 species before, 3 after', async () => {
+  const { rebuildDex } = await dexModule();
+  const snap = (id, element, type, cls, seed, tier = 1) => ({ id, name: 'x', tier, rarity: 'common', element, type, cls, seed, traits: [], mutated: false });
+  const cr = (id, element, type, cls, seed, tier) => ({ ...snap(id, element, type, cls, seed, tier), stats: { power: 30, charm: 30, vitality: 30 }, parents: ['a', 'b'], habitatId: null, bornAt: 1, fusedCount: 0 });
+  const entry = (element, type, cls, seed, count) => ({ name: 'x', element, type, cls, rarity: 'common', seed, tier: 1, firstAt: 1, count });
+  const s = JSON.parse(DEX_V9.save);
+  s.pendingFusion = null;
+  s.creatures = { cC: cr('cC', 'ember', 'avian', 'guardian', 9002, 3) };
+  s.lineage = { // P (Avian x Beast, took the Beast body), then P x a hatched Avian guardian = C (took the Avian body)
+    cP: { at: 10, a: snap('h1', 'frost', 'avian', 'guardian', 1), b: snap('h2', 'tide', 'beast', 'guardian', 2) },
+    cC: { at: 20, a: snap('cP', 'ember', 'beast', 'guardian', 9001, 2), b: snap('h3', 'frost', 'avian', 'guardian', 3) },
+  };
+  s.discovered = {
+    'frost|avian|guardian': entry('frost', 'avian', 'guardian', 1, 2),
+    'tide|beast|guardian': entry('tide', 'beast', 'guardian', 2, 1),
+    'ember|beast|guardian': entry('ember', 'beast', 'guardian', 9001, 1),
+    'ember|avian|guardian': entry('ember', 'avian', 'guardian', 9002, 1),
+  };
+  s.counters.fusions = 2;
+  const out = rebuildDex(s);
+  const got = Object.fromEntries(Object.entries(out.discovered).map(([k, e]) => [k, e.count]));
+  assert(Object.keys(s.discovered).length === 4 && Object.keys(got).length === 3, `the approved rule gives 4 species before and 3 after: ${JSON.stringify(got)}`);
+  assert(sortedCounts(got) === sortedCounts({ 'frost|avian|guardian': 2, 'tide|beast|guardian': 1, 'ember|hybrid:avian_beast|guardian': 2 }), `the Dex after the rebuild: ${sortedCounts(got)}`);
+  assert(out.moved.sort().join() === 'ember|avian|guardian,ember|beast|guardian', `both hybrid-only base slots go back to undiscovered: ${out.moved}`);
+});
+
+await test('brief 048 step 3 (report 067 F3): the replay budget is 50,000 and a save with an edited fusion counter and no known fused child rebuilds in under 200 ms, proving nothing it cannot', async () => {
+  const { rebuildDex } = await dexModule();
+  const { CONFIG } = await configModule();
+  assert(CONFIG.save.dexReplayBudget === 50000, `the replay budget is pinned at 50,000 seeds (brief 048): ${CONFIG.save.dexReplayBudget}`);
+  const s = JSON.parse(DEX_V9.save);
+  s.counters.fusions = 1900000; s.pendingFusion = null;
+  s.creatures = Object.fromEntries(Object.entries(s.creatures).filter(([id]) => !s.lineage[id])); // every fused child sold
+  const kids = new Set(Object.keys(s.lineage));
+  for (const [id, rec] of Object.entries(s.lineage)) if (kids.has(rec.a.id) || kids.has(rec.b.id)) delete s.lineage[id]; // and none known as a parent
+  const t0 = performance.now();
+  const out = rebuildDex(s);
+  const ms = performance.now() - t0;
+  assert(ms < 200, `the rebuild took ${Math.round(ms)} ms: the replay search is not bounded tightly enough`);
+  assert(out.lost.length > 0 && !out.replayed.length, `the sold hybrids should end "can't prove": lost ${out.lost}, replayed ${out.replayed}`);
+  assert(!Object.keys(out.discovered).some(k => k.includes('|hybrid:')) && canon(out.discovered) === canon(s.discovered),
+    `nothing unproven is credited and no base slot is taken away: ${Object.keys(out.discovered)}`);
+});
+
+await test('brief 048 step 4 (report 067 F4, Eugene: leave it claimable): a step reached but not claimed under the old numbers can be claimed once after the step, and never pays twice', async () => {
+  const { CONFIG, ELEMENT_CYCLE, TYPES, CLASSES } = await configModule();
+  const raw = dexV9Raw(s => {
+    s.lineage = {}; s.pendingFusion = null;
+    s.objectives.milestonesClaimed = { discovery_3: true, discovery_8: true }; // 20 reached, not tapped
+    for (const element of ELEMENT_CYCLE) for (const type of Object.keys(TYPES)) for (const cls of Object.keys(CLASSES)) {
+      const key = `${element}|${type}|${cls}`;
+      if (Object.keys(s.discovered).length < 20 && !s.discovered[key]) s.discovered[key] = { name: 'x', element, type, cls, rarity: 'common', seed: 4242, tier: 1, firstAt: 1, count: 1 };
+    }
+  });
+  const v9 = JSON.parse(raw);
+  assert(Object.keys(v9.discovered).length === 20, 'the test save should have 20 species');
+  const { page, ctx, errors } = await openPage(BASE, { init: seedOnce(raw) });
+  const out = await page.evaluate(async (relic) => {
+    const { S } = await import('/js/state.js');
+    const { milestoneList, claimMilestone, claimableCount } = await import('/js/objectives.js');
+    const { saveGame } = await import('/js/save.js');
+    const disc = () => milestoneList().filter(m => m.id.startsWith('discovery_')).map(m => `${m.id}:${m.done ? 'done' : 'open'}${m.claimed ? ',claimed' : ''}`).join(' ');
+    const before = { list: disc(), claimable: claimableCount(), relics: S.resources.relics, owed: { ...S.objectives.milestonesOwed } };
+    const first = claimMilestone('discovery_60');
+    const second = claimMilestone('discovery_60');
+    const later = claimMilestone('discovery_150');
+    saveGame();
+    return { before, first, second, later, relics: S.resources.relics, list: disc(), owed: { ...S.objectives.milestonesOwed }, claimed: { ...S.objectives.milestonesClaimed }, relic };
+  }, CONFIG.objectives.milestoneRelics);
+  assert(out.before.owed.discovery_60 === true && Object.keys(out.before.owed).join() === 'discovery_60', `only the reached, unclaimed step (20, now 60) should be owed: ${JSON.stringify(out.before.owed)}`);
+  assert(/discovery_60:done(?!,claimed)/.test(out.before.list) && /discovery_150:open/.test(out.before.list), `before claiming: ${out.before.list}`);
+  assert(out.first.ok && out.relics === out.before.relics + out.relic, `claiming it should pay ${out.relic} relic once: ${JSON.stringify(out)}`);
+  assert(!out.second.ok && !out.later.ok, 'it must not pay a second time, and an unreached step must stay closed');
+  assert(out.claimed.discovery_60 === true && !out.owed.discovery_60 && /discovery_60:(done|open),claimed/.test(out.list), `after claiming: ${out.list} ${JSON.stringify(out.owed)}`);
+  // Reaching 60 for real later must not pay again: the reload reads the claimed mark.
+  await page.reload(); await page.waitForSelector('#tabs .tab');
+  const again = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { claimMilestone } = await import('/js/objectives.js');
+    const { ELEMENT_CYCLE, TYPES, CLASSES } = await import('/js/config.js');
+    for (const element of ELEMENT_CYCLE) for (const type of Object.keys(TYPES)) for (const cls of Object.keys(CLASSES)) {
+      const key = `${element}|${type}|${cls}`;
+      if (Object.keys(S.discovered).length < 60 && !S.discovered[key]) S.discovered[key] = { element, type, cls, rarity: 'common', seed: 1, tier: 1, firstAt: 1, count: 1 };
+    }
+    const relics = S.resources.relics;
+    return { found: Object.keys(S.discovered).length, ok: claimMilestone('discovery_60').ok, paid: S.resources.relics - relics };
+  });
+  assert(again.found === 60 && !again.ok && again.paid === 0, `reaching 60 later paid the step again: ${JSON.stringify(again)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  // The old steps are measured on the old Dex: 20 species under v9 is "20 reached", even when the rebuild leaves 19
+  // (report 067 F1's fold: two hybrid-only base slots become one hybrid slot).
+  const fold = dexV9Raw(s => {
+    const snap = (id, element, type, cls, seed, tier = 1) => ({ id, name: 'x', tier, rarity: 'common', element, type, cls, seed, traits: [], mutated: false });
+    const entry = (element, type, cls, seed, count) => ({ name: 'x', element, type, cls, rarity: 'common', seed, tier: 1, firstAt: 1, count });
+    s.pendingFusion = null;
+    s.creatures = { cC: { ...snap('cC', 'ember', 'avian', 'guardian', 9002, 3), stats: { power: 30, charm: 30, vitality: 30 }, parents: ['a', 'b'], habitatId: null, bornAt: 1, fusedCount: 0 } };
+    s.lineage = {
+      cP: { at: 10, a: snap('h1', 'frost', 'avian', 'guardian', 1), b: snap('h2', 'tide', 'beast', 'guardian', 2) },
+      cC: { at: 20, a: snap('cP', 'ember', 'beast', 'guardian', 9001, 2), b: snap('h3', 'frost', 'avian', 'guardian', 3) },
+    };
+    s.discovered = {
+      'ember|beast|guardian': entry('ember', 'beast', 'guardian', 9001, 1), 'ember|avian|guardian': entry('ember', 'avian', 'guardian', 9002, 1),
+    };
+    for (const element of ELEMENT_CYCLE) for (const type of Object.keys(TYPES)) for (const cls of ['seer', 'trickster']) {
+      if (Object.keys(s.discovered).length < 20) s.discovered[`${element}|${type}|${cls}`] = entry(element, type, cls, 4242, 1);
+    }
+    s.counters.fusions = 2;
+    s.objectives.milestonesClaimed = { discovery_3: true, discovery_8: true };
+  });
+  assert(Object.keys(JSON.parse(fold).discovered).length === 20, 'the fold save should have 20 species under v9');
+  const f = await openPage(BASE, { init: seedOnce(fold) });
+  const fout = await f.page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    return { found: Object.keys(S.discovered).length, owed: { ...S.objectives.milestonesOwed } };
+  });
+  assert(fout.found === 19 && Object.keys(fout.owed).join() === 'discovery_60', `20 species under v9 (19 after the rebuild) should owe the 20 step at 60: ${JSON.stringify(fout)}`);
+  assert(f.errors.length === 0, 'console errors: ' + f.errors.join(' | '));
+  await f.ctx.close();
+});
+
+await test('brief 048 step 5 (report 067 F5): the discovery milestone steps cannot change without a save-schema bump (claims are stored by step number)', async () => {
+  const { CONFIG } = await configModule();
+  // Today's list, with the schema it belongs to. If you change the steps, bump the schema, add a migration step that
+  // moves claimed and owed marks to the new numbers, and pin the new list here with the new schema version.
+  const PINNED = { schema: 10, steps: [9, 24, 60, 150, 360] };
+  assert(CONFIG.save.schemaVersion !== PINNED.schema || CONFIG.objectives.discoveryMilestones.join() === PINNED.steps.join(),
+    `CONFIG.objectives.discoveryMilestones is ${CONFIG.objectives.discoveryMilestones} but save schema ${PINNED.schema} stores claims for ${PINNED.steps}: bump the schema with a migration`);
+  assert(CONFIG.save.schemaVersion >= PINNED.schema, `the save schema went down: ${CONFIG.save.schemaVersion}`);
 });
 
 await test('brief 046: the Dex is a storybook for everyone: 3 pages an element, arrows, dots, keys, drag and swipe turn the page, x / 375, a hybrid opens its window; the dev kit is not needed; 390px', async () => {
