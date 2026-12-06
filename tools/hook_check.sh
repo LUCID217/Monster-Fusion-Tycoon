@@ -8,8 +8,19 @@ if echo "$INPUT" | grep -q '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; th
 	exit 0
 fi
 cd "$(dirname "$0")/.." || exit 0
-OUT=$(bash tools/check.sh 2>&1)
-if [ $? -ne 0 ]; then
+# Brief 051 (review 070 E3): an outer time limit as well as check.sh's own (25 min), so the hook always returns.
+if command -v timeout >/dev/null 2>&1; then
+	OUT=$(timeout --kill-after=30 1800 bash tools/check.sh 2>&1)
+else
+	OUT=$(bash tools/check.sh 2>&1)
+fi
+CODE=$?
+if [ $CODE -eq 124 ] || [ $CODE -eq 137 ]; then
+	echo "The build check hit its time limit (a test or the build hung). Find the hang, or write the blocker in NOTES.md." >&2
+	echo "$OUT" | tail -40 >&2
+	exit 2
+fi
+if [ $CODE -ne 0 ]; then
 	echo "The build check failed. Fix it before finishing, or if you can't, write the blocker in NOTES.md." >&2
 	echo "$OUT" | tail -40 >&2
 	exit 2
