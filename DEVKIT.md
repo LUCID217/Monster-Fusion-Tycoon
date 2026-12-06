@@ -41,7 +41,7 @@ In-game testing tools (brief 027). Use them to jump straight to any creature, st
   - Eggs hatch instantly, so there's no hatch timer to skip.
   - **Pause upkeep:** stops coins draining while revenue still comes in. It lasts for this visit only.
 - **🏁 Progress:**
-  - Unlock the whole dex.
+  - Unlock the whole dex (all 375 species, hybrids included).
   - Add one habitat of each missing biome.
   - Finish or reset the tutorial.
   - Mark dailies done or not done.

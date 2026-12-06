@@ -1,6 +1,6 @@
 # 046: Storybook Dex: base and hybrid pages per element
 
-**Status:** open. Part A done 2026-12-06 (report 065, on `feat/storybook-dex`, not pushed). Part B waits for Eugene to approve the screenshots and the save design, then a prompt that says CONFIRMED Part B.
+**Status:** done 2026-12-06. Part A: report 065. Part B: report 066 (Eugene's decisions on report 065 E1 to E5, prompt CONFIRMED Part B). On `feat/storybook-dex`, not pushed. Still to come before a merge: a fresh review of the migration and Eugene's sign-off.
 **Written:** 2026-12-06 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 
 ## Goal

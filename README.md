@@ -23,11 +23,14 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
 
 ## The game
 
-- **Species: 5 × 5 × 5 = 125.** Every creature is an **element** (Ember,
+- **Base species: 5 × 5 × 5 = 125.** Every creature is an **element** (Ember,
   Stone, Frost, Tide, Grove) × a **body type** (Beast, Pouncer, Avian, Crawler,
   Construct) × a **class** (Brute, Guardian, Tender, Seer, Trickster). The set
   is finite and knowable; dice, colour/pattern variants, traits and lineage
   depth keep individuals varied inside it.
+- **Hybrid species: 250 more, 375 in all** (brief 046, ADR 0013). A creature
+  fused from two different bodies is a hybrid species: element × hybrid family
+  (10) × class. It has its own Dex slot and never fills a base slot.
 - **Names follow the art** (brief 029). A creature is "<body name> <class>",
   e.g. "Cinderhound Brute" (`BODY_NAMES`). A creature fused from two different
   bodies draws that pair's hybrid image and takes the pair's family name
@@ -92,9 +95,12 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   resource exchange (coins ⇄ essence ⇄ relics), and permanent staff hires
   gated behind progression. Habitats can be upgraded, decorated, re-biomed,
   and expanded; creatures can be sold/retired for coins.
-- **Collection** — a 125-slot species dex in canonical order, with per-element
-  completion. Undiscovered slots show as ??? with their element and body as a
-  hint. (Hidden secret recipes are a planned later pass.)
+- **Collection** — the storybook Dex: 375 species, 75 an element. Each
+  element is a book of three pages (Base, Hybrids I, Hybrids II; five rows of
+  five classes) turned by swipe, drag, the arrows, the dots or the arrow keys.
+  Base rows are body types; hybrid rows are families, named even before any is
+  found. Undiscovered species show as "?". (Hidden secret recipes are a
+  planned later pass.)
 - **Objectives** — date-seeded dailies + lifetime milestones. Milestones are
   the only faucet for relics (premium material — earned, never bought).
 - **Lineage** — every fusion is recorded in an append-only ancestry ledger
@@ -137,7 +143,7 @@ The game is management-UI-heavy (panels, lists, shops, logs) — DOM handles tha
 natively with layout and accessibility for free. Creature art is procedural
 **inline SVG**: deterministic geometry derived from each creature's own data
 (element, type, class, rarity, seed), composed in layers: body (5, by type) →
-element palette (5) → class gear (5) — 15 parts that cover all 125 species.
+element palette (5) → class gear (5) — 15 parts that cover all 125 base species.
 (This procedural SVG is now the fallback only; the shipped art is 25 body ×
 class designs × 5 element palettes, see Art below.)
 The layers are independent functions in `art.js` (`BODIES`, `paletteFor`,
@@ -201,8 +207,8 @@ monster-fusion-tycoon/
     ui_den.js        — Breeding Den tab
     ui_battle.js     — Sparring Ring tab + the fight screen (tap specials)
     ui_shop.js       — Shop tab
-    ui_collection.js — Collection tab (+ import box)
-    dex.js           — storybook Dex (brief 046 Part A, dev-kit prototype): the 375-species list and pages, and the proposed rebuild of hybrid discoveries (reads a save, writes nothing)
+    ui_collection.js — Collection tab: the storybook Dex (+ import box)
+    dex.js           — storybook Dex (brief 046): the 375-species list and pages, and the Dex rebuild the save's 9 → 10 step runs once (ADR 0013)
     ui_objectives.js — Objectives tab (+ claimable badge)
     ui_share.js      — share/import modals, #c= URL handling
     ui_help.js       — "How to play" guide (⚙️ menu)
@@ -212,6 +218,7 @@ monster-fusion-tycoon/
     devflags.js      — dev kit on/off (?dev=1) and which save slot is live (brief 027)
     devkit.js        — the dev kit panel: gallery, spawn, fusion tester, time, saves (see DEVKIT.md)
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
+  tests/dex_seed.mjs — the seeded Dex script (brief 046); tests/fixtures/dex_v9_save.json is the save it left on the v9 game (frozen)
   tools/build-single.mjs — builds dist/: the page, picture files and sw.js (from tools/sw.template.js); --offline for one file; --kill-sw for the kill switch (tools/sw.kill.js, ADR 0012)
 ```
 
@@ -287,7 +294,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 9**.
+- Key: `mft_save`; current **schemaVersion: 10**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -302,7 +309,25 @@ source sheets are kept in `assets/_reference/`.
   `dailyWins`, and `active`: the fight in progress, cleared on load);
   nothing else changes. v8→v9 (brief 008) adds `battle.tour` (Cinder's Ring
   tour: `done`, `step`, `base`), pending for every keeper so existing players
-  meet it on their next Ring visit.
+  meet it on their next Ring visit. v9→v10 (brief 046) gives hybrid species
+  their own Dex slots (below).
+- **v9→v10: the Dex rebuild** (brief 046, ADR 0013). The Dex (`discovered`) is
+  keyed by `speciesSignature()`: `element|type|cls` for a base species,
+  `element|hybrid:<pair>|cls` for a hybrid species (the pair is the two body
+  keys sorted, e.g. `avian_beast`; a hybrid entry also holds `pair`). Up to v9
+  a hybrid was filed under the body it took after. The step keeps that log
+  whole as `dexV9` (never changed afterwards) and rebuilds `discovered` from
+  the creatures, the lineage ledger and the log (`rebuildDex()` in `dex.js`):
+  each hybrid it can prove gets its slot, a base slot only hybrids filled goes
+  back to undiscovered, a shared slot keeps the base sightings. A sold hybrid
+  is found by replaying its sealed fusion; one that can't be proved gets no
+  slot and its base slot stays found. Nothing is paid and nothing else in the
+  save changes, except that a claimed discovery milestone also counts as
+  claimed at its new step (the steps were scaled for 375). If the rebuild
+  throws, the Dex stays as it was and the save is marked `dexRebuild: 'retry'`.
+  Before the step the save as stored is copied to `mft_save.backup.<stamp>`;
+  if that fails the save migrates anyway, and the migrated save is written at
+  once (giving up that backup if it only fits without it).
 - **A save the game can't use is never overwritten** (brief 035). A save
   from a newer version switches saving off for the session and stays
   untouched. An unreadable or unmigratable save is copied to a new
@@ -377,7 +402,7 @@ node tests/run.mjs
 A self-contained Playwright suite (starts its own static server; needs only
 the `playwright` package): smoke across every tab at 390px with zero console
 errors, the 5/5/5 fusion rules (every feeds/overcomes pair, every recipe cell,
-determinism, 125 unique names), the v4→…→v8 and v7→v8 migrations with lineage, the Sparring Ring (20 moves, same seed + taps = same fight, energy bounds, element advantage, trait passives, tapping beats idling, rewards paid once with a daily cap, fighters stop earning, the ring UI at 390px), two-tone accents (legendary/mythic only, sealed, survives save + share), Cinder's
+determinism, 125 unique base names and 50 hybrid names), the v4→…→v10 and v7→v8 migrations with lineage, the storybook Dex and the v9→v10 Dex rebuild on a frozen v9 save (brief 046), the Sparring Ring (20 moves, same seed + taps = same fight, energy bounds, element advantage, trait passives, tapping beats idling, rewards paid once with a daily cap, fighters stop earning, the ring UI at 390px), two-tone accents (legendary/mythic only, sealed, survives save + share), Cinder's
 tutorial played through by tapping (and skipped), share
 strings (MFT2, MFT1, garbage), balance guards (no early coin bleed, radiant
 egg gate untouched, eggs never rare+ even with Seers), a 60-fusion playtest,
