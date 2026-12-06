@@ -1,0 +1,9 @@
+# holdprobe:noworker, review 063. Picture downloads never answered (sockets held), new requests answered from 10 s,
+# 4 tab switches + visibilitychange + online at 18 s, held sockets closed at 38 s. Run alone.
+=== base address http://localhost:<port>/
+{"scenario":"holdprobe-noworker","pageSideRequestsWhileHeld":24,"heldAtServer":6,"afterBack":{"pageSideRequestsSinceBack":0,"reachedServerSinceBack":0,"onScreen":6,"loadingShape":19,"drawnOnScreen":0},"closedAtMs":38185,"heldClosed2s":{"pageSide":0,"reachedServer":4,"loading":19,"noSignal":0,"drawnOnScreen":0},"heldClosed5s":{"pageSide":0,"reachedServer":4,"loading":19,"noSignal":0,"drawnOnScreen":0},"heldClosed10s":{"pageSide":0,"reachedServer":11,"loading":18,"noSignal":0,"drawnOnScreen":0},"heldClosed20s":{"pageSide":0,"reachedServer":24,"loading":10,"noSignal":0,"drawnOnScreen":6},"heldClosed90s":{"pageSide":0,"reachedServer":24,"loading":10,"noSignal":0,"drawnOnScreen":6},"events":{"48s finished":24},"serverLog":{"0s 200":4,"0s held":6,"38s 200":4,"48s 200":16,"48s 304":4}}
+=== base address http://127.0.0.1:<port>/
+{"scenario":"holdprobe-noworker","pageSideRequestsWhileHeld":23,"heldAtServer":6,"afterBack":{"pageSideRequestsSinceBack":0,"reachedServerSinceBack":0,"onScreen":6,"loadingShape":19,"drawnOnScreen":0},"closedAtMs":38214,"heldClosed2s":{"pageSide":0,"reachedServer":23,"loading":10,"noSignal":0,"drawnOnScreen":6},"heldClosed90s":{"pageSide":0,"reachedServer":23,"loading":10,"noSignal":0,"drawnOnScreen":6},"events":{"38s finished":23},"serverLog":{"0s 200":4,"0s held":6,"38s 200":19,"38s 304":4}}
+# An earlier localhost run (20 s tail only): closed at 38 s; the server got 3 requests at 38 s, 1 at 48 s, 8 at 58 s; 0 of 6 drawn 20 s after the close.
+# "pageSide" counts requests the page started after that moment (Playwright's request event); the browser sent the
+# old requests again by itself once the hung connections closed, and reported no failure to the page.

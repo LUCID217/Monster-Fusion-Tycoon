@@ -1,0 +1,56 @@
+# First run, kept for the record: from W5 on it overlapped the Stop hook's tools/check.sh (two browser jobs at once). Only P6 differs from the alone run: the unchanged-code baseline failed the brief 045 P4 test.
+W0 [baseline, no change] grep=/shipped build over http \((1|2|3|4|F3|F4|F5|039)\)/ -> SURVIVED (9 passed, 0 failed, exit 0, 34 s)
+W1 [page branch never uses the cached copy] grep=/shipped build over http \((2|F3|F4)\)/ -> KILLED (0 passed, 4 failed, exit 1, 21 s)
+    ✗ shipped build over http (2): an offline reload boots with 0 console errors and pictures  :: page.reload: net::ERR_FAILED
+    ✗ shipped build over http (F3): a page answering after 10 s is served from the cache withi :: the game took 10037 ms to appear (limit 4000)
+    ✗ shipped build over http (F3): a page answering 503 loads the game from the cache :: the 503 page was shown instead of the cached game
+    ✗ shipped build over http (F4): a picture opened in its own tab is not stored as the page; :: page.reload: net::ERR_FAILED
+W2 [no page timeout] grep=/shipped build over http \(F3\)/ -> KILLED (1 passed, 1 failed, exit 1, 14 s)
+    ✗ shipped build over http (F3): a page answering after 10 s is served from the cache withi :: the game took 10038 ms to appear (limit 4000)
+W3 [an error status is returned as it is] grep=/shipped build over http \(F3\)/ -> KILLED (1 passed, 1 failed, exit 1, 18 s)
+    ✗ shipped build over http (F3): a page answering 503 loads the game from the cache :: the 503 page was shown instead of the cached game
+W4a [F4: content-type check removed (path check kept)] grep=/shipped build over http \(F4\)/ -> SURVIVED (1 passed, 0 failed, exit 0, 3 s)
+W4b [F4: path check removed (content-type check kept)] grep=/shipped build over http \(F4\)/ -> SURVIVED (1 passed, 0 failed, exit 0, 3 s)
+W4c [F4: both checks removed] grep=/shipped build over http \(F4\)/ -> KILLED (0 passed, 1 failed, exit 1, 3 s)
+    ✗ shipped build over http (F4): a picture opened in its own tab is not stored as the page; :: the cached page is now image/webp
+W5 [install swallows a failed precache] grep=/shipped build over http \(4\)/ -> KILLED (0 passed, 1 failed, exit 1, 5 s)
+    ✗ shipped build over http (4): a precache entry that 404s keeps the old worker, the game l :: the old worker's shell cache should be intact: {"mft-shell-buildC0000":0}
+W6 [activate deletes every cached picture] grep=/shipped build over http \((2|3|4|039)\)/ -> KILLED (3 passed, 1 failed, exit 1, 15 s)
+    ✗ shipped build over http (3): a new build with a changed picture takes over on the first  :: an unchanged picture was dropped from mft-art by the update: assets/creatures/256/avian_brute_baby_ember.webp?v=0325f3be
+W7 [activate keeps old shell caches] grep=/shipped build over http \(3\)/ -> KILLED (0 passed, 1 failed, exit 1, 13 s)
+    ✗ shipped build over http (3): a new build with a changed picture takes over on the first  :: the old shell cache should be gone and only mft-shell-buildB0000 left: {"mft-shell-ef38514b3b":67,"mft-shell-buildB0000":67} (waiting worker: false)
+W8 [activate never drops a changed picture] grep=/shipped build over http \(3\)/ -> KILLED (0 passed, 1 failed, exit 1, 5 s)
+    ✗ shipped build over http (3): a new build with a changed picture takes over on the first  :: the changed picture's old entry is still in mft-art: /assets/creatures/256/avian_trickster_baby_ember.webp?v=99f85e28, /assets/creatures/128/avian_trickster_baby_ember.webp?v=99f85e28
+W9 [an error page is stored as the page] grep=/shipped build over http \(F3\)/ -> KILLED (1 passed, 1 failed, exit 1, 15 s)
+    ✗ shipped build over http (F3): a page answering 503 loads the game from the cache :: after the 503 the cached page is no longer the game (false)
+W10 [picture cache write not awaited (F9 undone)] grep=/shipped build over http \((2|3|039)\)/ -> SURVIVED (3 passed, 0 failed, exit 0, 9 s)
+W11 [late page never stored (waitUntil write removed)] grep=/shipped build over http \(F3\)/ -> KILLED (1 passed, 1 failed, exit 1, 22 s)
+    ✗ shipped build over http (F3): a page answering after 10 s is served from the cache withi :: the late page never reached the cache
+P1 [no retry on the online event] grep=/brief 039|\(039\)|report 059 P1/ -> KILLED (3 passed, 1 failed, exit 1, 20 s)
+    ✗ shipped build over http (043 F3, report 059 P1): with every retry used up, an online eve :: online: with every retry used up, the picture was not drawn within 1500 ms of the event (the next timed ask is 3000 ms away)
+P2 [no timed retries at all] grep=/brief 039|\(039\)/ -> KILLED (2 passed, 1 failed, exit 1, 10 s)
+    ✗ brief 039 F2: a picture whose request fails keeps the loading shape, is never pooled, an :: the picture was not drawn within the first retry (2000 ms) once requests were allowed
+P3 [warming skips the Dex page] grep=/brief 041/ -> KILLED (4 passed, 2 failed, exit 1, 26 s)
+    ✗ brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the Dex page it opens on :: the Dex page's found cell should be warmed at 128px and draw at once: {"max":24,"warmed":24,"owned":false,"dpr":3,"thumbReady":false,"now":false}
+    ✗ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own crea :: the Dex warm worked out 0 thumbnails; the own warm took 24, so at most 24 fit in decodedCache (48)
+P4 [Dex warm not limited to what is left of the decode cache] grep=/brief 041/ -> KILLED (5 passed, 1 failed, exit 1, 16 s)
+    ✗ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own crea :: the Dex warm worked out 25 thumbnails; the own warm took 24, so at most 24 fit in decodedCache (48)
+P5 [no warm after a fusion] grep=/brief 041/ -> KILLED (5 passed, 1 failed, exit 1, 16 s)
+    ✗ brief 041 (report 059 P5): after a fusion, the newborn's card picture is decoded at the  :: the newborn's card should draw at once after the idle warm: {"drawn":false,"picture":false}
+K1 [kill switch leaves the caches] grep=/shipped build over http \(kill/ -> KILLED (1 passed, 1 failed, exit 1, 19 s)
+    ✗ shipped build over http (kill 2): a normal install, then a --kill-sw build: two reloads  :: after reload 1 the worker should unregister and delete its caches: {"reg":false,"controlled":false,"mft":["mft-shell-ef38514b3b","mft-art"]}
+K2 [kill switch does not reload open tabs] grep=/shipped build over http \(kill/ -> KILLED (1 passed, 1 failed, exit 1, 16 s)
+    ✗ shipped build over http (kill 2): a normal install, then a --kill-sw build: two reloads  :: the kill switch did not reload the open tab by itself
+V1 [creature picture URLs lose ?v=] grep=/shipped build over http \(9\)/ -> KILLED (0 passed, 1 failed, exit 1, 4 s)
+    ✗ shipped build over http (9): manifest hashes match the picture bytes and every /assets/  :: /assets/ requests without the right ?v=:
+P6 [baseline for the brief 041 tests (comment only)] grep=/brief 041/ -> KILLED (5 passed, 1 failed, exit 1, 26 s)
+    ✗ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own crea :: the Dex warm worked out 25 thumbnails; the own warm took 24, so at most 24 fit in decodedCache (48)
+N0 [baseline for the N runs, no change] grep=/brief 034 fix 4|043 F|brief 039|\(039\)|brief 040/044|brief 044/ -> SURVIVED (11 passed, 0 failed, exit 0, 159 s)
+N1 [043 F1 undone: a download past the decode timeout is drawn and pooled] grep=/brief 034 fix 4|043 F1/ -> KILLED (0 passed, 4 failed, exit 1, 26 s)
+    ✗ brief 034 fix 4 (brief 043): a picture download stalled past the decode timeout keeps th :: past the decode timeout the stalled box should keep the loading shape with no picture node: {"loading":false,"image":true}
+    ✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never draw :: past the decode timeout, a held download was drawn: a picture node for a file that has not arrived: {"onScreen":6,"loading":0,"nosignal":0,"drawn":2,"blank":0,"dead":7,"broken":0,"deadExample":"assets/creatures/256/beast_tender_baby_ember.webp?v=21b3a71b"}
+    ✗ shipped build over http (043 F1b): picture downloads held 6 s then sent show the loading :: past the decode timeout, a held download was drawn: a picture node for a file that has not arrived: {"onScreen":6,"loading":0,"nosignal":0,"drawn":2,"blank":0,"dead":7,"broken":0,"deadExample":"assets/creatures/256/beast_brute_baby_ember.webp?v=6a1651f5"}
+    ✗ shipped build over http (043 F1c): picture downloads that never answer keep the loading  :: a picture node for a file that never arrived: {"onScreen":6,"loading":0,"nosignal":0,"drawn":3,"blank":0,"dead":6,"broken":0,"deadExample":"assets/creatures/256/wyrm_brute_baby_ember.webp?v=49bfb2d0"}
+N2 [a failed download stays in the decoded cache (never asked for again)] grep=/brief 039 F2|043 F1a|\(039\)/ -> KILLED (1 passed, 2 failed, exit 1, 24 s)
+    ✗ brief 039 F2: a picture whose request fails keeps the loading shape, is never pooled, an :: the picture was not drawn within the first retry (2000 ms) once requests were allowed
+    ✗ shipped build over http (039): offline with the worker, a never-shown creature shows the :: back online, the picture was not drawn

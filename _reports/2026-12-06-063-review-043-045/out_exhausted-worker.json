@@ -1,0 +1,46 @@
+{
+ "scenario": "exhausted-worker",
+ "workerControls": true,
+ "afterLastRetry": {
+  "pageMs": 25370,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 19,
+  "noSignal": 9,
+  "imageNodes": 0,
+  "drawnOnScreen": 0,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "navigatorOnLine": true
+ },
+ "detachedArtBoxes": {
+  "at0s": 250,
+  "at30s": 270,
+  "at60s": 10,
+  "at120s": 50,
+  "afterOnlineEvent": 180
+ },
+ "signalBack30sAnd4TabSwitches": {
+  "pageMs": 175382,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "drawnOnScreen": 6,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsSinceBack": 14
+ },
+ "afterOnlineEvent": {
+  "pageMs": 179172,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "drawnOnScreen": 6,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0
+ }
+}

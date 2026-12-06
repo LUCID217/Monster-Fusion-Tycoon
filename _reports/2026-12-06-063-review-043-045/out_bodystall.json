@@ -1,0 +1,6 @@
+{
+ "scenario": "bodystall",
+ "workerControls": true,
+ "msUntilGameOnScreen": 12538,
+ "pageShown": "lateB"
+}

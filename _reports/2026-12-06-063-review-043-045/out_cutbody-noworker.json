@@ -1,0 +1,29 @@
+{
+ "scenario": "cutbody-noworker",
+ "whileCut": {
+  "pageMs": 5348,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 19,
+  "noSignal": 0,
+  "imageNodes": 0,
+  "drawnOnScreen": 0,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0
+ },
+ "signalBack8s": {
+  "pageMs": 13360,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "drawnOnScreen": 6,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsSinceBack": 9
+ },
+ "consoleErrors": [
+  "Failed to load resource: net::ERR_CONTENT_LENGTH_MISMATCH"
+ ]
+}
