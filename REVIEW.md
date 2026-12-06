@@ -24,6 +24,10 @@ Rate the change before it's accepted:
 
 Two-way and small: fine to accept after a quick play. One-way or big: Eugene reviews before it's accepted.
 
+**Saves (playbook section 9a, 2026-12-07):** a player's save never reaches a preview (a preview is a different site address, so it can't see the live site's storage, and Chrome on Android blocks pasted `javascript:` code). A review never lists "your own save on a preview" as a merge step. Prove a save change in the shipped bundle on test saves instead: `dist/` over http with its service worker, saves seeded before the page's script runs (the `shipped build over http (051)` test is the pattern). Eugene checks his own save on the live site straight after the merge.
+
+**One review round after fixes** (playbook, 2026-12-07): after the fixes for a review, one more review, then ship unless it finds something Critical or High. Tiny fixes (labels, wording) go into the next brief, not a session of their own.
+
 ## 4. Retro: make next time better
 For every problem found, propose one of these, in order of preference:
 1. An automated check (a test in `tests/run.mjs`, a check in `tools/check.sh`). Deterministic beats instructions.
