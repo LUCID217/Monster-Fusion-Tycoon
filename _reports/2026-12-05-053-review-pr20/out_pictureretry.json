@@ -1,0 +1,191 @@
+{
+ "pictureRetry": {
+  "no worker": {
+   "whileFailing": [
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "construct_guardian_baby_ember",
+     "probe": "broken"
+    },
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "crawler_tender_baby_grove",
+     "probe": "broken"
+    },
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "beast_brute_baby_tide",
+     "probe": "broken"
+    }
+   ],
+   "requestsWhileFailing5s": 13,
+   "requestsAfterNetworkBack_6ticks": 0,
+   "requestsAfter_4tabSwitches": 0,
+   "after": [
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "construct_guardian_baby_ember",
+     "probe": "256x256"
+    },
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "crawler_tender_baby_grove",
+     "probe": "256x256"
+    },
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "beast_brute_baby_tide",
+     "probe": "256x256"
+    },
+    {
+     "state": "waiting",
+     "loadingShape": true,
+     "probe": "no image node"
+    },
+    {
+     "state": "waiting",
+     "loadingShape": true,
+     "probe": "no image node"
+    },
+    {
+     "state": "waiting",
+     "loadingShape": true,
+     "probe": "no image node"
+    }
+   ],
+   "artCacheEntries": "n/a",
+   "boxes": [
+    {
+     "x": 37,
+     "y": 317,
+     "w": 84
+    },
+    {
+     "x": 153,
+     "y": 317,
+     "w": 84
+    },
+    {
+     "x": 36,
+     "y": 692,
+     "w": 84
+    },
+    {
+     "x": 0,
+     "y": 0,
+     "w": 0
+    },
+    {
+     "x": 0,
+     "y": 0,
+     "w": 0
+    },
+    {
+     "x": 0,
+     "y": 0,
+     "w": 0
+    }
+   ]
+  },
+  "sw": "controlled",
+  "with worker": {
+   "whileFailing": [
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "avian_seer_baby_ember",
+     "probe": "150x150"
+    },
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "wyrm_brute_baby_grove",
+     "probe": "150x150"
+    },
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "wyrm_seer_baby_tide",
+     "probe": "150x150"
+    }
+   ],
+   "requestsWhileFailing5s": 6,
+   "requestsAfterNetworkBack_6ticks": 0,
+   "requestsAfter_4tabSwitches": 0,
+   "after": [
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "avian_seer_baby_ember",
+     "probe": "150x150"
+    },
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "wyrm_brute_baby_grove",
+     "probe": "150x150"
+    },
+    {
+     "state": "shown",
+     "loadingShape": false,
+     "key": "wyrm_seer_baby_tide",
+     "probe": "150x150"
+    },
+    {
+     "state": "waiting",
+     "loadingShape": true,
+     "probe": "no image node"
+    },
+    {
+     "state": "waiting",
+     "loadingShape": true,
+     "probe": "no image node"
+    },
+    {
+     "state": "waiting",
+     "loadingShape": true,
+     "probe": "no image node"
+    }
+   ],
+   "artCacheEntries": 0,
+   "boxes": [
+    {
+     "x": 37,
+     "y": 317,
+     "w": 84
+    },
+    {
+     "x": 153,
+     "y": 317,
+     "w": 84
+    },
+    {
+     "x": 36,
+     "y": 692,
+     "w": 84
+    },
+    {
+     "x": 0,
+     "y": 0,
+     "w": 0
+    },
+    {
+     "x": 0,
+     "y": 0,
+     "w": 0
+    },
+    {
+     "x": 0,
+     "y": 0,
+     "w": 0
+    }
+   ]
+  }
+ }
+}

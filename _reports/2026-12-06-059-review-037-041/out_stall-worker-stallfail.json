@@ -1,0 +1,76 @@
+{
+ "scenario": "stall-stallfail-worker",
+ "workerControls": true,
+ "duringStall": {
+  "pageMs": 4509,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 7,
+  "onScreenNeverSent": 4,
+  "neverSentExample": [
+   "beast_tender_baby_ember.webp <- server answered: stall+closed",
+   "crawler_tender_baby_stone.webp <- server answered: stall+closed"
+  ]
+ },
+ "afterStallEnded": {
+  "pageMs": 26150,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 7,
+  "onScreenNeverSent": 4,
+  "neverSentExample": [
+   "beast_tender_baby_ember.webp <- server answered: stall+closed,stall+closed",
+   "crawler_tender_baby_stone.webp <- server answered: stall+closed,stall+closed"
+  ]
+ },
+ "navigatorOnLine": true,
+ "signalBack12sTicksOnly": {
+  "pageMs": 38161,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 7,
+  "onScreenNeverSent": 4,
+  "neverSentExample": [
+   "beast_tender_baby_ember.webp <- server answered: stall+closed,stall+closed",
+   "crawler_tender_baby_stone.webp <- server answered: stall+closed,stall+closed"
+  ],
+  "pictureRequestsSinceBack": 0
+ },
+ "signalBack30sAnd4TabSwitches": {
+  "pageMs": 56204,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 7,
+  "onScreenNeverSent": 4,
+  "neverSentExample": [
+   "beast_tender_baby_ember.webp <- server answered: stall+closed,stall+closed",
+   "crawler_tender_baby_stone.webp <- server answered: stall+closed,stall+closed"
+  ],
+  "pictureRequestsSinceBack": 5
+ },
+ "afterReload": {
+  "pageMs": 2871,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0
+ },
+ "consoleErrors": [
+  "Failed to load resource: net::ERR_FAILED"
+ ]
+}

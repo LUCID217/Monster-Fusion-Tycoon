@@ -1,0 +1,97 @@
+main [
+ {
+  "fcp": 260,
+  "domContentLoaded": 1291,
+  "firstCreaturePicture": 1605,
+  "longTasks": [
+   [
+    83,
+    157
+   ],
+   [
+    357,
+    158
+   ],
+   [
+    542,
+    178
+   ],
+   [
+    821,
+    201
+   ],
+   [
+    1298,
+    264
+   ]
+  ],
+  "biggest": [
+   "Layout @1286ms 257ms ",
+   "ParseHTML @529ms 178ms ",
+   "Layout @73ms 151ms ",
+   "v8.compileModule @875ms 47ms Q5VlJrQUFBQUFBQUFBQUEiXX07Cg==",
+   "ParseHTML @40ms 30ms ",
+   "EvaluateScript @231ms 24ms ",
+   "ParseHTML @504ms 24ms ",
+   "v8.evaluateModule @1253ms 23ms ist/monster-fusion-tycoon.html",
+   "ParseHTML @298ms 18ms ",
+   "ParseHTML @258ms 13ms ",
+   "ParseHTML @331ms 11ms ",
+   "Layout @486ms 10ms "
+  ]
+ },
+ {
+  "fcp": 280,
+  "domContentLoaded": 1174,
+  "firstCreaturePicture": 1418,
+  "longTasks": [
+   [
+    101,
+    158
+   ],
+   [
+    351,
+    125
+   ],
+   [
+    478,
+    198
+   ],
+   [
+    754,
+    118
+   ],
+   [
+    1181,
+    221
+   ]
+  ]
+ },
+ {
+  "fcp": 288,
+  "domContentLoaded": 1219,
+  "firstCreaturePicture": 1496,
+  "longTasks": [
+   [
+    117,
+    152
+   ],
+   [
+    339,
+    131
+   ],
+   [
+    471,
+    218
+   ],
+   [
+    773,
+    129
+   ],
+   [
+    1225,
+    244
+   ]
+  ]
+ }
+]

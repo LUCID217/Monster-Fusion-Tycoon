@@ -1,0 +1,65 @@
+{
+ "scenario": "stall-stallfail-worker",
+ "workerControls": true,
+ "duringStall": {
+  "pageMs": 4502,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 19,
+  "noSignal": 0,
+  "imageNodes": 0,
+  "drawnOnScreen": 0,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0
+ },
+ "afterStallEnded": {
+  "pageMs": 49372,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 19,
+  "noSignal": 0,
+  "imageNodes": 0,
+  "drawnOnScreen": 0,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0
+ },
+ "navigatorOnLine": true,
+ "signalBack12sTicksOnly": {
+  "pageMs": 61385,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 15,
+  "noSignal": 0,
+  "imageNodes": 4,
+  "drawnOnScreen": 4,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsSinceBack": 4
+ },
+ "signalBack30sAnd4TabSwitches": {
+  "pageMs": 79411,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "drawnOnScreen": 6,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsSinceBack": 13
+ },
+ "afterReload": {
+  "pageMs": 2867,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "drawnOnScreen": 6,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0
+ },
+ "consoleErrors": [
+  "Failed to load resource: net::ERR_FAILED"
+ ]
+}

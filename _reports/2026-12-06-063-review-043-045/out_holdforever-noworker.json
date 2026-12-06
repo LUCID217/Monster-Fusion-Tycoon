@@ -1,0 +1,72 @@
+{
+ "scenario": "holdforever-noworker",
+ "at4s": {
+  "pageMs": 4509,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 19,
+  "noSignal": 0,
+  "imageNodes": 0,
+  "drawnOnScreen": 0,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "held": 6
+ },
+ "detachedArtBoxes": {
+  "at10s": 171,
+  "at30s": 271,
+  "at60s": 561,
+  "at120s": 1141,
+  "signalBack40s": 1669,
+  "heldClosed5s": 40
+ },
+ "at120s": {
+  "pageMs": 119772,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 19,
+  "noSignal": 0,
+  "imageNodes": 0,
+  "drawnOnScreen": 0,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "held": 6
+ },
+ "signalBack20sTicksOnly": {
+  "pageMs": 139787,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 19,
+  "noSignal": 0,
+  "imageNodes": 0,
+  "drawnOnScreen": 0,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsSinceBack": 0
+ },
+ "signalBack40sTabSwitchesShownAgainOnline": {
+  "pageMs": 159617,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 19,
+  "noSignal": 0,
+  "imageNodes": 0,
+  "drawnOnScreen": 0,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsSinceBack": 0
+ },
+ "heldClosed5s": {
+  "pageMs": 164977,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 10,
+  "noSignal": 0,
+  "imageNodes": 9,
+  "drawnOnScreen": 6,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsSinceBack": 24
+ },
+ "consoleErrors": []
+}

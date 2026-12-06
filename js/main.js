@@ -6,12 +6,14 @@
 
 import { CONFIG, ART_ALLOW_PROVISIONAL } from './config.js';
 import { S } from './state.js';
-import { loadGame, saveGame, wipeSave, storageOk } from './save.js';
+import {
+  loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey, lockedSaveText, discardLockedSave,
+} from './save.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
-  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons,
+  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
 } from './ui.js';
 
 // Tab modules self-register with the ui.js registry on import.
@@ -27,6 +29,16 @@ import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js'; // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
+
+// Brief 035: what the keeper is told when saving is switched off for this session.
+const SAVING_OFF_TEXT = {
+  newer: '⚠️ Your save belongs to a newer version of the game. It is safe and untouched, ' +
+    'but this page can\'t use it, so nothing you do here will be saved. Reload or update the game to get it back.',
+  // Brief 036: this one comes back on every reload, so it says how out: Start over downloads the save first.
+  'backup-failed': '⚠️ Your save couldn\'t be read and there was no room to back it up. It is kept untouched, ' +
+    'and nothing you do here will be saved. To play with saving on, use ⚙️ → 🗑️ Start over: ' +
+    'it downloads your old save as a file first, then asks before deleting it.',
+};
 
 // --- New-game setup ----------------------------------------------------------
 
@@ -49,6 +61,46 @@ function setupFreshGame() {
   placeCreature(starters[0], homeId);
   placeCreature(starters[1], homeId);
   // starters[2] stays in reserve on purpose.
+}
+
+/**
+ * Brief 036 E2: Start over while saving is off because the save couldn't be read or backed up
+ * (never for a newer-version save, which stays put until the keeper reloads or updates). The protected save is downloaded first, exactly
+ * as stored; only a confirm deletes it (the only copy in this browser) and turns saving back on.
+ * Cancel changes nothing.
+ */
+function wipeWhileSavingOff(startOver) {
+  const raw = lockedSaveText();
+  if (raw === null) { toast('⚠️ The save couldn\'t be read from this browser, so nothing was deleted.', 'bad'); return; }
+  downloadText(`mft-save-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, raw);
+  // Report 051 E1: the page can't see whether the download was saved, so it never says it was; a copy is the second way out.
+  const m = confirmModal('A download of your save was started. <b>Check you have the file before confirming</b>, ' +
+    'or copy the save text and keep it somewhere safe. Deleting it removes the <b>only copy in this browser</b>. ' +
+    'Delete it and start a fresh game with saving on?' +
+    '<div style="margin-top:10px"><button id="cfm-copy">📋 Copy save text</button></div><div id="cfm-copy-out"></div>', () => {
+    // Report 051 E2: only the text that was offered may be deleted; another tab may have written since.
+    if (lockedSaveText() !== raw) {
+      toast('⚠️ Your save changed since it was downloaded (another tab?), so nothing was deleted and saving is still off. ' +
+        'Reload, then try again.', 'bad');
+      return;
+    }
+    if (!discardLockedSave(raw)) { toast('⚠️ The save couldn\'t be deleted. Nothing changed and saving is still off.', 'bad'); return; }
+    const btn = document.getElementById('btn-save');
+    btn.textContent = '💾 Save now';
+    btn.title = '';
+    startOver();
+  }, '🗑️ Delete and start fresh');
+  m.querySelector('#cfm-copy').addEventListener('click', async () => {
+    const out = m.querySelector('#cfm-copy-out');
+    if (await copyText(raw)) { out.textContent = '📋 Save text copied. Paste it somewhere safe before confirming.'; return; }
+    // The clipboard refused: show the text to copy by hand, never claim it was copied.
+    out.innerHTML = '<div class="dim" style="margin:8px 0 4px">Copying isn\'t allowed here. Select all the text below and copy it yourself:</div>' +
+      '<textarea id="cfm-text" readonly rows="4" style="width:100%;box-sizing:border-box;font-size:.7rem"></textarea>';
+    const t = out.querySelector('#cfm-text');
+    t.value = raw;
+    t.focus();
+    t.select();
+  });
 }
 
 // --- Boot --------------------------------------------------------------------
@@ -86,17 +138,24 @@ function boot() {
   // Menu actions.
   document.getElementById('btn-save').addEventListener('click', () => {
     const ok = saveGame(); // once: calling it twice wrote the save twice per click
-    toast(ok ? '💾 Saved.' : '⚠️ Save unavailable in this browser.', ok ? '' : 'bad');
+    const off = savingOffReason();
+    toast(ok ? '💾 Saved.' : off ? SAVING_OFF_TEXT[off] : '⚠️ Save unavailable in this browser.', ok ? '' : 'bad');
   });
+  const startOver = () => {
+    setupFreshGame();
+    saveGame();
+    renderResources();
+    switchTab('menagerie');
+    toast('Fresh start. Welcome back, keeper. 🌱');
+    if (!tutorialRunning()) startTutorial(); // a fresh save meets Cinder again
+  };
   document.getElementById('btn-wipe').addEventListener('click', () => {
+    // A save from a newer version is never deleted here: the newer game can still use it (Eugene, after brief 036).
+    if (savingOffReason() === 'newer') { toast(SAVING_OFF_TEXT.newer, 'bad'); return; }
+    if (savingOffReason()) { wipeWhileSavingOff(startOver); return; }
     confirmModal('Wipe your save and start over? This cannot be undone.', () => {
       wipeSave();
-      setupFreshGame();
-      saveGame();
-      renderResources();
-      switchTab('menagerie');
-      toast('Fresh start. Welcome back, keeper. 🌱');
-      if (!tutorialRunning()) startTutorial(); // a fresh save meets Cinder again
+      startOver();
     }, '🗑️ Wipe save');
   });
   document.getElementById('btn-ring-tour').addEventListener('click', () => {
@@ -125,13 +184,23 @@ function boot() {
     document.getElementById('btn-save').title = 'Saving unavailable here';
     toast('⚠️ This viewer can\'t save progress. The game is fully playable, ' +
       'but download the file and open it in a browser to keep your menagerie.', 'bad');
+  } else if (savingOffReason()) {
+    // Brief 035: the save here can't be used by this page, so it is kept untouched and nothing saves.
+    document.getElementById('btn-save').textContent = '⚠️ Saving off';
+    document.getElementById('btn-save').title = 'Saving is off to keep your save safe';
+    toast(SAVING_OFF_TEXT[savingOffReason()], 'bad');
+  } else if (savedBackupKey()) {
+    toast('⚠️ Your old save couldn\'t be read, so a fresh game has started. ' +
+      'A copy of the old save is kept safely in this browser.', 'bad');
   }
 
   mountCurrencyIcons();
   initDevKit();
+  registerOfflineCache();
   renderResources();
   switchTab('menagerie');
   startLoop();
+  warmSoon(); // brief 041: decode the keeper's pictures at idle, so a first visit to a screen shows no loading shape
   saveGame();
   handleShareHash(); // a #c=… share URL opens the import viewer
   // First visit (or a tour left half-way): Cinder walks the keeper through every core action.
@@ -188,3 +257,12 @@ document.addEventListener('visibilitychange', () => {
 });
 
 boot();
+
+/** Brief 028: the built game (dist/) caches itself for offline play. Only the built page has a build id, and a
+ *  service worker needs http(s), so the dev server, the tests and a file:// copy never register one. */
+function registerOfflineCache() {
+  const meta = document.querySelector('meta[name="mft-build"]');
+  // data-no-sw: a kill-switch build (brief 038, ADR 0012) never registers; its sw.js removes the old worker.
+  if (!meta || meta.dataset.offlineFile || meta.dataset.noSw || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  navigator.serviceWorker.register(new URL('sw.js', location.href).href).catch(() => { /* offline cache is optional */ });
+}

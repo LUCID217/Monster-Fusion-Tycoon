@@ -1,0 +1,11 @@
+discovered 125
+{"total":43,"failed":[],"pending":[],"slow":[]}
+┌─────────┬──────────────┬─────────────────────────────┬───────┬─────────────┬──────────┬─────────────┐
+│ (index) │ name         │ states                      │ boxes │ blankFrames │ maxBlank │ lastBlankMs │
+├─────────┼──────────────┼─────────────────────────────┼───────┼─────────────┼──────────┼─────────────┤
+│ 0       │ 'collection' │ 'sssssssssssssssssssssssss' │ 25    │ 9           │ 25       │ 268         │
+│ 1       │ 'menagerie'  │ 'ssssssssswwwwww'           │ 6     │ 0           │ 0        │ 0           │
+│ 2       │ 'den'        │ 'ssssssssssssrrw'           │ 9     │ 8           │ 4        │ 177         │
+│ 3       │ 'den'        │ 'ssssssssssssrrw'           │ 9     │ 0           │ 0        │ 0           │
+│ 4       │ 'menagerie'  │ 'sssssssssrrrwrr'           │ 6     │ 0           │ 0        │ 0           │
+└─────────┴──────────────┴─────────────────────────────┴───────┴─────────────┴──────────┴─────────────┘

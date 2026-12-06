@@ -1,0 +1,10 @@
+Deploy: https://deploy-preview-20--monster-fusion-0125bf.netlify.app
+Build:  deployed ef38514b3b, local dist/ ef38514b3b
+ok    page  /  Cache-Control: no-cache
+ok    page  /monster-fusion-tycoon.html  Cache-Control: no-cache
+ok    worker  /sw.js  Cache-Control: no-cache
+ok    creature  /assets/creatures/256/avian_brute_baby_ember.webp?v=0325f3be  Cache-Control: no-cache
+ok    vinyl  /assets/game/body-beast.webp?v=bfa597f9  Cache-Control: no-cache
+ok    missing  /assets/creatures/256/zz_nope.webp?v=00000000  404 Cache-Control: no-cache
+ok    missing  /assets/game/zz-nope.webp  404 Cache-Control: no-cache
+DEPLOY HEADERS: OK

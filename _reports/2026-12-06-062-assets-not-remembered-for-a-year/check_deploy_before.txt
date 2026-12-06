@@ -1,0 +1,12 @@
+Deploy: https://deploy-preview-20--monster-fusion-0125bf.netlify.app
+Build:  deployed 09f55f530b, local dist/ ef38514b3b
+WARN  the deployed build is not the one in dist/: wait for the preview to finish, or push this build, then run again
+ok    page  /  Cache-Control: no-cache
+ok    page  /monster-fusion-tycoon.html  Cache-Control: no-cache
+ok    worker  /sw.js  Cache-Control: no-cache
+FAIL  creature  /assets/creatures/256/avian_brute_baby_ember.webp?v=0325f3be  Cache-Control: public,max-age=31536000,immutable  (wanted no-cache or max-age=0, never immutable)
+FAIL  vinyl  /assets/game/body-beast.webp?v=bfa597f9  Cache-Control: public,max-age=31536000,immutable  (wanted no-cache or max-age=0, never immutable)
+FAIL  missing  /assets/creatures/256/zz_nope.webp?v=00000000  404 Cache-Control: public,max-age=31536000,immutable  (a missing file must not be kept: no immutable, no max-age above 0)
+FAIL  missing  /assets/game/zz-nope.webp  404 Cache-Control: public,max-age=31536000,immutable  (a missing file must not be kept: no immutable, no max-age above 0)
+DEPLOY HEADERS: FAIL. The host is not sending the rules in dist/_headers (tools/build-single.mjs).
+Look at the deploy log for the header rule count, and see briefs 040 and 044 before releasing.

@@ -1,0 +1,9 @@
+{
+ "scenario": "control",
+ "detachedArtBoxes": {
+  "at0s": 250,
+  "at30s": 270,
+  "at60s": 10,
+  "at120s": 50
+ }
+}

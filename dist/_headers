@@ -1,0 +1,8 @@
+/assets/*
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/monster-fusion-tycoon.html
+  Cache-Control: no-cache

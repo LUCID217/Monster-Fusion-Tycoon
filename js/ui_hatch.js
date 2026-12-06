@@ -8,7 +8,7 @@
 import { CONFIG } from './config.js';
 import { rarityColor, displayName } from './creature.js';
 import { artImage } from './art.js';
-import { esc, mountArt } from './ui.js';
+import { esc, mountArt, warmSoon } from './ui.js';
 
 let open = false;
 let resolveDone = null;
@@ -46,6 +46,7 @@ export function showHatch(creature, { eggKey = 'mystery', isNew = false } = {}) 
   const egg = artImage('egg', eggKey) || artImage('egg', 'mystery');
   let count = 0;
   open = true;
+  warmSoon(); // brief 041: its card in the Reserve pen is ready by the time the egg is tapped open
   el.innerHTML = `
     <div class="hatch-card">
       <div class="hatch-title" id="hatch-title">Tap the egg to hatch it!</div>

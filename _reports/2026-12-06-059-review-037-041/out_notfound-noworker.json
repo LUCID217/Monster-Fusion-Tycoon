@@ -1,0 +1,47 @@
+{
+ "scenario": "notfound-noworker",
+ "workerControls": false,
+ "whileMissing": {
+  "pageMs": 3378,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 17,
+  "noSignal": 0,
+  "imageNodes": 2,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0
+ },
+ "filesBack26s": {
+  "pageMs": 29390,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 17,
+  "noSignal": 7,
+  "imageNodes": 2,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsReachingServer": 0
+ },
+ "afterReload": {
+  "pageMs": 5376,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 17,
+  "noSignal": 0,
+  "imageNodes": 2,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsReachingServer": 0
+ },
+ "newTabSameProfile": {
+  "pageMs": 5476,
+  "boxes": 19,
+  "onScreen": 6,
+  "loadingShape": 17,
+  "noSignal": 0,
+  "imageNodes": 2,
+  "imageNodesNeverSent": 0,
+  "onScreenNeverSent": 0,
+  "pictureRequestsReachingServer": 0
+ }
+}

@@ -21,8 +21,7 @@ import { computeChild, childSeedFor, fusionOdds, registerDiscovery } from './fus
 import { recordFusion } from './lineage.js';
 import { economyTick, totalPerSec, makeHabitat } from './economy.js';
 import { hashStr } from './rng.js';
-import { CREATURE_ART } from './art_creatures.js';
-import { artOptions, artStatus, intendedArtKey, resolveCreatureArt, stageOf, artImage, hybridPairOf, shownCode } from './art.js';
+import { artOptions, artStatus, intendedArtKey, resolveCreatureArt, stageOf, artImage, hybridPairOf, shownCode, creatureArtUrl } from './art.js';
 import {
   openModal, closeModal, confirmModal, toast, renderResources, renderActiveTab, currentTab,
   lastShownCreature, esc,
@@ -150,7 +149,7 @@ export function allPairsTable(cls, element) {
     const drawn = resolveCreatureArt(child, pair);
     rows.push({
       a: ta, b: tb, pair, intended, status: artStatus(intended),
-      drawnKey: drawn?.key || null, uri: drawn?.uri || null,
+      drawnKey: drawn?.key || null, uri: drawn?.thumb || null,
       fallback: !drawn || drawn.key !== intended,
       child: { type: child.type, cls: child.cls, element: child.element, tier: child.tier },
     });
@@ -437,12 +436,12 @@ function renderGallery() {
   panel.querySelector('#dk-gallery-count').textContent =
     `${list.length} images: ${count('approved')} approved, ${count('provisional')} provisional, ${count('missing')} missing`;
   const grid = panel.querySelector('#dk-gallery');
-  grid.innerHTML = list.map(x => tile(x.key, CREATURE_ART[x.key]?.[1], x.status)).join('');
+  grid.innerHTML = list.map(x => tile(x.key, creatureArtUrl(x.key, 128), x.status)).join('');
   grid.querySelectorAll('.dk-tile').forEach(t => t.addEventListener('click', () => showArt(t.dataset.key)));
 }
 
 function showArt(key) {
-  const uri = CREATURE_ART[key]?.[1];
+  const uri = creatureArtUrl(key, 256);
   const status = artStatus(key);
   const img = (px, bg = '') => uri
     ? `<div class="dk-art" style="width:${px}px;height:${px}px${bg ? `;background-image:url('${bg}')` : ''}"><img src="${uri}" alt=""></div>`
@@ -495,7 +494,7 @@ function renderPairs() {
     ${TYPE_KEYS.map(ta => `<tr><th>${TYPES[ta].icon}</th>${TYPE_KEYS.map(tb => {
       const r = rows.find(x => x.a === ta && x.b === tb);
       return `<td class="${r.fallback ? 'missing' : r.status}" data-key="${esc(r.intended)}" title="${esc(shownCode(r.intended))}${r.fallback ? ` (draws ${shownCode(r.drawnKey) || 'older design'})` : ''}">
-        ${r.uri ? `<img src="${r.uri}" alt="">` : '?'}<span>${r.fallback ? 'MISSING' : STATUS_LABEL[r.status]}</span></td>`;
+        ${r.uri ? `<img src="${r.uri}" alt="" loading="lazy">` : '?'}<span>${r.fallback ? 'MISSING' : STATUS_LABEL[r.status]}</span></td>`;
     }).join('')}</tr>`).join('')}</table></div>
     <div class="dim dk-small">Rows are parent A's body, columns parent B's. Tap a cell for its image.</div>`;
   out.querySelectorAll('td[data-key]').forEach(td => td.addEventListener('click', () => showArt(td.dataset.key)));

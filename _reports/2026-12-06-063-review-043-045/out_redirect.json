@@ -1,0 +1,13 @@
+{
+ "scenario": "redirect",
+ "workerControls": true,
+ "withCachedCopy": {
+  "url": "/moved.html",
+  "followedRedirect": true,
+  "gameShown": false
+ },
+ "newVisitor": {
+  "url": "/moved.html",
+  "followedRedirect": true
+ }
+}

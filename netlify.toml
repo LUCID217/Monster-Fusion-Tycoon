@@ -8,3 +8,6 @@
   from = "/"
   to = "/monster-fusion-tycoon.html"
   status = 200
+
+# Cache headers are written by tools/build-single.mjs into dist/_headers (brief 040): [[headers]] here
+# were not applied on the deploy preview (report 053 F1). Check the live result with tools/check_deploy.sh.

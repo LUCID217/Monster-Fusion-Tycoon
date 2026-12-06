@@ -1,6 +1,6 @@
 # 028: Art delivery for phones (lazy loading, game-size images, offline cache)
 
-**Status: QUEUED. Run after the art catalogue is finished, not before.** (Eugene, 2026-12-05: "make it part of a brief post art".)
+**Status:** done (2026-12-05, see report `_reports/2026-12-05-045-art-delivery.md`). Unqueued by Eugene once the catalogue was v1.
 **Written:** 2026-12-05 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 
 ## Why

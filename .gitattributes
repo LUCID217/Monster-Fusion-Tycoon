@@ -1,0 +1,13 @@
+# Line endings (playbook section 10): LF everywhere, whatever editor saves the
+# file, so bash scripts and diffs never break on Windows line endings.
+* text=auto eol=lf
+# Windows batch files need CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# Binary: never converted.
+*.png binary
+*.jpg binary
+*.webp binary
+*.jks binary
+*.keystore binary
+*.bundle binary
