@@ -3287,7 +3287,8 @@ await test('brief 048 step 4 (report 067 F4, Eugene: leave it claimable): a step
     const { milestoneList, claimMilestone, claimableCount } = await import('/js/objectives.js');
     const { saveGame } = await import('/js/save.js');
     const disc = () => milestoneList().filter(m => m.id.startsWith('discovery_')).map(m => `${m.id}:${m.done ? 'done' : 'open'}${m.claimed ? ',claimed' : ''}`).join(' ');
-    const before = { list: disc(), claimable: claimableCount(), relics: S.resources.relics, owed: { ...S.objectives.milestonesOwed } };
+    const row = milestoneList().find(m => m.id === 'discovery_60');
+    const before = { list: disc(), claimable: claimableCount(), relics: S.resources.relics, owed: { ...S.objectives.milestonesOwed }, row: { ...row } };
     const first = claimMilestone('discovery_60');
     const second = claimMilestone('discovery_60');
     const later = claimMilestone('discovery_150');
@@ -3296,6 +3297,9 @@ await test('brief 048 step 4 (report 067 F4, Eugene: leave it claimable): a step
   }, CONFIG.objectives.milestoneRelics);
   assert(out.before.owed.discovery_60 === true && Object.keys(out.before.owed).join() === 'discovery_60', `only the reached, unclaimed step (20, now 60) should be owed: ${JSON.stringify(out.before.owed)}`);
   assert(/discovery_60:done(?!,claimed)/.test(out.before.list) && /discovery_150:open/.test(out.before.list), `before claiming: ${out.before.list}`);
+  // Brief 049 (report 068 E1): the owed step shows a full bar and the short label, not 20/60.
+  assert(out.before.row.value === out.before.row.target && out.before.row.value === 60, `a carried step's bar should be full: ${JSON.stringify(out.before.row)}`);
+  assert(out.before.row.label === `Species discovered: ${(60).toLocaleString()} · earned before the Dex grew`, `carried step label: ${out.before.row.label}`);
   assert(out.first.ok && out.relics === out.before.relics + out.relic, `claiming it should pay ${out.relic} relic once: ${JSON.stringify(out)}`);
   assert(!out.second.ok && !out.later.ok, 'it must not pay a second time, and an unreached step must stay closed');
   assert(out.claimed.discovery_60 === true && !out.owed.discovery_60 && /discovery_60:(done|open),claimed/.test(out.list), `after claiming: ${out.list} ${JSON.stringify(out.owed)}`);
