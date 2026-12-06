@@ -1,11 +1,11 @@
 # 064: Release pre-flight for PR #20 (art delivery for phones)
-Branch: `perf/art-delivery` (PR #20) → `main`   Check: `bash tools/check.sh` CHECK: OK (99 tests, all green) on `f981ed0`'s game files, run alone; one earlier run failed 1 of 99 while other commands ran beside it (see Check below); this commit is docs only   Pushed: no (this commit only; everything up to `f981ed0` is on origin)   Production deploys this run: 0   Game code changed: none
+Branch: `perf/art-delivery` (PR #20) → `main`   Check: `bash tools/check.sh` CHECK: OK (99 tests, all green) on `f981ed0`'s game files, run alone; one earlier run failed 1 of 99 while other commands ran beside it (see Check below); this commit is docs only   Pushed: yes, to `perf/art-delivery` only, after Eugene's "Go ahead" in the thread (preview rebuild, no credits)   Production deploys this run: 0   Game code changed: none
 Asked for by Eugene in the thread (2026-12-06, `ets-release`): prepare PR #20 for release; his phone re-test and eye check passed. This run prepares and checks. The push and the merge are Eugene's.
 
 ## Verdict
-- **Ready to release, with one thing to confirm.** Every check below passed and the fresh review (report 063) found nothing that blocks.
+- **Ready to release.** Every check below passed, the fresh review (report 063) found nothing that blocks, and Eugene approved the save changes (N1, answered below).
 - **Worst open thing (Low, after release):** a picture download that hangs with no end keeps its loading shape until the browser drops the connection (report 063 E2). A reload clears it and nothing is lost.
-- **Needed from Eugene:** say the save changes (briefs 035, 036) are reviewed or knowingly deferred (N1 below), then push this commit and merge PR #20. The merge is one production deploy, 15 credits.
+- **Needed from Eugene:** the merge of PR #20. It is one production deploy, 15 credits.
 
 ## What ships
 - PR #20, `perf/art-delivery` into `main`: 73 commits at `f981ed0` plus this notes commit. `main` has nothing the branch lacks; GitHub shows it mergeable and clean.
@@ -20,7 +20,7 @@ Asked for by Eugene in the thread (2026-12-06, `ets-release`): prepare PR #20 fo
   - **Run 1: failed 1 of 99**, while I ran the deploy check, a download of the 8 MB live page and git commands at the same time. The test was `brief 039 B`: "a Dex cell waiting for its picture should have the loading class", but the picture was already drawn (`state: shown`). My reading of the cause (from the code, not proven by a forced repeat): the test opens the page first and only then blocks the picture requests (`tests/run.mjs:1584-1585`); the idle warm from brief 041 starts 1 s after boot, so on a busy PC it fetches the first Dex page's pictures before the block is in place. The game did the right thing; the test lost a race. Alone it passed 6 of 6, then run 2 passed in full. Same family as report 063 F4. Not fixed here (a release pre-flight changes no tests): see N2.
   - Report 063 also ran it green twice on `d5e29de`.
 - [x] **Review.** Report 063, a fresh session, reviewed `d5e29de`: safe to release, no Critical or High open, all eight findings of report 059 fixed and each confirmed by undoing it. `f981ed0` adds only that report. Earlier fresh reviews on this PR: 048, 051, 053, 059, all fixed or written down.
-- [ ] **Needs Eugene.** One item has no recorded answer: N1 below. The rest are answered or deferred:
+- [x] **Needs Eugene.** Every item is answered or deferred (N1, the save review, was answered after the first version of this report):
   - Phone re-test and eye check of the loading and no-signal shapes: **passed** (Eugene, thread, 2026-12-06). Closes 063 E1, 059 E7, 056.
   - Deferred to after the release (all Low): 063 E2 (a download that never ends), E3 (five test gaps, one test that fails on a busy PC), E4 (brief 042's guard doesn't cover a page with no worker; now written into brief 042 step 4, committed here).
   - Deferred, known before: restore-from-backup screen, two-tab saving, dev kit "Reset REAL", `release_guard.sh` grep for the saving-off lock (reports 047, 048, 051); 053 F7, F8, F10 (brief 042); warm cap counts creatures only (061); Den after the full Dex about 175 ms grey, more than 24 creatures not warmed, Safari has no idle callback (052, 057).
@@ -35,13 +35,13 @@ Asked for by Eugene in the thread (2026-12-06, `ets-release`): prepare PR #20 fo
 - [x] **Credits.** One production deploy, 15 credits from the pool every ETS site shares. Nothing else is waiting to ride with it. Glance at Usage and billing in Netlify before the merge.
 
 ## Needs Eugene
-- **N1 [before the merge]** Briefs 035 and 036 asked for your own look at the save changes before PR #20 merges ("save review" on the milestone line), and report 047 asked whether you want a restore-from-backup button. Fresh reviews 048, 051 and 053 covered that code and their fixes are in, but no answer from you is on file. Reply "save review done" or "save review deferred", and "restore button: later" if that is the call.
+- **N1 [answered 2026-12-06]** Briefs 035 and 036 asked for Eugene's own look at the save changes before PR #20 merges ("save review" on the milestone line). His answer in the thread: "Save review done: I approve the briefs 035 and 036 save changes, based on reviews 048 and 051, the later reviews 053, 059 and 063, and my own testing." Still open, not blocking: whether he wants a restore-from-backup button (report 047); it stays on the deferred list.
 - **N2 [after the release]** Report 063 E2 and E3: approve them as one small brief, or fold them into brief 042. Add one more to it from this run: test `brief 039 B` should block the picture requests before the page opens (or wait on the block), so a busy PC can't fail it.
-- **N3 [yours alone]** The push of this commit (preview only, no credits) and the merge of PR #20 (production, 15 credits).
+- **N3 [yours alone]** The merge of PR #20 (production, 15 credits). The branch push is done.
 
 ## The release (Eugene's hands, Git Bash)
 1. `cd "/c/Users/eugen/Documents/Claude/Monster Fusion Tycoon"` (prompt ends `(perf/art-delivery)`).
-2. `git push origin perf/art-delivery` (success: a line ending `perf/art-delivery -> perf/art-delivery`). Wait for the PR's Netlify preview to go green.
+2. The branch is already pushed; check the PR's Netlify preview is green.
 3. `gh pr merge 20 --merge` (success: `Merged pull request #20`), or the green "Merge pull request" button on GitHub. This is the production deploy.
 
 ## Afterwards (next run, once merged)
