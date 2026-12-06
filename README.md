@@ -319,11 +319,17 @@ source sheets are kept in `assets/_reference/`.
   whole as `dexV9` (never changed afterwards) and rebuilds `discovered` from
   the creatures, the lineage ledger and the log (`rebuildDex()` in `dex.js`):
   each hybrid it can prove gets its slot, a base slot only hybrids filled goes
-  back to undiscovered, a shared slot keeps the base sightings. A sold hybrid
-  is found by replaying its sealed fusion; one that can't be proved gets no
+  back to undiscovered, a shared slot keeps the base sightings. A base slot
+  whose base creature is still in the save stays found whatever the counts say
+  (brief 048). The species total can go down (two hybrid-only base slots can
+  become one hybrid slot; accepted, report 067 F1). A sold hybrid
+  is found by replaying its sealed fusion (at most `CONFIG.save.dexReplayBudget`
+  seeds tried); one that can't be proved gets no
   slot and its base slot stays found. Nothing is paid and nothing else in the
   save changes, except that a claimed discovery milestone also counts as
-  claimed at its new step (the steps were scaled for 375). If the rebuild
+  claimed at its new step (the steps were scaled for 375), and a step reached
+  but not claimed under the old numbers is marked owed at its new step in
+  `objectives.milestonesOwed`: claimable at once, once (brief 048). If the rebuild
   throws, the Dex stays as it was and the save is marked `dexRebuild: 'retry'`.
   Before the step the save as stored is copied to `mft_save.backup.<stamp>`;
   if that fails the save migrates anyway, and the migrated save is written at

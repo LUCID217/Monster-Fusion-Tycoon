@@ -93,7 +93,7 @@ Harder variants of the same save (also in the test):
 4. Leave `counters.discoveries`, claimed milestones, essence, creatures and the ledger alone. No back-paid discovery bounty.
 5. If the rebuild throws on a strange save: keep the v9 log as it is (hybrids start empty), still stamp v10, and mark it for a retry. A rebuild fault must never send a keeper down the "unreadable save, start fresh" path.
 
-**Wrongly filled base slots:** removed from `discovered` (still in `dexV9`). Shared slots keep only the base sightings. Unproven ones are kept. The number of found species never goes down: every slot removed is replaced by at least one hybrid slot.
+**Wrongly filled base slots:** removed from `discovered` (still in `dexV9`). Shared slots keep only the base sightings. Unproven ones are kept. The number of found species never goes down: every slot removed is replaced by at least one hybrid slot. *(Correction, brief 048: not always. Two removed slots can fold into one hybrid slot, so the total can go down; see report 067 F1.)*
 
 **With the protections of briefs 035 and 036:**
 - *Newer-version save:* unchanged. A v10 save met by an older cached page switches saving off and is left untouched; a reload gets the new page. This will be the first schema bump since the service worker went live, so it is worth one phone test of exactly that (old page cached, new save).

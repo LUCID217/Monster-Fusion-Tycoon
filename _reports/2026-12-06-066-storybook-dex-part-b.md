@@ -11,7 +11,7 @@ Brief: `_briefs/046-storybook-dex.md`, Part B. Marked done. The two report 064 c
 
 ## What a keeper sees
 - Dex header "x / 375 species", element tabs out of 75, pages Base, Hybrids I, Hybrids II. Swipe, drag, arrows, dots and arrow keys turn the page. Same look as the four screenshots you approved (E1).
-- After the update, a keeper who had made hybrids finds them on the hybrid pages. A base slot that only a hybrid ever filled is a "?" again. The species count never goes down.
+- After the update, a keeper who had made hybrids finds them on the hybrid pages. A base slot that only a hybrid ever filled is a "?" again. The species count never goes down. *(Correction, brief 048: it can go down; see report 067 F1.)*
 - Cinder says "There are 375 to discover!".
 - Discovery milestones are now 9, 24, 60, 150, 360 species, one relic each as before (E5).
 - Pictures after the update, from the release build with no dev kit, in `_reports/2026-12-06-066-storybook-dex-part-b/`: `dex-after-migration-page-1.png`, `dex-after-migration-page-2.png` (the frozen v9 test save after it loads: 16 / 375).

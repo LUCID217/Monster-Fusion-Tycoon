@@ -3250,6 +3250,23 @@ await test('brief 048 step 3 (report 067 F3): the replay budget is 50,000 and a 
   assert(out.lost.length > 0 && !out.replayed.length, `the sold hybrids should end "can't prove": lost ${out.lost}, replayed ${out.replayed}`);
   assert(!Object.keys(out.discovered).some(k => k.includes('|hybrid:')) && canon(out.discovered) === canon(s.discovered),
     `nothing unproven is credited and no base slot is taken away: ${Object.keys(out.discovered)}`);
+  // Replays are compared as they come: when the counts a sold hybrid could have had give different answers, it is not
+  // guessed. The two children fused after it are made unpinnable (seed off by one), so its gap runs to the end of the
+  // counter, and one extra counted fusion gives it two possible counts that disagree.
+  const { made } = DEX_V9;
+  const d = JSON.parse(DEX_V9.save);
+  const after = Object.keys(d.lineage).slice(Object.keys(d.lineage).indexOf(made.sold.id) + 1);
+  const bump = c => { if (c && after.includes(c.id)) c.seed += 1; };
+  Object.values(d.creatures).forEach(bump);
+  for (const r of Object.values(d.lineage)) { bump(r.a); bump(r.b); }
+  bump(d.pendingFusion?.parentSnapshotA); bump(d.pendingFusion?.parentSnapshotB);
+  const pinned = rebuildDex(JSON.parse(JSON.stringify(d)));
+  d.counters.fusions += 1;
+  const split = rebuildDex(d);
+  assert(pinned.replayed.join() === made.sold.id, `with no spare count the sold hybrid is still replayed: ${pinned.replayed}`);
+  assert(split.replayTrusted && split.lost.join() === made.sold.id && !split.replayed.length
+    && !Object.keys(split.discovered).includes(made.sold.key) && Object.keys(split.discovered).includes(made.sold.baseKey),
+    `replays that disagree must leave the sold hybrid unproven and its base slot found: lost ${split.lost}, replayed ${split.replayed}`);
 });
 
 await test('brief 048 step 4 (report 067 F4, Eugene: leave it claimable): a step reached but not claimed under the old numbers can be claimed once after the step, and never pays twice', async () => {
