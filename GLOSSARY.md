@@ -52,6 +52,10 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | --- | --- | --- |
 | **Lineage** | Append-only ancestry ledger, childId → parent snapshots | `S.lineage`, `lineage.js` |
 | **Dex / Collection** | The 125-slot species list | `ui_collection.js` |
+| **Base species / Hybrid species** | Brief 046 (prototype until Part B): a base species is one of the 125 element × body type × class combinations; a hybrid species is element × hybrid family × class (250), for creatures fused from two different bodies. 375 in all | `dexKey()`, `DEX_TOTAL` (`dex.js`) |
+| **Hybrid family** | The name of a pair of bodies (Skyhoof = Avian × Beast; 10 families). The pair is the two body keys sorted, e.g. `avian_beast` | `HYBRID_FAMILY_NAMES`, `hybridPairOf()`, `pairOfTypes()` |
+| **Dex page / Storybook Dex** | Brief 046 (dev-kit prototype): each element's Dex is three pages turned by swipe, drag, arrows, dots or arrow keys: Base, Hybrids I, Hybrids II (five rows of five classes each) | `DEX_PAGES` (`dex.js`), `renderBook()` (`ui_collection.js`) |
+| **Dex rebuild** | Brief 046 (proposed, not in any save yet): working out from a save's creatures, ledger and discovery log which hybrid species the keeper has made, and which base slots only a hybrid filled | `rebuildDex()` (`dex.js`) |
 | **Share string** | Offline export of one creature (MFT2; MFT1 legacy). Imports are **view-only** (ADR 0007) | `share.js` |
 | **Save backup** | An unreadable save kept as `mft_save.backup.<stamp>` (the last `CONFIG.save.maxBackups` written; stamps rise in write order); a newer-version save switches saving off instead | `save.js` |
 | **Objectives** | Date-seeded dailies and lifetime milestones | `objectives.js` |

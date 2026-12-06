@@ -202,6 +202,7 @@ monster-fusion-tycoon/
     ui_battle.js     — Sparring Ring tab + the fight screen (tap specials)
     ui_shop.js       — Shop tab
     ui_collection.js — Collection tab (+ import box)
+    dex.js           — storybook Dex (brief 046 Part A, dev-kit prototype): the 375-species list and pages, and the proposed rebuild of hybrid discoveries (reads a save, writes nothing)
     ui_objectives.js — Objectives tab (+ claimable badge)
     ui_share.js      — share/import modals, #c= URL handling
     ui_help.js       — "How to play" guide (⚙️ menu)
