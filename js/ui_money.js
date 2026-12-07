@@ -19,7 +19,8 @@ import { isHatchOpen } from './ui_hatch.js';
 const LINES = {
   coins: () => `Those are <b>coins</b>! They buy eggs, fusions and habitats. Your monsters earn them in their
     habitats: tap <b>Collect</b> to bank them.`,
-  essence: () => `You got <b>essence</b>! Every fusion costs a little (from ${CONFIG.fusion.baseCostEssence} 💠).
+  essence: () => `You got <b>essence</b>! Every fusion costs a little (${CONFIG.fusion.baseCostEssence} 💠 for two tier-1 monsters,
+    less with 🌱 Fertile parents).
     Collecting, new species, dailies and Ring wins all pay more.`,
   relics: () => `Your first <b>relic</b>! Milestones pay them. Spend them on staff who work for you forever.
     They're precious, so don't break them for essence!`,

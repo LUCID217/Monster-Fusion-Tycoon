@@ -27,6 +27,7 @@ Every agent reads this before writing code. The reviewer checks every change aga
 
 ## Robustness
 - No `window.confirm/alert/prompt`, no `location.origin`, storage access only behind `storageOk()`, no external fetches or CDNs.
+- Oldest browsers: Chrome / Android WebView 80 and Safari / iOS 13.4. Use no feature newer than these (`.at()`, `structuredClone`, `replaceAll`, `findLast`, `??=`, `||=`, `&&=` are refused in `js/` by `tools/browser_floor.sh`, run by `tools/check.sh`). Check anything else new on caniuse first. (Brief 056.)
 - Zero console errors and no horizontal overflow at 390px wide (the smoke test checks both).
 - No hard-coded screen size: lay out from the viewport, and check narrow phones (390px) and wider screens.
 - Every action works with touch, mouse and keyboard. No hover-only information.

@@ -180,7 +180,7 @@ function decodeImage(url) {
     const coming = { stillComing: null, since, done: false, img: null, givenUp: false };
     const loaded = (typeof img.decode === 'function' ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; }))
       .then(() => img, () => null);
-    const hung = new Promise(ok => { giveUp = setTimeout(() => { coming.givenUp = true; img.removeAttribute('src'); ok(null); }, CONFIG.artDelivery.retryMs.at(-1)); });
+    const hung = new Promise(ok => { giveUp = setTimeout(() => { coming.givenUp = true; img.removeAttribute('src'); ok(null); }, CONFIG.artDelivery.retryMs[CONFIG.artDelivery.retryMs.length - 1]); });
     const arrival = Promise.race([loaded, hung]).then(got => {
       clearTimeout(giveUp);
       coming.done = true; coming.img = got;

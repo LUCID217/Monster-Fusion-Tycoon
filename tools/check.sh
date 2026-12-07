@@ -29,6 +29,7 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 DIST=dist/monster-fusion-tycoon.html
 bash tools/release_guard.sh   # brief 026: no provisional art on main
+bash tools/browser_floor.sh   # brief 056: nothing newer than Chrome 80 / iOS 13.4 in js/
 SOURCES=(js css index.html tools/build-single.mjs tools/sw.template.js assets/creatures)
 before=$(git hash-object "$DIST" 2>/dev/null || echo none)
 node tools/build-single.mjs >/dev/null

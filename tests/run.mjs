@@ -573,8 +573,26 @@ await test('brief 053: Help has "How money works" with a card per currency, its 
   has('relics', C.objectives.milestoneRelics, 'milestoneRelics'); has('relics', C.shop.relicCostEssence, 'relicCostEssence');
   has('relics', C.shop.groundskeeperCost, 'groundskeeperCost'); has('relics', C.shop.fusionRitualistCost, 'fusionRitualistCost');
   has('relics', C.shop.radiantEggUnlockFusions, 'radiantEggUnlockFusions'); has('relics', C.shop.essencePerRelic, 'essencePerRelic');
-  // No number in the cards that CONFIG doesn't hold: every figure must be one of the values above.
-  const allowed = new Set([C.objectives.dailyRewardCoins, C.shop.eggCostCoins, C.fusion.baseCostCoins, C.habitats.newHabitatBaseCost,
+  // Brief 056 (review 076 E2): the stated fusion price is fusionCost() for a plain pair of tier-1 monsters, and Fertile
+  // parents pay less (so the text never says "from"); the egg line mentions the free mercy eggs.
+  const cost = await page.evaluate(async () => {
+    const { fusionCost } = await import('/js/fusion.js');
+    const { S } = await import('/js/state.js');
+    const plain = { tier: 1, traits: [] }, fertile = { tier: 1, traits: ['fertile'] };
+    return { tutorialDone: S.tutorial.done, plain: fusionCost(plain, plain), one: fusionCost(fertile, plain), two: fusionCost(fertile, fertile) };
+  });
+  assert(cost.tutorialDone, 'the tutorial must be done so fusionCost() is the real price');
+  const coinText = cards.find(c => c.key === 'coins').text;
+  assert(coinText.includes(`fusions (${cost.plain.coins.toLocaleString('en-US')} for two tier-1 monsters, less with 🌱 Fertile parents)`),
+    `coins card should state fusionCost() for two tier-1 monsters (${cost.plain.coins}): ${coinText}`);
+  assert(ess.includes(`${cost.plain.essence} 💠 for two tier-1 monsters`) && ess.includes('less with 🌱 Fertile parents'),
+    `essence card should state fusionCost() for two tier-1 monsters (${cost.plain.essence}): ${ess}`);
+  for (const p of [cost.one, cost.two]) assert(p.coins < cost.plain.coins && p.essence < cost.plain.essence, `a Fertile pair should pay less: ${JSON.stringify(cost)}`);
+  assert(!/from \d+ 💠|fusions \(from/.test(coinText + ess), 'the fusion price still says "from"');
+  assert(coinText.includes(`free while you own fewer than ${C.shop.mercyMinCreatures} monsters`), `the egg line should mention the free mercy eggs: ${coinText}`);
+  // No number in the cards that CONFIG doesn't hold: every figure must be one of the values above
+  // (1 is the "tier-1" in the fusion price; mercyMinCreatures is the free-egg line).
+  const allowed = new Set(['1', String(C.shop.mercyMinCreatures), C.objectives.dailyRewardCoins, C.shop.eggCostCoins, C.fusion.baseCostCoins, C.habitats.newHabitatBaseCost,
     C.habitats.decorationCost, C.battle.rewards.coinsBase, C.economy.essenceTricklePerCollect, C.economy.discoveryEssenceBonus,
     C.objectives.dailyRewardEssence, C.battle.rewards.essence, C.fusion.baseCostEssence, C.shop.essenceCostCoins, C.objectives.milestoneRelics,
     C.shop.relicCostEssence, C.shop.groundskeeperCost, C.shop.fusionRitualistCost, C.shop.radiantEggUnlockFusions, C.shop.radiantEggRelics,
@@ -1132,6 +1150,91 @@ await test('brief 036 follow-up: Start over while a newer-version save has savin
   assert(out.discard === false && out.off === 'newer', `discardLockedSave should refuse a newer save: ${JSON.stringify({ d: out.discard, off: out.off })}`);
   assert(/newer version of the game/.test(out.text) && /[Rr]eload or update/.test(out.text), 'the "reload or update" message was not shown');
   assert(!/Fresh start/.test(out.text), 'a "Fresh start" message was shown');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// --- Brief 056 (report 067 F6): an old page left open never writes over a newer save ----------
+// Every mft_save* key and its text, sorted, as one string to compare byte for byte.
+const mftKeys = page => page.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => k.startsWith('mft_save')).sort()
+  .map(k => [k, localStorage.getItem(k)])));
+// Another tab (a newer page) stores its save while this page is open, plus a backup of its own.
+const storeNewerSave = (page, v) => page.evaluate(([v]) => {
+  localStorage.setItem('mft_save', JSON.stringify({ version: v, resources: { coins: 777 }, futureField: { keep: 'me' } }));
+  localStorage.setItem('mft_save.backup.5', JSON.stringify({ version: v, old: true }));
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+}, [v]);
+
+for (const which of ['next', 'v99']) {
+  await test(`brief 056 (report 067 F6): a ${which === 'next' ? 'next-version' : 'v99'} save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown`, async () => {
+    const { page, ctx, errors } = await openPage();
+    const C = await page.evaluate(async () => (await import('/js/config.js')).CONFIG);
+    const v = which === 'next' ? C.save.schemaVersion + 1 : 99;
+    await storeNewerSave(page, v);
+    const before = await mftKeys(page);
+    const out = await page.evaluate(async () => {
+      const save = await import('/js/save.js');
+      const auto = save.saveGame(); // what the autosave, the tick and every in-game saver call
+      const r = { auto, reason: save.savingOffReason(), btn: document.getElementById('btn-save').textContent, text: document.body.innerText };
+      document.getElementById('btn-save').click();                      // manual save
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));            // tab hidden / closed
+      delete document.visibilityState;
+      document.getElementById('btn-wipe').click();                      // Start over from the menu
+      r.modalOpen = !!document.querySelector('#cfm-yes') && document.querySelector('#cfm-yes').offsetParent !== null;
+      save.wipeSave();
+      return r;
+    });
+    assert(out.auto === false && out.reason === 'newer', `saveGame should refuse and switch saving off: ${JSON.stringify({ auto: out.auto, reason: out.reason })}`);
+    assert(/Saving off/.test(out.btn), `the save button does not say saving is off: ${out.btn}`);
+    assert(/newer version of the game/.test(out.text), 'the keeper was not told saving is off');
+    assert(!out.modalOpen, 'Start over offered to delete a newer save');
+    assert(await mftKeys(page) === before, 'an mft_save key changed after a save, Save, tab hide or Start over');
+    await page.waitForTimeout(C.save.autosaveSeconds * 1000 + C.economy.tickSeconds * 2000 + 500); // the loop's own autosave
+    assert(await mftKeys(page) === before, 'the autosave changed an mft_save key');
+    await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+    assert(await mftKeys(page) === before, 'an mft_save key changed across a reload');
+    assert(await page.evaluate(async () => (await import('/js/save.js')).savingOffReason()) === 'newer', 'saving is not off after the reload');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  });
+}
+
+await test('brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory', async () => {
+  const { page, ctx, errors } = await openPage();
+  const v = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.save.schemaVersion + 1);
+  await page.evaluate(async () => { (await import('/js/state.js')).S.resources.coins = 12345; });
+  await page.evaluate(() => document.getElementById('btn-wipe').click());
+  await page.waitForSelector('#cfm-yes');
+  await storeNewerSave(page, v); // the newer tab saves while the confirm is open
+  const before = await mftKeys(page);
+  await page.click('#cfm-yes');
+  await page.waitForTimeout(300);
+  const out = await page.evaluate(async () => ({ coins: (await import('/js/state.js')).S.resources.coins,
+    reason: (await import('/js/save.js')).savingOffReason(), text: document.body.innerText, btn: document.getElementById('btn-save').textContent }));
+  assert(await mftKeys(page) === before, 'Start over changed an mft_save key');
+  assert(out.reason === 'newer' && /Saving off/.test(out.btn) && /newer version of the game/.test(out.text), `saving off not shown: ${JSON.stringify({ r: out.reason, b: out.btn })}`);
+  assert(out.coins === 12345 && !/Fresh start/.test(out.text), `the game in memory was reset: ${out.coins}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    const { CONFIG } = await import('/js/config.js');
+    const res = [];
+    for (const raw of [JSON.stringify({ version: CONFIG.save.schemaVersion, marker: 1 }), JSON.stringify({ version: CONFIG.save.schemaVersion - 1, marker: 1 }),
+      '{"version":99,"broken":', JSON.stringify({ marker: 1 })]) {
+      localStorage.setItem('mft_save', raw);
+      const ok = save.saveGame();
+      const now = localStorage.getItem('mft_save');
+      res.push({ raw: raw.slice(0, 40), ok, written: now !== raw && JSON.parse(now).version === CONFIG.save.schemaVersion, reason: save.savingOffReason() });
+    }
+    return res;
+  });
+  for (const r of out) assert(r.ok && r.written && r.reason === null, `should be written as before: ${JSON.stringify(r)}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -3337,6 +3440,31 @@ await test('brief 046 migration: a newer-version save with a v9-shaped Dex is ne
   assert(out.off === 'newer' && out.ok === false && out.keys.length === 0, `saving should be off and no backup written: ${JSON.stringify({ off: out.off, ok: out.ok, keys: out.keys })}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+await test('brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)', async () => {
+  const newer = JSON.stringify({ version: 99, resources: { coins: 4242 } });
+  for (const first of [dexV9Raw(), '{"version":5,"broken":']) {
+    // The page's first read of mft_save sees `first`; by its next read another tab has stored the newer save.
+    const init = { fn: ([first, newer]) => {
+      localStorage.setItem('mft_save', newer);
+      const get = Storage.prototype.getItem;
+      let n = 0;
+      Storage.prototype.getItem = function (k) { return k === 'mft_save' && this === localStorage && n++ === 0 ? first : get.call(this, k); };
+    }, arg: [first, newer] };
+    const { page, ctx, errors } = await openPage(BASE, { init });
+    const out = await page.evaluate(async () => {
+      const save = await import('/js/save.js');
+      return { ok: save.saveGame(), off: save.savingOffReason(), btn: document.getElementById('btn-save').textContent,
+        keys: Object.keys(localStorage).filter(k => k.startsWith('mft_save')), now: localStorage.getItem('mft_save') };
+    });
+    const what = first.startsWith('{"version":5') ? 'unreadable' : 'v9 migration';
+    assert(out.now === newer, `${what}: the newer save was overwritten`);
+    assert(out.keys.join() === 'mft_save', `${what}: a backup was written: ${out.keys}`);
+    assert(out.off === 'newer' && out.ok === false && /Saving off/.test(out.btn), `${what}: saving should be off: ${JSON.stringify(out.off)}`);
+    assert(errors.length === 0, `${what}: console errors: ` + errors.join(' | '));
+    await ctx.close();
+  }
 });
 
 await test('brief 046 migration (report 065 E4): if the backup cannot be written the save migrates anyway; if the migrated save only fits without its backup, the backup makes room', async () => {

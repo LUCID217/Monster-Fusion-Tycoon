@@ -207,8 +207,36 @@ function isLockedKey(key) {
   return !!saveLock && (key === saveLock.key || String(key).startsWith(saveLock.key + '.backup'));
 }
 
+/** The whole-number schema version of the save stored under `key`, or null (none, unreadable or no version). */
+function storedVersion(key) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key))?.version;
+    return Number.isInteger(v) ? v : null;
+  } catch { return null; }
+}
+
+/** Told when saving switches off after boot (report 067 F6), so the UI can say so. Set by main.js. */
+let savingOffListener = null;
+export function onSavingSwitchedOff(fn) { savingOffListener = fn; }
+
+/**
+ * Report 067 F6 (brief 056): an old page left open must never write over a save a newer version stored since this
+ * page loaded. Before writing under `key` (or its backups), read the stored save's version: if it is newer than
+ * this page knows, saving switches off for this page ('newer', as on boot) and nothing in storage changes; the
+ * game in memory plays on. Returns true when it switched saving off. An unreadable stored save is not newer.
+ */
+function lockIfNewerStored(key) {
+  const v = storedVersion(key);
+  if (v === null || v <= CONFIG.save.schemaVersion) return false;
+  console.warn(`MFT: a save from a newer version (v${v}, this game is v${CONFIG.save.schemaVersion}) was stored under ${key} after this page loaded; saving is off and it is left untouched`);
+  saveLock = { key, reason: 'newer' };
+  if (savingOffListener) savingOffListener();
+  return true;
+}
+
 export function saveGame() {
   if (!HAS_STORAGE || saveLock) return false;
+  if (lockIfNewerStored(saveKey())) return false;
   try {
     S.lastSeen = Date.now();
     localStorage.setItem(saveKey(), JSON.stringify(S));
@@ -274,6 +302,7 @@ function listBackups(key) {
  * backups written last, not the ones dated latest (brief 036 E3).
  */
 function writeBackup(key, raw) {
+  if (lockIfNewerStored(key)) return null; // report 067 F6: a newer save was stored meanwhile
   try {
     const existing = listBackups(key);
     let t = Math.max(Date.now(), existing.length ? existing[existing.length - 1].t + 1 : 0);
@@ -319,6 +348,7 @@ function startFreshSavingOff(why) {
 function startFreshKeepingBackup(raw, why, already = null) {
   const key = saveKey();
   const bk = already || writeBackup(key, raw);
+  if (!bk && saveLock && saveLock.reason === 'newer') { setState(freshState()); return 0; } // F6: a newer save arrived
   if (!bk) {
     console.warn(`MFT: ${why}; the backup could not be written, so saving is off and ${key} is left untouched`);
     return lockSaving(key, 'backup-failed');
@@ -381,6 +411,7 @@ function adoptSave(save, raw) {
  * form inside it (report 065 E4: migrate anyway). Returns whether the migrated save is stored.
  */
 function persistMigrated(key, backupKey) {
+  if (saveLock || lockIfNewerStored(key)) return false; // report 067 F6: a newer save was stored meanwhile
   const text = JSON.stringify(S);
   const write = () => {
     try { localStorage.setItem(key, text); return localStorage.getItem(key) === text; } catch { return false; }
@@ -422,9 +453,13 @@ export function discardLockedSave(expected) {
   return true;
 }
 
+/** Start over. Returns false, changing nothing (not even the game in memory), only when a save from a newer version
+ *  was stored since this page loaded: saving switches off instead (report 067 F6). */
 export function wipeSave() {
+  if (HAS_STORAGE && !saveLock && lockIfNewerStored(saveKey())) return false;
   if (HAS_STORAGE && !saveLock) { // brief 035: a save this page can't use is never removed
     try { localStorage.removeItem(saveKey()); } catch { /* ignore */ }
   }
   setState(freshState());
+  return true;
 }

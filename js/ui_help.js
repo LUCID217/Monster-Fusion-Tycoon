@@ -21,7 +21,8 @@ export const MONEY = [
     get: () => `Monsters living in a habitat earn coins every second; tap <b>Collect</b> to bank them.
       A daily objective pays ${fmt(CONFIG.objectives.dailyRewardCoins)}, a Ring win from ${fmt(CONFIG.battle.rewards.coinsBase)},
       and selling a monster pays coins too.`,
-    use: () => `Eggs (from ${fmt(CONFIG.shop.eggCostCoins)}), fusions (from ${fmt(CONFIG.fusion.baseCostCoins)}),
+    use: () => `Eggs (from ${fmt(CONFIG.shop.eggCostCoins)}, free while you own fewer than ${CONFIG.shop.mercyMinCreatures} monsters),
+      fusions (${fmt(CONFIG.fusion.baseCostCoins)} for two tier-1 monsters, less with 🌱 Fertile parents),
       new habitats (from ${fmt(CONFIG.habitats.newHabitatBaseCost)}), upgrades and decorations
       (${fmt(CONFIG.habitats.decorationCost)} each). Upkeep is paid in coins too.`,
     tip: () => 'Meadows charge no upkeep, so they can never drain your coins.',
@@ -31,7 +32,8 @@ export const MONEY = [
     get: () => `+${CONFIG.economy.essenceTricklePerCollect} every time you tap Collect,
       +${CONFIG.economy.discoveryEssenceBonus} for each new species, +${CONFIG.objectives.dailyRewardEssence} per daily objective
       and +${CONFIG.battle.rewards.essence} per paid Ring win.`,
-    use: () => `Every fusion costs essence as well as coins: from ${CONFIG.fusion.baseCostEssence} 💠, more for higher tiers.`,
+    use: () => `Every fusion costs essence as well as coins: ${CONFIG.fusion.baseCostEssence} 💠 for two tier-1 monsters,
+      less with 🌱 Fertile parents, more for higher tiers.`,
     tip: () => `New species pay essence back, so keep fusing new mixes. Running short? Buy 1 for
       ${fmt(CONFIG.shop.essenceCostCoins)} 🪙 in the Shop.`,
   },
