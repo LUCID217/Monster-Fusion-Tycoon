@@ -1,0 +1,3 @@
+plain {"coins":50,"essence":5} Help says from 50 / 5
+one fertile {"coins":35,"essence":4} Help says from 50 / 5
+two fertile {"coins":24,"essence":2} Help says from 50 / 5
