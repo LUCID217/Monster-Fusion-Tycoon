@@ -152,6 +152,7 @@ const lastSize = new Map(); // art identity -> the picture size last drawn for i
 
 const failedArt = new Map(); // brief 039: poolId -> { tries, next } for pictures that failed to load; oldest first
 const retryBoxes = new Map(); // brief 039: el -> { creature, thumb }, boxes waiting to ask again for a failed picture
+const arriving = new Map(); // brief 054: a download still coming (its arrival promise) -> Map(el -> job), the boxes waiting on it
 
 const STILL_COMING = Symbol('still coming'); // decodeImage(): the decode timeout passed before the download ended
 
@@ -161,21 +162,35 @@ const poolId = (creature, thumb) => `${creature.id ?? artKey(creature, 0)}|${thu
 
 /** Resolve once the picture at url is loaded and decoded (cached by URL); never rejects. Resolves with the image,
  *  or null when the download failed (the cache entry is dropped, so the next ask starts a new download). Brief 043
- *  (report 059 F1): a download still going after CONFIG.artDelivery.decodeTimeoutMs resolves with { stillComing }, a
- *  promise on that same download (the image once its bytes arrive, null if it fails), so a caller such as warming
- *  stops waiting while a card keeps waiting. The entry stays cached meanwhile: a re-mount joins the same download
- *  (one request), and is marked ready if it arrives. A timeout never stands in for success. */
+ *  (report 059 F1): a download still going after CONFIG.artDelivery.decodeTimeoutMs resolves with { stillComing },
+ *  a promise on that same download (the image once its bytes arrive, null if it fails), with `since` (when it started)
+ *  and, once it has ended, `done`, `img` and `givenUp`, so a caller such as warming stops waiting while a card keeps waiting.
+ *  The entry stays cached meanwhile: a re-mount joins the same download (one request), and is marked ready if it
+ *  arrives. A timeout never stands in for success.
+ *  Brief 054 (report 063 F1): a download with no end (no bytes, connection never closed) is given up after the last
+ *  CONFIG.artDelivery.retryMs wait: cancelled (its src cleared, which frees the connection), dropped from the cache and
+ *  resolved as failed, so its cards join the normal retry schedule. */
 function decodeImage(url) {
   let p = decodedImages.get(url);
   if (!p) {
-    const img = new Image();
+    const img = new Image(), since = Date.now();
     img.decoding = 'async';
     img.src = url;
-    const arrival = (typeof img.decode === 'function' ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; }))
-      .then(() => { p.ready = true; return img; },
-        () => { if (decodedImages.get(url) === p) decodedImages.delete(url); return null; });
+    let giveUp = null;
+    const coming = { stillComing: null, since, done: false, img: null, givenUp: false };
+    const loaded = (typeof img.decode === 'function' ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; }))
+      .then(() => img, () => null);
+    const hung = new Promise(ok => { giveUp = setTimeout(() => { coming.givenUp = true; img.removeAttribute('src'); ok(null); }, CONFIG.artDelivery.retryMs.at(-1)); });
+    const arrival = Promise.race([loaded, hung]).then(got => {
+      clearTimeout(giveUp);
+      coming.done = true; coming.img = got;
+      if (got) { p.ready = true; return got; }
+      if (decodedImages.get(url) === p) decodedImages.delete(url);
+      return null;
+    });
+    coming.stillComing = arrival;
     const stalled = new Promise(ok => setTimeout(() => ok(STILL_COMING), CONFIG.artDelivery.decodeTimeoutMs));
-    p = Promise.race([arrival, stalled]).then(how => how === STILL_COMING ? { stillComing: arrival } : how);
+    p = Promise.race([arrival, stalled]).then(how => how === STILL_COMING ? coming : how);
   }
   lruTouch(decodedImages, url, p, CONFIG.artDelivery.decodedCache);
   return p;
@@ -207,15 +222,18 @@ const mayPaint = (creature, thumb) => { const f = failedArt.get(poolId(creature,
  *  shape and waits, and is asked again after the next CONFIG.artDelivery.retryMs wait. Brief 043 (report 059 F3):
  *  once the list is used up it keeps asking at the last wait (no-signal shape meanwhile), through the observer, so
  *  only a box on screen is asked for. A phone with bars but no data never says it went offline. */
-function artFailed(el, creature, thumb) {
+function artFailed(el, creature, thumb, waited = 0) {
   const id = poolId(creature, thumb), f = failedArt.get(id) || { tries: 0, next: 0 };
   const waits = CONFIG.artDelivery.retryMs, wait = waits[Math.min(f.tries++, waits.length - 1)];
-  f.next = Date.now() + wait;
+  // Brief 054: a download the page gave up after hanging has already waited; its wait counts from when it was asked
+  // for, so it is asked again at once. One that failed by itself (the connection dropped) waits as usual.
+  const left = Math.max(0, wait - waited);
+  f.next = Date.now() + left;
   lruTouch(failedArt, id, f, CONFIG.artDelivery.nodePool);
   el.dataset.artState = 'waiting';
   showLoading(el, noSignal(f));
   waitToRetry(el, { creature, thumb });
-  setTimeout(retryFailed, wait + 20);
+  setTimeout(retryFailed, left + 20);
 }
 
 /** Put a box on the waiting list for a failed picture. Brief 043 (report 059 F4): boxes that have left the page are
@@ -234,6 +252,27 @@ function retryFailed() {
     if (!artObserver) { if (mayPaint(job.creature, job.thumb)) { retryBoxes.delete(el); el.dataset.artState = 'shown'; paintArt(el, job.creature, job.thumb); } continue; }
     artObserver.unobserve(el); artObserver.observe(el); // the observer reports it again at once
   }
+}
+
+/** Brief 054 (report 063 F2): put a box on the waiting list of a download still coming, one list per download (not
+ *  one waiting task per card, which kept every card a re-render replaced in memory while the download hung). Boxes
+ *  that have left the page are dropped when one is added, as waitToRetry() does. When the download ends, the boxes
+ *  still on the page are painted (it arrived) or join the retry schedule (it failed or was given up). */
+function waitForArrival(coming, el, job) {
+  const { stillComing: arrival, since } = coming;
+  let boxes = arriving.get(arrival);
+  if (!boxes) {
+    arriving.set(arrival, boxes = new Map());
+    arrival.then(img => {
+      arriving.delete(arrival);
+      for (const [box, j] of boxes) {
+        if (!box.isConnected || box.dataset.artState !== 'shown') continue; // re-rendered, removed or released meanwhile
+        if (img) paintArt(box, j.creature, j.thumb); else artFailed(box, j.creature, j.thumb, coming.givenUp ? Date.now() - since : 0);
+      }
+    });
+  }
+  for (const old of boxes.keys()) if (!old.isConnected) boxes.delete(old);
+  boxes.set(el, job);
 }
 
 /** Every failed picture is due now, with a fresh set of retries. */
@@ -261,10 +300,13 @@ function paintArt(el, creature, thumb = false) {
   generateCreatureArt(creature, { size }).then(async result => {
     const svg = artMarkup(result);
     const decoded = await Promise.all(markupUrls(svg).map(decodeImage)); // decode first: the swap below never shows a blank frame
+    if (!el.isConnected || el.dataset.artState !== 'shown') return; // re-rendered, removed or released meanwhile
     // Brief 043 (report 059 F1): a download still going after the decode timeout is not drawn or pooled. The box
     // keeps the loading shape and waits on that same download: drawn when its bytes arrive, retried if it fails.
-    const images = await Promise.all(decoded.map(d => (d && d.stillComing) || d));
-    if (!el.isConnected || el.dataset.artState !== 'shown') return; // re-rendered, removed or released meanwhile
+    // Brief 054 (report 063 F2): it waits on the download's one waiting list, not in a task of its own.
+    const coming = decoded.find(d => d && d.stillComing && !d.done);
+    if (coming) return waitForArrival(coming, el, { creature, thumb });
+    const images = decoded.map(d => (d && d.stillComing ? d.img : d)); // a download that ended after the timeout
     if (images.some(img => !img)) return artFailed(el, creature, thumb); // brief 039: never draw or pool a failed picture
     failedArt.delete(poolId(creature, thumb));
     retryBoxes.delete(el);

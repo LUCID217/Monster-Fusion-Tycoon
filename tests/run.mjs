@@ -1786,6 +1786,134 @@ await test('brief 039 B: a waiting box shows the pale loading shape (no "?", no 
   await ctx.close();
 });
 
+// --- Brief 054 (report 063 F3): the retry pace, and the repeat timer where nothing re-renders --------------------
+await test('brief 054 F1 (report 063 F1): with no worker, a picture download that never ends is given up after the last retry wait and asked for again, and the new request draws it', async () => {
+  const { page, ctx, errors } = await openPage();
+  // The last wait (the give-up) is shortened for the test but kept past the decode timeout, so the download is first
+  // "still coming" (the box waits on it) and then given up, the path a real hung download takes.
+  const { decodeTimeoutMs } = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery);
+  const giveUp = decodeTimeoutMs + 1500;
+  await page.evaluate(async w => { (await import('/js/config.js')).CONFIG.artDelivery.retryMs = [200, 400, w]; }, giveUp);
+  let first = null, asks = 0;
+  await ctx.route(/\/assets\/creatures\//, route => { asks++; if (!first) { first = route; return; } route.continue(); }); // the first request never ends
+  const t0 = Date.now();
+  await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js'); const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'grove', rarity: 'common', seed: 5456 }), type: 'construct', cls: 'seer', tier: 8, id: 'hung-1' };
+    const el = document.createElement('div'); el.id = 'hung-box'; el.style.cssText = 'width:150px;height:150px';
+    document.getElementById('main').prepend(el); mountArt(el, c);
+  });
+  await page.waitForTimeout(decodeTimeoutMs + 500);
+  const waiting = await page.$eval('#hung-box', el => ({ loading: el.classList.contains('art-loading'), image: !!el.querySelector('image, img') }));
+  assert(first && waiting.loading && !waiting.image, `past the decode timeout the hung download should keep the loading shape: ${JSON.stringify(waiting)}`);
+  const drawn = await until(() => page.$eval('#hung-box', el => !el.classList.contains('art-loading') && !!el.querySelector('image[data-key]')), giveUp + 2000 - (Date.now() - t0), 50);
+  assert(drawn, `a download that never ends was not given up and asked again: not drawn ${Date.now() - t0} ms after the first ask (give-up ${giveUp} ms), ${asks} request(s)`);
+  assert(asks >= 2, `the picture should have been asked for again after the give-up, saw ${asks} request(s)`);
+  const real = errors.filter(notPictureFailure);
+  assert(!real.length, `console errors: ${real.join(' | ')}`);
+  await ctx.close();
+});
+
+// Brief 054 (report 063 F2): the give-up (in the page, and in the shipped worker at the same 15 s) also bounds the
+// pile-up to 15 s of cards, which would hide a waiting task per card. Here, with no worker and the page's give-up pushed
+// past the end of the test, only the download's one waiting list (swept of boxes that left the page) can keep the
+// cards that every tick replaces from piling up.
+await test('brief 054 F2 (report 063 F2): with no worker, picture downloads that never end and the give-up pushed past the test: after 60 s of ticks on the habitat screen, detached art boxes stay under sweepAt (one waiting list per download, not a waiting card per re-render)', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
+  const held = [];
+  await ctx.route(/\/assets\/creatures\//, route => { held.push(route); }); // never answered
+  const sweepAt = await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js'); const a = CONFIG.artDelivery;
+    a.retryMs = [...a.retryMs.slice(0, -1), 600000];
+    const { S } = await import('/js/state.js'); const { makeBaseCreature } = await import('/js/creature.js');
+    const { placeCreature, buyHabitat } = await import('/js/economy.js'); const { registerDiscovery } = await import('/js/fusion.js');
+    const { switchTab, renderActiveTab } = await import('/js/ui.js');
+    S.resources.coins = 1e9;
+    for (const b of ['volcanic', 'tundra', 'reef']) buyHabitat(b);
+    S.resources.coins = 5e5;
+    const els = ['ember', 'stone', 'frost', 'tide', 'grove'], rar = ['common', 'uncommon', 'rare', 'common'];
+    for (let i = 0; i < 16; i++) {
+      const c = makeBaseCreature({ element: els[i % 5], rarity: rar[i % 4], seed: 919100 + i * 7919 });
+      S.creatures[c.id] = c; registerDiscovery(c);
+      if (i < 12) placeCreature(c, S.habitatOrder[i % S.habitatOrder.length]); else c.habitatId = null;
+    }
+    switchTab('menagerie'); renderActiveTab();
+    return a.sweepAt;
+  });
+  const cdp = await ctx.newCDPSession(page), seen = [], t0 = Date.now();
+  for (const at of [30000, 45000, 60000]) { await page.waitForTimeout(at - (Date.now() - t0)); seen.push(await detachedArt(cdp)); }
+  const look = await page.evaluate(() => { const a = [...document.querySelectorAll('#main .panel.active .creature-card .art')]; return { cards: a.length, loading: a.filter(e => e.classList.contains('art-loading')).length, drawn: a.filter(e => e.querySelector('image[data-key]')).length }; });
+  // A few cards may draw at once: their pictures were decoded at boot, before the downloads were held.
+  assert(held.length > 0 && look.loading > 0, `the pictures should be held and cards waiting: ${JSON.stringify(look)} (${held.length} requests held)`);
+  assert(Math.max(...seen) < sweepAt, `detached art boxes alive at 30, 45 and 60 s of ticks with the downloads held: ${seen.join(', ')} (want under sweepAt, ${sweepAt})`);
+  const real = errors.filter(notPictureFailure);
+  assert(!real.length, `console errors: ${real.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 054 N14 (report 063 F3): with the host down for 40 s, one on-screen picture is asked for no more often than CONFIG.artDelivery.retryMs allows (the listed tries, then one per last wait, plus one spare)', async () => {
+  const { page, ctx, errors } = await openPage();
+  const retryMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.retryMs);
+  const asks = [];
+  await ctx.route(/\/assets\/creatures\//, route => { asks.push({ url: route.request().url(), at: Date.now() }); return route.abort('connectionrefused'); });
+  const t0 = Date.now();
+  const href = await page.evaluate(async () => {
+    const { mountArt } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js'); const { generateCreatureArt } = await import('/js/art.js');
+    const c = { ...makeBaseCreature({ element: 'stone', rarity: 'common', seed: 5414 }), type: 'beast', cls: 'brute', tier: 8, id: 'pace-1' };
+    const el = document.createElement('div'); el.id = 'pace-box'; el.style.cssText = 'width:150px;height:150px';
+    document.getElementById('main').prepend(el); mountArt(el, c);
+    await new Promise(r => setTimeout(r, 300));
+    const r = await generateCreatureArt(c, { size: Number(el.dataset.artSize) || 256 });
+    const h = r.kind === 'url' ? r.url : (/(?:href|src)="([^"]*assets\/creatures\/[^"]*)"/.exec(r.svg) || [])[1];
+    return h ? new URL(h.replace(/&amp;/g, '&'), location.href).href : null;
+  });
+  assert(href, 'could not work out the test creature\'s picture address');
+  const windowMs = 40000;
+  await page.waitForTimeout(windowMs - (Date.now() - t0));
+  const mine = asks.filter(a => a.url === href && a.at - t0 <= windowMs);
+  // The schedule: the first ask, then one after each listed wait, then one per last wait while on screen.
+  let at = 0, allowed = 1;
+  for (let i = 0; ; i++) { at += retryMs[Math.min(i, retryMs.length - 1)]; if (at > windowMs) break; allowed++; }
+  assert(mine.length >= 1 + retryMs.length, `the picture should be asked for at least ${1 + retryMs.length} times in ${windowMs} ms (the first ask and the listed retries), saw ${mine.length}`);
+  assert(mine.length <= allowed + 1, `the picture was asked for ${mine.length} times in ${windowMs} ms with the host down; the retry schedule ${JSON.stringify(retryMs)} allows ${allowed} (plus one spare): a weak connection is being hammered`);
+  const real = errors.filter(notPictureFailure);
+  assert(!real.length, `console errors: ${real.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 054 N3 (report 063 F3): with ticks paused, a picture that failed in the creature window is asked for again after the last wait once the listed retries are used up (nothing re-renders a window: only the timer can ask)', async () => {
+  const { page, ctx, errors } = await openPage();
+  let block = true;
+  await ctx.route(/\/assets\/creatures\//, route => block ? route.abort('connectionrefused') : route.continue());
+  const lastWait = 2500;
+  await page.evaluate(async w => {
+    const { CONFIG } = await import('/js/config.js');
+    CONFIG.artDelivery.retryMs = [200, 400, w]; // short listed waits, so they are used up in about a second
+    // Ticks paused: clear every interval (the game loop among them) and every timer pending now; the art code's
+    // own retry timers are made after this.
+    const top = setTimeout(() => {}, 0);
+    for (let i = 1; i <= top; i++) clearInterval(i);
+    const { S } = await import('/js/state.js'); const { showCreatureModal } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'tide', rarity: 'common', seed: 5455 }), type: 'beast', cls: 'brute', tier: 8 };
+    S.creatures[c.id] = c; c.habitatId = null;
+    window.__winId = c.id;
+    showCreatureModal(c);
+  }, lastWait);
+  const box = '#modal .art-big';
+  assert(await page.$(box), 'the creature window has no art box');
+  const spent = await until(() => page.$eval(box, el => el.classList.contains('art-nosignal')), 6000, 50);
+  assert(spent, `the listed retries were never used up in the creature window (no no-signal shape): ${await page.$eval(box, el => el.className)}`);
+  block = false;
+  const t = Date.now();
+  const drawn = await until(() => page.$eval(box, el => !el.classList.contains('art-loading') && !!el.querySelector('image[data-key]')), lastWait + 1500, 50);
+  assert(drawn, `with ticks paused and the listed retries used up, the picture in the creature window was not asked for again within the last wait (${lastWait} ms) + 1.5 s (waited ${Date.now() - t} ms)`);
+  const real = errors.filter(notPictureFailure);
+  assert(!real.length, `console errors: ${real.join(' | ')}`);
+  await ctx.close();
+});
+
 // --- Brief 041: first-visit smoothness (report 053 root cause A: 5a, 5b, Dex, fade) -------------------------------
 await test('brief 041 5a: art for a creature with its own picture resolves without the 60 ms delay; the drawn fallback is still async', async () => {
   const { page, ctx, errors } = await openPage();
@@ -1897,7 +2025,7 @@ await test('brief 041 (report 059 P4): the idle warm gives the Dex thumbnails on
     const { CONFIG, TYPE_KEYS, CLASS_KEYS } = await import('/js/config.js');
     const { S } = await import('/js/state.js'); const { makeBaseCreature, speciesSignature } = await import('/js/creature.js');
     const { registerDiscovery } = await import('/js/fusion.js');
-    const { warmSoon } = await import('/js/ui.js'); const { peekCreatureArt } = await import('/js/art.js');
+    const { warmSoon, warmArt } = await import('/js/ui.js'); const { peekCreatureArt } = await import('/js/art.js');
     const species = el => TYPE_KEYS.flatMap(type => CLASS_KEYS.map(cls => ({ element: el, type, cls })));
     // warmMax creatures of other elements, newest last, so the own warm takes its whole share...
     species('frost').concat(species('tide')).slice(0, CONFIG.artDelivery.warmMax).forEach((sp, i) => {
@@ -1907,16 +2035,27 @@ await test('brief 041 (report 059 P4): the idle warm gives the Dex thumbnails on
     // ...and the whole ember Dex page seen but not owned, as legendaries: the best specimen wins the Dex cell, so
     // every cell has a seed the boot warm never saw. More cells than the decoded cache has room left for.
     species('ember').forEach((sp, i) => registerDiscovery({ ...makeBaseCreature({ element: 'ember', rarity: 'legendary', seed: 9300 + i }), type: sp.type, cls: sp.cls }));
+    // Report 063 F4: the own warm's share is measured, not assumed. On a busy PC an own picture can take longer than the
+    // decode timeout, and the idle warm then counts fewer own creatures. Warm them here first, asking again each second
+    // for up to 15 s until all are warmed: the idle warm's own pass finds at least these ready, so its Dex share is at
+    // most what is left after ownWarmed.
+    const ownList = Object.values(S.creatures).reverse();
+    let ownWarmed = await warmArt(ownList);
+    for (const end = Date.now() + 15000; ownWarmed < CONFIG.artDelivery.warmMax && Date.now() < end;) {
+      await new Promise(r => setTimeout(r, 1000));
+      ownWarmed = Math.max(ownWarmed, await warmArt(ownList));
+    }
     await warmSoon();
     const cells = species('ember').map(sp => { const e = S.discovered[speciesSignature(sp)]; return { seed: e.seed, rarity: e.rarity, tier: e.tier, ...sp }; });
     return {
-      cache: CONFIG.artDelivery.decodedCache, warmMax: CONFIG.artDelivery.warmMax, dex: cells.length,
+      cache: CONFIG.artDelivery.decodedCache, warmMax: CONFIG.artDelivery.warmMax, ownWarmed, dex: cells.length,
       legendary: cells.every(c => c.rarity === 'legendary'),
       thumbs: cells.filter(c => peekCreatureArt(c, { size: 128 })).length,
     };
   });
-  assert(out.legendary && out.warmMax + out.dex > out.cache, `the test needs fresh Dex cells and more of them than the cache has room left for: ${JSON.stringify(out)}`);
-  assert(out.thumbs > 0 && out.thumbs <= out.cache - out.warmMax, `the Dex warm worked out ${out.thumbs} thumbnails; the own warm took ${out.warmMax}, so at most ${out.cache - out.warmMax} fit in decodedCache (${out.cache})`);
+  assert(out.ownWarmed > 0, `no own creature was warmed: ${JSON.stringify(out)}`);
+  assert(out.legendary && out.warmMax + out.dex > out.cache, `the test needs fresh Dex cells and more of them than the cache has room left for after warmMax own creatures: ${JSON.stringify(out)}`);
+  assert(out.thumbs > 0 && out.thumbs <= out.cache - out.ownWarmed, `the Dex warm worked out ${out.thumbs} thumbnails; the own warm took ${out.ownWarmed} (measured; warmMax is ${out.warmMax}), so at most ${out.cache - out.ownWarmed} fit in decodedCache (${out.cache})`);
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });
@@ -4190,13 +4329,18 @@ await test('shipped build over http (043 F1b): picture downloads held 6 s then s
   } finally { await o.ctx.close(); stop(); }
 });
 
-await test('shipped build over http (043 F1c): picture downloads that never answer keep the loading shape: never a blank card or a broken picture', async () => {
+// Brief 054 (report 063 F1, F2): extended from 8 s to a download that never ends. Over 60 s of ticks the held downloads
+// are given up after the last retry wait and asked again; once the server answers new requests (the old ones still
+// held), the pictures are drawn within one last retry wait.
+await test('shipped build over http (043 F1c, 054 F1): picture downloads that never answer keep the loading shape (never a blank card or a broken picture); after 60 s of ticks detached art boxes stay under sweepAt, and once the server answers new requests (old ones still held) the pictures are drawn within one last retry wait', async () => {
   const { st, stop, base } = await shippedServer();
   const o = await shippedSeeded(base, 868600);
   try {
-    const { decodeTimeoutMs } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+    const { decodeTimeoutMs, retryMs, sweepAt } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+    const lastWait = retryMs.at(-1), problems = [];
     st.pic = 'hold';
     await shippedReloadHeld(o.page);
+    const tHold = Date.now(), cdp = await o.ctx.newCDPSession(o.page);
     const worst = { dead: 0, blank: 0, broken: 0 };
     await watchArt(o.page, st, worst, () => false, decodeTimeoutMs + 5000);
     const end = await artLook(o.page, st);
@@ -4204,6 +4348,41 @@ await test('shipped build over http (043 F1c): picture downloads that never answ
     assert(st.held > 0 && end.loading > 0, `no download was held: ${JSON.stringify(end)} (held ${st.held})`);
     assert(worst.blank === 0 && worst.broken === 0, `a card went blank or showed a broken picture: ${JSON.stringify(worst)}`);
     assert(end.loading + end.drawn === end.onScreen, `every card on screen should show the loading shape or a picture that arrived: ${JSON.stringify(end)}`);
+    // 054 F2: 60 s of income ticks with every download held; every tick replaces the waiting cards.
+    await watchArt(o.page, st, worst, () => false, 60000 - (Date.now() - tHold));
+    const detached = await detachedArt(cdp);
+    if (!(detached < sweepAt)) problems.push(`${detached} detached art boxes still alive after 60 s of ticks with the downloads held (want under sweepAt, ${sweepAt})`);
+    // 054 F1: the server answers new requests; the held ones stay held.
+    const stillHeld = st.held;
+    st.pic = 'ok';
+    const drawn = await watchArt(o.page, st, worst, allDrawn, lastWait + 2500);
+    if (!drawn) problems.push(`the server has answered new requests for ${lastWait} ms + 2.5 s (${stillHeld} old ones still held) and the pictures are not drawn: ${JSON.stringify(await artLook(o.page, st))}`);
+    if (worst.dead || worst.blank || worst.broken) problems.push(`a dead picture node, a blank card or a broken picture: ${JSON.stringify(worst)}`);
+    if (!(await o.page.evaluate(() => window.__noReload === true))) problems.push('the page reloaded');
+    const errs = shippedErrors(o);
+    if (errs.length) problems.push('console errors: ' + errs.join(' | '));
+    assert(!problems.length, problems.join('\n'));
+  } finally { await o.ctx.close(); stop(); }
+});
+
+// Brief 054 (report 063 F3, N5): in the 043 F3, F4 test the 15 s repeat timer's own clean-up also bounds the list of
+// boxes waiting to retry, so that test passes with brief 043's sweep removed. Here the repeat wait is raised for the
+// test: only the sweep in waitToRetry() can keep the cards that every tick replaces from piling up.
+await test('shipped build over http (054 N5): host down with the repeat wait raised for the test: after 60 s of ticks detached art boxes stay under sweepAt (the waiting list is swept when a card is added)', async () => {
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedSeeded(base, 626200);
+  try {
+    st.pic = 'close';
+    await shippedReloadHeld(o.page);
+    const { sweepAt } = await o.page.evaluate(async () => { const a = (await import('config')).CONFIG.artDelivery; a.retryMs = [...a.retryMs.slice(0, -1), 600000]; return a; });
+    const tDown = Date.now(), cdp = await o.ctx.newCDPSession(o.page);
+    const worst = { dead: 0, blank: 0, broken: 0 };
+    await watchArt(o.page, st, worst, () => false, 60000 - (Date.now() - tDown));
+    const detached = await detachedArt(cdp);
+    const end = await artLook(o.page, st);
+    assert(end.loading > 0, `no card is waiting for its picture: ${JSON.stringify(end)}`);
+    assert(detached < sweepAt, `${detached} detached art boxes still alive after 60 s of ticks with the host down and the repeat wait raised (want under sweepAt, ${sweepAt})`);
+    assert(worst.dead === 0 && worst.blank === 0 && worst.broken === 0, `a dead picture node, a blank card or a broken picture: ${JSON.stringify(worst)}`);
     assert(shippedErrors(o).length === 0, 'console errors: ' + shippedErrors(o).join(' | '));
   } finally { await o.ctx.close(); stop(); }
 });
