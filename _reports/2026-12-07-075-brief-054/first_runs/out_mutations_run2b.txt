@@ -1,0 +1,9 @@
+F2 [F2 undone: every card waits on the download in a task of its own] grep=/054 F2|043 F1/ -> KILLED (3 passed, 1 failed, exit 1, 146 s)
+    ✗ brief 054 F2 (report 063 F2): with no worker, picture downloads that never end and the g :: detached art boxes alive at 30, 45 and 60 s of ticks with the downloads held: 263, 548, 553 (want under sweepAt, 300)
+F2s [the per-download waiting list is never swept] grep=/054 F2|043 F1/ -> KILLED (2 passed, 2 failed, exit 1, 169 s)
+    ✗ brief 054 F2 (report 063 F2): with no worker, picture downloads that never end and the g :: detached art boxes alive at 30, 45 and 60 s of ticks with the downloads held: 263, 548, 553 (want under sweepAt, 300)
+    ✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never draw :: the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+P4 [Dex warm not limited to what is left of the decode cache (report 059 P4)] grep=/report 059 P4/ -> KILLED (0 passed, 1 failed, exit 1, 4 s)
+    ✗ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own crea :: the Dex warm worked out 25 thumbnails; the own warm took 24 (measured; warmMax is 24), so at most 24 fit in decodedCache (48)
+T4 [busy PC (report 063 F4): the first own picture of the warm is held 4.5 s, past the decode timeout; no product change] grep=/report 059 P4/ -> SURVIVED (1 passed, 0 failed, exit 0, 20 s)
+DONE (scratch copy restored and rebuilt)

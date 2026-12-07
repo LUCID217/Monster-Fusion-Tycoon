@@ -1,0 +1,7 @@
+F2 [F2 undone: every card waits on the download in a task of its own] grep=/054 F2|043 F1/ -> KILLED (3 passed, 1 failed, exit 1, 159 s)
+    ✗ brief 054 F2 (report 063 F2): with no worker, picture downloads that never end and the g :: the pictures should all be held and the cards waiting: {"cards":19,"loading":16,"drawn":3} (8 requests held)
+F2s [the per-download waiting list is never swept] grep=/054 F2|043 F1/ -> KILLED (3 passed, 1 failed, exit 1, 159 s)
+    ✗ brief 054 F2 (report 063 F2): with no worker, picture downloads that never end and the g :: the pictures should all be held and the cards waiting: {"cards":19,"loading":17,"drawn":2} (8 requests held)
+T4 [busy PC (report 063 F4): the first own picture of the warm is held 4.5 s, past the decode timeout; no product change] grep=/report 059 P4/ -> KILLED (0 passed, 1 failed, exit 1, 24 s)
+    ✗ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own crea :: no own creature was warmed: {"cache":48,"warmMax":24,"ownWarmed":0,"dex":25,"legendary":true,"thumbs":25}
+DONE (scratch copy restored and rebuilt)
