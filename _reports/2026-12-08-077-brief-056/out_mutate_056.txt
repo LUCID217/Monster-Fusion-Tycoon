@@ -1,0 +1,63 @@
+== M1 saveGame does not check the stored version
+   ✓ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+   ✗ brief 056 (report 067 F6): a next-version save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✗ brief 056 (report 067 F6): a v99 save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory
+   ✓ brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before
+   ✓ brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)
+== M2 wipeSave does not check the stored version
+   ✓ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+   ✓ brief 056 (report 067 F6): a next-version save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): a v99 save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✗ brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory
+   ✓ brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before
+   ✓ brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)
+== M3 a backup write does not check
+   ✓ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+   ✓ brief 056 (report 067 F6): a next-version save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): a v99 save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory
+   ✓ brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before
+   ✗ brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)
+== M4 the migrated save write does not check
+   ✓ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+   ✓ brief 056 (report 067 F6): a next-version save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): a v99 save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory
+   ✓ brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before
+   ✗ brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)
+== M5 a same-version save counts as newer
+   ✓ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+   ✗ brief 056 (report 067 F6): a next-version save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✗ brief 056 (report 067 F6): a v99 save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✗ brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory
+   ✗ brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before
+   ✓ brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)
+== M6 Start over carries on when wipeSave refused
+   ✓ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+   ✓ brief 056 (report 067 F6): a next-version save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): a v99 save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✗ brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory
+   ✓ brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before
+   ✓ brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)
+== M7 no saving-off message mid-session
+   ✓ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+   ✗ brief 056 (report 067 F6): a next-version save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✗ brief 056 (report 067 F6): a v99 save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✗ brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory
+   ✓ brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before
+   ✓ brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)
+== M8 Help says 'from' again
+   ✗ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+   ✓ brief 056 (report 067 F6): a next-version save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): a v99 save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory
+   ✓ brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before
+   ✓ brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)
+== M9 egg line without the mercy eggs
+   ✗ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+   ✓ brief 056 (report 067 F6): a next-version save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): a v99 save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+   ✓ brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory
+   ✓ brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before
+   ✓ brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)

@@ -1,0 +1,7 @@
+$ echo "const x = [1].at(-1);" >> js/ui.js && bash tools/browser_floor.sh
+FAIL: JavaScript newer than the oldest supported browsers (Chrome 80, iOS 13.4; CODING_STANDARDS.md):
+js/ui.js:677:const x = [1].at(-1);
+exit code: 1
+$ bash tools/browser_floor.sh   (restored)
+browser floor: OK (no .at(, structuredClone, replaceAll, findLast, ??=, ||=, &&= in js/)
+exit code: 0
