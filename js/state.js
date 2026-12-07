@@ -63,6 +63,11 @@ export function freshState() {
       active: null,       // { id, creatureId, seed, startedAt } while a fight is on; that creature earns nothing
       tour: { done: false, step: 0, base: null }, // Cinder's Ring tour (v9+): shown on the first Ring visit
     },
+    moneyHints: {         // brief 053: Cinder's one-time "what is this currency?" hint, shown once each (ui_money.js).
+      coins: false,       // Backfilled on load like any missing field, so no schema bump; an older save that had
+      essence: false,     // finished Cinder's tour counts coins as explained (save.js adoptSave).
+      relics: false,
+    },
     lastSeen: Date.now(), // for offline progress on load
   };
 }

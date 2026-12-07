@@ -1,14 +1,60 @@
 // ============================================================================
-// ui_help.js — the "how to play" guide, opened from ⚙️. (First-run teaching
-// is Cinder's tour in ui_tutorial.js.) Pure UI, no state.
+// ui_help.js — the "how to play" guide, opened from ⚙️ (and from Cinder's
+// currency hints, brief 053). First-run teaching is Cinder's tour in
+// ui_tutorial.js. Pure UI, no state.
 // ============================================================================
 
 import {
   CONFIG, ELEMENTS, ELEMENT_CYCLE, CLASSES, CLASS_KEYS, CLASS_RECIPES,
   overcomesTarget,
 } from './config.js';
-import { openModal, closeModal } from './ui.js';
+import { openModal, closeModal, fmt, currencyIcon } from './ui.js';
 import { TRAITS } from './traits.js';
+
+/**
+ * Brief 053: what each currency is for, one card each. Every number is read from CONFIG here, so the text can
+ * never drift from the balance. `key` is the resource name in S.resources and the hint's name in S.moneyHints.
+ */
+export const MONEY = [
+  {
+    key: 'coins', icon: 'coin', emoji: '🪙', name: 'Coins',
+    get: () => `Monsters living in a habitat earn coins every second; tap <b>Collect</b> to bank them.
+      A daily objective pays ${fmt(CONFIG.objectives.dailyRewardCoins)}, a Ring win from ${fmt(CONFIG.battle.rewards.coinsBase)},
+      and selling a monster pays coins too.`,
+    use: () => `Eggs (from ${fmt(CONFIG.shop.eggCostCoins)}), fusions (from ${fmt(CONFIG.fusion.baseCostCoins)}),
+      new habitats (from ${fmt(CONFIG.habitats.newHabitatBaseCost)}), upgrades and decorations
+      (${fmt(CONFIG.habitats.decorationCost)} each). Upkeep is paid in coins too.`,
+    tip: () => 'Meadows charge no upkeep, so they can never drain your coins.',
+  },
+  {
+    key: 'essence', icon: 'essence', emoji: '💠', name: 'Essence',
+    get: () => `+${CONFIG.economy.essenceTricklePerCollect} every time you tap Collect,
+      +${CONFIG.economy.discoveryEssenceBonus} for each new species, +${CONFIG.objectives.dailyRewardEssence} per daily objective
+      and +${CONFIG.battle.rewards.essence} per paid Ring win.`,
+    use: () => `Every fusion costs essence as well as coins: from ${CONFIG.fusion.baseCostEssence} 💠, more for higher tiers.`,
+    tip: () => `New species pay essence back, so keep fusing new mixes. Running short? Buy 1 for
+      ${fmt(CONFIG.shop.essenceCostCoins)} 🪙 in the Shop.`,
+  },
+  {
+    key: 'relics', icon: 'relic', emoji: '🏺', name: 'Relics',
+    get: () => `Each milestone in the <b>Objectives</b> tab pays ${CONFIG.objectives.milestoneRelics} 🏺.
+      You can also forge one from ${fmt(CONFIG.shop.relicCostEssence)} 💠 in the Shop.`,
+    use: () => `Staff who work for you forever: 🧑‍🌾 Groundskeeper (${CONFIG.shop.groundskeeperCost} 🏺) and
+      🧙 Fusion Ritualist (${CONFIG.shop.fusionRitualistCost} 🏺). After ${CONFIG.shop.radiantEggUnlockFusions} fusions,
+      a ✨ Radiant egg (${CONFIG.shop.radiantEggRelics} 🏺) hatches rare or better.`,
+    tip: () => `Relics are precious: breaking one only gives ${fmt(CONFIG.shop.essencePerRelic)} 💠. Save them for staff.`,
+  },
+];
+
+/** The "How money works" cards (brief 053). */
+export function moneyCardsHtml() {
+  return MONEY.map(m => `<div class="money-card" data-money="${m.key}">
+      <div class="money-head">${currencyIcon(m.icon, m.emoji)} <b>${m.name}</b></div>
+      <p><b>Get it:</b> ${m.get()}</p>
+      <p><b>Spend it on:</b> ${m.use()}</p>
+      <p class="money-tip">💡 ${m.tip()}</p>
+    </div>`).join('');
+}
 
 /** The element cycle as a compact two-line reference. */
 export function elementCycleHtml() {
@@ -33,17 +79,21 @@ export function classRecipeTableHtml() {
   <div class="dim" style="font-size:.75rem">${CLASS_KEYS.map(k => `${CLASSES[k].icon} ${CLASSES[k].label} — ${CLASSES[k].role}`).join(' · ')}</div>`;
 }
 
-/** The full guide: short, plain sections, each collapsible. */
-export function showHelp() {
+/** The full guide: short, plain sections, each collapsible. `money` (a currency key) opens it at that
+ *  currency's card in "How money works" (brief 053: Cinder's hint links here). */
+export function showHelp({ money = null } = {}) {
   const pct = v => Math.round(v * 100) + '%';
-  const sec = (title, body, open = false) =>
-    `<details class="guide-sec" ${open ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
+  const sec = (title, body, open = false, id = '') =>
+    `<details class="guide-sec" ${id ? `id="${id}"` : ''} ${open ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
   const m = openModal(`
     <h2 style="margin-top:0">❓ How to play</h2>
     ${sec('🏞️ Earning coins', `
       <p>Creatures living in a habitat earn coins every second. Coins pile up until you tap <b>Collect</b>,
       which also gives you a little 💠 essence.</p>
-      <p>Creatures in the <b>Reserve pen</b> earn nothing. Move them into a habitat.</p>`, true)}
+      <p>Creatures in the <b>Reserve pen</b> earn nothing. Move them into a habitat.</p>`, !money)}
+    ${sec('💰 How money works', `
+      <p>There are three currencies: 🪙 coins, 💠 essence and 🏺 relics. Here is where each comes from and what it's for.</p>
+      ${moneyCardsHtml()}`, !!money, 'help-money')}
     ${sec('🏡 Habitats &amp; upkeep', `
       <p><b>Meadows are free.</b> Nothing living in a meadow costs upkeep, so it can never bankrupt you.
       Rare and better creatures only earn ${pct(CONFIG.habitats.sanctuaryExoticRevenueMult)} there.</p>
@@ -82,14 +132,18 @@ export function showHelp() {
       An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
       <p>Your first ${CONFIG.battle.rewards.dailyRewardedWins} wins each day pay 🪙 and 💠. Losing costs nothing.
       A creature earns nothing in its habitat while it fights.</p>`)}
-    ${sec('🏺 Relics &amp; sharing', `
-      <p>Relics come from milestones in the Objectives tab. Spend them on staff, who work for you permanently.</p>
+    ${sec('📤 Sharing', `
       <p>Tap a creature, then 📤 Share, to send it to a friend. Import a friend's creature at the bottom of the Dex.</p>`)}
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button id="help-close" class="primary">Got it</button>
     </div>`);
   m.querySelector('#help-close').addEventListener('click', closeModal);
+  const card = money && m.querySelector(`.money-card[data-money="${money}"]`);
+  if (card) {
+    card.classList.add('focus');
+    card.scrollIntoView({ block: 'center' });
+  }
 }
 export function wireHelpButton() {
-  document.getElementById('btn-help')?.addEventListener('click', showHelp);
+  document.getElementById('btn-help')?.addEventListener('click', () => showHelp());
 }

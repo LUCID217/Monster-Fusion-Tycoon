@@ -390,6 +390,7 @@ export const CONFIG = {
     revealPops: 3,              // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
+    moneyHintMs: 15000,         // brief 053: Cinder's one-time currency hint stays this long unless tapped away
     // Storybook Dex (brief 046): turning a page by swipe or drag.
     dexSwipeFraction: 0.18,     // a drag past this share of the page's width turns the page; less springs back
     dexTapSlopPx: 8,            // a press that moves less than this is a tap, not a drag

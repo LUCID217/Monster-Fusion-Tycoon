@@ -24,6 +24,7 @@ import './ui_collection.js';
 import { updateBadge } from './ui_objectives.js';
 import { handleShareHash } from './ui_share.js';
 import { wireHelpButton } from './ui_help.js';
+import { checkMoneyHints, resetMoneyHints } from './ui_money.js';
 import { startTutorial, replayTutorial, tutorialRunning, startRingTour } from './ui_tutorial.js';
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
@@ -142,6 +143,7 @@ function boot() {
     toast(ok ? '💾 Saved.' : off ? SAVING_OFF_TEXT[off] : '⚠️ Save unavailable in this browser.', ok ? '' : 'bad');
   });
   const startOver = () => {
+    resetMoneyHints(); // the new game's purse is not a gain
     setupFreshGame();
     saveGame();
     renderResources();
@@ -248,6 +250,7 @@ function startLoop() {
     renderResources();
     renderActiveTab();
     updateBadge();
+    checkMoneyHints(); // brief 053: Cinder explains a currency the first time the keeper gains it
   }, CONFIG.economy.tickSeconds * 1000);
 }
 

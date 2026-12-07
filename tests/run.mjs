@@ -59,7 +59,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, devBuild = false, scale = 1 } = {}) {
+async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale });
   // devBuild: serve js/config.js with DEV_KIT_BUILD on, as a test build would ship it (the release config has it off).
   if (devBuild) await ctx.route(/\/js\/config\.js(\?.*)?$/, async route => route.fulfill({ contentType: 'text/javascript',
@@ -80,6 +80,12 @@ async function openPage(url = BASE, { init = null, width = 390, keepTutorial = f
   if (skip) { await skip.click(); await page.waitForTimeout(100); }
   // Cinder's Ring tour shows on the first Ring visit; most tests mark it seen (keepRingTour to drive it).
   if (!keepRingTour && url.startsWith('http')) await page.evaluate(async () => { const { S } = await import('/js/state.js'); if (S.battle?.tour) S.battle.tour.done = true; });
+  // Cinder's one-time currency hints (brief 053); most tests mark them seen (keepMoneyHints to drive them).
+  if (!keepMoneyHints && url.startsWith('http')) await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    if (S.moneyHints) Object.assign(S.moneyHints, { coins: true, essence: true, relics: true });
+    document.querySelectorAll('.money-hint').forEach(n => n.remove());
+  });
   return { page, ctx, errors };
 }
 
@@ -541,6 +547,131 @@ await test('tutorial: skipping still finishes cleanly and pays the farewell gift
   assert(await page.$eval('#tabs .tab.active', b => b.dataset.tab) === 'shop', 'taps still blocked after skipping');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+// --- Brief 053: How money works + Cinder's one-time currency hints ---------------------------------
+const moneyHint = page => page.evaluate(() => [...document.querySelectorAll('.money-hint')].map(n => n.dataset.money));
+
+await test('brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG', async () => {
+  const { page, ctx, errors } = await openPage();
+  const C = await page.evaluate(async () => (await import('/js/config.js')).CONFIG);
+  await page.click('#btn-menu'); await page.click('#btn-help');
+  await page.click('#help-money > summary');
+  const cards = await page.$$eval('#help-money .money-card', ns => ns.map(n => ({ key: n.dataset.money, text: n.innerText })));
+  assert(cards.map(c => c.key).join() === 'coins,essence,relics', 'one card each for coins, essence, relics: ' + cards.map(c => c.key));
+  for (const c of cards) assert(/Get it:/.test(c.text) && /Spend it on:/.test(c.text) && /💡/.test(c.text), `${c.key} card lacks get / spend / tip: ${c.text}`);
+  const has = (key, n, what) => assert(cards.find(c => c.key === key).text.includes(n.toLocaleString('en-US')) || cards.find(c => c.key === key).text.includes(String(n)),
+    `${key} card should show ${what} = ${n} from CONFIG: ${cards.find(c => c.key === key).text}`);
+  has('coins', C.objectives.dailyRewardCoins, 'objectives.dailyRewardCoins'); has('coins', C.shop.eggCostCoins, 'shop.eggCostCoins');
+  has('coins', C.fusion.baseCostCoins, 'fusion.baseCostCoins'); has('coins', C.habitats.newHabitatBaseCost, 'habitats.newHabitatBaseCost');
+  has('coins', C.habitats.decorationCost, 'habitats.decorationCost'); has('coins', C.battle.rewards.coinsBase, 'battle.rewards.coinsBase');
+  const ess = cards.find(c => c.key === 'essence').text;
+  for (const [n, what] of [[C.economy.essenceTricklePerCollect, 'essenceTricklePerCollect'], [C.economy.discoveryEssenceBonus, 'discoveryEssenceBonus'],
+    [C.objectives.dailyRewardEssence, 'dailyRewardEssence'], [C.battle.rewards.essence, 'battle essence']])
+    assert(ess.includes(`+${n}`), `essence card should show +${n} (${what}): ${ess}`);
+  has('essence', C.fusion.baseCostEssence, 'fusion.baseCostEssence'); has('essence', C.shop.essenceCostCoins, 'shop.essenceCostCoins');
+  has('relics', C.objectives.milestoneRelics, 'milestoneRelics'); has('relics', C.shop.relicCostEssence, 'relicCostEssence');
+  has('relics', C.shop.groundskeeperCost, 'groundskeeperCost'); has('relics', C.shop.fusionRitualistCost, 'fusionRitualistCost');
+  has('relics', C.shop.radiantEggUnlockFusions, 'radiantEggUnlockFusions'); has('relics', C.shop.essencePerRelic, 'essencePerRelic');
+  // No number in the cards that CONFIG doesn't hold: every figure must be one of the values above.
+  const allowed = new Set([C.objectives.dailyRewardCoins, C.shop.eggCostCoins, C.fusion.baseCostCoins, C.habitats.newHabitatBaseCost,
+    C.habitats.decorationCost, C.battle.rewards.coinsBase, C.economy.essenceTricklePerCollect, C.economy.discoveryEssenceBonus,
+    C.objectives.dailyRewardEssence, C.battle.rewards.essence, C.fusion.baseCostEssence, C.shop.essenceCostCoins, C.objectives.milestoneRelics,
+    C.shop.relicCostEssence, C.shop.groundskeeperCost, C.shop.fusionRitualistCost, C.shop.radiantEggUnlockFusions, C.shop.radiantEggRelics,
+    C.shop.essencePerRelic].map(String));
+  for (const c of cards) for (const n of c.text.replace(/,(?=\d{3})/g, '').match(/\d+/g) || [])
+    assert(allowed.has(n), `${c.key} card shows ${n}, which is not one of its CONFIG values`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `Help overflows by ${overflow}px at 390px`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 053: each currency hint shows once, never during Cinder\'s tour, and not again after a reload', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true, keepMoneyHints: true });
+  const st = () => page.evaluate(async () => { const { S } = await import('/js/state.js'); return { hints: { ...S.moneyHints }, res: { ...S.resources } }; });
+  assert(JSON.stringify((await st()).hints) === '{"coins":false,"essence":false,"relics":false}', 'a fresh game has seen no hints: ' + JSON.stringify((await st()).hints));
+  // During the tour: walk to the Collect step and collect (coins and essence both go up). No hint may show.
+  await page.click('#tut-next'); await page.click('#tut-next');
+  await page.waitForTimeout(1500);
+  const before = (await st()).res;
+  await page.click('#btn-collect');
+  await page.waitForTimeout(2300);
+  const after = (await st()).res;
+  assert(after.essence > before.essence && after.coins > before.coins, `collect should pay coins and essence: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+  assert((await moneyHint(page)).length === 0, 'a currency hint showed during Cinder\'s main tour: ' + await moneyHint(page));
+  // Skipping the tour leaves coins unexplained; the gift and the collect are noticed: coins first, then essence.
+  await page.click('#tut-skip');
+  await page.waitForSelector('.money-hint', { timeout: 3000 });
+  assert((await moneyHint(page)).join() === 'coins', 'the coin hint should show first, alone: ' + await moneyHint(page));
+  assert((await st()).hints.coins === true, 'the coin hint is marked seen as it shows');
+  await page.click('.money-hint .money-ok');
+  await page.waitForSelector('.money-hint[data-money="essence"]', { timeout: 3000 });
+  assert((await moneyHint(page)).join() === 'essence', 'then the essence hint, alone: ' + await moneyHint(page));
+  // "More" opens Help at the essence card.
+  await page.click('.money-hint .money-more');
+  await page.waitForSelector('#help-money[open] .money-card.focus[data-money="essence"]', { timeout: 2000 });
+  assert((await moneyHint(page)).length === 0, '"More" should close the hint');
+  await page.click('#help-close');
+  // More essence and coins: no hint again.
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.collectPool = 50; });
+  await page.click('#btn-collect');
+  await page.waitForTimeout(2300);
+  assert((await moneyHint(page)).length === 0, 'a hint showed a second time: ' + await moneyHint(page));
+  // Relics: the first milestone claim, through the Objectives tab.
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.counters.fusions = Math.max(S.counters.fusions, 1); });
+  await page.click('#tabs .tab[data-tab="objectives"]');
+  await page.waitForSelector('button[data-milestone="fusion_1"]');
+  await page.click('button[data-milestone="fusion_1"]');
+  await page.waitForSelector('.money-hint[data-money="relics"]', { timeout: 3000 });
+  assert((await st()).hints.relics === true && (await st()).res.relics >= 1, 'the relic hint should show and be marked seen');
+  // Reload: all three stay seen and none shows, even when every currency goes up again.
+  await page.evaluate(async () => { const { saveGame } = await import('/js/save.js'); saveGame(); });
+  await page.reload(); await page.waitForSelector('#tabs .tab');
+  assert(JSON.stringify((await st()).hints) === '{"coins":true,"essence":true,"relics":true}', 'hints after reload: ' + JSON.stringify((await st()).hints));
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.resources.coins += 10; S.resources.essence += 10; S.resources.relics += 1; });
+  await page.waitForTimeout(2300);
+  assert((await moneyHint(page)).length === 0, 'a hint showed again after a reload: ' + await moneyHint(page));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 053: a keeper who finishes Cinder\'s tour needs no coin hint; an older save gets coins counted as explained only if its tour was done', async () => {
+  // Tour finished all the way through (not skipped): coins are explained.
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true, keepMoneyHints: true });
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { saveGame } = await import('/js/save.js');
+    S.tutorial.step = 999; // resumes at the last step (Cinder's gift)
+    saveGame();
+  });
+  await page.reload(); await page.waitForSelector('#tut-next');
+  await page.click('#tut-next'); // "Thanks Cinder!": the tour ends without a skip
+  await page.waitForTimeout(1500);
+  const h = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { hints: { ...S.moneyHints }, done: S.tutorial.done }; });
+  assert(h.done && h.hints.coins === true && h.hints.essence === false, 'finishing the tour should mark only coins explained: ' + JSON.stringify(h));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  // An older v10 save without moneyHints: tour done -> coins true; tour not done -> coins false. No schema bump.
+  for (const done of [true, false]) {
+    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const p2 = await ctx2.newPage();
+    await p2.goto(BASE); await p2.waitForSelector('#tabs .tab');
+    const out = await p2.evaluate(async d => {
+      const { S, freshState, setState } = await import('/js/state.js');
+      const { loadGame } = await import('/js/save.js');
+      const old = JSON.parse(JSON.stringify(S));
+      delete old.moneyHints;
+      old.tutorial.done = d;
+      localStorage.setItem('mft_save', JSON.stringify(old));
+      loadGame();
+      const { S: S2 } = await import('/js/state.js');
+      return { version: S2.version, hints: S2.moneyHints };
+    }, done);
+    assert(out.version === 10, 'schema stays 10: ' + out.version);
+    assert(JSON.stringify(out.hints) === JSON.stringify({ coins: done, essence: false, relics: false }), `old save (tour done ${done}): ${JSON.stringify(out.hints)}`);
+    await ctx2.close();
+  }
 });
 
 await test('layout: the last thing on every tab can scroll clear of the bottom tab bar (390px)', async () => {
@@ -2984,7 +3115,8 @@ await test('brief 046 migration: a v9 save boots as v10 with exactly the base an
     'creatures, the lineage ledger and the pending fusion must be untouched');
   assert(a.live.counters.discoveries === v9.counters.discoveries && a.live.counters.fusions === v9.counters.fusions, `counters changed: ${JSON.stringify(a.live.counters)}`);
   assert(a.live.resources.essence === v9.resources.essence && a.live.resources.relics === v9.resources.relics, 'no bounty may be paid for a rebuilt hybrid');
-  assert(Object.keys(a.stored).sort().join() === [...Object.keys(v9), 'dexV9'].sort().join(), `the stored save's fields: ${Object.keys(a.stored).sort()}`);
+  // moneyHints: brief 053's seen-flags, backfilled on load like any missing field (no schema bump).
+  assert(Object.keys(a.stored).sort().join() === [...Object.keys(v9), 'dexV9', 'moneyHints'].sort().join(), `the stored save's fields: ${Object.keys(a.stored).sort()}`);
   // The Dex on screen.
   await page.click('#tabs .tab[data-tab="collection"]');
   const text = await page.textContent('#tab-collection');

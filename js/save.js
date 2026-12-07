@@ -362,6 +362,9 @@ function adoptSave(save, raw) {
       merged[k] = { ...v, ...merged[k] };
     }
   }
+  // Brief 053: a save from before the currency hints never had them. Cinder's tour explains coins, so a keeper who
+  // has finished it counts coins as explained; essence and relics get their hint once, like a new keeper's.
+  if (!isPlainObject(save.moneyHints)) merged.moneyHints.coins = merged.tutorial?.done === true;
   if (!Array.isArray(merged.habitatOrder)) merged.habitatOrder = [];
   merged.habitatOrder = merged.habitatOrder.filter(id => merged.habitats[id]);
   setState(merged);

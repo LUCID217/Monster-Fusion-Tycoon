@@ -116,6 +116,12 @@ export function mountCurrencyIcons() {
   }
 }
 
+/** A currency's art icon as inline HTML (the emoji if the art is missing). Brief 053. */
+export function currencyIcon(key, emoji) {
+  const src = artImageFn?.('icon', key);
+  return src ? `<img src="${src}" alt="${emoji}" class="res-ico">` : emoji;
+}
+
 export function renderResources() {
   document.querySelector('#res-coins b').textContent = fmt(S.resources.coins);
   document.querySelector('#res-essence b').textContent = fmt(S.resources.essence);
