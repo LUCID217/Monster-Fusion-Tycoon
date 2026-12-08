@@ -258,6 +258,7 @@ export const CONFIG = {
     coinMilestones: [1000, 10000, 100000, 1000000],
     eggMilestones: [3, 10, 25, 60],
     habitatMilestones: [2, 4, 7, 10],
+    teenMilestones: [1, 5, 15, 40],            // brief 058: creatures raised to teen by levelling (migrated teens don't count)
     milestoneRelics: 1,
   },
 
@@ -295,6 +296,11 @@ export const CONFIG = {
       essence: 3,               // essence per win
       dailyRewardedWins: 5,     // after this many paid wins today, sparring is just for fun
     },                          // losing costs nothing
+    xp: {                       // brief 058 (design ring-and-growth 2b): XP a settled fight gives the fighter
+      win: 30,
+      loss: 12,                 // taking part counts; walking away gives nothing
+      fullFightsPerDay: 15,     // fights a day (all creatures together) that give XP; after that, fights are for fun
+    },
     // Traits as battle passives. Boons help, burdens hurt (biome traits stay habitat-only).
     traitPassives: {
       prodigy:    { damageMult: 1.10, desc: '+10% damage' },
@@ -354,11 +360,25 @@ export const CONFIG = {
   },
 
   // --------------------------------------------------------------------------
+  // GROWTH — creature levels (brief 058, design docs/design/ring-and-growth.md 2b). Levels come from XP,
+  // mostly from sparring; the level sets the growth stage and multiplies stats where they are read
+  // (revenue, happiness, the Ring). Fusion reads the stored stats, so growth never compounds.
+  // --------------------------------------------------------------------------
+  growth: {
+    maxLevel: 15,
+    stageMinLevel: { kid: 6, teen: 11 },  // baby 1-5, kid 6-10, teen 11-15 (Eugene, E5)
+    xpBase: 40,                 // XP from level 1 to 2
+    xpGrowth: 1.25,             // × per level: XP to the next level = round(xpBase × xpGrowth^(level − 1))
+    statPerLevel: 0.03,         // stats read × (1 + statPerLevel × (level − 1)): ×1.42 at level 15
+    fusionXpRefund: 0.25,       // share of the two parents' lifetime XP (xpTotal) paid into the XP pool (E3)
+  },
+
+  // --------------------------------------------------------------------------
   // SAVE — persistence
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 10,         // bump + add a migration in save.js when shape changes
+    schemaVersion: 11,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -369,6 +389,8 @@ export const CONFIG = {
                                 // v9: `battle.tour` (Cinder's Ring tour progress)
                                 // v10: hybrid species have their own Dex keys ('element|hybrid:<pair>|cls');
                                 //      `dexV9` keeps the v9 discovery log (brief 046, ADR 0013)
+                                // v11: creature level, xp, xpTotal, copies, skills; habitat fixture; xpPool, items,
+                                //      clock; battle.xpFights; Dex bestLevel; growth counters (brief 058)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
@@ -427,9 +449,10 @@ export const CONFIG = {
 
 };
 
-// STAGE_TIERS (brief 026): which growth-stage picture a creature shows, by fusion tier (the game has no
-// creature level). Tiers 1-3 baby, 4-6 kid, 7+ teen. Eugene's final call is pending: change it here only.
-// (Brief 025 had 1-4 / 5-9 / 10-12.) Display only: nothing saved depends on it.
+// STAGE_TIERS (brief 026): which growth-stage picture a creature shows by fusion tier, for something that has
+// no level: a lineage snapshot or pending-fusion parent from before save v11, or an imported creature (brief 058).
+// Every creature in the keeper's own roster has a level and shows the stage its level gives (CONFIG.growth).
+// The v10 -> v11 save step keeps its own frozen copy of these bands (save.js), so this can change safely.
 export const STAGE_TIERS = {
   babyMaxTier: 3,               // tiers 1-3 draw the baby
   kidMaxTier: 6,                // tiers 4-6 draw the kid; 7 and up the teen

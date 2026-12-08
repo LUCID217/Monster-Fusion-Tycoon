@@ -8,11 +8,12 @@
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
-import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml } from './ui.js';
+import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText } from './ui.js';
 import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult } from './battle.js';
 import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft } from './sparring.js';
 import { saveGame } from './save.js';
 import { displayName } from './creature.js';
+import { xpFightsLeft } from './growth.js';
 
 registerTab('ring', render);
 
@@ -45,9 +46,12 @@ function render(panel) {
       <div class="dim" style="font-size:.8rem" id="ring-paid">${left > 0
         ? `Paid wins left today: <b>${left}/${B.rewards.dailyRewardedWins}</b>`
         : `All ${B.rewards.dailyRewardedWins} paid wins used today. Spar for fun, rewards return tomorrow.`}</div>
+      <div class="dim" style="font-size:.8rem" id="ring-xp">${xpFightsLeft() > 0
+        ? `Fights that give XP today: <b>${xpFightsLeft()}/${B.xp.fullFightsPerDay}</b> (a win +${B.xp.win} XP, a close call +${B.xp.loss})`
+        : `All ${B.xp.fullFightsPerDay} XP fights used today. XP comes back tomorrow.`}</div>
     </div>
     ${picked ? `<div class="section" id="ring-pick">
-      <div class="row spread"><b>${esc(displayName(picked))}</b><span class="dim">${elementIcons(picked)} T${picked.tier}</span></div>
+      <div class="row spread"><b>${esc(displayName(picked))}</b><span class="dim">${elementIcons(picked)} ${levelText(picked)}</span></div>
       ${movesHtml(picked)}
       <div class="dim" style="font-size:.78rem;margin:6px 0">⏸️ While it spars, ${esc(displayName(picked))} earns nothing in its habitat.
         ${left > 0 ? `A win pays <b>${fmt(winReward(picked).coins)} 🪙 + ${winReward(picked).essence} 💠</b>.` : ''}</div>
@@ -120,7 +124,7 @@ function startFight(fighter) {
     const won = res.ok && res.winner === 'you';
     root.querySelector('#specials').remove();
     root.querySelector('#fight-hint').closest('.row').remove(); // the banner carries the buttons now
-    root.insertAdjacentHTML('beforeend', won ? winBanner(b, res) : closeBanner(b));
+    root.insertAdjacentHTML('beforeend', won ? winBanner(b, res) : closeBanner(b, res));
     root.querySelector('#fight-leave').addEventListener('click', closeModal);
     root.querySelector('#fight-again').addEventListener('click', () => {
       closeModal();
@@ -184,11 +188,22 @@ function winBanner(b, res) {
     ${r ? `<div class="fb-reward"><span>+${fmt(r.coins)} 🪙</span><span>+${r.essence} 💠</span></div>`
       : `<div class="fb-sub">Bragging rights! Paid wins come back tomorrow.</div>`}
     ${S.battle.streak > 1 ? `<div class="fb-streak">🔥 ${S.battle.streak} wins in a row!</div>` : ''}
+    ${xpLine(res.xp)}
     <div class="fb-actions"><button id="fight-again" class="primary">🥊 Fight again</button><button id="fight-leave">Back to the ring</button></div>
   </div>`;
 }
 
-function closeBanner(b) {
+/** What a fight's XP did (brief 058): XP gained, a level-up, a new stage. */
+function xpLine(xp) {
+  if (!xp) return '';
+  if (xp.capped) return `<div class="fb-xp dim">No XP: today's ${B.xp.fullFightsPerDay} XP fights are used.</div>`;
+  const stage = xp.stageUp ? ` <b class="gold">Now a ${xp.stageUp}!</b>` : '';
+  const up = xp.to > xp.from ? ` · <b>Level up! Lv ${xp.to}</b>${stage}` : '';
+  const pool = xp.toPool > 0 ? ` · ${xp.toPool} to the XP pool` : '';
+  return `<div class="fb-xp" id="fight-xp">+${xp.gained} XP${up}${pool}</div>`;
+}
+
+function closeBanner(b, res = {}) {
   const share = b.foe.hp / b.foe.maxHp;
   const left = Math.max(1, Math.round(100 * share));
   const close = share <= B.closeCallHp;
@@ -200,6 +215,7 @@ function closeBanner(b) {
     <div class="fb-sub">${close
       ? `${esc(displayName(b.foe.c))} was down to just ${left}% HP!`
       : `${esc(displayName(b.you.c))} gave it everything. Next one's yours!`}</div>
+    ${xpLine(res.xp)}
     <div class="fb-tip">Tip: tap a special as soon as its energy is ready. Rematches are free!</div>
     <div class="fb-actions"><button id="fight-again" class="primary">🥊 Rematch</button><button id="fight-leave">Back to the ring</button></div>
   </div>`;

@@ -14,6 +14,11 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Trait** | A boon or a burden. Counts per rarity are in `CONFIG.traits.countsByRarity` (uncommon/rare roll one boon; burdens start at epic); effect sizes in `CONFIG.traits.effects` | `traits`, `TRAITS`, `rollTraits()` (`traits.js`) |
 | **Boon / Burden** | A helpful / harmful trait. Legendary+ always has at least one burden | `boon`, `burden` |
 | **Gen** | Generation: 1 + the higher parent's Gen; wild-born is Gen 1 | `generationOf()` (derived from the lineage, never stored) |
+| **Fusion depth** | What the tier is called on screen: the higher parent's tier + 1, capped at 12; eggs are 1. Drives fusion cost and time, sell value and Ring coins; no longer on cards (brief 058, E4) | `tier`, `depthText()` (`ui.js`) |
+| **Level** | 1 to 15, raised by XP (mostly sparring). Multiplies stats where they are read (revenue, happiness, the Ring), never the stored stats fusion reads. Cards show "Lv 7 · rare" (brief 058) | `level`, `levelOf()`, `growthMult()`, `grownStats()` (`creature.js`) |
+| **Growth stage** | Baby (levels 1-5), kid (6-10), teen (11-15): which picture a creature shows. Something with no level (an old lineage snapshot, an import) shows the stage its tier gives | `stageOf()`, `stageForLevel()` (`art.js`), `CONFIG.growth.stageMinLevel` |
+| **XP / XP pool** | Experience a creature earns toward its next level (`xp`, lifetime `xpTotal`) / the keeper's shared XP store, filled by refunds (25% of fused parents' XP) and XP past level 15; spent from build C | `addXp()`, `payFightXp()` (`growth.js`), `S.xpPool` |
+| **Full-XP fights** | The first 15 fights a day (all creatures together) give XP; after that, fights are for fun | `S.battle.xpFights`, `CONFIG.battle.xp` |
 
 ## Fusion
 | Term | Meaning | In code |
@@ -52,6 +57,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | --- | --- | --- |
 | **Lineage** | Append-only ancestry ledger, childId → parent snapshots | `S.lineage`, `lineage.js` |
 | **Dex / Collection** | The species list: 375 slots, 75 an element | `ui_collection.js`, `S.discovered` |
+| **Stage cards** | A Dex species window's baby, kid and teen pictures, an unreached stage blacked out; a hybrid shows its one picture with stage chips instead (brief 058, E7). Opened by the species' `bestLevel` | `stageCardsHtml()` (`ui_collection.js`), `bestLevel` |
 | **Base species** | One of the 125 element × body type × class combinations (ADR 0002). Dex key `element|type|cls` | `speciesSignature()`, `speciesName()` |
 | **Hybrid species** | Element × hybrid family × class (250), for a creature fused from two different bodies. Dex key `element|hybrid:<pair>|cls` (ADR 0013). It never fills a base slot | `speciesSignature()`, `isHybridKey()`, `creatureName()` |
 | **Hybrid family** | The name of a pair of bodies (Skyhoof = Avian × Beast; 10 families). The pair is the two body keys sorted, e.g. `avian_beast` | `HYBRID_FAMILY_NAMES`, `hybridPairOf()`, `pairOfTypes()` |

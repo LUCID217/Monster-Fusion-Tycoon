@@ -11,12 +11,14 @@ import { S, earnCoins } from './state.js';
 import { freshSeed } from './rng.js';
 import { makeOpponent, simulateBattle } from './battle.js';
 import { todayStr } from './objectives.js';
+import { grown } from './creature.js';
+import { payFightXp } from './growth.js';
 
 const R = CONFIG.battle.rewards;
 
 function record() {
-  if (!S.battle) S.battle = { wins: 0, losses: 0, streak: 0, bestStreak: 0, dailyDate: null, dailyWins: 0, active: null };
-  if (S.battle.dailyDate !== todayStr()) { S.battle.dailyDate = todayStr(); S.battle.dailyWins = 0; }
+  if (!S.battle) S.battle = { wins: 0, losses: 0, streak: 0, bestStreak: 0, dailyDate: null, dailyWins: 0, xpFights: 0, active: null };
+  if (S.battle.dailyDate !== todayStr()) { S.battle.dailyDate = todayStr(); S.battle.dailyWins = 0; S.battle.xpFights = 0; }
   return S.battle;
 }
 
@@ -36,20 +38,25 @@ export function activeSpar() { return S.battle?.active || null; }
 /**
  * Start a fight. The fighter stops earning in its habitat until it's settled.
  * Returns { ok, spar: { id, creatureId, seed }, fighter, rival } or { ok:false, why }.
+ * `fighter` is a copy with its grown stats (brief 058: a level counts in the Ring); the rival copies those stats
+ * and the level, so the fight stays fair. Settling builds both again the same way, so the replay matches.
  */
 export function beginSpar(creatureId, seed = freshSeed()) {
   const rec = record();
   if (rec.active) return { ok: false, why: 'A fight is already on.' };
   const fighter = S.creatures[creatureId];
   if (!fighter) return { ok: false, why: 'No such creature.' };
-  rec.active = { id: `b${seed.toString(36)}_${Date.now().toString(36)}`, creatureId, seed: seed >>> 0, startedAt: Date.now() };
-  return { ok: true, spar: rec.active, fighter, rival: makeOpponent(fighter, rec.active.seed) };
+  // boost (v11): the tap multiplier and fixture effects sealed at the start of a fight; none until build B.
+  rec.active = { id: `b${seed.toString(36)}_${Date.now().toString(36)}`, creatureId, seed: seed >>> 0, startedAt: Date.now(), boost: null };
+  const you = grown(fighter);
+  return { ok: true, spar: rec.active, fighter: you, rival: makeOpponent(you, rec.active.seed) };
 }
 
 /**
  * Settle the active fight `sparId` with the keeper's taps. Pays a win once
  * (and only while today's paid wins last). Losing costs nothing.
- * Returns { ok, winner, reward: {coins, essence} | null, capped }.
+ * Win or lose, the fighter gets fight XP for one of today's full-XP fights (brief 058).
+ * Returns { ok, winner, reward: {coins, essence} | null, capped, xp }.
  */
 export function finishSpar(sparId, taps = {}) {
   const rec = record();
@@ -58,7 +65,8 @@ export function finishSpar(sparId, taps = {}) {
   rec.active = null; // settle first: a second call can never pay again
   const fighter = S.creatures[spar.creatureId];
   if (!fighter) return { ok: false, why: 'The fighter is gone.' };
-  const { winner } = simulateBattle(fighter, makeOpponent(fighter, spar.seed), spar.seed, taps);
+  const you = grown(fighter); // the level can't change during a fight: XP is paid only here, after the replay
+  const { winner } = simulateBattle(you, makeOpponent(you, spar.seed), spar.seed, taps);
   let reward = null, capped = false;
   if (winner === 'you') {
     rec.wins++;
@@ -74,7 +82,8 @@ export function finishSpar(sparId, taps = {}) {
     rec.losses++;
     rec.streak = 0;
   }
-  return { ok: true, winner, reward, capped };
+  const xp = payFightXp(fighter, winner === 'you');
+  return { ok: true, winner, reward, capped, xp };
 }
 
 /** Walk away from the active fight: no reward, no penalty, not counted. */

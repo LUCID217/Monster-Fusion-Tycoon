@@ -245,6 +245,22 @@ h3 { font-size: 1rem; }
 .statbar .track > div { height: 100%; background: var(--accent); }
 .statbar .label { width: 66px; color: var(--text-dim); }
 
+/* ---------- Growth: level, XP and the Dex stage cards (brief 058) ---------- */
+.growth { margin: 10px 0 0; font-size: .85rem; text-align: left; }
+.growth .track.xp { height: 7px; background: var(--bg); border-radius: 4px; overflow: hidden; margin: 3px 0; }
+.growth .track.xp > div { height: 100%; background: var(--good); }
+.stage-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 2px; }
+.stage-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 6px 4px; min-width: 0; }
+.stage-card .stage-art { width: 100%; aspect-ratio: 1; }
+.stage-card .stage-art svg, .stage-card .stage-art img { width: 100%; height: 100%; }
+.stage-card.locked .stage-art { filter: brightness(0); opacity: .85; }
+.stage-card .stage-name { font-weight: 700; font-size: .8rem; margin-top: 2px; }
+.stage-hint { font-size: .7rem; line-height: 1.2; margin-top: 2px; }
+.stage-chips { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 2px; }
+.stage-chip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: .78rem; color: var(--text-dim); }
+.stage-chip.open { color: var(--text); border-color: var(--accent); }
+.fb-xp { font-size: .9rem; margin-top: 4px; }
+
 /* ---------- Lineage tree ---------- */
 .lin-tree { max-height: 60vh; overflow-y: auto; }
 .lin-node {

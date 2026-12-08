@@ -109,7 +109,9 @@ With A, `STAGE_TIERS` (`js/config.js:432-435`) is used only by the migration, an
 | 4-6 | kid | 6 |
 | 7-12 | teen | 11 |
 
-XP 0 into that level. Rarity unchanged. No XP is paid for the levels given (`xpTotal` 0), the same "nothing is paid" rule as ADR 0013. The table is frozen into `save.js` like `DISCOVERY_STEPS_V9` (`js/save.js:17-18`), not read from `STAGE_TIERS`, so a later change to `STAGE_TIERS` can't change old migrations.
+XP 0 into that level. Rarity unchanged. No XP is paid for the levels given (`xpTotal` 0), the same "nothing is paid" rule as ADR 0013.
+
+**Existing creatures keep their stage and get its growth boost from the first v11 load** (Eugene, review 081 E1, 2026-12-08: accepted as a thank-you to existing players). The level multiplier (2b) reads given levels like earned ones, so a migrated kid earns about +17% coins/sec and a teen about +34% straight away, with a little more happiness from charm and bigger Ring stats; nothing (XP, relics, refund) is paid for those levels. Pinned by the brief 062 test in `tests/run.mjs`. The table is frozen into `save.js` like `DISCOVERY_STEPS_V9` (`js/save.js:17-18`), not read from `STAGE_TIERS`, so a later change to `STAGE_TIERS` can't change old migrations.
 
 **One save change: schema 11.** Every field for all three build briefs goes in at once, so the later briefs don't bump the schema.
 

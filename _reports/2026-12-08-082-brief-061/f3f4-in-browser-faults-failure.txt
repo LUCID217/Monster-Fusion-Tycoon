@@ -1,0 +1,22 @@
+[78356] route close sw wyrm_guardian_baby
+[78356] route close sw construct_trickste
+[78356] route close sw crawler_tender_bab
+[78357] route close sw wyrm_trickster_bab
+[78357] route close sw avian_seer_baby_em
+[78357] route close sw crawler_guardian_b
+[78357] route close sw wyrm_tender_baby_f
+[78357] route close sw beast_tender_baby_
+[78357] route close sw beast_guardian_bab
+[93403] route ok sw wyrm_guardian_baby
+[93404] route ok sw construct_trickste
+[93404] route ok sw crawler_tender_bab
+[93405] route ok sw wyrm_trickster_bab
+[93405] route ok sw avian_seer_baby_em
+[93405] route ok sw crawler_guardian_b
+[93405] route ok sw wyrm_tender_baby_f
+[93405] route ok sw beast_tender_baby_
+[93405] route ok sw beast_guardian_bab
+[93420] server ok wyrm_guardian_baby
+[93422] server ok wyrm_trickster_bab
+[93429] server ok construct_trickste
+[93429] server ok crawler_tender_bab

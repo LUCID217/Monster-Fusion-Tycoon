@@ -12,7 +12,7 @@
 
 import { CONFIG } from './config.js';
 import { S, creaturesInHabitat, habitatCapacity, earnCoins, spend } from './state.js';
-import { baseRevenuePerSec, maintenancePerSec } from './creature.js';
+import { baseRevenuePerSec, maintenancePerSec, grownStats } from './creature.js';
 import { ownMults, auraOn } from './traits.js';
 const CL = CONFIG.classes;
 
@@ -33,7 +33,7 @@ export function biomeName(biome) { return BIOME_NAMES[biome] || biome; }
 
 export function makeHabitat(biome) {
   const id = `h${habitatIdCounter++}`;
-  return { id, biome, level: 1, decorations: 0, name: BIOME_NAMES[biome] || biome };
+  return { id, biome, level: 1, decorations: 0, name: BIOME_NAMES[biome] || biome, fixture: null }; // fixture: v11, used from build C
 }
 
 /** Called once on new game: the starter habitat. */
@@ -209,7 +209,7 @@ export function happinessBreakdown(c) {
   parts.push(c.element === h.biome
     ? [`Biome match (${h.biome})`, E.happinessElementMatch]
     : [`No biome match (wants ${c.element})`, 0]);
-  parts.push(['Charm', Math.round(c.stats.charm * E.happinessCharmFactor)]);
+  parts.push(['Charm', Math.round(grownStats(c).charm * E.happinessCharmFactor)]); // a level adds charm (brief 058)
   if (h.decorations) parts.push([`Decorations ×${h.decorations}`, h.decorations * E.happinessDecorPer]);
   if (S.upgrades.groundskeeper) parts.push(['Groundskeeper', CONFIG.shop.groundskeeperHappiness]);
   const fill = creaturesInHabitat(c.habitatId).length / habitatCapacity(h);

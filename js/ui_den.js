@@ -9,9 +9,9 @@ import { fusionCost, fusionTimeSec, canFuse, startFusion, fusionOdds } from './f
 import { classRecipeTableHtml, elementCycleHtml } from './ui_help.js';
 import { spend } from './state.js';
 import {
-  registerTab, creatureCard, mountArt, fmt, esc, toast, renderResources, warmSoon,
+  registerTab, creatureCard, mountArt, fmt, esc, toast, renderResources, warmSoon, levelText, depthText,
 } from './ui.js';
-import { rarityColor, displayName, hybridFamily, pairOfTypes } from './creature.js';
+import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf } from './creature.js';
 import { saveGame } from './save.js';
 
 registerTab('den', render);
@@ -30,6 +30,7 @@ function sortedRoster() {
   if (filterEl) list = list.filter(c => c.element === filterEl);
   const cmp = {
     newest: (a, b) => b.bornAt - a.bornAt,
+    level: (a, b) => (levelOf(b) ?? 1) - (levelOf(a) ?? 1),
     tier: (a, b) => b.tier - a.tier,
     rarity: (a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity),
     power: (a, b) => b.stats.power - a.stats.power,
@@ -87,8 +88,8 @@ function render(panel) {
         <h3 style="margin:0">Your creatures <span class="dim">(${roster.length})</span></h3>
         <div class="row">
           <select id="den-sort" title="Sort roster">
-            ${['newest', 'tier', 'rarity', 'power'].map(k =>
-              `<option value="${k}" ${sortBy === k ? 'selected' : ''}>Sort: ${k}</option>`).join('')}
+            ${['newest', 'level', 'tier', 'rarity', 'power'].map(k =>
+              `<option value="${k}" ${sortBy === k ? 'selected' : ''}>Sort: ${k === 'tier' ? 'fusion depth' : k}</option>`).join('')}
           </select>
           <select id="den-filter" title="Filter by element">
             <option value="">All elements</option>
@@ -164,7 +165,7 @@ export function previewHtml(a, b) {
     <div><b>Body</b> · ${typeLine}</div>
     ${family ? `<div><b>Hybrid</b> · a ${family}, whatever body it takes</div>` : ''}
     <div><b>Class</b> · ${k.icon} ${k.label} <span class="dim">(${k.role})</span></div>
-    <div><b>Tier</b> ${tier} · <b>Rarity</b> ${R.order.filter(r => o.rarityOdds[r] > 0.0005)
+    <div><b>Fusion depth</b> ${tier} · <b>Rarity</b> ${R.order.filter(r => o.rarityOdds[r] > 0.0005)
       .map(r => `<span style="color:${R.colors[r]}">${r} ${pct(o.rarityOdds[r])}</span>`).join(' / ')}</div>
   </div>`;
 }
@@ -199,7 +200,7 @@ function revealHtml(c) {
       <div class="dim">A new creature emerges!</div>
       <div class="art-big" id="reveal-art" style="width:120px;height:120px;margin:6px auto"></div>
       <h2 style="color:${rarityColor(c)}">${esc(displayName(c))}</h2>
-      <div class="dim">Tier ${c.tier} · ${c.rarity}${c.mutated ? ' · <span class="gold">⚡ unexpected mutation!</span>'
+      <div class="dim">${levelText(c)} · ${c.rarity} · ${depthText(c)}${c.mutated ? ' · <span class="gold">⚡ unexpected mutation!</span>'
         : c.bond === 'feeds' ? ' · 🌱 a nurtured birth' : c.bond === 'volatile' ? ' · ⚡ born of a volatile pairing' : ''}</div>
     </div>`;
 }

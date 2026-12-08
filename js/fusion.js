@@ -23,10 +23,11 @@ import {
 } from './config.js';
 import { S, tutorialFreeFusion } from './state.js';
 import { mulberry32, hashStr, pick } from './rng.js';
-import { nextCreatureId, creatureName, pairOfTypes, speciesSignature } from './creature.js';
+import { nextCreatureId, creatureName, pairOfTypes, speciesSignature, growthFields, levelOf } from './creature.js';
 import { rollTraits, fusionMods } from './traits.js';
 import { recordFusion } from './lineage.js';
 import { hybridPairOf } from './art.js';
+import { fusionXpRefund } from './growth.js';
 
 const F = CONFIG.fusion;
 const R = CONFIG.rarity;
@@ -288,6 +289,10 @@ export function tryResolveFusion() {
   const p = S.pendingFusion;
   if (!p || Date.now() < p.resolveAt) return null;
   const child = computeChild(p.parentSnapshotA, p.parentSnapshotB, p.childSeed);
+  // Brief 058 (E3): the child starts at level 1, a baby. Set here, never in computeChild(), which stays frozen
+  // for the v9 -> v10 replay (ADR 0013). A share of the parents' lifetime XP goes to the XP pool.
+  Object.assign(child, growthFields());
+  S.xpPool += fusionXpRefund(p.parentSnapshotA, p.parentSnapshotB);
   S.creatures[child.id] = child;
   // Ancestry ledger: the only moment both consumed parents still exist in
   // full — snapshot them before the pendingFusion record is discarded.
@@ -315,12 +320,14 @@ export function registerDiscovery(c) {
       || (c.rarity === entry.rarity && c.tier > entry.tier)) {
       entry.rarity = c.rarity; entry.tier = c.tier; entry.seed = c.seed; entry.type = c.type;
     }
+    const lv = levelOf(c) ?? 1; // v11: the best level any creature of the species reached (Dex stage cards)
+    if (!(entry.bestLevel >= lv)) entry.bestLevel = lv;
     return false; // already known
   }
   S.discovered[sig] = {
     name: c.name, element: c.element, type: c.type, cls: c.cls,
     rarity: c.rarity, seed: c.seed, tier: c.tier,
-    firstAt: Date.now(), count: 1,
+    firstAt: Date.now(), count: 1, bestLevel: levelOf(c) ?? 1,
   };
   if (pair) S.discovered[sig].pair = pair;
   // New species pay an essence bounty — exploration feeds the breeding loop.

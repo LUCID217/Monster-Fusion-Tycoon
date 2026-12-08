@@ -18,7 +18,7 @@
 //   //       NEVER put an API key in this file or anywhere client-side.
 // ============================================================================
 
-import { STAGE_TIERS, ELEMENTS, TYPES, ART_ALLOW_PROVISIONAL } from './config.js';
+import { CONFIG, STAGE_TIERS, ELEMENTS, TYPES, ART_ALLOW_PROVISIONAL } from './config.js';
 import { mulberry32 } from './rng.js';
 import { ART } from './art_assets.js';
 import { CREATURE_ART, CREATURE_ART_DIR, CREATURE_ART_INLINE } from './art_creatures.js';
@@ -38,8 +38,15 @@ export function artKey(c, size = 256) {
 // provisional art only while ART_ALLOW_PROVISIONAL is on; otherwise the older layered design below.
 // ---------------------------------------------------------------------------
 
-/** Growth stage from the tier (the game has no creature level; see STAGE_TIERS in config.js). */
+/** Growth stage from a level (brief 058): baby, kid from CONFIG.growth.stageMinLevel.kid, teen from .teen. */
+export function stageForLevel(level) {
+  return level >= CONFIG.growth.stageMinLevel.teen ? 'teen' : level >= CONFIG.growth.stageMinLevel.kid ? 'kid' : 'baby';
+}
+
+/** Growth stage: from the level (brief 058). Something with no level (a lineage snapshot or pending-fusion parent
+ *  from before save v11, an imported creature) is drawn at the stage its fusion tier gives (STAGE_TIERS). */
 export function stageOf(c) {
+  if (Number.isInteger(c.level)) return stageForLevel(c.level);
   const t = c.tier || 1;
   return t <= STAGE_TIERS.babyMaxTier ? 'baby' : t <= STAGE_TIERS.kidMaxTier ? 'kid' : 'teen';
 }

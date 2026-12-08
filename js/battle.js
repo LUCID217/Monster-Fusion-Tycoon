@@ -123,6 +123,7 @@ export function makeOpponent(fighter, seed) {
     cls: pick(rng, CLASS_KEYS),
     tier: fighter.tier,
     rarity: fighter.rarity,
+    level: fighter.level,       // brief 058: same level (so the same stage); its stats copy the fighter's grown ones
     stats: { power: stat(fighter.stats.power), charm: stat(fighter.stats.charm), vitality: stat(fighter.stats.vitality) },
     habitatId: null,
   };

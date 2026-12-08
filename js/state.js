@@ -15,8 +15,8 @@ export function freshState() {
       essence: CONFIG.economy.startingEssence,
       relics: CONFIG.economy.startingRelics,
     },
-    creatures: {},        // id -> creature (see creature.js)
-    habitats: {},         // id -> { id, biome, level, decorations, name }
+    creatures: {},        // id -> creature (see creature.js); v11 adds level, xp, xpTotal, copies, skills
+    habitats: {},         // id -> { id, biome, level, decorations, name, fixture (v11) }
     habitatOrder: [],     // display order of habitat ids
     pendingFusion: null,  // { parentSnapshotA, parentSnapshotB, startedAt, resolveAt, childSeed } | null
     collectPool: 0,       // uncollected coins (manual-collect grind loop)
@@ -24,6 +24,7 @@ export function freshState() {
                           // Base species 'element|type|cls'; hybrid species 'element|hybrid:<pair>|cls', whose entry also
                           // holds `pair` (v10+, ADR 0013). Saves that came through v9 also carry `dexV9` (the v9 discovery
                           // log, never changed) and, only if the rebuild failed, `dexRebuild: 'retry'`.
+                          // v11: each entry holds `bestLevel`, the best level a creature of the species reached.
     lineage: {},          // childId -> { at, a: parentSnap, b: parentSnap } — ancestry ledger (v4+)
     upgrades: {           // one-time shop purchases
       autoCollector: false,
@@ -39,6 +40,11 @@ export function freshState() {
       creatureId: 1,
       discoveries: 0,     // new species logged (v3+)
       habitatUpgrades: 0, // habitat level-ups bought (v3+)
+      levelUps: 0,        // v11 (brief 058): levels gained by creatures
+      teensRaised: 0,     // v11: creatures that reached teen by levelling (the teen milestone ladder)
+      xpEarned: 0,        // v11: XP fights gave
+      feeds: 0,           // v11: duplicates fed (build B)
+      skillsLearned: 0,   // v11: trainer skills learned (build C)
     },
     objectives: {
       dailyDate: null,    // 'YYYY-MM-DD' the current dailies were rolled for
@@ -60,7 +66,8 @@ export function freshState() {
       bestStreak: 0,
       dailyDate: null,    // 'YYYY-MM-DD' that dailyWins counts for
       dailyWins: 0,       // rewarded wins today (capped by CONFIG.battle.rewards.dailyRewardedWins)
-      active: null,       // { id, creatureId, seed, startedAt } while a fight is on; that creature earns nothing
+      xpFights: 0,        // v11: fights today that gave XP (capped by CONFIG.battle.xp.fullFightsPerDay)
+      active: null,       // { id, creatureId, seed, startedAt, boost } while a fight is on; that creature earns nothing
       tour: { done: false, step: 0, base: null }, // Cinder's Ring tour (v9+): shown on the first Ring visit
     },
     moneyHints: {         // brief 053: Cinder's one-time "what is this currency?" hint, shown once each (ui_money.js).
@@ -68,6 +75,9 @@ export function freshState() {
       essence: false,     // finished Cinder's tour counts coins as explained (save.js adoptSave).
       relics: false,
     },
+    xpPool: 0,            // v11 (brief 058): the keeper's XP pool; fills from fusion refunds (spent from build C)
+    items: { tapX3: 0, tapX5: 0, tapX10: 0 }, // v11: tap-multiplier charges (build B)
+    clock: { maxSeen: Date.now() },           // v11: latest time seen (build B's moved-clock guard)
     lastSeen: Date.now(), // for offline progress on load
   };
 }

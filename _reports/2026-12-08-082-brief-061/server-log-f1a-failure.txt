@@ -1,0 +1,31 @@
+[5452] TEST pic=ok
+[6896] close 45290
+[6897] close 45291
+[6897] close 45286
+[6897] close 45288
+[6897] close 45287
+[6897] close 45289
+[6897] conn 9575
+[6898] conn 9576
+[6898] conn 9577
+[6898] conn 9578
+[6899] conn 9579
+[6899] conn 9580
+[6902] req 9575 crawler_brute_baby_e pic=ok hs=true
+[6902] data 9575 crawler_brute_baby_e
+[6902] finish 9575 304
+[6903] req 9576 wyrm_tender_baby_gro pic=ok hs=true
+[6903] data 9576 wyrm_tender_baby_gro
+[6903] finish 9576 304
+[6904] req 9577 beast_tender_baby_em pic=ok hs=true
+[6904] data 9577 beast_tender_baby_em
+[6904] finish 9577 200
+[6904] req 9578 crawler_tender_baby_ pic=ok hs=true
+[6904] data 9578 crawler_tender_baby_
+[6904] finish 9578 200
+[16919] close 9580
+[16919] close 9579
+[16919] close 9578
+[16919] close 9577
+[16919] close 9576
+[16919] close 9575

@@ -36,6 +36,9 @@ export function snapCreature(c) {
     seed: c.seed,
     traits: [...(c.traits || [])],
     mutated: !!c.mutated,
+    // v11 (brief 058): the level it had when fused away, so the family tree draws its stage. Older records have
+    // none and draw at their tier's stage (art.js stageOf); they are never rewritten (append-only).
+    ...(Number.isInteger(c.level) ? { level: c.level } : {}),
   };
 }
 

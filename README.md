@@ -240,7 +240,8 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
 | `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy), radiant egg price/gate/odds, staff prices/effects and unlock gates |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
-| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap |
+| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap, and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
+| `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool) |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
 | `CONFIG.ui` | presentation timings (fusion reveal pops, how often the empty-treasury warning may show) |
 | `CONFIG.save` | localStorage key, **schemaVersion**, autosave interval |
@@ -294,7 +295,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 10**.
+- Key: `mft_save`; current **schemaVersion: 11**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -310,7 +311,8 @@ source sheets are kept in `assets/_reference/`.
   nothing else changes. v8→v9 (brief 008) adds `battle.tour` (Cinder's Ring
   tour: `done`, `step`, `base`), pending for every keeper so existing players
   meet it on their next Ring visit. v9→v10 (brief 046) gives hybrid species
-  their own Dex slots (below).
+  their own Dex slots (below). v10→v11 (brief 058) adds creature levels and
+  every field the Ring and growth builds need (below).
 - **v9→v10: the Dex rebuild** (brief 046, ADR 0013). The Dex (`discovered`) is
   keyed by `speciesSignature()`: `element|type|cls` for a base species,
   `element|hybrid:<pair>|cls` for a hybrid species (the pair is the two body
@@ -334,6 +336,41 @@ source sheets are kept in `assets/_reference/`.
   Before the step the save as stored is copied to `mft_save.backup.<stamp>`;
   if that fails the save migrates anyway, and the migrated save is written at
   once (giving up that backup if it only fits without it).
+- **v10→v11: creature levels** (brief 058, `docs/design/ring-and-growth.md`
+  section 3). New fields: on each creature `level` (1-15), `xp` (into the
+  current level), `xpTotal` (lifetime XP, for the fusion refund), `copies` and
+  `skills` (`[]`); on each habitat `fixture` (null); top level `xpPool` (0),
+  `items` (`{ tapX3, tapX5, tapX10 }`, 0 each) and `clock.maxSeen` (the load
+  time); `battle.xpFights` (full-XP fights today, reset with `dailyWins`;
+  a fight on at migration gets `boost: null`); `bestLevel` on each Dex entry;
+  and the counters `levelUps`, `feeds`, `skillsLearned`, `xpEarned`,
+  `teensRaised` (0). Only `level`, `xp`, `xpTotal`, `xpPool`, `xpFights`,
+  `bestLevel`, `levelUps`, `xpEarned` and `teensRaised` are used so far; the
+  rest wait for builds B and C, so those need no further save change.
+  Each creature starts at the level that keeps the picture it showed under
+  v10, from a tier → level table frozen in `save.js` (`TIER_LEVEL_V11`, never
+  read from `STAGE_TIERS` or `CONFIG.growth`):
+
+  | Fusion tier | Stage under v10 | Level after v11 |
+  |---|---|---|
+  | 1-3 | baby | 1 |
+  | 4-6 | kid | 6 |
+  | 7+ | teen | 11 |
+
+  XP 0 into that level and `xpTotal` 0: nothing is paid for the levels given
+  (no XP, no fusion refund, no teen milestone; the "Creatures raised to teen"
+  ladder starts at 0). **Existing creatures keep their stage and get its growth
+  boost from the first v11 load** (Eugene, review 081 E1, accepted as a thank-you
+  to existing players): a migrated kid reads its stats ×1.15 and a teen ×1.30,
+  so it earns about 17% and 34% more coins/sec straight away. A Dex entry's
+  `bestLevel` is its best specimen's tier through the same table, raised by any
+  owned creature of that species. Pending-fusion parent snapshots, the lineage
+  ledger and `dexV9` are not touched; a snapshot with no `level` is drawn at its
+  tier's stage. Lineage records written from v11 on keep each parent's
+  `level` when it was fused away (report 080 E3); older records are never
+  rewritten. Before the step the save as stored is copied to
+  `mft_save.backup.<stamp>` once (`BACKUP_BEFORE_STEPS` is `[9, 10]`), as for
+  v9→v10. Once v11 is live the production rollback floor moves to that release.
 - **A save the game can't use is never overwritten** (brief 035). A save
   from a newer version switches saving off for the session and stays
   untouched. An unreadable or unmigratable save is copied to a new
