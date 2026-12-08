@@ -1,6 +1,6 @@
 # 058: Ring and growth, build A: levels, save v11 and the Dex stage cards
 
-**Status:** open
+**Status:** done (2026-12-08, report `_reports/2026-12-08-080-brief-058.md`, branch `feat/levels-v11`)
 **Written:** 2026-12-08 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED (the overnight queue prompt counts).
 
 ## Goal
