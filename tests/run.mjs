@@ -4112,11 +4112,31 @@ async function until(fn, ms = 10000, step = 200) {
   while (!(v = await fn()) && Date.now() < end) await new Promise(r => setTimeout(r, step));
   return v;
 }
-const swControlled = page => page.evaluate(async () => {
-  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 15000))]);
-  for (let i = 0; reg && i < 100 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 100));
-  return !!navigator.serviceWorker.controller;
-});
+/** Brief 061 (reports 076, 078): wait for the worker to control the page on its own events, not a fixed poll. First
+ *  navigator.serviceWorker.ready (a worker installed, precached and activating), then the controller (the worker's
+ *  clients.claim() fires controllerchange). Each step has its own time limit: on a busy PC the install's precache can
+ *  take longer than the old 15 s race allowed. Returns whether the page is controlled; when it is not, `swWhy` names
+ *  the step that never happened and the registration's state, for the caller's message. */
+let swWhy = '';
+async function swControlled(page, readyMs = 45000, claimMs = 15000) {
+  const r = await page.evaluate(async ([readyMs, claimMs]) => {
+    const sw = navigator.serviceWorker;
+    const state = async () => {
+      const reg = await sw.getRegistration();
+      if (!reg) return 'no registration';
+      return ['installing', 'waiting', 'active'].map(k => `${k}: ${reg[k] ? reg[k].state : '-'}`).join(', ');
+    };
+    if (sw.controller) return { ok: true };
+    const claimed = new Promise(ok => sw.addEventListener('controllerchange', () => ok(true), { once: true }));
+    const late = ms => new Promise(ok => setTimeout(ok, ms, false));
+    if (!(await Promise.race([sw.ready.then(() => true), late(readyMs)])))
+      return { ok: false, why: `no worker became active within ${readyMs} ms (navigator.serviceWorker.ready never resolved; ${await state()})` };
+    if (sw.controller || await Promise.race([claimed, late(claimMs)])) return { ok: !!sw.controller };
+    return { ok: false, why: `a worker is active but never took control of the page (no controllerchange within ${claimMs} ms of ready; ${await state()})` };
+  }, [readyMs, claimMs]);
+  swWhy = r.ok ? '' : r.why;
+  return r.ok;
+}
 /** Caches, which page is on screen and which page is cached as "the page". */
 const swState = page => page.evaluate(async PAGE => {
   const out = { shells: {}, art: [], marker: (document.documentElement.outerHTML.match(/<!--build (\w+)-->/) || [])[1] || 'orig' };
@@ -4142,7 +4162,7 @@ const picturesCached = (page, hrefs) => page.evaluate(async hs => {
  *  every shown picture is in mft-art. */
 async function shippedInstalled(base) {
   const o = await shippedOpen(base);
-  assert(await swControlled(o.page), 'the service worker never controlled the page');
+  assert(await swControlled(o.page), `the service worker never controlled the page: ${swWhy}`);
   await shippedReload(o.page);
   o.shown = await until(async () => { const hs = await shownPictures(o.page); return hs.length && await picturesCached(o.page, hs) ? hs : null; });
   assert(o.shown, 'the shown creature pictures never reached mft-art');
@@ -4187,7 +4207,7 @@ await test('shipped build over http (1): the service worker installs, precaches 
   const { st, stop, base } = await shippedServer();
   const { ctx, page, errors } = await shippedOpen(base);
   try {
-    assert(await swControlled(page), 'the page is not controlled by the service worker');
+    assert(await swControlled(page), `the page is not controlled by the service worker: ${swWhy}`);
     const s = await until(async () => { const v = await swState(page); return v.shells[SHELL_A] === SW_PRECACHE.length ? v : null; });
     assert(s, `${SHELL_A} should hold all ${SW_PRECACHE.length} precache entries`);
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).active.scriptURL);
@@ -4362,7 +4382,7 @@ await test('shipped build over http (039): offline with the worker, a never-show
  *  creatures this browser has never shown, 12 placed). The caller sets st.pic and reloads. */
 async function shippedSeeded(base, seedBase) {
   const o = await shippedOpen(base);
-  assert(await swControlled(o.page), 'the service worker never controlled the page');
+  assert(await swControlled(o.page), `the service worker never controlled the page: ${swWhy}`);
   await o.page.evaluate(async seedBase => {
     const { S } = await import('state'); const { makeBaseCreature } = await import('creature');
     const { placeCreature, buyHabitat } = await import('economy'); const { saveGame } = await import('save');
@@ -4711,7 +4731,7 @@ await test('shipped build over http (kill 2): a normal install, then a --kill-sw
     // Recovery is two-way: the next normal deploy brings the offline cache back.
     st.layers = [DIST];
     await shippedReload(o.page);
-    assert(await swControlled(o.page), 'a normal build after the kill switch should register and control the page again');
+    assert(await swControlled(o.page), `a normal build after the kill switch should register and control the page again: ${swWhy}`);
     assert(o.errors.length === 0, 'console errors after the normal build came back: ' + o.errors.join(' | '));
   } finally { await o.ctx.close(); stop(); }
 });
@@ -5169,7 +5189,7 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
       if (withWorker) { // a first visit installs the worker; the seeded load is then served through it
         const p0 = await ctx.newPage();
         await p0.goto(base); await p0.waitForSelector('#tabs .tab');
-        assert(await swControlled(p0), 'the service worker never controlled the first visit');
+        assert(await swControlled(p0), `the service worker never controlled the first visit: ${swWhy}`);
         await p0.close();
       }
       const sd = seedClean(raw); await ctx.addInitScript(sd.fn, sd.arg);
