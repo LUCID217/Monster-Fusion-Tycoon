@@ -504,6 +504,18 @@ h3 { font-size: 1rem; }
 #tut-skip { font-size: .78rem; color: var(--text-dim); padding: 4px 6px; }
 #tut-next { padding: 7px 16px; }
 
+/* ---------- How money works + Cinder's currency hints (brief 053) ---------- */
+.money-card { border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; margin: 8px 0; background: var(--bg-card); }
+.money-card.focus { border: 2px solid #ffb36b; }
+.money-card p { margin: 4px 0; font-size: .85rem; line-height: 1.45; }
+.money-head { font-size: .95rem; }
+.money-tip { color: var(--text-dim); }
+.toast.money-hint { border: 2px solid #ffb36b; border-radius: 16px; padding: 8px 12px; width: 100%; box-sizing: border-box; }
+.money-hint-head { font-size: .82rem; color: #c2410c; }
+.money-hint-text { font-size: .88rem; line-height: 1.35; margin: 2px 0 6px; }
+.money-hint-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.money-hint-actions button { padding: 5px 14px; }
+
 /* ---------- Sparring Ring (brief 006) ---------- */
 .ring-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 4px; font-size: .85rem; }
 .moves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; text-align: left; }

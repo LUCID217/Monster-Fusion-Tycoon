@@ -1,0 +1,22 @@
+PASS first visit: service worker installed
+PASS page A is under the service worker
+build 3b0f3b1ffc
+PASS page A saved its v10 game (version 10)
+PASS Save button label after the refused save: "⚠️ Saving off"
+PASS exactly one "newer version" message (1 toasts: ["⚠️ Your save belongs to a newer version of the game. It is safe and untouched, but this page can't use it, so nothing you do here will be saved. Reload or update the game to get it back."])
+PASS Save button: every mft_save* key byte-identical
+PASS autosave after 22 s: every key byte-identical
+PASS tab hide: every key byte-identical
+PASS Start over after the lock: no wipe dialog (the newer-save message instead)
+PASS Start over: every key byte-identical
+PASS reloaded page A is under the service worker
+PASS reload: every key byte-identical
+PASS reload: saving off shown
+PASS no page errors ([])
+PASS case 2: wipe dialog open
+PASS case 2: confirmed Start over deleted nothing
+PASS case 2: saving off shown
+case 2 creature nodes before 3, after 3
+PASS case 3: a same-version stored save is written over (saving stays on)
+PASS case 3: saving not switched off
+PROBE: ALL PASS

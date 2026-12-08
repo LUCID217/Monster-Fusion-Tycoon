@@ -1,0 +1,128 @@
+budgets: page 588 KiB (max 1024), creature pictures all <= 60 KiB
+✓ smoke: every tab renders, zero console errors, no 390px overflow
+✓ fusion rules: element / type / class axes
+✓ migration: v4 save → v5 → v6 → v7 → v8 → v10, creatures carry over, lineage preserved, no tutorial for old keepers, no accents, old hybrids get their own Dex slots
+✓ share strings: MFT2 round-trip, MFT1 legacy import, garbage fails gracefully
+✓ balance: no early coin bleed, radiant egg gate, eggs never rare+
+✓ hard rules: static source scan (CLAUDE.md rules 1, 6, 7)
+✓ sealed fusion: outcome fixed at Fuse, identical after a reload
+✓ tutorial: a new keeper is walked through every core action by doing it
+✓ tutorial replay: buying an egg mid-tour can always be hatched (Cinder steps aside)
+✓ tutorial: skipping still finishes cleanly and pays the farewell gift once
+✓ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+✓ brief 053: each currency hint shows once, never during Cinder's tour, and not again after a reload
+✓ brief 053: a keeper who finishes Cinder's tour needs no coin hint; an older save gets coins counted as explained only if its tour was done
+✓ layout: the last thing on every tab can scroll clear of the bottom tab bar (390px)
+✓ reveal: the newborn card pops CONFIG.ui.revealPops times, then stops (no replay every tick)
+    (playtest discovered 98/375 species)
+✓ playtest: 60 fusions through the real pipeline, art + share + save on every child
+✓ N1: mercy rule cannot be farmed; element eggs cost the surcharge
+✓ N2: den rarity odds come from fusionOdds() and match the roll
+✓ N5: imports are view-only (no adopt, no discovery, no milestones)
+✓ N6: a save that is null loads into a playable game
+✓ N6: a save that is a number loads into a playable game
+✓ N6: a save that is an array loads into a playable game
+✓ N6: a save that is broken JSON loads into a playable game
+✓ N6: a save that is no version loads into a playable game
+✓ N6: a save that is a newer version loads into a playable game
+✓ N6: a save that is missing nested fields loads into a playable game
+✓ brief 035: a newer-version save stays byte-identical through boot, 10 ticks, autosave, manual save and wipe; the keeper is told
+✓ brief 035: an unreadable save goes to a timestamped backup; four failures keep the newest 3
+✓ brief 035: an unmigratable save is backed up too, and an existing backup is never overwritten
+✓ brief 035: if the backup cannot be written, mft_save is unchanged and saving is off
+✓ brief 036: storage full with 3 old backups: the oldest is pruned first, the new backup is written and the fresh game saves
+✓ brief 036: Wipe while saving is off downloads the exact raw save first; cancel changes nothing; confirm deletes it and turns saving on
+✓ brief 036 follow-up: Start over while a newer-version save has saving off deletes nothing and offers no download; it says to reload or update
+✓ report 051 E1: with downloads blocked (sandboxed frame), Start over claims no download, says to check the file, and Copy save text gives the exact stored text
+✓ report 051 E2: Confirm deletes nothing if the stored save changed after the download (another tab), and says why
+✓ report 051 E3: odd backup keys (legacy single key, non-digit and 16-digit suffixes) are never pruned or changed
+✓ report 051 E3: a backup that reads back different from what was written counts as failed: saving off, mft_save unchanged
+✓ report 051 E3: if the save cannot actually be removed, Start over changes nothing and saving stays off
+✓ brief 036: a backup dated in the future (phone clock once ahead) is pruned before real ones
+✓ art: older layered designs (creature images off): a design for all 100 non-Pouncer species, Pouncer placeholder, Cinder plain body, procedural fallback
+    (creature images: 750 of 750 drawn; 0 keys fall back with provisional on; 250 hybrid images)
+✓ creature images (brief 025): every body/class/element/stage and hybrid resolves to its own image or the documented fallback
+    (625 codes, each with 2 shipped sizes; page 589 KiB)
+✓ art delivery (brief 028): every catalogue code has a shipped 256px and 128px picture under 60 KB, loaded by path
+✓ art delivery (brief 028): cards draw only when near the screen, pick 128px or 256px by box size, and release far offscreen
+✓ art delivery (brief 028 fix): 10 income ticks on the habitat screen with 6 creatures make no new picture requests and no new art nodes
+✓ art delivery (brief 028 fix): a re-mount reuses the drawn node only while the art is unchanged; a second card for the same creature gets its own copy
+✓ brief 034 fix 1: a hidden screen keeps its pictures, and switching back shows no grey frame
+✓ brief 034 fix 2: a picture still in a hidden screen is moved, not copied, and the pool follows the copy on screen
+✓ brief 034 fix 2 follow-up: a tab switch never forces a layout per card to decide what is on screen
+✓ brief 034 fix 3: an already-decoded picture is drawn at once in a new card (no grey frame), attached or not yet attached
+✓ brief 034 fix 4 (brief 043): a picture download stalled past the decode timeout keeps the loading shape, with no picture node, and is drawn when it arrives
+✓ brief 039 F2: a picture whose request fails keeps the loading shape, is never pooled, and is drawn on the first retry with no reload or tab switch
+✓ brief 039 B: a waiting box shows the pale loading shape (no "?", no body, no dark fill, still under reduced motion); undiscovered Dex cells keep "?"; offline it is the no-signal shape and back online the picture is drawn
+✓ brief 054 F1 (report 063 F1): with no worker, a picture download that never ends is given up after the last retry wait and asked for again, and the new request draws it
+✓ brief 054 F2 (report 063 F2): with no worker, picture downloads that never end and the give-up pushed past the test: after 60 s of ticks on the habitat screen, detached art boxes stay under sweepAt (one waiting list per download, not a waiting card per re-render)
+✓ brief 054 N14 (report 063 F3): with the host down for 40 s, one on-screen picture is asked for no more often than CONFIG.artDelivery.retryMs allows (the listed tries, then one per last wait, plus one spare)
+✓ brief 054 N3 (report 063 F3): with ticks paused, a picture that failed in the creature window is asked for again after the last wait once the listed retries are used up (nothing re-renders a window: only the timer can ask)
+✓ brief 041 5a: art for a creature with its own picture resolves without the 60 ms delay; the drawn fallback is still async
+✓ brief 041 5b: with a seeded save, after idle, the first Den visit shows no loading shape in any on-screen card and asks for no picture
+✓ brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the Dex page it opens on is warmed as 128px thumbnails (3x, a species seen but not owned)
+✓ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own creatures left of CONFIG.artDelivery.decodedCache
+✓ brief 041 (report 059 P5): after a fusion, the newborn's card picture is decoded at the next idle moment and its card draws at once
+✓ brief 041 fade: a screen fades in over at most .1 s, opacity only (no slide)
+✓ release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on
+✓ dev kit (brief 032): the release build (DEV_KIT_BUILD off) never shows the kit, even with ?dev=1
+✓ dev kit (brief 027): hidden without ?dev=1, remembered once opened, ?dev=0 turns it off
+✓ dev kit (brief 027): spawned creatures are valid and survive a save + reload; the panel fits 390px
+✓ dev kit (brief 027): dev and real saves stay separate
+✓ dev kit (brief 027): "run all pairs" covers every body pair, and no hybrid falls back
+✓ body switch (brief 025): a body switched off is never hatched, fused or a rival; old ones load and draw a placeholder
+✓ art: designed body x class creatures and two-tone accent markings (brief 005)
+✓ two-tone: accent only on legendary/mythic from different-element parents, sealed, survives save + share
+✓ migration: v7 save → v8 adds an empty battle record, creatures and lineage untouched
+✓ battle: 20 moves from element + class, same seed + taps = same fight, energy stays in 0..max
+✓ battle: element advantage, traits as passives, tapping specials wins more
+✓ sparring rewards: paid once per win, daily cap, losing costs nothing, fighters stop earning
+✓ ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves on the creature card, 390px
+✓ ring banners: a big VICTORY banner with the reward; a close fight cheers you on, never "lost"
+✓ N3: balance numbers live in CONFIG (static scan of logic modules, traits read CONFIG)
+✓ N8: radiant eggs unlock at exactly CONFIG.shop.radiantEggUnlockFusions fusions
+✓ N8: rare+ creatures in a meadow bill no upkeep and earn the sanctuary fraction
+✓ N8: no 390px overflow in the creature modal, lineage tree and den preview
+✓ ring tour: Cinder walks a first-time visitor through a real fight, then never again (unless replayed from ⚙️)
+✓ ring tour: waits until the first-run tutorial is over; v8 saves meet it on their next Ring visit
+✓ names follow the art: every catalogue code (bodies, stages, elements, hybrids) has the name and body label of the image it draws
+✓ no Wyrm on screen: an old save with Wyrm-era names, a Pouncer hybrid and its lineage render with no reptile word
+✓ brief 046: the Dex rebuild gives the frozen v9 test save exactly the base and hybrid discoveries it made, and changes nothing it is given
+✓ brief 046 migration: a v9 save boots as v10 with exactly the base and hybrid discoveries it made; backed up first; v9 log kept; nothing else changes; loading again changes nothing
+✓ brief 046 migration: a v9 save with no hybrids is unchanged except the version and the kept v9 log; claimed discovery milestones move to the new steps without paying again
+✓ brief 046 migration: a newer-version save with a v9-shaped Dex is never touched: no rebuild, no backup, saving off
+✓ brief 046 migration (report 065 E4): if the backup cannot be written the save migrates anyway; if the migrated save only fits without its backup, the backup makes room
+✓ brief 046: a fresh fusion that makes a Skyhoof Guardian fills the hybrid slot, not a base slot; the whole seeded script gives exactly its tally; a first hybrid is a new species
+✓ brief 048 step 1 (report 067 F2): a v4 save keeps a base species found while its base creature is still owned, whatever the counts say
+✓ brief 048 step 2 (report 067 F1, Eugene accepted): a hybrid bred back with a parent body folds two hybrid-only base slots into one hybrid slot: 4 species before, 3 after
+✓ brief 048 step 3 (report 067 F3): the replay budget is 50,000 and a save with an edited fusion counter and no known fused child rebuilds in under 200 ms, proving nothing it cannot
+✓ brief 048 step 4 (report 067 F4, Eugene: leave it claimable): a step reached but not claimed under the old numbers can be claimed once after the step, and never pays twice
+✓ brief 048 step 5 (report 067 F5): the discovery milestone steps cannot change without a save-schema bump (claims are stored by step number)
+✓ brief 046: the Dex is a storybook for everyone: 3 pages an element, arrows, dots, keys, drag and swipe turn the page, x / 375, a hybrid opens its window; the dev kit is not needed; 390px
+✓ built bundle: no player-visible "wyrm" (only allowlisted internal identifiers)
+✓ dist bundle loads over file:// with zero console errors
+✓ brief 040/044: dist/_headers ships the cache rules (assets, sw.js and the page all no-cache; never immutable), and netlify.toml no longer holds [[headers]]
+✓ brief 044: check_deploy.sh passes on dist/, warns on a stale build, and fails when /assets/ or its 404 is kept
+✓ shipped build over http (1): the service worker installs, precaches and controls the page
+✓ shipped build over http (2): an offline reload boots with 0 console errors and pictures from mft-art
+✓ shipped build over http (3): a new build with a changed picture takes over on the first reload and cleans up
+✓ shipped build over http (4): a precache entry that 404s keeps the old worker, the game loads, a later good build installs
+✓ shipped build over http (F3): a page answering after 10 s is served from the cache within 3000 ms + 1 s, and the cache still updates
+✓ shipped build over http (F3): a page answering 503 loads the game from the cache
+✓ shipped build over http (F5): with a cached copy, a page answering 302 sends the tab to the new address
+✓ shipped build over http (F4): a picture opened in its own tab is not stored as the page; offline the game still loads
+✓ shipped build over http (039): offline with the worker, a never-shown creature shows the no-signal shape; back online it shows the picture and mft-art holds it
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F1b): picture downloads held 6 s then sent show the loading shape until they arrive, then the picture, with one request each
+✓ shipped build over http (043 F1c, 054 F1): picture downloads that never answer keep the loading shape (never a blank card or a broken picture); after 60 s of ticks detached art boxes stay under sweepAt, and once the server answers new requests (old ones still held) the pictures are drawn within one last retry wait
+✓ shipped build over http (054 N5): host down with the repeat wait raised for the test: after 60 s of ticks detached art boxes stay under sweepAt (the waiting list is swept when a card is added)
+✗ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+    the host has been back 15000 ms + 2.5 s and the pictures are not drawn: {"onScreen":6,"loading":6,"nosignal":6,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+✓ shipped build over http (043 F3, report 059 P1): with every retry used up, an online event or the tab being shown again asks at once and the picture is drawn
+✓ shipped build over http (9): manifest hashes match the picture bytes and every /assets/ request carries the right ?v=
+✓ shipped build over http (kill 1): --kill-sw ships tools/sw.kill.js as sw.js and stamps the page; the normal dist/ is untouched
+✓ shipped build over http (kill 2): a normal install, then a --kill-sw build: two reloads leave no worker and no mft- caches, the game loads from the network with 0 console errors, and a later normal build registers again
+✓ shipped build over http (051): dist/ is a fresh build of the sources, and its v9 → v10 step gives the same Dex, dexV9, owed and claimed steps, relics and backup as the sources on the frozen v9 save, the P2 probe and an owed-step save
+
+1 FAILED
+EXIT 1

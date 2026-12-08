@@ -391,6 +391,8 @@ function poll() {
 /** Skip button or the last step: close the tour. A skipping first-timer still gets the gift. */
 function finish({ skipped = false } = {}) {
   if (skipped) tour.onSkip?.();
+  // Brief 053: the main tour explains coins, so a keeper who goes all the way through it needs no coin hint.
+  if (!skipped && tour === MAIN_TOUR && S.moneyHints) S.moneyHints.coins = true;
   Object.assign(tour.state(), { done: true, base: null });
   running = false;
   clearInterval(pollId); cancelAnimationFrame(rafId);

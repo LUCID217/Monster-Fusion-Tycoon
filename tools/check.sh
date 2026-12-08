@@ -8,6 +8,20 @@
 # 4. runs the Playwright suite (needs the `playwright` package + Chromium).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Brief 051 (review 070 E3): an overall time limit, so a hung browser or server can't stall a run (or the Stop hook)
+# for ever. The whole check normally takes 7 to 10 minutes; CHECK_TIMEOUT_S overrides the 25-minute limit.
+# Exit code 124 means the limit was hit.
+if [ -z "${MFT_CHECK_TIMED:-}" ] && command -v timeout >/dev/null 2>&1; then
+  export MFT_CHECK_TIMED=1
+  set +e
+  timeout --kill-after=30 "${CHECK_TIMEOUT_S:-1500}" bash "$0" "$@"
+  code=$?
+  set -e
+  if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
+    echo "FAIL: tools/check.sh hit its ${CHECK_TIMEOUT_S:-1500} s time limit (a test or the build hung)." >&2
+  fi
+  exit "$code"
+fi
 # Playbook section 10 step 1: say plainly what's missing, never a bare "command not found".
 if ! command -v node >/dev/null 2>&1; then
   echo "Node not found: install Node LTS from nodejs.org" >&2
@@ -15,6 +29,7 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 DIST=dist/monster-fusion-tycoon.html
 bash tools/release_guard.sh   # brief 026: no provisional art on main
+bash tools/browser_floor.sh   # brief 056: nothing newer than Chrome 80 / iOS 13.4 in js/
 SOURCES=(js css index.html tools/build-single.mjs tools/sw.template.js assets/creatures)
 before=$(git hash-object "$DIST" 2>/dev/null || echo none)
 node tools/build-single.mjs >/dev/null

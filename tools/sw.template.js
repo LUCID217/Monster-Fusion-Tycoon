@@ -8,6 +8,8 @@
 //  - Versioned by the build id: a new build replaces the old page cache and drops pictures that changed.
 //  - A picture that can't be fetched (offline, signal gone) is answered with a network error (brief 039), so the
 //    page sees the failure, keeps its loading shape and asks again later. The page draws every placeholder.
+//  - A picture download with no end is given up after PICTURE_GIVE_UP_MS (brief 054, report 063 F1), as the page
+//    gives it up: the page's cancel does not reach the worker's own request, which would keep its connection.
 const BUILD = '__BUILD__';
 const PAGE = '__PAGE__';
 const PRECACHE = __PRECACHE__;
@@ -15,6 +17,7 @@ const ART_VERSIONS = __ART_VERSIONS__;
 const SHELL = `mft-shell-${BUILD}`;
 const ART = 'mft-art';
 const NAV_TIMEOUT_MS = 3000; // wait this long for the page from the network before answering with the cached copy
+const PICTURE_GIVE_UP_MS = __PICTURE_GIVE_UP_MS__ + 1000; // a second after the page's give-up (CONFIG.artDelivery.retryMs, its last wait), so the page's own give-up is what the page sees
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(SHELL).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -72,11 +75,16 @@ self.addEventListener('fetch', event => {
       const art = await caches.open(ART);
       const hit = await art.match(req);
       if (hit) return hit;
+      // Brief 054: a download still going after PICTURE_GIVE_UP_MS is cancelled, which frees its connection (with
+      // six hung on HTTP/1.1 no new request could go out). Cancelling one that has ended does nothing.
+      const stop = new AbortController(), giveUp = setTimeout(() => stop.abort(), PICTURE_GIVE_UP_MS);
       try {
-        const res = await fetch(req);
-        if (res.ok) event.waitUntil(art.put(req, res.clone()).catch(() => {})); // brief 037 F9: the write lands; a full store is not an error
+        const res = await fetch(req, { signal: stop.signal });
+        if (res.ok) event.waitUntil(art.put(req, res.clone()).catch(() => {}).finally(() => clearTimeout(giveUp))); // brief 037 F9: the write lands; a full store is not an error
+        else clearTimeout(giveUp);
         return res;
       } catch {
+        clearTimeout(giveUp);
         return Response.error(); // brief 039 (report 053 F2): never a 200 stand-in, or the page would keep it
       }
     })());

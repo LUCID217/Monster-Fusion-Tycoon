@@ -1,0 +1,25 @@
+B0 [baseline, no change] grep=/054|043 F|brief 034 fix 4|brief 039|report 059 P4/ -> SURVIVED (14 passed, 0 failed, exit 0, 377 s)
+F1p [F1 undone in the page: a download with no end is never given up] grep=/054 F1|043 F1/ -> KILLED (3 passed, 1 failed, exit 1, 106 s)
+    ✗ brief 054 F1 (report 063 F1): with no worker, a picture download that never ends is give :: a download that never ends was not given up and asked again: not drawn 6525 ms after the first ask (give-up 4500 ms), 1 request(s)
+F1w [F1 undone in the worker: its own picture request is never given up] grep=/043 F1/ -> KILLED (1 passed, 2 failed, exit 1, 104 s)
+    ✗ shipped build over http (043 F1b): picture downloads held 6 s then sent show the loading :: the pictures were not drawn once they arrived: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+    ✗ shipped build over http (043 F1c, 054 F1): picture downloads that never answer keep the  :: the server has answered new requests for 15000 ms + 2.5 s (6 old ones still held) and the pictures are not drawn: {"onScreen":6,"loading":6,"nosignal":6,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+F1c [the page gives up but does not cancel (src kept)] grep=/054 F1|043 F1/ -> KILLED (2 passed, 2 failed, exit 1, 116 s)
+    ✗ brief 054 F1 (report 063 F1): with no worker, a picture download that never ends is give :: a download that never ends was not given up and asked again: not drawn 6513 ms after the first ask (give-up 4500 ms), 1 request(s)
+    ✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never draw :: the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+F1t [a given-up download waits the full retry wait again (its hang not counted)] grep=/054 F1|043 F1/ -> KILLED (3 passed, 1 failed, exit 1, 106 s)
+    ✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never draw :: the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+F2 [F2 undone: every card waits on the download in a task of its own] grep=/054 F2|043 F1/ -> SURVIVED (4 passed, 0 failed, exit 0, 160 s)
+F2s [the per-download waiting list is never swept] grep=/054 F2|043 F1/ -> KILLED (3 passed, 1 failed, exit 1, 170 s)
+    ✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never draw :: the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+N3 [no timed ask once the listed retries are used up (report 063 N3)] grep=/054 N3|043 F3/ -> KILLED (2 passed, 1 failed, exit 1, 111 s)
+    ✗ brief 054 N3 (report 063 F3): with ticks paused, a picture that failed in the creature w :: with ticks paused and the listed retries used up, the picture in the creature window was not asked for again within the last wait (2500 ms) + 1.5 s (waited 4000 ms)
+N5 [brief 043 F4 sweep removed (report 063 N5)] grep=/054 N5|043 F3, F4/ -> KILLED (1 passed, 1 failed, exit 1, 156 s)
+    ✗ shipped build over http (054 N5): host down with the repeat wait raised for the test: af :: 527 detached art boxes still alive after 60 s of ticks with the host down and the repeat wait raised (want under sweepAt, 300)
+N14 [every retry and the repeat at the first wait (2 s) for ever (report 063 N14)] grep=/054 N14|043 F3|brief 039|\(039\)/ -> KILLED (5 passed, 1 failed, exit 1, 130 s)
+    ✗ brief 054 N14 (report 063 F3): with the host down for 40 s, one on-screen picture is ask :: the picture was asked for 20 times in 40000 ms with the host down; the retry schedule [2000,5000,15000] allows 5 (plus one spare): a weak connection is being hammered
+P4 [Dex warm not limited to what is left of the decode cache (report 059 P4)] grep=/report 059 P4/ -> KILLED (0 passed, 1 failed, exit 1, 4 s)
+    ✗ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own crea :: the Dex warm worked out 25 thumbnails; the own warm took 24 (measured; warmMax is 24), so at most 24 fit in decodedCache (48)
+T4 [busy PC (report 063 F4): the first own picture of the warm is held 4.5 s, past the decode timeout; no product change] grep=/report 059 P4/ -> KILLED (0 passed, 1 failed, exit 1, 7 s)
+    ✗ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own crea :: the test needs fresh Dex cells and more of them than the cache has room left for: {"cache":48,"warmMax":24,"ownWarmed":23,"dex":25,"legendary":true,"thumbs":25}
+DONE (scratch copy restored and rebuilt)

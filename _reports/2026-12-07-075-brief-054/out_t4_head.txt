@@ -1,0 +1,3 @@
+T4 [busy PC (report 063 F4): the first own picture of the warm is held 4.5 s, past the decode timeout; no product change] grep=/report 059 P4/ -> KILLED (0 passed, 1 failed, exit 1, 16 s)
+    ✗ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own crea :: the Dex warm worked out 25 thumbnails; the own warm took 24, so at most 24 fit in decodedCache (48)
+DONE (scratch copy restored and rebuilt)

@@ -80,6 +80,7 @@ for (const f of readdirSync(join(root, 'js')).filter(f => f.endsWith('.js'))) {
 
 // --- Pictures ------------------------------------------------------------------
 const { CREATURE_ART } = await import(pathToFileURL(join(root, 'js', 'art_creatures.js')).href);
+const { CONFIG } = await import(pathToFileURL(join(root, 'js', 'config.js')).href); // brief 054: the worker's picture give-up
 const gameFiles = []; // dist-relative paths of the vinyl library (precached by the service worker)
 if (OFFLINE) {
   // Inline every creature picture (256px) so the one file needs nothing else.
@@ -157,7 +158,8 @@ if (KILL_SW) {
     .replace('__BUILD__', buildId)
     .replace('__PAGE__', page)
     .replace('__PRECACHE__', JSON.stringify(['./', page, ...gameFiles]))
-    .replace('__ART_VERSIONS__', JSON.stringify(versions));
+    .replace('__ART_VERSIONS__', JSON.stringify(versions))
+    .replace('__PICTURE_GIVE_UP_MS__', String(CONFIG.artDelivery.retryMs.at(-1))); // brief 054: the page's give-up
   put(join(outDir, 'sw.js'), sw);
 }
 
