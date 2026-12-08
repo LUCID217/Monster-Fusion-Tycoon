@@ -74,6 +74,8 @@ export function milestoneList() {
     { key: 'coins', label: 'Lifetime coins earned', value: Math.floor(S.counters.coinsEarned), steps: O.coinMilestones },
     { key: 'eggs', label: 'Eggs hatched', value: S.counters.eggsBought, steps: O.eggMilestones },
     { key: 'habitats', label: 'Habitats built', value: S.counters.habitatsBuilt, steps: O.habitatMilestones },
+    // Brief 058: levelled up into teen. Starts at 0 after the v11 step, so teens given by the migration pay nothing.
+    { key: 'teen', label: 'Creatures raised to teen', value: S.counters.teensRaised, steps: O.teenMilestones },
   ];
   // Steps reached under the old discovery numbers but not claimed then (brief 048): claimable now, once.
   const owed = S.objectives.milestonesOwed || {};

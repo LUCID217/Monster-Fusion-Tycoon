@@ -15,7 +15,7 @@ import {
 import { S, freshState } from './state.js';
 import { saveGame, loadGame, wipeSave, storageOk, storeSet } from './save.js';
 import { devKitOn, devSlot, setDevSlot, saveKey, devRuntime } from './devflags.js';
-import { makeBaseCreature, speciesName, creatureName, pairOfTypes, displayName } from './creature.js';
+import { makeBaseCreature, speciesName, creatureName, pairOfTypes, displayName, growthFields } from './creature.js';
 import { DEX_PAGES, dexKey } from './dex.js';
 import { rollTraits } from './traits.js';
 import { computeChild, childSeedFor, fusionOdds, registerDiscovery } from './fusion.js';
@@ -67,12 +67,14 @@ export function stageTiers() {
   return { baby: 1, kid: STAGE_TIERS.babyMaxTier + 1, teen: STAGE_TIERS.kidMaxTier + 1 };
 }
 
-/** A creature built to order (not added anywhere). Stats grow with the tier like a fused child's. */
+/** A creature built to order (not added anywhere). Stats grow with the tier like a fused child's. Its level is the
+ *  first level of the stage its tier would draw (brief 058), so "one of each stage" still gives a baby, kid and teen. */
 export function buildCreature({ type, cls, element, tier = 1, rarity = 'common', seed = null }) {
   const c = makeBaseCreature({ element, rarity, seed });
   c.type = type;
   c.cls = cls;
   c.tier = Math.max(1, Math.min(F.maxTier, tier | 0));
+  c.level = { baby: 1, kid: CONFIG.growth.stageMinLevel.kid, teen: CONFIG.growth.stageMinLevel.teen }[stageOf({ tier: c.tier })];
   const grow = 1 + F.statTierBonus * (c.tier - 1);
   for (const k of Object.keys(c.stats)) c.stats[k] = Math.min(F.statCap, Math.max(1, Math.round(c.stats[k] * grow)));
   c.traits = rollTraits(c);
@@ -144,7 +146,7 @@ export function allPairsTable(cls, element) {
     const seedOf = t => hashStr(`devkit|${t}|${cls}|${element}`) >>> 0;
     const a = buildCreature({ type: ta, cls, element, seed: seedOf(ta) });
     const b = buildCreature({ type: tb, cls, element, seed: seedOf(tb + '|b') });
-    const child = computeChild(a, b, hashStr(`devkit-pair|${ta}|${tb}|${cls}|${element}`) >>> 0);
+    const child = Object.assign(computeChild(a, b, hashStr(`devkit-pair|${ta}|${tb}|${cls}|${element}`) >>> 0), growthFields());
     const pair = ta === tb ? null : [ta, tb].sort().join('_');
     const intended = intendedArtKey(child, pair);
     const drawn = resolveCreatureArt(child, pair);
@@ -474,7 +476,7 @@ function renderFusionPreview() {
   const out = panel.querySelector('#ft-out');
   if (a === b) { out.innerHTML = '<div class="bad">Pick two different creatures.</div>'; return; }
   const odds = fusionOdds(a, b);
-  const child = computeChild(a, b, childSeedFor(a, b));
+  const child = Object.assign(computeChild(a, b, childSeedFor(a, b)), growthFields()); // a real child starts at level 1
   const pair = a.type === b.type ? null : [a.type, b.type].sort().join('_');
   const intended = intendedArtKey(child, pair);
   const drawn = resolveCreatureArt(child, pair);

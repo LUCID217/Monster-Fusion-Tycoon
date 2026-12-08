@@ -123,10 +123,50 @@ export function makeBaseCreature({ element = null, rarity = null, seed = null, r
     habitatId: null,         // which habitat it lives in (null = reserve/pen)
     bornAt: Date.now(),
     fusedCount: 0,           // times used as a fusion parent (flavor stat)
+    ...growthFields(),       // v11 (brief 058): level 1, a baby
   };
   c.traits = rollTraits(c);  // passive traits, deterministic from seed+rarity
   c.name = speciesName(c);
   return c;
+}
+
+// --- Growth: level, XP and the stats a level adds (brief 058) -----------------
+// A creature's level (1..CONFIG.growth.maxLevel) sets its growth stage (art.js stageOf) and multiplies its stats
+// where they are READ: revenue (power), happiness (charm) and the Ring. The stored stats never change with level,
+// and fusion reads the stored stats (fusion.js), so growth never compounds through generations.
+
+/** The v11 growth fields of a new creature (a hatched egg, a starter, a fused child): level 1 with no XP. */
+export function growthFields() {
+  return { level: 1, xp: 0, xpTotal: 0, copies: 0, skills: [] };
+}
+
+/** The creature's level, or null for something with no level (a pre-v11 lineage snapshot, an import). */
+export function levelOf(c) {
+  const lv = c?.level;
+  return Number.isInteger(lv) ? Math.max(1, Math.min(CONFIG.growth.maxLevel, lv)) : null;
+}
+
+/** XP from `level` to the next one, or null at the top level. */
+export function xpToNext(level) {
+  if (level >= CONFIG.growth.maxLevel) return null;
+  return Math.round(CONFIG.growth.xpBase * Math.pow(CONFIG.growth.xpGrowth, level - 1));
+}
+
+/** The stat multiplier a creature's level gives (1 at level 1, or with no level). */
+export function growthMult(c) {
+  return 1 + CONFIG.growth.statPerLevel * ((levelOf(c) ?? 1) - 1);
+}
+
+/** The stats as read for revenue, happiness and the Ring: stored stats × the growth multiplier, rounded. */
+export function grownStats(c) {
+  const m = growthMult(c);
+  const s = c.stats || {};
+  return { power: Math.round(s.power * m), charm: Math.round(s.charm * m), vitality: Math.round(s.vitality * m) };
+}
+
+/** A copy of the creature with its grown stats, for the Ring (battle.js reads `stats`). Never stored. */
+export function grown(c) {
+  return { ...c, stats: grownStats(c) };
 }
 
 // --- Derived economy values (see economy.js for the tick that uses these) ----
@@ -134,10 +174,11 @@ export function makeBaseCreature({ element = null, rarity = null, seed = null, r
 /** Coins/sec this creature generates BEFORE happiness/habitat multipliers. */
 export function baseRevenuePerSec(c) {
   const classMult = CONFIG.classes[c.cls]?.revenueMult ?? 1; // Brutes earn big
-  return CONFIG.economy.rarityRevenuePerSec[c.rarity] * (c.stats.power / 100) * classMult;
+  return CONFIG.economy.rarityRevenuePerSec[c.rarity] * (grownStats(c).power / 100) * classMult; // level reads in (brief 058)
 }
 
-/** Coins/sec upkeep. High vitality discounts maintenance (up to 50%). */
+/** Coins/sec upkeep. High vitality discounts maintenance (up to 50%). Reads the stored vitality: a level never
+ *  lowers upkeep (brief 058, no double effect). */
 export function maintenancePerSec(c) {
   const base = CONFIG.economy.rarityMaintenancePerSec[c.rarity];
   const discount = 1 - CONFIG.economy.vitalityMaintDiscount * Math.min(c.stats.vitality, 100) / 100;
