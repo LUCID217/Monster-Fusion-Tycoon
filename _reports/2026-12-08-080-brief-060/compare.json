@@ -1,0 +1,16 @@
+{
+ "recordVideo": {
+  "psnrDb": 7.17,
+  "size": "1080x1920",
+  "paddedShare": 0.84,
+  "file": "C:\\Users\\eugen\\AppData\\Local\\Temp\\claude\\s\\712455207617\\scratchpad\\compare\\video\\page@6df5f931b57c739b62fb7f971b2ec2d5.webm",
+  "kb": 1052
+ },
+ "screencast": {
+  "psnrDb": 27.24,
+  "jpegQuality": 92,
+  "frames": 20
+ },
+ "verdict": "cdp-screencast",
+ "note": "PSNR of a still frame against page.screenshot of the same screen. compare.png: video still | screencast still | video mid-turn | screencast mid-turn."
+}

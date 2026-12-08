@@ -1,0 +1,357 @@
+{
+ "week": "2026-W50",
+ "seed": "1",
+ "count": 6,
+ "created": "2026-12-08T01:25:48.327Z",
+ "source": "https://monster-fusion-0125bf.netlify.app/?notrack=1",
+ "liveSaveSchema": 10,
+ "captureMethod": "cdp-screencast",
+ "cut": false,
+ "runSec": 624.3,
+ "clips": [
+  {
+   "id": "mft-2026-W50-01-hatch",
+   "moment": "hatch",
+   "angle": "high-energy",
+   "shows": {
+    "eggs": [
+     {
+      "egg": "mystery",
+      "name": "Tidepounce Seer",
+      "rarity": "common"
+     },
+     {
+      "egg": "frost",
+      "name": "Sleetwing Guardian",
+      "rarity": "common"
+     },
+     {
+      "egg": "ember",
+      "name": "Ashmite Guardian",
+      "rarity": "common"
+     },
+     {
+      "egg": "mystery",
+      "name": "Mossback Tender",
+      "rarity": "common"
+     }
+    ],
+    "payoff": {
+     "egg": "mystery",
+     "name": "Mossback Tender",
+     "rarity": "common"
+    }
+   },
+   "keeper": {
+    "creatures": 25,
+    "species": 22,
+    "schema": 10
+   },
+   "durationSec": 16.03,
+   "segments": [
+    "egg 1",
+    "egg 2",
+    "egg 3",
+    "egg 4"
+   ],
+   "captureSec": 66,
+   "encodeSec": 0,
+   "cover": "mft-2026-W50-01-hatch/cover.jpg",
+   "files": {
+    "master": null,
+    "langs": {}
+   }
+  },
+  {
+   "id": "mft-2026-W50-02-fusion",
+   "moment": "fusion",
+   "angle": "high-energy",
+   "shows": {
+    "fusions": [
+     {
+      "parents": [
+       "Cinderhound Brute",
+       "Leafwing Guardian"
+      ],
+      "preview": "Element · 🌿 Grove feeds 🔥 Ember → child is 🔥 Ember, stats ×1.08 (4% mutation) Body · 🐾 Beast 50% / 🪶 Avian 50% (rarer parent favoured) Hybrid · a Skyhoof, whatever body it takes Class · 🔮 Seer (Better egg and rare-find luck) Tier 2 · Rarity common 76% / uncommon 20% / rare 4%",
+      "child": {
+       "name": "Skyhoof Seer",
+       "rarity": "uncommon"
+      }
+     },
+     {
+      "parents": [
+       "Skyhoof Seer",
+       "Leafwing Seer"
+      ],
+      "preview": "Element · 🌿 Grove feeds 🔥 Ember → child is 🔥 Ember, stats ×1.08 (4% mutation) Body · 🐾 Beast 60% / 🪶 Avian 40% (rarer parent favoured) Hybrid · a Skyhoof, whatever body it takes Class · 🔮 Seer (Better egg and rare-find luck) Tier 3 · Rarity common 10% / uncommon 58% / rare 24% / epic 8%",
+      "child": {
+       "name": "Skyhoof Seer",
+       "rarity": "uncommon"
+      }
+     }
+    ],
+    "payoff": {
+     "name": "Skyhoof Seer",
+     "rarity": "uncommon"
+    }
+   },
+   "keeper": {
+    "creatures": 17,
+    "species": 17,
+    "schema": 10
+   },
+   "durationSec": 19.83,
+   "segments": [
+    "pair 1",
+    "fuse 1",
+    "reveal 1",
+    "pair 2",
+    "fuse 2",
+    "reveal 2"
+   ],
+   "captureSec": 123.1,
+   "encodeSec": 0,
+   "cover": "mft-2026-W50-02-fusion/cover.jpg",
+   "files": {
+    "master": null,
+    "langs": {}
+   }
+  },
+  {
+   "id": "mft-2026-W50-03-dex",
+   "moment": "dex",
+   "angle": "calm",
+   "shows": {
+    "pages": [
+     {
+      "element": "ember",
+      "page": "Base"
+     },
+     {
+      "element": "ember",
+      "page": "Hybrids I"
+     },
+     {
+      "element": "ember",
+      "page": "Hybrids II"
+     },
+     {
+      "element": "tide",
+      "page": "Base"
+     },
+     {
+      "element": "grove",
+      "page": "Base"
+     }
+    ],
+    "opened": [
+     {
+      "name": "Spraywing Guardian",
+      "rarity": "common"
+     },
+     {
+      "name": "Thornmite Brute",
+      "rarity": "common"
+     }
+    ],
+    "payoff": {
+     "name": "Thornmite Brute",
+     "rarity": "common"
+    },
+    "dexCount": "35/375"
+   },
+   "keeper": {
+    "creatures": 39,
+    "species": 35,
+    "schema": 10
+   },
+   "durationSec": 18.07,
+   "segments": [
+    "dex"
+   ],
+   "captureSec": 186.1,
+   "encodeSec": 0,
+   "cover": "mft-2026-W50-03-dex/cover.jpg",
+   "files": {
+    "master": null,
+    "langs": {}
+   }
+  },
+  {
+   "id": "mft-2026-W50-04-hatch",
+   "moment": "hatch",
+   "angle": "high-energy",
+   "shows": {
+    "eggs": [
+     {
+      "egg": "grove",
+      "name": "Barkwarden Tender",
+      "rarity": "uncommon"
+     },
+     {
+      "egg": "ember",
+      "name": "Kilnheart Trickster",
+      "rarity": "common"
+     },
+     {
+      "egg": "frost",
+      "name": "Icetick Tender",
+      "rarity": "common"
+     },
+     {
+      "egg": "stone",
+      "name": "Cragmaw Guardian",
+      "rarity": "common"
+     },
+     {
+      "egg": "mystery",
+      "name": "Fernprowl Trickster",
+      "rarity": "common"
+     }
+    ],
+    "payoff": {
+     "egg": "mystery",
+     "name": "Fernprowl Trickster",
+     "rarity": "common"
+    }
+   },
+   "keeper": {
+    "creatures": 24,
+    "species": 22,
+    "schema": 10
+   },
+   "durationSec": 21.3,
+   "segments": [
+    "egg 1",
+    "egg 2",
+    "egg 3",
+    "egg 4",
+    "egg 5"
+   ],
+   "captureSec": 76.3,
+   "encodeSec": 0,
+   "cover": "mft-2026-W50-04-hatch/cover.jpg",
+   "files": {
+    "master": null,
+    "langs": {}
+   }
+  },
+  {
+   "id": "mft-2026-W50-05-fusion",
+   "moment": "fusion",
+   "angle": "high-energy",
+   "shows": {
+    "fusions": [
+     {
+      "parents": [
+       "Coralforge Seer",
+       "Fernprowl Trickster"
+      ],
+      "preview": "Element · 🌊 Tide feeds 🌿 Grove → child is 🌿 Grove, stats ×1.08 (12% mutation) Body · 🗿 Construct 50% / 🐈 Pouncer 50% (rarer parent favoured) Hybrid · a Cogwhisker, whatever body it takes Class · 🛡️ Guardian (Raises habitat happiness) Tier 2 · Rarity common 72% / uncommon 22% / rare 6%",
+      "child": {
+       "name": "Cogwhisker Guardian",
+       "rarity": "common"
+      }
+     },
+     {
+      "parents": [
+       "Cogwhisker Guardian",
+       "Rimefang Guardian"
+      ],
+      "preview": "Element · ⚡ Volatile! ❄️ Frost 50% / 🌿 Grove 50% · stats ×1.10 (24% mutation) Body · 🐾 Beast 60% / 🗿 Construct 40% (rarer parent favoured) Hybrid · a Ironhide, whatever body it takes Class · 🛡️ Guardian (Raises habitat happiness) Tier 3 · Rarity common 10% / uncommon 61% / rare 23% / epic 7%",
+      "child": {
+       "name": "Ironhide Guardian",
+       "rarity": "rare"
+      }
+     }
+    ],
+    "payoff": {
+     "name": "Ironhide Guardian",
+     "rarity": "rare"
+    }
+   },
+   "keeper": {
+    "creatures": 18,
+    "species": 16,
+    "schema": 10
+   },
+   "durationSec": 20.2,
+   "segments": [
+    "pair 1",
+    "fuse 1",
+    "reveal 1",
+    "pair 2",
+    "fuse 2",
+    "reveal 2"
+   ],
+   "captureSec": 73.5,
+   "encodeSec": 0,
+   "cover": "mft-2026-W50-05-fusion/cover.jpg",
+   "files": {
+    "master": null,
+    "langs": {}
+   }
+  },
+  {
+   "id": "mft-2026-W50-06-dex",
+   "moment": "dex",
+   "angle": "calm",
+   "shows": {
+    "pages": [
+     {
+      "element": "stone",
+      "page": "Base"
+     },
+     {
+      "element": "stone",
+      "page": "Hybrids I"
+     },
+     {
+      "element": "stone",
+      "page": "Hybrids II"
+     },
+     {
+      "element": "ember",
+      "page": "Base"
+     },
+     {
+      "element": "grove",
+      "page": "Base"
+     }
+    ],
+    "opened": [
+     {
+      "name": "Flarewing Seer",
+      "rarity": "common"
+     },
+     {
+      "name": "Fernprowl Guardian",
+      "rarity": "common"
+     }
+    ],
+    "payoff": {
+     "name": "Fernprowl Guardian",
+     "rarity": "common"
+    },
+    "dexCount": "34/375"
+   },
+   "keeper": {
+    "creatures": 41,
+    "species": 34,
+    "schema": 10
+   },
+   "durationSec": 17.93,
+   "segments": [
+    "dex"
+   ],
+   "captureSec": 96.4,
+   "encodeSec": 0,
+   "cover": "mft-2026-W50-06-dex/cover.jpg",
+   "files": {
+    "master": null,
+    "langs": {}
+   }
+  }
+ ]
+}
