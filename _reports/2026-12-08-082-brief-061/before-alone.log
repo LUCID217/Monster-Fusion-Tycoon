@@ -1,0 +1,69 @@
+--- run 1 (112 s)
+✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+    the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 2 (101 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 3 (102 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 4 (111 s)
+✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+    the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 5 (111 s)
+✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+    the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 6 (111 s)
+✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+    the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 7 (101 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 8 (111 s)
+✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+    the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 9 (102 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 10 (102 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 11 (113 s)
+✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+    the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 12 (101 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 13 (102 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 14 (102 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 15 (105 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 16 (111 s)
+✗ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+    the pictures were not drawn within the first retry (2000 ms + 3 s) of the holds ending: {"onScreen":6,"loading":6,"nosignal":0,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 17 (111 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✗ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+    the host has been back 15000 ms + 2.5 s and the pictures are not drawn: {"onScreen":6,"loading":6,"nosignal":6,"drawn":0,"blank":0,"dead":0,"broken":0,"deadExample":null}
+--- run 18 (102 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 19 (113 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+--- run 20 (102 s)
+✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+✓ shipped build over http (043 F3, F4): host down past every retry, with no online event: after 60 s of ticks detached art boxes stay under sweepAt, nothing is asked for while the cards are off screen, and once the host is back the pictures are drawn within one last retry wait
+pass: 32 fail: 8

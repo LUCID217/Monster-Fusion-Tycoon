@@ -1,0 +1,204 @@
+diff --git a/C:/Users/eugen/AppData/Local/Temp/claude/s/234440013102/scratchpad/run.head.mjs b/C:/Users/eugen/AppData/Local/Temp/claude/s/234440013102/scratchpad/run.fixed.mjs
+index da4568b..646cf01 100644
+--- a/C:/Users/eugen/AppData/Local/Temp/claude/s/234440013102/scratchpad/run.head.mjs
++++ b/C:/Users/eugen/AppData/Local/Temp/claude/s/234440013102/scratchpad/run.fixed.mjs
+@@ -4013,7 +4013,9 @@ const shipCacheControl = p => {
+ 
+ /** Brief 043 (from report 059's harness): what the server does with a creature picture request, set while the page
+  *  is open; a request keeps the mode it arrived in. ok | close (socket closed at once: host down) | holdclose (held
+- *  st.holdMs, then the socket closed: a signal that hangs, then drops) | holdsend (held st.holdMs, then sent) | hold
++ *  st.holdMs, then the socket closed: a signal that hangs, then drops; brief 061: an interim "100 Continue" goes out
++ *  first, so the browser counts the request as answered and reports the drop to the page instead of quietly sending
++ *  it again on a new connection, as Chromium does when a kept-alive connection closes before any response) | holdsend (held st.holdMs, then sent) | hold
+  *  (never answered). st.held counts held requests still open; st.sent lists every picture URL answered 200 or 304.
+  *  st.redirect (report 059 F5): when set, the game's address answers 302 to that path. 404s carry the path's
+  *  Cache-Control rule, as Netlify's do (report 059 F2); st.cc (brief 044), when set, is (path, status) → a
+@@ -4027,7 +4029,7 @@ async function shippedServer() {
+     const pic = p.startsWith('/assets/creatures/') ? st.pic : 'ok';
+     if (pic === 'close') { req.socket.destroy(); return; }
+     if (pic === 'hold') { st.held++; return; }
+-    if (pic === 'holdclose') { st.held++; setTimeout(() => { st.held--; req.socket.destroy(); }, st.holdMs); return; }
++    if (pic === 'holdclose') { res.writeContinue(); st.held++; setTimeout(() => { st.held--; req.socket.destroy(); }, st.holdMs); return; }
+     if (st.redirect && (p === '/' || p === '/' + SHIP_PAGE)) { res.writeHead(302, { location: st.redirect, 'cache-control': 'no-cache' }); res.end(); return; }
+     const ruleCc = shipCacheControl(p); // headers match the requested path, before the rewrite
+     const ccFor = status => (st.cc && st.cc(p, status)) || ruleCc;
+@@ -4112,11 +4114,31 @@ async function until(fn, ms = 10000, step = 200) {
+   while (!(v = await fn()) && Date.now() < end) await new Promise(r => setTimeout(r, step));
+   return v;
+ }
+-const swControlled = page => page.evaluate(async () => {
+-  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 15000))]);
+-  for (let i = 0; reg && i < 100 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 100));
+-  return !!navigator.serviceWorker.controller;
+-});
++/** Brief 061 (reports 076, 078): wait for the worker to control the page on its own events, not a fixed poll. First
++ *  navigator.serviceWorker.ready (a worker installed, precached and activating), then the controller (the worker's
++ *  clients.claim() fires controllerchange). Each step has its own time limit: on a busy PC the install's precache can
++ *  take longer than the old 15 s race allowed. Returns whether the page is controlled; when it is not, `swWhy` names
++ *  the step that never happened and the registration's state, for the caller's message. */
++let swWhy = '';
++async function swControlled(page, readyMs = 45000, claimMs = 15000) {
++  const r = await page.evaluate(async ([readyMs, claimMs]) => {
++    const sw = navigator.serviceWorker;
++    const state = async () => {
++      const reg = await sw.getRegistration();
++      if (!reg) return 'no registration';
++      return ['installing', 'waiting', 'active'].map(k => `${k}: ${reg[k] ? reg[k].state : '-'}`).join(', ');
++    };
++    if (sw.controller) return { ok: true };
++    const claimed = new Promise(ok => sw.addEventListener('controllerchange', () => ok(true), { once: true }));
++    const late = ms => new Promise(ok => setTimeout(ok, ms, false));
++    if (!(await Promise.race([sw.ready.then(() => true), late(readyMs)])))
++      return { ok: false, why: `no worker became active within ${readyMs} ms (navigator.serviceWorker.ready never resolved; ${await state()})` };
++    if (sw.controller || await Promise.race([claimed, late(claimMs)])) return { ok: !!sw.controller };
++    return { ok: false, why: `a worker is active but never took control of the page (no controllerchange within ${claimMs} ms of ready; ${await state()})` };
++  }, [readyMs, claimMs]);
++  swWhy = r.ok ? '' : r.why;
++  return r.ok;
++}
+ /** Caches, which page is on screen and which page is cached as "the page". */
+ const swState = page => page.evaluate(async PAGE => {
+   const out = { shells: {}, art: [], marker: (document.documentElement.outerHTML.match(/<!--build (\w+)-->/) || [])[1] || 'orig' };
+@@ -4142,7 +4164,7 @@ const picturesCached = (page, hrefs) => page.evaluate(async hs => {
+  *  every shown picture is in mft-art. */
+ async function shippedInstalled(base) {
+   const o = await shippedOpen(base);
+-  assert(await swControlled(o.page), 'the service worker never controlled the page');
++  assert(await swControlled(o.page), `the service worker never controlled the page: ${swWhy}`);
+   await shippedReload(o.page);
+   o.shown = await until(async () => { const hs = await shownPictures(o.page); return hs.length && await picturesCached(o.page, hs) ? hs : null; });
+   assert(o.shown, 'the shown creature pictures never reached mft-art');
+@@ -4187,7 +4209,7 @@ await test('shipped build over http (1): the service worker installs, precaches
+   const { st, stop, base } = await shippedServer();
+   const { ctx, page, errors } = await shippedOpen(base);
+   try {
+-    assert(await swControlled(page), 'the page is not controlled by the service worker');
++    assert(await swControlled(page), `the page is not controlled by the service worker: ${swWhy}`);
+     const s = await until(async () => { const v = await swState(page); return v.shells[SHELL_A] === SW_PRECACHE.length ? v : null; });
+     assert(s, `${SHELL_A} should hold all ${SW_PRECACHE.length} precache entries`);
+     const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).active.scriptURL);
+@@ -4362,7 +4384,7 @@ await test('shipped build over http (039): offline with the worker, a never-show
+  *  creatures this browser has never shown, 12 placed). The caller sets st.pic and reloads. */
+ async function shippedSeeded(base, seedBase) {
+   const o = await shippedOpen(base);
+-  assert(await swControlled(o.page), 'the service worker never controlled the page');
++  assert(await swControlled(o.page), `the service worker never controlled the page: ${swWhy}`);
+   await o.page.evaluate(async seedBase => {
+     const { S } = await import('state'); const { makeBaseCreature } = await import('creature');
+     const { placeCreature, buyHabitat } = await import('economy'); const { saveGame } = await import('save');
+@@ -4420,6 +4442,20 @@ async function watchArt(page, st, worst, done, ms) {
+   }
+ }
+ const allDrawn = l => l.onScreen > 0 && l.drawn === l.onScreen;
++/** The picture URLs (absolute) drawn in the creature art boxes on screen. */
++const onScreenPictures = page => page.evaluate(() => [...document.querySelectorAll('#main .panel.active .creature-card .art')]
++  .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; })
++  .flatMap(el => [...el.querySelectorAll('image, img')].map(n => n.getAttribute('href') || n.getAttribute('src') || ''))
++  .filter(h => h.includes('assets/creatures/')).map(h => new URL(h, location.href).href));
++/** Brief 061: the page's own picture requests as the browser reports them: asked (the game set a src), failed,
++ *  arrived (the bytes reached the page). Times are Date.now() in the test. */
++function pictureEvents(page) {
++  const evs = [], pic = r => r.url().includes('/assets/creatures/');
++  page.on('request', r => pic(r) && evs.push({ ev: 'asked', url: r.url(), t: Date.now() }));
++  page.on('requestfailed', r => pic(r) && evs.push({ ev: 'failed', url: r.url(), t: Date.now() }));
++  page.on('requestfinished', r => pic(r) && evs.push({ ev: 'arrived', url: r.url(), t: Date.now() }));
++  return evs;
++}
+ const pageMs = page => page.evaluate(() => performance.now());
+ /** Live <div class="art"> boxes no longer in the page, after a forced garbage collection (report 059's measure). */
+ async function detachedArt(cdp) {
+@@ -4440,6 +4476,7 @@ await test('shipped build over http (043 F1a): picture downloads held 6 s then c
+     const { retryMs, decodeTimeoutMs } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+     assert(st.holdMs > decodeTimeoutMs + 1500, 'the hold must outlast the decode timeout');
+     st.pic = 'holdclose';
++    const pics = pictureEvents(o.page);
+     await shippedReloadHeld(o.page);
+     const worst = { dead: 0, blank: 0, broken: 0 };
+     await watchArt(o.page, st, worst, async () => await pageMs(o.page) > decodeTimeoutMs + 1500, 10000); // past the decode timeout, before the holds end
+@@ -4447,11 +4484,31 @@ await test('shipped build over http (043 F1a): picture downloads held 6 s then c
+     assert(worst.dead === 0, `past the decode timeout, a held download was drawn: a picture node for a file that has not arrived: ${JSON.stringify(worst.deadAt)}`);
+     assert(st.held > 0 && during.loading > 0, `no download was held past the decode timeout: ${JSON.stringify(during)} (held ${st.held})`);
+     st.pic = 'ok'; // the signal is back for new requests; the held ones still close when their hold ends
++    const tOk = Date.now();
+     await watchArt(o.page, st, worst, () => st.held === 0, st.holdMs + 3000);
+-    const drawn = await watchArt(o.page, st, worst, allDrawn, retryMs[0] + 3000);
++    const tEnd = Date.now(), firstRetry = retryMs[0] + 3000;
++    // Brief 061 (report 075 E3): on this PC a connection opened just as the held ones drop can get the server's answer
++    // only ~10 s later (the server answered at once; Chrome's net log shows the bytes arriving 10 s on), and the
++    // browser's six picture slots wait behind it. The game's part is measured where it happens: it asks again within
++    // the first retry wait, and draws a picture as soon as the bytes reach the page. Only a late arrival moves the
++    // drawing deadline; a stall past retryMs.at(-1) + 5 s still fails.
++    let tDrawn = 0;
++    const drawn = await watchArt(o.page, st, worst, l => allDrawn(l) && (tDrawn = Date.now()), retryMs.at(-1) + 5000);
++    const shown = drawn ? await onScreenPictures(o.page) : [];
++    const lastArrival = Math.max(0, ...pics.filter(e => e.ev === 'arrived' && shown.includes(e.url) && e.t <= tDrawn).map(e => e.t));
++    const late = shown.flatMap(url => {
++      const fail = pics.filter(e => e.ev === 'failed' && e.url === url && e.t >= tOk && e.t <= tEnd + 500).pop();
++      if (!fail) return []; // never failed (asked after the server recovered): nothing to retry
++      const again = pics.find(e => e.ev === 'asked' && e.url === url && e.t > fail.t);
++      return again && again.t - fail.t <= firstRetry ? [] : [`${url.split('/').pop()} asked again ${again ? again.t - fail.t + ' ms' : 'never'} after it failed`];
++    });
++    const picLog = () => JSON.stringify(['asked', 'failed', 'arrived'].map(ev => [ev, pics.filter(e => e.ev === ev && e.t >= tEnd).length]));
+     assert(worst.dead === 0, `a picture node for a file that never arrived: ${JSON.stringify(worst.deadAt)}`);
+     assert(worst.blank === 0 && worst.broken === 0, `a card went blank or showed a broken picture: ${JSON.stringify(worst)}`);
+-    assert(drawn, `the pictures were not drawn within the first retry (${retryMs[0]} ms + 3 s) of the holds ending: ${JSON.stringify(await artLook(o.page, st))}`);
++    assert(drawn, `the pictures were not drawn within ${retryMs.at(-1)} ms + 5 s of the holds ending: ${JSON.stringify(await artLook(o.page, st))}; page picture requests since then (asked, failed, arrived): ${picLog()}`);
++    assert(late.length === 0, `a failed picture on screen was not asked for again within the first retry (${retryMs[0]} ms + 3 s): ${late.join('; ')}`);
++    const deadline = Math.max(tEnd + firstRetry, lastArrival + 1500) + 250; // + one look at the screen
++    assert(tDrawn <= deadline, `the pictures were drawn ${tDrawn - tEnd} ms after the holds ended: later than the first retry (${retryMs[0]} ms + 3 s) and than 1.5 s after the last of them reached the page (${lastArrival ? lastArrival - tEnd + ' ms' : 'never'})`);
+     assert(await o.page.evaluate(() => window.__noReload === true), 'the page reloaded');
+     assert(shippedErrors(o).length === 0, 'console errors: ' + shippedErrors(o).join(' | '));
+   } finally { await o.ctx.close(); stop(); }
+@@ -4548,6 +4605,7 @@ await test('shipped build over http (043 F3, F4): host down past every retry, wi
+     const { retryMs, sweepAt } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+     const lastWait = retryMs.at(-1), problems = [];
+     st.pic = 'close'; // every picture request fails at once; the phone never says it is offline
++    const pics = pictureEvents(o.page);
+     await shippedReloadHeld(o.page);
+     const tDown = Date.now(), cdp = await o.ctx.newCDPSession(o.page);
+     const worst = { dead: 0, blank: 0, broken: 0 };
+@@ -4568,8 +4626,24 @@ await test('shipped build over http (043 F3, F4): host down past every retry, wi
+     await o.page.click('#tabs .tab[data-tab="menagerie"]');
+     await o.page.waitForTimeout(1000);
+     st.pic = 'ok';
+-    const drawn = await watchArt(o.page, st, worst, allDrawn, lastWait + 2500);
+-    if (!drawn) problems.push(`the host has been back ${lastWait} ms + 2.5 s and the pictures are not drawn: ${JSON.stringify(await artLook(o.page, st))}`);
++    // Brief 061: as in 043 F1a, the game's part is measured where it happens (the page asks within one last retry wait
++    // of the host coming back, and draws a picture as soon as its bytes reach the page); only a late arrival in the
++    // browser moves the drawing deadline, and a stall past a further 12 s still fails.
++    const tBack = Date.now(), oneWait = lastWait + 2500;
++    let tDrawn = 0;
++    const drawn = await watchArt(o.page, st, worst, l => allDrawn(l) && (tDrawn = Date.now()), oneWait + 12000);
++    if (!drawn) problems.push(`the host has been back ${oneWait + 12000} ms and the pictures are not drawn: ${JSON.stringify(await artLook(o.page, st))}; page picture requests since (asked, failed, arrived): ${JSON.stringify(['asked', 'failed', 'arrived'].map(ev => [ev, pics.filter(e => e.ev === ev && e.t >= tBack).length]))}`);
++    else {
++      const shown = await onScreenPictures(o.page);
++      const arrival = url => pics.filter(e => e.ev === 'arrived' && e.url === url && e.t <= tDrawn).pop();
++      const lastArrival = Math.max(0, ...shown.map(u => arrival(u)?.t || 0));
++      const slow = shown.flatMap(url => {
++        const got = arrival(url), ask = got && pics.filter(e => e.ev === 'asked' && e.url === url && e.t <= got.t).pop();
++        return ask && ask.t - tBack <= oneWait ? [] : [`${url.split('/').pop()}: ${ask ? 'asked ' + (ask.t - tBack) + ' ms after the host came back' : 'no request seen'}`];
++      });
++      if (slow.length) problems.push(`with the host back, a picture on screen was not asked for within one last retry wait (${lastWait} ms + 2.5 s): ${slow.join('; ')}`);
++      if (tDrawn > Math.max(tBack + oneWait, lastArrival + 1500) + 250) problems.push(`the pictures were drawn ${tDrawn - tBack} ms after the host came back: later than one last retry wait (${lastWait} ms + 2.5 s) and than 1.5 s after the last of them reached the page (${lastArrival - tBack} ms)`);
++    }
+     if (worst.dead || worst.blank || worst.broken) problems.push(`a dead picture node, a blank card or a broken picture: ${JSON.stringify(worst)}`);
+     if (!(await o.page.evaluate(() => window.__noReload === true))) problems.push('the page reloaded');
+     const errs = shippedErrors(o);
+@@ -4711,7 +4785,7 @@ await test('shipped build over http (kill 2): a normal install, then a --kill-sw
+     // Recovery is two-way: the next normal deploy brings the offline cache back.
+     st.layers = [DIST];
+     await shippedReload(o.page);
+-    assert(await swControlled(o.page), 'a normal build after the kill switch should register and control the page again');
++    assert(await swControlled(o.page), `a normal build after the kill switch should register and control the page again: ${swWhy}`);
+     assert(o.errors.length === 0, 'console errors after the normal build came back: ' + o.errors.join(' | '));
+   } finally { await o.ctx.close(); stop(); }
+ });
+@@ -5169,7 +5243,7 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
+       if (withWorker) { // a first visit installs the worker; the seeded load is then served through it
+         const p0 = await ctx.newPage();
+         await p0.goto(base); await p0.waitForSelector('#tabs .tab');
+-        assert(await swControlled(p0), 'the service worker never controlled the first visit');
++        assert(await swControlled(p0), `the service worker never controlled the first visit: ${swWhy}`);
+         await p0.close();
+       }
+       const sd = seedClean(raw); await ctx.addInitScript(sd.fn, sd.arg);
