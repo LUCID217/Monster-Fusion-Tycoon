@@ -7,7 +7,7 @@
 
 import { CONFIG } from './config.js';
 import { S, setState, freshState } from './state.js';
-import { syncIdCounter, speciesName, speciesSignature } from './creature.js';
+import { syncIdCounter, speciesName, speciesSignature, pairOfTypes } from './creature.js';
 import { remapCreatureShape, remapElement } from './legacy.js';
 import { biomeName } from './economy.js';
 
@@ -18,7 +18,16 @@ import { applyDexRebuild } from './dex.js';
 // The discovery milestone steps up to save v9 (brief 046: CONFIG's steps were scaled for the 375-species Dex).
 const DISCOVERY_STEPS_V9 = [3, 8, 20, 50, 120];
 // Steps that re-file data a keeper can see: the save as stored is copied to a timestamped backup before they run.
-const BACKUP_BEFORE_STEPS = [9];
+const BACKUP_BEFORE_STEPS = [9, 10];
+
+// The v10 -> v11 starting level by fusion tier (brief 058, Eugene's E1): the level that keeps the picture each
+// creature showed under v10 (tiers 1-3 baby, 4-6 kid, 7+ teen). Frozen here, never read from STAGE_TIERS or
+// CONFIG.growth, so a later change to either can't change what this old step does.
+const TIER_LEVEL_V11 = [{ maxTier: 3, level: 1 }, { maxTier: 6, level: 6 }, { maxTier: Infinity, level: 11 }];
+export function levelForTierV11(tier) {
+  const t = Number.isInteger(tier) && tier >= 1 ? tier : 1;
+  return TIER_LEVEL_V11.find(b => t <= b.maxTier).level;
+}
 
 // Each entry migrates FROM that version TO version+1. Add one per schema bump.
 const MIGRATIONS = {
@@ -157,6 +166,41 @@ const MIGRATIONS = {
       save.objectives.milestonesOwed = owed;
     }
     save.version = 10;
+    return save;
+  },
+  // v10 -> v11: creature levels (brief 058, design ring-and-growth section 3). Every field builds A to C need goes
+  // in now, so they need no further save change. Each creature starts at the level that keeps the picture it shows
+  // today (TIER_LEVEL_V11) with no XP: nothing is paid for levels given (no XP, no refund, no teen milestone).
+  // Pending-fusion parent snapshots and the lineage ledger are not touched (append-only, ADR 0004): something with
+  // no level is drawn at its tier's stage (art.js stageOf). `dexV9` is not read or changed (ADR 0013).
+  10: (save) => {
+    const creatures = isPlainObject(save.creatures) ? save.creatures : {};
+    for (const c of Object.values(creatures)) {
+      if (!isPlainObject(c)) continue;
+      Object.assign(c, { level: levelForTierV11(c.tier), xp: 0, xpTotal: 0, copies: 0, skills: [] });
+    }
+    for (const h of Object.values(isPlainObject(save.habitats) ? save.habitats : {})) {
+      if (isPlainObject(h)) h.fixture = null;
+    }
+    save.xpPool = 0;
+    save.items = { tapX3: 0, tapX5: 0, tapX10: 0 };
+    if (isPlainObject(save.battle)) {
+      save.battle.xpFights = 0;
+      if (isPlainObject(save.battle.active)) save.battle.active.boost = null; // a fight on at migration keeps no boost
+    }
+    // The Dex: the best level from the best specimen's tier, raised by any owned creature of that species.
+    const dex = isPlainObject(save.discovered) ? save.discovered : {};
+    for (const e of Object.values(dex)) if (isPlainObject(e)) e.bestLevel = levelForTierV11(e.tier);
+    const lineage = isPlainObject(save.lineage) ? save.lineage : {};
+    for (const c of Object.values(creatures)) {
+      if (!isPlainObject(c)) continue;
+      const rec = isPlainObject(lineage[c.id]) ? lineage[c.id] : null; // the save's own ledger, not the live one
+      const e = dex[speciesSignature(c, pairOfTypes(rec?.a?.type, rec?.b?.type))];
+      if (isPlainObject(e) && !(e.bestLevel >= c.level)) e.bestLevel = c.level;
+    }
+    if (isPlainObject(save.counters)) Object.assign(save.counters, { levelUps: 0, feeds: 0, skillsLearned: 0, xpEarned: 0, teensRaised: 0 });
+    save.clock = { maxSeen: Date.now() };
+    save.version = 11;
     return save;
   },
 };
