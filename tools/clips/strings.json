@@ -1,0 +1,12 @@
+{
+  "_source": "ets-marketing CTA table, word for word (brief 060 step 5). Do not change these strings from code; report a string that looks wrong.",
+  "game": "Monster Fusion Tycoon",
+  "studio": "Ebon Tide Studios",
+  "langs": {
+    "EN":    { "pill": "PLAY FREE",         "bio": "link in bio",         "sub": "in your browser · no download",   "draft": false },
+    "ES":    { "pill": "JUEGA GRATIS",      "bio": "enlace en el perfil", "sub": "en tu navegador · sin descargas", "draft": false },
+    "PT-BR": { "pill": "JOGUE GRÁTIS",      "bio": "link na bio",         "sub": "no navegador · sem download",     "draft": false },
+    "ID":    { "pill": "MAIN GRATIS",       "bio": "link di bio",         "sub": "di browser · tanpa unduhan",      "draft": true },
+    "FIL":   { "pill": "LARUIN NANG LIBRE", "bio": "link sa bio",         "sub": "sa browser · walang download",    "draft": true }
+  }
+}
