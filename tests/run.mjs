@@ -574,7 +574,8 @@ await test('brief 053: Help has "How money works" with a card per currency, its 
   has('relics', C.objectives.milestoneRelics, 'milestoneRelics'); has('relics', C.shop.relicCostEssence, 'relicCostEssence');
   has('relics', C.shop.groundskeeperCost, 'groundskeeperCost'); has('relics', C.shop.fusionRitualistCost, 'fusionRitualistCost');
   has('relics', C.shop.radiantEggUnlockFusions, 'radiantEggUnlockFusions'); has('relics', C.shop.essencePerRelic, 'essencePerRelic');
-  // Brief 056 (review 076 E2): the stated fusion price is fusionCost() for a plain pair of tier-1 monsters, and Fertile
+  // Brief 056 (review 076 E2): the stated fusion price is fusionCost() for a plain pair of tier-1 monsters ("two freshly hatched
+  // monsters" since brief 062, report 080 E1: fusion depth 1), and Fertile
   // parents pay less (so the text never says "from"); the egg line mentions the free mercy eggs.
   const cost = await page.evaluate(async () => {
     const { fusionCost } = await import('/js/fusion.js');
@@ -584,15 +585,16 @@ await test('brief 053: Help has "How money works" with a card per currency, its 
   });
   assert(cost.tutorialDone, 'the tutorial must be done so fusionCost() is the real price');
   const coinText = cards.find(c => c.key === 'coins').text;
-  assert(coinText.includes(`fusions (${cost.plain.coins.toLocaleString('en-US')} for two tier-1 monsters, less with 🌱 Fertile parents)`),
-    `coins card should state fusionCost() for two tier-1 monsters (${cost.plain.coins}): ${coinText}`);
-  assert(ess.includes(`${cost.plain.essence} 💠 for two tier-1 monsters`) && ess.includes('less with 🌱 Fertile parents'),
-    `essence card should state fusionCost() for two tier-1 monsters (${cost.plain.essence}): ${ess}`);
+  assert(coinText.includes(`fusions (${cost.plain.coins.toLocaleString('en-US')} for two freshly hatched monsters, less with 🌱 Fertile parents)`),
+    `coins card should state fusionCost() for two freshly hatched monsters (${cost.plain.coins}): ${coinText}`);
+  assert(ess.includes(`${cost.plain.essence} 💠 for two freshly hatched monsters`) && ess.includes('less with 🌱 Fertile parents'),
+    `essence card should state fusionCost() for two freshly hatched monsters (${cost.plain.essence}): ${ess}`);
   for (const p of [cost.one, cost.two]) assert(p.coins < cost.plain.coins && p.essence < cost.plain.essence, `a Fertile pair should pay less: ${JSON.stringify(cost)}`);
   assert(!/from \d+ 💠|fusions \(from/.test(coinText + ess), 'the fusion price still says "from"');
+  assert(!/tier/i.test(coinText + ess), `the money cards still talk about tiers (brief 062: cards show fusion depth): ${coinText} ${ess}`);
   assert(coinText.includes(`free while you own fewer than ${C.shop.mercyMinCreatures} monsters`), `the egg line should mention the free mercy eggs: ${coinText}`);
   // No number in the cards that CONFIG doesn't hold: every figure must be one of the values above
-  // (1 is the "tier-1" in the fusion price; mercyMinCreatures is the free-egg line).
+  // (1 is the Shop's "Buy 1" essence line; mercyMinCreatures is the free-egg line).
   const allowed = new Set(['1', String(C.shop.mercyMinCreatures), C.objectives.dailyRewardCoins, C.shop.eggCostCoins, C.fusion.baseCostCoins, C.habitats.newHabitatBaseCost,
     C.habitats.decorationCost, C.battle.rewards.coinsBase, C.economy.essenceTricklePerCollect, C.economy.discoveryEssenceBonus,
     C.objectives.dailyRewardEssence, C.battle.rewards.essence, C.fusion.baseCostEssence, C.shop.essenceCostCoins, C.objectives.milestoneRelics,
@@ -4869,6 +4871,47 @@ await test('brief 058 migration: a newer-version (v99) save is left untouched: n
   assert(act && act.id === 'b1_x' && act.seed === 5 && act.boost === null, `the active fight after the step: ${JSON.stringify(act)}`);
   assert(two.errors.length === 0, 'console errors: ' + two.errors.join(' | '));
   await two.ctx.close();
+});
+
+await test('brief 062 (review 081 E2): README\'s "schemaVersion: N" is CONFIG.save.schemaVersion, and README names the v11 save and growth knobs', async () => {
+  const { CONFIG } = await import(pathToFileURL(join(ROOT, 'js', 'config.js')).href);
+  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+  const found = [...readme.matchAll(/schemaVersion:\**\s*(\d+)/g)].map(m => Number(m[1]));
+  assert(found.length >= 1, 'README should state the current "schemaVersion: N"');
+  assert(found.every(n => n === CONFIG.save.schemaVersion), `README says schemaVersion ${found.join(', ')}, CONFIG says ${CONFIG.save.schemaVersion}`);
+  for (const s of ['CONFIG.growth', 'CONFIG.battle', 'xp', 'v10→v11', 'xpTotal', 'bestLevel', 'xpPool'])
+    assert(readme.includes(s), `README should mention ${s}`);
+});
+
+await test('brief 062 (review 081 E1, accepted): a migrated tier-7 creature is level 11 and earns the level-11 growth boost from the first v11 load, with nothing paid', async () => {
+  // Eugene accepted that existing kids and teens keep their stage and get its boost straight away. If growth ever
+  // counted only levels earned after the update, this creature would earn its level-1 rate and this test fails.
+  const raw = dexV10Raw(s => { const c = Object.values(s.creatures)[1]; c.tier = 7; c.habitatId = Object.keys(s.habitats)[0]; });
+  const v10 = JSON.parse(raw);
+  const id = Object.keys(v10.creatures)[1];
+  const { page, ctx, errors } = await openPage(BASE, { init: seedOnce(raw) });
+  const r = await page.evaluate(async (id) => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const { revenuePerSec } = await import('/js/economy.js');
+    const { growthMult } = await import('/js/creature.js');
+    const c = S.creatures[id];
+    // The growth rule for level 11 written out: stats read × (1 + statPerLevel × 10), as a level-1 creature with those stats.
+    const m = 1 + CONFIG.growth.statPerLevel * (11 - 1);
+    const s = c.stats;
+    const ruled = { ...c, level: 1, stats: { power: Math.round(s.power * m), charm: Math.round(s.charm * m), vitality: s.vitality } };
+    return { version: S.version, level: c.level, xp: c.xp, xpTotal: c.xpTotal, stats: c.stats, mult: growthMult(c), m,
+      rev: revenuePerSec(c), ruled: revenuePerSec(ruled), base: revenuePerSec({ ...c, level: 1 }), res: { ...S.resources } };
+  }, id);
+  assert(r.version === 11, `the save should be v11: ${r.version}`);
+  assert(r.level === 11 && r.xp === 0 && r.xpTotal === 0, `a migrated tier-7 creature should be level 11 with no XP paid: ${JSON.stringify(r)}`);
+  assert(JSON.stringify(r.stats) === JSON.stringify(v10.creatures[id].stats), `the step must not change stored stats: ${JSON.stringify(r.stats)}`);
+  assert(Math.abs(r.m - 1.3) < 1e-9 && Math.abs(r.mult - r.m) < 1e-9, `level 11 should read stats ×1.3 (design 2b): ${r.mult}`);
+  assert(r.base > 0 && Math.abs(r.rev - r.ruled) < 1e-12, `revenuePerSec should equal the level-11 growth rule: ${r.rev} vs ${r.ruled}`);
+  assert(r.rev > r.base * 1.2, `the migrated teen should earn its boost from the first load (${r.rev} vs level-1 ${r.base})`);
+  assert(r.res.essence === v10.resources.essence && r.res.relics === v10.resources.relics, 'nothing is paid for the levels given');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
 });
 
 await test('brief 058: level and stage: XP curve (pinned from the design), stage from level at 5/6 and 10/11, levelling, the pool past 15, teens raised, growth read by revenue, happiness and the Ring but not fusion or upkeep', async () => {
