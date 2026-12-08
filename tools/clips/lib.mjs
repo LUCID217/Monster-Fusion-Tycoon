@@ -27,7 +27,7 @@ export const CLIP = {
   endCardSec: 2,       // last ~2 s: end card over the frozen last frame
   pillFromSec: 3,      // the CTA pill comes on at ~3 s and stays until the end card
   // ffmpeg encode for the master and every language file (brief 060 step 4).
-  encode: ['-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', '30',
+  encode: ['-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
     '-preset', 'veryfast', '-crf', '20', '-movflags', '+faststart',
     '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000'],
   langs: ['EN', 'ES', 'PT-BR', 'ID', 'FIL'],

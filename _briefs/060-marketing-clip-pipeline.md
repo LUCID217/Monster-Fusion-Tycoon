@@ -1,6 +1,6 @@
 # 060: Marketing clip pipeline (capture, cut, five languages)
 
-**Status:** blocked on ffmpeg (report 080, 2026-12-08): tool built and the 6 sample captures made; MP4s wait for ffmpeg (E1)
+**Status:** done (report 084, 2026-12-08): ffmpeg installed, the 6 sample clips cut and burnt in 5 languages, self-check OK after a colour-range fix; built in report 080
 **Written:** 2026-12-08 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 
 ## Goal

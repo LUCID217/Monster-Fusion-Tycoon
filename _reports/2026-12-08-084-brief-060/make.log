@@ -1,0 +1,17 @@
+ffmpeg: ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+ffprobe: ffprobe version 9.1-full_build-www.gyan.dev Copyright (c) 2007-2026 the FFmpeg developers
+overlays: EN, ES, PT-BR, ID, FIL
+mft-2026-W50-01-hatch: reusing raw capture
+mft-2026-W50-01-hatch: 16.0 s planned, capture 0 s, 5 language files
+mft-2026-W50-02-fusion: reusing raw capture
+mft-2026-W50-02-fusion: 19.8 s planned, capture 0 s, 5 language files
+mft-2026-W50-03-dex: reusing raw capture
+mft-2026-W50-03-dex: 18.1 s planned, capture 0 s, 5 language files
+mft-2026-W50-04-hatch: reusing raw capture
+mft-2026-W50-04-hatch: 21.3 s planned, capture 0 s, 5 language files
+mft-2026-W50-05-fusion: reusing raw capture
+mft-2026-W50-05-fusion: 20.2 s planned, capture 0 s, 5 language files
+mft-2026-W50-06-dex: reusing raw capture
+mft-2026-W50-06-dex: 17.9 s planned, capture 0 s, 5 language files
+batch: 6 clips in 1.6 min, 527.9 MB → C:\Users\eugen\Documents\Claude\Monster Fusion Tycoon\output\clips\2026-W50
+SELF-CHECK: OK

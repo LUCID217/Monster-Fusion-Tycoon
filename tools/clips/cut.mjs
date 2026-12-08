@@ -7,7 +7,7 @@
 // only drop waiting (loading, the fusion timer); nothing is sped up or slowed down.
 // The last frame is held for the end card (~2 s). Length is kept to 15-30 s: a
 // short clip holds its payoff longer, a long one drops middle segments.
-// H.264 High, yuv420p, 30 fps, 1080×1920, -preset veryfast -crf 20, +faststart,
+// H.264 High, yuv420p (limited range: the screencast JPEGs are full range and are converted, or ffprobe reports yuvj420p), 30 fps, 1080×1920, -preset veryfast -crf 20, +faststart,
 // with a silent AAC stereo track (some platforms refuse video with no audio).
 // ============================================================================
 
@@ -93,7 +93,7 @@ export function cutMaster(rawDir, outFile) {
   const r = run('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error',
     '-f', 'concat', '-safe', '0', '-i', list,
     '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000',
-    '-vf', `fps=${CLIP.fps},scale=${CLIP.width}:${CLIP.height}:flags=lanczos,setsar=1,format=yuv420p`,
+    '-vf', `fps=${CLIP.fps},scale=${CLIP.width}:${CLIP.height}:flags=lanczos:in_range=pc:out_range=tv,setsar=1,format=yuv420p`,
     '-map', '0:v:0', '-map', '1:a:0', '-t', plan.total.toFixed(3),
     ...CLIP.encode, outFile]);
   if (!r.ok) throw new Error(`ffmpeg cut failed for ${rawDir}:\n${r.stderr.trim()}`);
