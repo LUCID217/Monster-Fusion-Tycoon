@@ -30,8 +30,40 @@ const pageSpecies = (element, page) => page.rows.flatMap(row => rowSpecies(eleme
 /** A found cell's creature-shaped object for the art, rebuilt from its Dex entry (no id). A hybrid species
  *  carries its pair (art.js hybridPairOf) and the body its best specimen took after (for the fallback picture). */
 const bookCreature = (sp, e) => sp.pair
-  ? { seed: e.seed, rarity: e.rarity, tier: e.tier, element: sp.element, type: e.type, cls: sp.cls, dexPair: sp.pair }
-  : { seed: e.seed, rarity: e.rarity, tier: e.tier, ...sp };
+  ? { seed: e.seed, rarity: e.rarity, tier: e.tier, level: bestLevelOf(e), element: sp.element, type: e.type, cls: sp.cls, dexPair: sp.pair }
+  : { seed: e.seed, rarity: e.rarity, tier: e.tier, level: bestLevelOf(e), ...sp };
+
+/** Brief 058: the best level any creature of the species reached (v11 `bestLevel`); a cell shows that stage. */
+const bestLevelOf = e => Number.isInteger(e.bestLevel) ? e.bestLevel : 1;
+
+/** The three growth stages and the level that first shows each (CONFIG.growth.stageMinLevel). */
+const STAGE_CARDS = () => [
+  { stage: 'baby', label: 'Baby', minLevel: 1 },
+  { stage: 'kid', label: 'Kid', minLevel: CONFIG.growth.stageMinLevel.kid },
+  { stage: 'teen', label: 'Teen', minLevel: CONFIG.growth.stageMinLevel.teen },
+];
+
+/**
+ * Brief 058 (design section 7, Eugene's E7): a base species shows its baby, kid and teen pictures; a stage no
+ * creature of it has reached yet is blacked out (the real picture drawn dark, no new art). A hybrid species has one
+ * picture at every level, so it shows that picture once (above) and three stage chips instead.
+ */
+function stageCardsHtml(sp, e) {
+  const best = bestLevelOf(e);
+  if (sp.pair) {
+    return `<div class="stage-chips" id="stage-chips">${STAGE_CARDS().map(s =>
+      `<span class="stage-chip${best >= s.minLevel ? ' open' : ''}" data-stage="${s.stage}">${s.label} ${best >= s.minLevel ? '✓' : '🔒'}</span>`).join('')}</div>
+      ${best < CONFIG.growth.stageMinLevel.teen ? '<div class="dim stage-hint">Level up by sparring to grow it.</div>' : ''}`;
+  }
+  return `<div class="stage-cards" id="stage-cards">${STAGE_CARDS().map(s => {
+    const open = best >= s.minLevel;
+    return `<div class="stage-card${open ? '' : ' locked'}" data-stage="${s.stage}">
+      <div class="stage-art"></div>
+      <div class="stage-name">${s.label}${open ? '' : ` · Lv ${s.minLevel}`}</div>
+      ${open ? '' : '<div class="dim stage-hint">Level up by sparring to find out</div>'}
+    </div>`;
+  }).join('')}</div>`;
+}
 
 /** The element book the Dex shows: the one last opened, or before any, the first with a find. */
 const bookElement = () => dexEl
@@ -50,7 +82,7 @@ function renderBook(panel) {
   const disc = S.discovered;
   const found = Object.keys(disc).length;
   if (!dexEl) dexEl = bookElement();
-  const key = [found, Object.values(disc).reduce((n, e) => n + (e.count || 0), 0), dexEl].join('|');
+  const key = [found, Object.values(disc).reduce((n, e) => n + (e.count || 0), 0), Object.values(disc).reduce((n, e) => n + bestLevelOf(e), 0), dexEl].join('|');
   if (key === bookKey && panel.querySelector('#dex-strip')) return;
   bookKey = key;
 
@@ -215,15 +247,18 @@ function showBookSpecies(sp, e) {
   const c = bookCreature(sp, e);
   const m = openModal(`
     <div style="text-align:center">
-      <div class="art-big"></div>
+      ${sp.pair ? '<div class="art-big"></div>' : ''}
       <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
       <div class="dim">${ELEMENTS[sp.element].icon} ${ELEMENTS[sp.element].label} ·
         ${bodyLabel(c)} · ${CLASSES[sp.cls].icon} ${CLASSES[sp.cls].label}</div>
       ${sp.pair ? `<div class="dim" style="font-size:.8rem;margin-top:3px">Hybrid: fuse ${pairLabel(sp.pair).replace(' × ', ' with ')} to make one</div>` : ''}
-      <div style="margin-top:8px">Best found: <span class="rarity-tag" style="--rarity:${CONFIG.rarity.colors[e.rarity]}">${e.rarity}</span> tier ${e.tier}</div>
+      ${stageCardsHtml(sp, e)}
+      <div style="margin-top:8px">Best found: <span class="rarity-tag" style="--rarity:${CONFIG.rarity.colors[e.rarity]}">${e.rarity}</span>
+        · Lv ${bestLevelOf(e)} · fusion depth ${e.tier}</div>
       <div class="dim" style="margin-top:4px">Seen ${e.count} time${e.count === 1 ? '' : 's'}</div>
     </div>
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="sp-close">Close</button></div>`);
-  mountArt(m.querySelector('.art-big'), c);
+  if (sp.pair) mountArt(m.querySelector('.art-big'), c);
+  else for (const s of STAGE_CARDS()) mountArt(m.querySelector(`.stage-card[data-stage="${s.stage}"] .stage-art`), { ...c, level: s.minLevel });
   m.querySelector('#sp-close').addEventListener('click', closeModal);
 }

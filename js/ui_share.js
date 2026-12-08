@@ -4,7 +4,7 @@
 // ============================================================================
 
 import { exportCreature, exportURL, decodeShareString } from './share.js';
-import { openModal, closeModal, mountArt, esc, toast, elementIcons } from './ui.js';
+import { openModal, closeModal, mountArt, esc, toast, elementIcons, depthText } from './ui.js';
 import { rarityColor, displayName } from './creature.js';
 
 /** Export modal: the encoded string and a shareable URL, with copy buttons. */
@@ -48,7 +48,7 @@ export function showImportModal(decoded) {
       <div class="dim">A friend's creature</div>
       <div class="art-big"></div>
       <h2 style="color:${rarityColor(c)}">${esc(displayName(c))}</h2>
-      <div class="dim">${elementIcons(c)} Tier ${c.tier} ·
+      <div class="dim">${elementIcons(c)} ${depthText(c)} ·
         <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span></div>
       <div class="dim" style="margin-top:4px">
         ⚔️ ${c.stats.power} · 💖 ${c.stats.charm} · 🛡️ ${c.stats.vitality}</div>

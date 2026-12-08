@@ -8,7 +8,7 @@
 import { CONFIG } from './config.js';
 import { rarityColor, displayName } from './creature.js';
 import { artImage } from './art.js';
-import { esc, mountArt, warmSoon } from './ui.js';
+import { esc, mountArt, warmSoon, levelText } from './ui.js';
 
 let open = false;
 let resolveDone = null;
@@ -60,7 +60,7 @@ export function showHatch(creature, { eggKey = 'mystery', isNew = false } = {}) 
       <div class="hatch-result hidden" id="hatch-result">
         <div class="art-big" id="hatch-art"></div>
         <h2 style="color:${rarityColor(creature)};margin:4px 0">${esc(displayName(creature))}</h2>
-        <div class="dim">Tier ${creature.tier} · ${creature.rarity}${isNew ? ' · <span class="gold">✦ New species!</span>' : ''}</div>
+        <div class="dim">${levelText(creature)} · ${creature.rarity}${isNew ? ' · <span class="gold">✦ New species!</span>' : ''}</div>
         <div class="dim" style="font-size:.82rem;margin-top:4px">It's waiting in your Reserve pen.</div>
         <button id="hatch-done" class="primary" style="margin-top:12px;padding:10px 34px">Yay!</button>
       </div>

@@ -7,9 +7,9 @@
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
 import {
-  generateCreatureArt, peekCreatureArt, artKey, artImage as artImageFn, intendedArtKey, shownCode,
+  generateCreatureArt, peekCreatureArt, artKey, artImage as artImageFn, intendedArtKey, shownCode, stageOf,
 } from './art.js';
-import { rarityColor, displayName, freshName, bodyLabel } from './creature.js';
+import { rarityColor, displayName, freshName, bodyLabel, levelOf, xpToNext, grown, grownStats, growthMult } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
 
@@ -499,11 +499,44 @@ export function creatureCard(c, opts = {}) {
   card.innerHTML = `
     <div class="art"></div>
     <div class="cname">${esc(displayName(c))}</div>
-    <div class="cmeta">${elementIcons(c)} T${c.tier} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> ${traitChips(c)}</div>
+    <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> ${traitChips(c)}</div>
     ${netHtml}`;
   mountArt(card.querySelector('.art'), c);
   if (opts.onClick) card.addEventListener('click', () => opts.onClick(c));
   return card;
+}
+
+// --- Level and fusion depth (brief 058, Eugene's E4) ----------------------------
+// Cards show "Lv 7 · rare"; the fusion tier stays as data and shows as "Fusion depth 3" in the creature window,
+// the den and the lineage tree.
+
+/** "Lv 7" for a creature (level 1 for anything with no level). */
+export function levelText(c) {
+  return `Lv ${levelOf(c) ?? 1}`;
+}
+
+/** "Fusion depth 3": what the tier is called on screen. */
+export function depthText(c) {
+  return `Fusion depth ${c.tier || 1}`;
+}
+
+const STAGE_LABEL = { baby: 'Baby', kid: 'Kid', teen: 'Teen' };
+
+/** The creature window's growth line: stage, level and the XP bar to the next level. */
+function growthHtml(c) {
+  const lv = levelOf(c) ?? 1;
+  const need = xpToNext(lv);
+  const xp = Number.isFinite(c.xp) ? c.xp : 0;
+  const stage = STAGE_LABEL[stageOf(c)];
+  const nextStage = lv < CONFIG.growth.stageMinLevel.kid ? ['kid', CONFIG.growth.stageMinLevel.kid]
+    : lv < CONFIG.growth.stageMinLevel.teen ? ['teen', CONFIG.growth.stageMinLevel.teen] : null;
+  return `<div class="growth" id="growth-line">
+    <div class="row spread"><span>🌱 <b>${stage}</b> · Lv ${lv}${need === null ? ' (max)' : ''}</span>
+      <span class="dim num">${need === null ? '' : `${xp}/${need} XP`}</span></div>
+    ${need === null ? '' : `<div class="track xp"><div style="width:${Math.min(100, 100 * xp / need).toFixed(1)}%"></div></div>`}
+    <div class="dim" style="font-size:.74rem">${nextStage ? `Becomes a ${nextStage[0]} at Lv ${nextStage[1]}. ` : ''}Sparring gives XP.
+      ${lv > 1 ? `Lv ${lv}: stats ×${growthMult(c).toFixed(2)} for income, happiness and the Ring (fusion uses the base stats).` : ''}</div>
+  </div>`;
 }
 
 // --- Sparring moves panel (brief 006) ----------------------------------------
@@ -521,9 +554,10 @@ export function movesHtml(c) {
 /** Moves + energy section for the creature detail view. */
 function sparringSection(c) {
   const p = battlePassives(c);
+  const g = grown(c); // brief 058: the Ring reads the grown stats
   return `<div class="section" style="margin-bottom:10px" id="moves-panel">
     <div class="row spread"><b>🥊 Sparring moves</b>
-      <span class="dim" style="font-size:.76rem">❤️ ${maxHpOf(c)} HP · ⚡ 0–${CONFIG.battle.maxEnergy}, +${energyGainOf(c)} per basic · ${Math.round(critChanceOf(c) * 100)}% crit</span></div>
+      <span class="dim" style="font-size:.76rem">❤️ ${maxHpOf(g)} HP · ⚡ 0–${CONFIG.battle.maxEnergy}, +${energyGainOf(g)} per basic · ${Math.round(critChanceOf(g) * 100)}% crit</span></div>
     ${movesHtml(c)}
     ${p.list.length ? `<div class="dim" style="font-size:.74rem;margin-top:4px">In the ring: ${p.list.map(t => esc(t.desc)).join(' · ')}</div>` : ''}
   </div>`;
@@ -604,8 +638,8 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
     <div style="text-align:center">
       <div class="art-big"></div>
       <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
-      <div class="cmeta dim">${elementIcons(c)} Tier ${c.tier} ·
-        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span>
+      <div class="cmeta dim">${elementIcons(c)} ${levelText(c)} ·
+        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> · ${depthText(c)}
         ${c.mutated ? ' · <span class="gold">⚡ mutant</span>' : ''}</div>
       <div class="dim" style="font-size:.8rem;margin-top:3px">${speciesLine(c)}</div>
       ${CLASSES[c.cls] ? `<div class="dim" style="font-size:.76rem">${CLASSES[c.cls].icon} ${CLASSES[c.cls].label}: ${CLASSES[c.cls].role}</div>` : ''}
@@ -621,8 +655,9 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
       })()}
       ${lineageOpener ? `<div style="margin-top:6px"><button id="btn-lineage" class="ghost">🌳 Lineage</button></div>` : ''}
     </div>
+    ${growthHtml(c)}
     <div style="margin:12px 0">
-      ${stat('Power', c.stats.power)}${stat('Charm', c.stats.charm)}${stat('Vitality', c.stats.vitality)}
+      ${(gs => `${stat('Power', gs.power)}${stat('Charm', gs.charm)}${stat('Vitality', gs.vitality)}`)(grownStats(c))}
     </div>
     ${traitsOf(c).length ? `<div class="section" style="margin-bottom:10px">
       ${traitsOf(c).map(t => `<div class="row spread" style="margin:2px 0">
