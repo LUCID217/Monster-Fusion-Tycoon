@@ -1,16 +1,21 @@
 // ============================================================================
 // ui_battle.js — the Sparring Ring tab and the fight screen (brief 006).
-// The tab picks a fighter; the fight plays in the modal (the 1s tab re-render
+// The tab picks a fighter (and a tap charge, brief 067); the fight plays in the modal (the 1s tab re-render
 // never touches it). Builder moves fire on their own every CONFIG.battle.stepMs;
-// the keeper taps a special to fire it on the fighter's next action.
+// the keeper taps the energy bar to fill it and taps a special to fire it on the
+// fighter's next action. Both kinds of tap go to finishSpar(), which replays them.
+// Brief 069 (Eugene, option A): four move buttons in a fixed order, 1 the basic
+// (lit as "auto"; tapping it cancels a queued special), 2-3 the class moves,
+// 4 the element special. Bar taps count on basic turns only, so while a special
+// is set to fire the bar is dimmed and taps show no "+N".
 // Closing the modal mid-fight walks away: no reward, no penalty.
 // ============================================================================
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
 import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText } from './ui.js';
-import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult } from './battle.js';
-import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft } from './sparring.js';
+import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf } from './battle.js';
+import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, tapChargeKeys, tapChargesOwned, buyTapCharge } from './sparring.js';
 import { saveGame } from './save.js';
 import { displayName } from './creature.js';
 import { xpFightsLeft } from './growth.js';
@@ -19,6 +24,7 @@ registerTab('ring', render);
 
 const B = CONFIG.battle;
 let pickedId = null;
+let pickedCharge = null; // the tap charge chosen for the next fight (a CONFIG.shop.tapCharges key), or null
 
 // Hooks for Cinder's Ring tour (ui_tutorial.js registers them; this module never imports it).
 let ringVisitHook = null;      // called whenever the Ring tab renders
@@ -37,7 +43,7 @@ function render(panel) {
     <div class="section">
       <h2 style="margin-bottom:2px">🥊 Sparring Ring</h2>
       <div class="dim" style="font-size:.8rem">Pick a creature and fight a wild rival. Basic moves fire on their own:
-        <b>tap a special</b> when its energy is ready. Losing costs nothing.</div>
+        <b>tap the ⚡ bar</b> on basic turns to fill it, and <b>tap a special</b> when its energy is ready. Losing costs nothing.</div>
       <div class="ring-stats">
         <span>🏆 <b class="num">${rec.wins}</b> won</span>
         <span>💪 <b class="num">${rec.losses}</b> close call${rec.losses === 1 ? '' : 's'}</span>
@@ -55,7 +61,8 @@ function render(panel) {
       ${movesHtml(picked)}
       <div class="dim" style="font-size:.78rem;margin:6px 0">⏸️ While it spars, ${esc(displayName(picked))} earns nothing in its habitat.
         ${left > 0 ? `A win pays <b>${fmt(winReward(picked).coins)} 🪙 + ${winReward(picked).essence} 💠</b>.` : ''}</div>
-      <button id="btn-spar" class="primary" style="width:100%;padding:12px;font-size:1rem">🥊 Spar!</button>
+      ${chargesHtml()}
+      <button id="btn-spar" class="primary" style="width:100%;padding:12px;font-size:1rem">🥊 Spar!${pickedCharge ? ` (⚡×${CONFIG.battle.tap.multipliers[pickedCharge]})` : ''}</button>
     </div>` : ''}
     <div class="section">
       <h3 style="margin:0 0 6px">Choose your fighter</h3>
@@ -66,6 +73,39 @@ function render(panel) {
     grid.appendChild(creatureCard(c, { selected: c.id === pickedId, onClick: () => { pickedId = c.id; render(panel); } }));
   }
   panel.querySelector('#btn-spar')?.addEventListener('click', () => startFight(picked));
+  panel.querySelector('#ring-charges')?.addEventListener('click', e => {
+    const buy = e.target.closest('button[data-buy]');
+    if (buy) {
+      const res = buyTapCharge(buy.dataset.buy);
+      if (!res.ok) { toast(res.why, 'bad'); return; }
+      pickedCharge = buy.dataset.buy;
+      saveGame(); renderResources(); render(panel);
+      return;
+    }
+    const use = e.target.closest('button[data-use]');
+    if (use) { pickedCharge = use.dataset.use === '' ? null : use.dataset.use; render(panel); }
+  });
+}
+
+/** The tap charges block (brief 067): what each costs, how many are held, which one the next fight uses.
+ *  Bought here, in the Ring, until the Meadow store arrives (build C). */
+function chargesHtml() {
+  if (pickedCharge && tapChargesOwned(pickedCharge) < 1) pickedCharge = null;
+  const T = CONFIG.battle.tap;
+  const rows = tapChargeKeys().map(k => {
+    const own = tapChargesOwned(k);
+    const cost = CONFIG.shop.tapCharges[k].essence;
+    return `<div class="charge-row${pickedCharge === k ? ' on' : ''}">
+      <button class="charge-use" data-use="${k}" ${own ? '' : 'disabled'}>⚡×${T.multipliers[k]} <span class="dim">(${own})</span></button>
+      <button class="ghost charge-buy" data-buy="${k}" ${S.resources.essence >= cost ? '' : 'disabled'}>Buy ${cost} 💠</button></div>`;
+  }).join('');
+  return `<div class="charges" id="ring-charges">
+    <div class="row spread"><b style="font-size:.85rem">⚡ Tap charges</b>
+      <button class="charge-use${pickedCharge ? '' : ' on'}" data-use="">No charge</button></div>
+    <div class="dim" style="font-size:.74rem">One fight each: every tap on the energy bar adds ×N energy (up to
+      ${T.energyCapPerAction}⚡ a move). Used up when the fight starts.</div>
+    <div class="charge-grid">${rows}</div>
+  </div>`;
 }
 
 
@@ -75,23 +115,29 @@ let timer = null;
 
 function startFight(fighter) {
   if (!fighter) return;
-  const r = beginSpar(fighter.id);
+  const charge = pickedCharge && tapChargesOwned(pickedCharge) > 0 ? pickedCharge : null;
+  const r = beginSpar(fighter.id, undefined, charge);
   if (!r.ok) { toast(r.why, 'bad'); return; }
+  pickedCharge = null; // a charge is for one fight
   saveGame();
-  const b = startBattle(r.fighter, r.rival, r.spar.seed);
+  renderResources();
+  // The page shows what the sealed boost gives; finishSpar() reads the boost itself, never this.
+  const mult = tapMultOf(r.spar.boost);
+  const b = startBattle(r.fighter, r.rival, r.spar.seed, r.spar.boost);
   const sparId = r.spar.id;
   let queued = null;
+  let barTaps = 0; // taps on the energy bar for the fighter's next action
   const m = openModal(`
     <div class="fight" id="fight" data-spar="${sparId}">
       <div class="fighter foe">${sideHtml(b.foe, 'Rival')}</div>
       <div class="fight-log" id="fight-log"><div class="dim">${matchupLine(b)}</div></div>
-      <div class="fighter you">${sideHtml(b.you, 'You')}</div>
+      <div class="fighter you">${sideHtml(b.you, 'You', mult)}</div>
       <div class="specials" id="specials">
-        ${b.you.moves.slice(1).map(id => { const mv = moveInfo(id); return `<button data-move="${id}" title="${esc(moveDesc(id))}">
-          <span class="mi">${mv.icon}</span><span>${mv.name}</span><span class="dim">${moveCostOf(b.you.c, id)}⚡</span></button>`; }).join('')}
+        ${buttonOrder(b.you.moves).map((id, i) => { const mv = moveInfo(id); const basic = i === 0; return `<button data-move="${id}"${basic ? ' data-basic="1"' : ''} title="${esc(moveDesc(id))}">
+          <span class="mk">${i + 1}</span><span class="mi">${mv.icon}</span><span class="mn">${mv.name}</span><span class="dim">${basic ? 'Basic · auto' : `${moveCostOf(b.you.c, id)}⚡`}</span></button>`; }).join('')}
       </div>
       <div class="row spread" style="margin-top:8px">
-        <span class="dim" style="font-size:.74rem" id="fight-hint">Tap a special: it fires on your next move.</span>
+        <span class="dim" style="font-size:.74rem" id="fight-hint">${HINT}</span>
         <button id="fight-leave" class="ghost">🏳️ Leave</button>
       </div>
     </div>`);
@@ -109,11 +155,18 @@ function startFight(fighter) {
       el.querySelector('.fx').textContent = statusIcons(f);
     }
     for (const btn of root.querySelectorAll('#specials button')) {
+      if (btn.dataset.basic) { btn.disabled = b.over; btn.classList.toggle('queued', !queued); continue; }
       const why = cantUse(b, 'you', btn.dataset.move);
       btn.disabled = b.over || !!why;
       btn.classList.toggle('queued', queued === btn.dataset.move);
     }
+    // Taps count on basic turns only (brief 069): dim the bar while a special is set to fire.
+    const off = specialNext();
+    root.querySelector('#tap-energy').classList.toggle('off', off);
+    root.querySelector('#fight-hint').textContent = off ? 'Basic turns only: the ⚡ bar fills again after your special. Tap 1 Basic to cancel it.' : HINT;
   };
+  // Will the fighter's next action be a special? The engine decides from the same state when it steps.
+  const specialNext = () => !!queued && !cantUse(b, 'you', queued);
 
   const stop = () => { clearInterval(timer); timer = null; };
   const done = () => {
@@ -136,10 +189,25 @@ function startFight(fighter) {
   root.querySelector('#specials').addEventListener('click', e => {
     const btn = e.target.closest('button[data-move]');
     if (!btn || btn.disabled) return;
-    queued = queued === btn.dataset.move ? null : btn.dataset.move;
+    // The Basic button cancels a queued special (UI only: the replay records a special only when one is tapped).
+    queued = btn.dataset.basic || queued === btn.dataset.move ? null : btn.dataset.move;
     refresh();
   });
   root.querySelector('#fight-leave').addEventListener('click', () => { closeModal(); });
+  // Tap to fill (brief 067): a tap counts toward the fighter's next action; a "+N" pops only for a tap that counts.
+  // Brief 069: on an action where a special fires the engine ignores bar taps, so they aren't kept or shown.
+  root.querySelector('#tap-energy').addEventListener('click', () => {
+    if (b.over || specialNext()) return;
+    const add = tapGain(barTaps + 1, mult);
+    if (add <= 0) return; // past the taps or the energy an action can take: nothing happens
+    barTaps++;
+    const pop = document.createElement('span');
+    pop.className = 'tap-pop';
+    pop.textContent = `+${add}⚡`;
+    pop.style.left = `${20 + (barTaps * 17) % 60}%`;
+    root.querySelector('#tap-energy').appendChild(pop);
+    setTimeout(() => pop.remove(), 700);
+  });
 
   refresh();
   stop();
@@ -153,8 +221,9 @@ function startFight(fighter) {
     }
     if (fightHold()) return; // Cinder is talking: the fight waits
     const tap = b.next === 'you' ? queued : null;
-    if (b.next === 'you') queued = null;
-    const events = stepBattle(b, tap);
+    const bar = b.next === 'you' ? barTaps : 0;
+    if (b.next === 'you') { queued = null; barTaps = 0; }
+    const events = stepBattle(b, tap, bar);
     const log = root.querySelector('#fight-log');
     // Newest action on top, its lines in order.
     for (const ev of [...events].reverse()) {
@@ -216,18 +285,34 @@ function closeBanner(b, res = {}) {
       ? `${esc(displayName(b.foe.c))} was down to just ${left}% HP!`
       : `${esc(displayName(b.you.c))} gave it everything. Next one's yours!`}</div>
     ${xpLine(res.xp)}
-    <div class="fb-tip">Tip: tap a special as soon as its energy is ready. Rematches are free!</div>
+    <div class="fb-tip">Tip: tap the ⚡ bar on basic turns to fill it, and tap a special as soon as its energy is ready. Rematches are free!</div>
     <div class="fb-actions"><button id="fight-again" class="primary">🥊 Rematch</button><button id="fight-leave">Back to the ring</button></div>
   </div>`;
 }
 
-function sideHtml(f, label) {
+/** The fight's move buttons in their fixed order (brief 069, option A): 1 the element builder (the basic),
+ *  2 and 3 the class's two moves, 4 the element special. `moves` is movesOf(): [builder, special, class0, class1]. */
+export function buttonOrder(moves) {
+  const [builder, special, class0, class1] = moves;
+  return [builder, class0, class1, special];
+}
+
+const HINT = 'Tap the ⚡ bar on basic turns to fill it. Tap a move to fire it next; tap 1 Basic to cancel.';
+
+/** One side of the fight. The keeper's side (`mult` given) has its energy bar as a big tap target (brief 067). */
+function sideHtml(f, label, mult = null) {
   const el = ELEMENTS[f.c.element];
+  const energy = mult === null
+    ? '<div class="bar en"><div></div></div><div class="num tiny en-num"></div>'
+    : `<button id="tap-energy" class="en-tap" aria-label="Tap to fill energy">
+        <div class="bar en"><div></div></div>
+        <span class="tap-label"><span class="num en-num"></span> · Tap to fill${mult > 1 ? ` <b>×${mult}</b>` : ''}</span>
+      </button>`;
   return `<div class="fart"></div>
     <div class="finfo">
       <div class="fname"><span class="dim">${label}</span> <b>${esc(displayName(f.c))}</b> ${el ? el.icon : ''} <span class="fx"></span></div>
       <div class="bar hp"><div></div></div><div class="num tiny hp-num"></div>
-      <div class="bar en"><div></div></div><div class="num tiny en-num"></div>
+      ${energy}
     </div>`;
 }
 

@@ -222,6 +222,13 @@ export const CONFIG = {
     // Radiant egg — a relic sink that guarantees a high-rarity base creature.
     // GATED: locked until the player has fused enough to understand upkeep —
     // early milestone relics must not buy a money-pit on day one.
+    // Tap charges (brief 067, design ring-and-growth 4, Eugene's E6 A): one-fight multipliers on tapping the
+    // Ring's energy bar, bought with essence before a fight (in the Ring until the Meadow store arrives in build C).
+    tapCharges: {
+      tapX3:  { essence: 5 },
+      tapX5:  { essence: 12 },
+      tapX10: { essence: 30 },
+    },
     radiantEggRelics: 1,
     radiantEggUnlockFusions: 15,
     radiantEggWeights: { common: 0, uncommon: 0, rare: 70, epic: 25, legendary: 5, mythic: 0 },
@@ -296,6 +303,16 @@ export const CONFIG = {
       essence: 3,               // essence per win
       dailyRewardedWins: 5,     // after this many paid wins today, sparring is just for fun
     },                          // losing costs nothing
+    // Tap to fill (brief 067, design ring-and-growth 4, Eugene's E6 A): the fighter's builders give
+    // moves.<builder>.gain (10) on their own; tapping the energy bar adds the rest. The rival never taps and its
+    // builders give rivalBuilderGain. Taps are recorded per fighter action (taps.charge), so a fight replays exactly.
+    rivalBuilderGain: 25,       // energy a rival's builder gives (before charm and chill)
+    tap: {
+      energy: 4,                // energy one counted tap adds, × the fight's sealed charge multiplier
+      perActionCap: 4,          // only the first this many taps of a fighter action count
+      energyCapPerAction: 25,   // taps add at most this much energy in one action
+      multipliers: { tapX3: 3, tapX5: 5, tapX10: 10 }, // a charge's multiplier (bought: CONFIG.shop.tapCharges)
+    },
     xp: {                       // brief 058 (design ring-and-growth 2b): XP a settled fight gives the fighter
       win: 30,
       loss: 12,                 // taking part counts; walking away gives nothing
@@ -333,12 +350,12 @@ export const CONFIG = {
       trickster: ['energyDrain', 'switcheroo'],
     },
     moves: {
-      // Element builders: fire automatically, build energy.
-      cinderSnap:  { name: 'Cinder Snap',  icon: '🔥', builder: true, power: 10, gain: 25 },
-      pebbleToss:  { name: 'Pebble Toss',  icon: '🪨', builder: true, power: 10, gain: 25 },
-      frostNip:    { name: 'Frost Nip',    icon: '❄️', builder: true, power: 10, gain: 25 },
-      sprayJab:    { name: 'Spray Jab',    icon: '💧', builder: true, power: 10, gain: 25 },
-      thornLash:   { name: 'Thorn Lash',   icon: '🌿', builder: true, power: 10, gain: 25 },
+      // Element builders: fire automatically, build energy (the fighter's gain; a rival's is rivalBuilderGain).
+      cinderSnap:  { name: 'Cinder Snap',  icon: '🔥', builder: true, power: 10, gain: 10 },
+      pebbleToss:  { name: 'Pebble Toss',  icon: '🪨', builder: true, power: 10, gain: 10 },
+      frostNip:    { name: 'Frost Nip',    icon: '❄️', builder: true, power: 10, gain: 10 },
+      sprayJab:    { name: 'Spray Jab',    icon: '💧', builder: true, power: 10, gain: 10 },
+      thornLash:   { name: 'Thorn Lash',   icon: '🌿', builder: true, power: 10, gain: 10 },
       // Element specials: tap to fire, spend energy.
       flareBurst:  { name: 'Flare Burst',  icon: '💥', cost: 50, power: 26, burn: { dmg: 5, turns: 3 } },
       rockslide:   { name: 'Rockslide',    icon: '⛰️', cost: 60, power: 40 },
@@ -371,6 +388,19 @@ export const CONFIG = {
     xpGrowth: 1.25,             // × per level: XP to the next level = round(xpBase × xpGrowth^(level − 1))
     statPerLevel: 0.03,         // stats read × (1 + statPerLevel × (level − 1)): ×1.42 at level 15
     fusionXpRefund: 0.25,       // share of the two parents' lifetime XP (xpTotal) paid into the XP pool (E3)
+    feedXpRefund: 0.25,         // brief 067: share of a fed duplicate's lifetime XP (xpTotal) paid into the XP pool
+  },
+
+  // --------------------------------------------------------------------------
+  // RARITY UP — feeding duplicates (brief 067, design ring-and-growth 2a, Eugene's E2 A). A creature of the same
+  // species (speciesSignature), not rarer than the target, is fed in and used up; after copiesPerStep[rarity]
+  // of them the target moves one rarity step up: each stored stat + creatures.baseStatPerRarity, traits re-rolled
+  // from its seed at the new rarity. Feeding stops at maxRarity: mythic stays a fusion-only prize. Refused at or
+  // below shop.mercyMinCreatures owned, exactly like selling.
+  // --------------------------------------------------------------------------
+  rarityUp: {
+    copiesPerStep: { common: 2, uncommon: 3, rare: 4, epic: 5 },
+    maxRarity: 'legendary',
   },
 
   // --------------------------------------------------------------------------

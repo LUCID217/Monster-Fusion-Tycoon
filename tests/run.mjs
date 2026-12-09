@@ -2636,14 +2636,14 @@ await test('battle: element advantage, traits as passives, tapping specials wins
       if (!TRAITS[k]) fails.push('passive for unknown trait ' + k);
       else if (!TRAITS[k].boon && !(B.traitPassives[k].hpMult < 1 || B.traitPassives[k].costMult > 1)) fails.push(`burden ${k} should hurt in the ring`);
     }
-    // A keeper who taps specials clearly beats one who never taps.
+    // A keeper who taps (the energy bar, brief 067, and specials) clearly beats one who never taps.
     const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => B.moves[y].cost - B.moves[x].cost)[0] ?? null;
     let tapW = 0, idleW = 0;
     for (let s = 1; s <= 400; s++) {
       const f = makeBaseCreature({ rarity: 'rare', seed: s * 31 });
       const rival = Bt.makeOpponent(f, s);
       const b = Bt.startBattle(f, rival, s);
-      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null);
+      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null, b.next === 'you' ? B.tap.perActionCap : 0);
       if (b.winner === 'you') tapW++;
       if (Bt.simulateBattle(f, rival, s, {}).winner === 'you') idleW++;
     }
@@ -2735,7 +2735,7 @@ await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves
   const active = await page.evaluate(async () => (await import('/js/state.js')).S.battle.active);
   assert(active && active.seed >= 0, 'fight not recorded as active');
   for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
-    const btn = await page.$('#specials button:not([disabled])');
+    const btn = await page.$('#specials button:not([data-basic]):not([disabled])');
     if (btn) await btn.click({ timeout: 200 }).catch(() => {});
     await page.waitForTimeout(25);
   }
@@ -3038,7 +3038,7 @@ await test('ring tour: Cinder walks a first-time visitor through a real fight, t
   order.push(await page.$('#tut') ? 'tour' : 'no-tour');
   for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
     if (await page.$('#tut')) throw new Error('Cinder came back during the fight');
-    const btn = await page.$('#specials button:not([disabled])');
+    const btn = await page.$('#specials button:not([data-basic]):not([disabled])');
     if (btn) await btn.click().catch(() => {});
     await page.waitForTimeout(60);
   }
@@ -5271,6 +5271,616 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
       if (name === 'owed20') assert(d.owed && Object.keys(d.owed).length > 0, `owed20 should leave an owed step to compare: ${JSON.stringify(d.owed)}`);
     }
   } finally { stop(); }
+});
+
+await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-clicker gets 4 taps and at most energyCapPerAction), the rival keeps 25, the same seed + specials + taps + charge replays the same fight', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const Bt = await import('/js/battle.js');
+    const CB = C.CONFIG.battle;
+    const fails = [];
+    // The numbers (design section 9, Eugene's E6 A).
+    for (const k of Object.keys(CB.elementMoves)) if (CB.moves[CB.elementMoves[k][0]].gain !== 10) fails.push(`builder ${k} gain should be 10`);
+    if (CB.rivalBuilderGain !== 25 || CB.tap.energy !== 4 || CB.tap.perActionCap !== 4 || CB.tap.energyCapPerAction !== 25) fails.push('tap numbers ' + JSON.stringify(CB.tap));
+    if (JSON.stringify(CB.tap.multipliers) !== JSON.stringify({ tapX3: 3, tapX5: 5, tapX10: 10 })) fails.push('multipliers');
+    if (JSON.stringify(C.CONFIG.shop.tapCharges) !== JSON.stringify({ tapX3: { essence: 5 }, tapX5: { essence: 12 }, tapX10: { essence: 30 } })) fails.push('charge prices');
+    // Per tap and per action.
+    // Brief 070: the expected per-tap gains come from CONFIG.battle.tap (only the pin above is a literal): the running
+    // total of counted taps × energy × mult, clipped at energyCapPerAction, tap by tap.
+    const seq = m => [1, 2, 3, 4, 5, 6].map(n => Bt.tapGain(n, m));
+    const upTo = (n, m) => Math.min(Math.min(n, CB.tap.perActionCap) * CB.tap.energy * m, CB.tap.energyCapPerAction);
+    const want = m => [1, 2, 3, 4, 5, 6].map(n => upTo(n, m) - upTo(n - 1, m));
+    for (const m of [1, 3, 5, 10]) if (seq(m).join() !== want(m).join()) fails.push(`×${m} taps ${seq(m)} (want ${want(m)})`);
+    for (const m of [1, 3, 5, 10]) {
+      const sum = seq(m).reduce((a, b) => a + b, 0);
+      const t = Bt.tapEnergy(20, m);
+      if (t.counted !== 4 || t.energy !== sum || t.energy > CB.tap.energyCapPerAction) fails.push(`×${m}: 20 taps should be 4 counted, ${sum} energy: ${JSON.stringify(t)}`);
+      if (Bt.tapEnergy(4, m).energy !== t.energy) fails.push(`×${m}: taps past the cap added energy`);
+    }
+    if (Bt.tapMultOf(null) !== 1 || Bt.tapMultOf({ charge: 'tapX5' }) !== 5 || Bt.tapMultOf({ charge: 'bogus' }) !== 1 || Bt.tapMultOf({ tapMult: 99 }) !== 1) fails.push('tapMultOf');
+    // Idle fighter: 10 a builder; the rival 25 (same charm, no traits).
+    const plain = { ...makeBaseCreature({ element: 'ember', rarity: 'common', seed: 11 }), traits: [] };
+    if (Bt.energyGainOf(plain) >= Bt.energyGainOf(plain, undefined, CB.rivalBuilderGain)) fails.push('rival builder should out-gain the idle fighter');
+    // Auto-clicker in the simulation: 20 taps an action → 4 counted, ≤ energyCapPerAction energy from taps, both ways of running.
+    for (let s = 1; s <= 40; s++) {
+      const f = { ...makeBaseCreature({ rarity: 'rare', seed: s * 53 }), traits: [] };
+      const rival = Bt.makeOpponent(f, s);
+      const b = Bt.startBattle(f, rival, s, { charge: 'tapX10' });
+      while (!b.over) {
+        const mine = b.next === 'you';
+        const e0 = b.you.energy;
+        Bt.stepBattle(b, null, mine ? 20 : 0);
+        if (mine && b.you.energy - e0 > CB.tap.energyCapPerAction + Bt.energyGainOf(f) + 1) fails.push(`seed ${s}: one action gained ${b.you.energy - e0}`);
+      }
+      if (Object.values(b.taps.charge).some(n => n !== 4)) fails.push(`seed ${s}: recorded charges ${JSON.stringify(b.taps.charge)}`);
+      const many = {}, capped = {};
+      for (let i = 0; i < 60; i++) { many[i] = 20; capped[i] = 4; }
+      const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
+      if (strip(Bt.simulateBattle(f, rival, s, { charge: many }, { charge: 'tapX3' })) !== strip(Bt.simulateBattle(f, rival, s, { charge: capped }, { charge: 'tapX3' }))) fails.push(`seed ${s}: taps past the cap changed the fight`);
+    }
+    // Replay (ADR 0009): seed + specials + taps + charge → the same fight; the recorded taps replay it; charges and taps matter.
+    const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
+    let tapsDiffer = 0;
+    const boosts = [null, { charge: 'tapX3' }, { charge: 'tapX5' }, { charge: 'tapX10' }];
+    for (let s = 1; s <= 120; s++) {
+      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
+      const rival = Bt.makeOpponent(f, s);
+      const taps = { charge: {} };
+      for (let i = 0; i < 60; i++) {
+        if ((i * 7 + s) % 3 === 0) taps[i] = Bt.movesOf(f)[1 + ((i + s) % 3)];
+        if ((i + s) % 2 === 0) taps.charge[i] = (i * 3 + s) % 7;
+      }
+      const boost = boosts[s % 4];
+      const r1 = Bt.simulateBattle(f, rival, s, taps, boost), r2 = Bt.simulateBattle(f, rival, s, taps, boost);
+      if (strip(r1) !== strip(r2)) fails.push(`seed ${s}: same seed + taps + charge, different fight`);
+      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, r1.taps, boost))) fails.push(`seed ${s}: the recorded taps don't replay it`);
+      const b = Bt.startBattle(f, rival, s, boost);
+      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? (taps[b.you.actions] ?? null) : null, b.next === 'you' ? (taps.charge[b.you.actions] ?? 0) : 0);
+      if (b.winner !== r1.winner || b.actions !== r1.actions) fails.push(`seed ${s}: stepping and simulateBattle disagree`);
+      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, { ...taps, charge: {} }, boost))) tapsDiffer++;
+    }
+    // The charge changes fights (brief 070, review 090 F2). Its own pattern, so it checks the mechanic and not the cap:
+    // a keeper who fires the dearest usable special when ready and taps the bar 1-3 times on every basic turn, with the
+    // charge against the next one in the list (none/×3/×5/×10). Run at caps 40, 30 and 25 (CONFIG changed in memory,
+    // put back after): 94, 87 and 83 of 120 at brief 070. A replay that ignores the boost gives 0, so 60 has room.
+    const smartKeeper = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
+    const keeperFight = (f, rival, s, boost) => {
+      const b = Bt.startBattle(f, rival, s, boost);
+      while (!b.over) { const me = b.next === 'you'; Bt.stepBattle(b, me ? smartKeeper(b) : null, me ? 1 + ((b.you.actions * 3 + s) % 3) : 0); }
+      return JSON.stringify({ w: b.winner, a: b.actions, log: b.log });
+    };
+    const cap0 = CB.tap.energyCapPerAction, chargeAt = {};
+    try {
+      for (const cap of [40, 30, 25]) {
+        CB.tap.energyCapPerAction = cap;
+        let n = 0;
+        for (let s = 1; s <= 120; s++) {
+          const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
+          const rival = Bt.makeOpponent(f, s);
+          if (keeperFight(f, rival, s, boosts[s % 4]) !== keeperFight(f, rival, s, boosts[(s + 1) % 4])) n++;
+        }
+        chargeAt[cap] = n;
+      }
+    } finally { CB.tap.energyCapPerAction = cap0; }
+    for (const [cap, n] of Object.entries(chargeAt)) if (n < 60) fails.push(`the charge should change fights at cap ${cap} (${n}/120)`);
+    if (tapsDiffer < 60) fails.push(`bar taps should change fights (${tapsDiffer}/120)`);
+    // A keeper who fires specials does better tapping the bar than not, and better still with a ×10 charge.
+    const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
+    const play = (f, rival, s, bar, boost) => {
+      const b = Bt.startBattle(f, rival, s, boost);
+      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null, b.next === 'you' ? bar : 0);
+      return b.winner === 'you' ? 1 : 0;
+    };
+    let idle = 0, tap4 = 0, x10 = 0;
+    for (let s = 1; s <= 300; s++) {
+      const f = makeBaseCreature({ rarity: 'rare', seed: s * 31 });
+      const rival = Bt.makeOpponent(f, s);
+      idle += play(f, rival, s, 0, null); tap4 += play(f, rival, s, 4, null); x10 += play(f, rival, s, 4, { charge: 'tapX10' });
+    }
+    if (!(tap4 > idle && x10 > tap4)) fails.push(`win counts should rise idle < tapping < ×10: ${idle}, ${tap4}, ${x10}`);
+    return { fails, idle, tap4, x10, chargeAt };
+  });
+  assert(out.fails.length === 0, out.fails.slice(0, 12).join('\n'));
+  console.log(`  (067 wins of 300 rare fights, specials fired when ready: no bar taps ${out.idle}, 4 taps ${out.tap4}, 4 taps ×10 ${out.x10}; the charge changes fights at caps 40/30/25: ${out.chargeAt[40]}/${out.chargeAt[30]}/${out.chargeAt[25]} of 120)`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 067: finishSpar replays with the sealed boost only: a page that showed a bigger multiplier, or sent extra taps, changes nothing', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const Sp = await import('/js/sparring.js');
+    const Bt = await import('/js/battle.js');
+    const Cr = await import('/js/creature.js');
+    const { CONFIG } = await import('/js/config.js');
+    const fails = [];
+    const f = Object.values(S.creatures).find(c => c.habitatId !== null);
+    f.level = CONFIG.growth.maxLevel; // XP to the pool: the fighter can't change between fights
+    const g = Cr.grown(f);
+    // The taps a keeper with a ×10 charge would make (4 on the bar each action, specials when ready), plus junk a
+    // page might send. Then a seed those taps win with the ×10 sealed and lose with no charge.
+    const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CONFIG.battle.moves[y].cost - CONFIG.battle.moves[x].cost)[0] ?? null;
+    const tapsFor = s => {
+      const b = Bt.startBattle(g, Bt.makeOpponent(g, s), s, { charge: 'tapX10' });
+      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null, b.next === 'you' ? 4 : 0);
+      return { ...b.taps, mult: 10, tapMult: 10, boost: { charge: 'tapX10' } };
+    };
+    const win = (s, taps, boost) => Bt.simulateBattle(g, Bt.makeOpponent(g, s), s, taps, boost).winner;
+    let seed = null, taps = null;
+    for (let s = 1; s < 3000 && seed === null; s++) {
+      const t = tapsFor(s);
+      if (win(s, t, { charge: 'tapX10' }) === 'you' && win(s, t, null) === 'foe') { seed = s; taps = t; }
+    }
+    if (seed === null) return ['no seed where the charge decides the fight'];
+    const r = Sp.beginSpar(f.id, seed);
+    if (r.spar.boost !== null) fails.push('no charge chosen: boost should be null');
+    const res = Sp.finishSpar(r.spar.id, taps);
+    if (res.winner !== 'foe') fails.push('the page\'s multiplier was used: ' + res.winner);
+    S.items.tapX10 = 1;
+    const r2 = Sp.beginSpar(f.id, seed, 'tapX10');
+    if (JSON.stringify(r2.spar.boost) !== JSON.stringify({ charge: 'tapX10' }) || JSON.stringify(S.battle.active.boost) !== JSON.stringify({ charge: 'tapX10' })) fails.push('the charge should be sealed in S.battle.active.boost');
+    const res2 = Sp.finishSpar(r2.spar.id, taps);
+    if (res2.winner !== 'you') fails.push('the sealed charge was not used in the replay');
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 067: tap charges are bought only when essence covers them, used up at beginSpar(), never refunded (walk away, lose, win)', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const Sp = await import('/js/sparring.js');
+    const { CONFIG } = await import('/js/config.js');
+    const fails = [];
+    const f = Object.values(S.creatures)[0];
+    for (const k of Sp.tapChargeKeys()) {
+      const cost = CONFIG.shop.tapCharges[k].essence;
+      S.items[k] = 0;
+      S.resources.essence = cost - 1;
+      if (Sp.buyTapCharge(k).ok || S.items[k] !== 0 || S.resources.essence !== cost - 1) fails.push(`${k}: bought without enough essence`);
+      S.resources.essence = cost;
+      if (!Sp.buyTapCharge(k).ok || S.items[k] !== 1 || S.resources.essence !== 0) fails.push(`${k}: buying with exactly ${cost} essence`);
+    }
+    S.resources.essence = 100;
+    if (Sp.buyTapCharge('tapX99').ok || S.resources.essence !== 100) fails.push('unknown charge bought');
+    // Choosing one you don't hold is refused and starts nothing.
+    S.items.tapX5 = 0;
+    if (Sp.beginSpar(f.id, 7, 'tapX5').ok || S.battle.active) fails.push('fight started with a charge not held');
+    if (Sp.beginSpar(f.id, 7, 'bogus').ok || S.battle.active) fails.push('fight started with an unknown charge');
+    // Used up at the start; walking away doesn't refund it.
+    const a = Sp.beginSpar(f.id, 7, 'tapX3');
+    if (!a.ok || S.items.tapX3 !== 0) fails.push('charge not used up at beginSpar');
+    Sp.abandonSpar();
+    if (S.items.tapX3 !== 0) fails.push('walking away refunded the charge');
+    // Settling (win or lose) doesn't refund it either; one charge per fight.
+    S.items.tapX10 = 2;
+    for (let s = 1; s <= 2; s++) {
+      const g = Sp.beginSpar(f.id, 100 + s, 'tapX10');
+      Sp.finishSpar(g.spar.id, {});
+      if (S.items.tapX10 !== 2 - s) fails.push(`after fight ${s}: ${S.items.tapX10} left`);
+    }
+    if (Sp.beginSpar(f.id, 9, 'tapX10').ok) fails.push('a used-up charge started a fight');
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 067: feeding duplicates: 2/3/4/5 a step to legendary, never mythic; refused at the sell floor, for a rarer or other species, in a fight or a pending fusion; traits re-rolled from the seed; no discovery bounty, no coins; 25% XP to the pool', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S, spend } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Cr = await import('/js/creature.js');
+    const Fd = await import('/js/feeding.js');
+    const Sp = await import('/js/sparring.js');
+    const { rollTraits, TRAITS } = await import('/js/traits.js');
+    const { registerDiscovery, startFusion } = await import('/js/fusion.js');
+    const { eggPrice, ownedCreatureCount } = await import('/js/shop.js');
+    const fails = [];
+    if (JSON.stringify(CONFIG.rarityUp.copiesPerStep) !== JSON.stringify({ common: 2, uncommon: 3, rare: 4, epic: 5 }) || CONFIG.rarityUp.maxRarity !== 'legendary') fails.push('rarityUp numbers');
+    // Same-rarity sell check: copies AT THE TARGET'S RARITY sell for at least what the step adds to the sell value.
+    // This is not the loop guard: feeding takes any copy that isn't rarer, so 14 commons (420 sold) climb a common to
+    // legendary (3,200). The guard is the egg price (design 2a, Eugene's E1 b, brief 070): see the brief 070 feeding test.
+    const SV = CONFIG.economy.sellValueByRarity, ord = CONFIG.rarity.order;
+    for (const [r, n] of Object.entries(CONFIG.rarityUp.copiesPerStep)) {
+      const next = ord[ord.indexOf(r) + 1];
+      if (!(n * SV[r] >= SV[next] - SV[r])) fails.push(`feeding ${r} → ${next} is worth more than selling the copies`);
+    }
+    // A clean roster of one species.
+    for (const id of Object.keys(S.creatures)) delete S.creatures[id];
+    S.pendingFusion = null;
+    const mk = (rarity, seed) => {
+      const c = { ...Cr.makeBaseCreature({ element: 'frost', rarity, seed }), type: 'beast', cls: 'seer' };
+      c.traits = rollTraits(c); c.name = Cr.speciesName(c);
+      S.creatures[c.id] = c; return c;
+    };
+    const target = mk('common', 4242);
+    registerDiscovery(target);
+    const dexKey = Cr.speciesSignature(target);
+    const twin = { ...target, id: 'twin', stats: { ...target.stats } }; // the same creature, stepped by hand for the trait check
+    const stats0 = { ...target.stats };
+    const coins0 = S.resources.coins, ess0 = S.resources.essence, disc0 = S.counters.discoveries, feeds0 = S.counters.feeds;
+    const foods = [];
+    for (let i = 0; i < 16; i++) foods.push(mk(i < 2 ? 'common' : 'common', 9000 + i));
+    foods[0].xpTotal = 101;
+    const pool0 = S.xpPool;
+    const steps = [['common', 2], ['uncommon', 3], ['rare', 4], ['epic', 5]];
+    let fed = 0, stepCount = 0;
+    for (const [rar, need] of steps) {
+      if (target.rarity !== rar) fails.push(`expected ${rar}, is ${target.rarity}`);
+      for (let k = 1; k <= need; k++) {
+        const food = foods[fed++];
+        const res = Fd.feedDuplicate(target.id, food.id);
+        if (!res.ok) { fails.push(`feed ${fed} refused: ${res.why}`); break; }
+        if (S.creatures[food.id]) fails.push('the fed creature should leave the roster');
+        if (k < need && (res.stepped || target.copies !== k || target.rarity !== rar)) fails.push(`${rar} after ${k}/${need}: ${target.rarity}, copies ${target.copies}`);
+        if (k === need && (!res.stepped || target.copies !== 0)) fails.push(`${rar}: ${need} copies should make the step`);
+      }
+      stepCount++;
+      const want = Object.fromEntries(Object.entries(stats0).map(([k, v]) => [k, v + CONFIG.creatures.baseStatPerRarity * stepCount]));
+      if (JSON.stringify(target.stats) !== JSON.stringify(want)) fails.push(`stats after ${stepCount} steps: ${JSON.stringify(target.stats)} vs ${JSON.stringify(want)}`);
+      twin.rarity = target.rarity;
+      if (JSON.stringify(target.traits) !== JSON.stringify(rollTraits(twin))) fails.push(`traits at ${target.rarity} not re-rolled from the seed`);
+      if (S.discovered[dexKey].rarity !== target.rarity) fails.push(`Dex best specimen not updated at ${target.rarity}`);
+    }
+    if (fed !== 14) fails.push('14 duplicates from common to legendary, fed ' + fed);
+    if (target.rarity !== 'legendary') fails.push('should be legendary: ' + target.rarity);
+    if (!target.traits.some(k => TRAITS[k] && !TRAITS[k].boon)) fails.push('a legendary must carry a burden');
+    // Legendary is the cap: never mythic by feeding.
+    if (!Fd.cantFeed(target) || Fd.feedDuplicate(target.id, foods[14].id).ok || target.rarity !== 'legendary' || !S.creatures[foods[14].id]) fails.push('fed past legendary');
+    if (Fd.feedCandidates(target).length) fails.push('a legendary should list no candidates');
+    // No bounty, no coins, counters, the XP refund.
+    if (S.resources.coins !== coins0 || S.resources.essence !== ess0 || S.counters.discoveries !== disc0) fails.push('feeding paid coins, essence or a discovery');
+    if (S.counters.feeds - feeds0 !== 14) fails.push('counters.feeds ' + (S.counters.feeds - feeds0));
+    if (S.xpPool - pool0 !== Math.floor(101 * CONFIG.growth.feedXpRefund)) fails.push('XP refund ' + (S.xpPool - pool0));
+    // Rarer duplicates, other species, fights, pending fusions.
+    const t2 = mk('common', 777);
+    const rarer = mk('uncommon', 778);
+    const other = { ...Cr.makeBaseCreature({ element: 'ember', rarity: 'common', seed: 779 }), type: 'beast', cls: 'seer' }; S.creatures[other.id] = other;
+    if (Fd.feedDuplicate(t2.id, rarer.id).ok || !S.creatures[rarer.id]) fails.push('a rarer duplicate was fed');
+    if (Fd.feedDuplicate(t2.id, other.id).ok) fails.push('another species was fed');
+    if (Fd.feedDuplicate(t2.id, t2.id).ok) fails.push('a creature ate itself');
+    const fighter = mk('common', 780);
+    const fight = Sp.beginSpar(fighter.id, 5);
+    if (Fd.feedDuplicate(t2.id, fighter.id).ok || Fd.feedCandidates(t2).some(c => c.id === fighter.id)) fails.push('a creature in a fight was fed / listed');
+    if (Fd.feedDuplicate(fighter.id, foods[15].id).ok) fails.push('a creature in a fight was fed into');
+    Sp.abandonSpar();
+    S.resources.coins = 1e7; S.resources.essence = 1e5;
+    const pa = mk('common', 781), pb = mk('common', 782);
+    if (!startFusion(pa.id, pb.id, spend).ok) fails.push('setup: fusion');
+    if (Fd.feedDuplicate(t2.id, pa.id).ok || Fd.feedCandidates(t2).some(c => c.id === pa.id || c.id === pb.id)) fails.push('a pending fusion parent was fed / listed');
+    // The sell floor: owned (a pending fusion counts as one) at or below mercyMinCreatures is refused, like selling.
+    S.pendingFusion = null;
+    for (const id of Object.keys(S.creatures)) delete S.creatures[id];
+    const a = mk('common', 801), b = mk('common', 802), c = mk('common', 803);
+    if (!Fd.feedDuplicate(a.id, b.id).ok) fails.push('3 owned: feeding should work');
+    if (ownedCreatureCount() !== CONFIG.shop.mercyMinCreatures) fails.push('setup: at the floor');
+    const r = Fd.feedDuplicate(a.id, c.id);
+    if (r.ok || !/at least 3/.test(r.why) || !S.creatures[c.id]) fails.push('feeding at the sell floor: ' + JSON.stringify(r));
+    // Free-egg loop closed: feeding never brings the roster below the floor, so eggs never turn free.
+    if (!(eggPrice() > 0)) fails.push('feeding made eggs free');
+    S.pendingFusion = { parentSnapshotA: {}, parentSnapshotB: {} };
+    const d = mk('common', 804);
+    if (!Fd.feedDuplicate(a.id, d.id).ok) fails.push('a pending child counts toward the floor: 3 + 1 owned should allow a feed');
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 070: feeding: commons from eggs cost more than a common → legendary climb is worth; a hybrid feeds into a hybrid of its species; a base creature with a hybrid\'s element, body and class is refused', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Cr = await import('/js/creature.js');
+    const Fd = await import('/js/feeding.js');
+    const { hybridPairOf } = await import('/js/art.js');
+    const { eggPrice } = await import('/js/shop.js');
+    const fails = [];
+    S.pendingFusion = null;
+    for (const id of Object.keys(S.creatures)) delete S.creatures[id];
+    // Review 090 E1 (b): the loop guard is the egg price. The cheapest legal inputs: commons, every one from an egg,
+    // the first eggs ever bought (eggsBought from 0), no element pick, and (impossibly) every egg the wanted species.
+    // The target and its copies are 1 + the sum of copiesPerStep eggs. Even then the eggs cost more than the
+    // legendary sells for plus the sell value of the commons it used up. (Real luck: 1 egg in 25 with an element pick.)
+    const SV = CONFIG.economy.sellValueByRarity;
+    const copies = Object.values(CONFIG.rarityUp.copiesPerStep).reduce((x, y) => x + y, 0);
+    for (let i = 0; i < CONFIG.shop.mercyMinCreatures + 1; i++) { const c = Cr.makeBaseCreature({ rarity: 'common', seed: 600 + i }); S.creatures[c.id] = c; }
+    const bought0 = S.counters.eggsBought;
+    let eggCoins = 0;
+    for (let k = 0; k <= copies; k++) {
+      S.counters.eggsBought = k;
+      const p = eggPrice();
+      if (!(p > 0)) fails.push(`egg ${k + 1} priced ${p}`);
+      eggCoins += p;
+    }
+    S.counters.eggsBought = bought0;
+    const worth = SV[CONFIG.rarityUp.maxRarity] + copies * SV.common;
+    if (copies !== 14) fails.push('copies common → legendary ' + copies);
+    if (!(eggCoins > worth)) fails.push(`${copies + 1} eggs cost ${eggCoins}, not more than the legendary + the commons used up (${worth})`);
+    // Hybrids (review 090 F5): the species key comes from the lineage ledger.
+    for (const id of Object.keys(S.creatures)) delete S.creatures[id];
+    const mkHybrid = seed => {
+      const c = { ...Cr.makeBaseCreature({ element: 'tide', rarity: 'common', seed }), type: 'beast', cls: 'seer' };
+      S.creatures[c.id] = c;
+      S.lineage[c.id] = { at: 0, a: { id: -1, type: 'beast', element: 'tide', cls: 'seer' }, b: { id: -2, type: 'wyrm', element: 'tide', cls: 'seer' } };
+      return c;
+    };
+    const h1 = mkHybrid(611), h2 = mkHybrid(612), h3 = mkHybrid(613);
+    const base = { ...Cr.makeBaseCreature({ element: 'tide', rarity: 'common', seed: 614 }), type: 'beast', cls: 'seer' };
+    S.creatures[base.id] = base;
+    if (hybridPairOf(h1) !== 'beast_wyrm' || hybridPairOf(base) !== null) fails.push('setup: hybrid pair');
+    if (Cr.speciesSignature(h1) === Cr.speciesSignature(base)) fails.push('setup: the hybrid and the base share a species key');
+    // A base creature with the hybrid's element, body and class is another species: refused both ways, not listed.
+    const rb = Fd.feedDuplicate(h1.id, base.id);
+    if (rb.ok || !S.creatures[base.id] || !/same species/.test(rb.why)) fails.push('a base creature was fed into a hybrid: ' + JSON.stringify(rb));
+    if (Fd.feedDuplicate(base.id, h3.id).ok || !S.creatures[h3.id]) fails.push('a hybrid was fed into a base creature');
+    if (Fd.feedCandidates(h1).some(c => c.id === base.id)) fails.push('the base creature is listed for the hybrid');
+    // One hybrid into another of the same species works, and the step happens at copiesPerStep.common.
+    if (!Fd.feedCandidates(h1).some(c => c.id === h2.id)) fails.push('the other hybrid should be listed');
+    const r1 = Fd.feedDuplicate(h1.id, h2.id);
+    if (!r1.ok || S.creatures[h2.id]) fails.push('a hybrid fed into its species was refused: ' + JSON.stringify(r1));
+    if (!S.lineage[h2.id]) fails.push('the fed hybrid\'s ledger record should stay');
+    const r2 = Fd.feedDuplicate(h1.id, h3.id);
+    if (CONFIG.rarityUp.copiesPerStep.common === 2 && (!r2.ok || !r2.stepped || h1.rarity !== 'uncommon')) fails.push('two hybrid copies should step it up: ' + JSON.stringify(r2));
+    if (hybridPairOf(h1) !== 'beast_wyrm') fails.push('the stepped hybrid lost its pair');
+    return { fails, eggCoins, worth };
+  });
+  assert(out.fails.length === 0, out.fails.join('\n'));
+  console.log(`  (15 eggs at the cheapest: ${out.eggCoins} coins vs legendary + 14 commons sold: ${out.worth})`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 067 UI: the Ring sells and seals a charge, the energy bar is a thumb-sized tap target with a "+N" only for a counted tap; the feed dialog lists duplicates and shows the new upkeep; Cinder says "tap the bar"; 390px', async () => {
+  const { page, ctx, errors } = await openPage();
+  const src = readFileSync(join(ROOT, 'js', 'ui_tutorial.js'), 'utf8');
+  assert(/Tap the bar to fill it/.test(src), 'Cinder\'s Ring tour should say "tap the bar to fill it"');
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    (await import('/js/config.js')).CONFIG.battle.stepMs = 4000; // slow: the taps land before the first action
+    S.resources.essence = 100;
+  });
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.waitForTimeout(200);
+  await page.click('#ring-roster .creature-card');
+  await page.waitForSelector('#ring-charges');
+  await page.click('#ring-charges button[data-buy="tapX10"]');
+  await page.waitForTimeout(100);
+  const bought = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX10, ess: S.resources.essence }; });
+  assert(bought.n === 1 && bought.ess === 70, 'buying ×10 should cost 30 essence: ' + JSON.stringify(bought));
+  assert(/×10/.test(await page.textContent('#btn-spar')), 'the bought charge should be chosen for the next fight');
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `ring with charges overflows by ${overflow}px`);
+  await page.click('#btn-spar');
+  await page.waitForSelector('#tap-energy');
+  const st = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX10, boost: S.battle.active?.boost }; });
+  assert(st.n === 0 && st.boost?.charge === 'tapX10', 'the charge should be used up and sealed: ' + JSON.stringify(st));
+  const box = await page.$eval('#tap-energy', el => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; });
+  assert(box.h >= 44 && box.w >= 120, 'the tap target should be thumb-sized: ' + JSON.stringify(box));
+  assert(/×10/.test(await page.textContent('#tap-energy')), 'the bar should show the ×10');
+  for (let i = 0; i < 6; i++) await page.click('#tap-energy');
+  const pops = await page.$$eval('#tap-energy .tap-pop', els => els.map(e => e.textContent));
+  const fill = await page.evaluate(async () => { const T = (await import('/js/config.js')).CONFIG.battle.tap; return Math.min(T.energy * T.multipliers.tapX10, T.energyCapPerAction); });
+  assert(pops.length === 1 && pops[0] === `+${fill}⚡`, `×10: one tap fills the action (+${fill}), the rest show nothing: ` + JSON.stringify(pops));
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `fight overflows by ${overflow}px`);
+  await page.click('#fight-leave');
+  await page.waitForTimeout(4200);
+  const after = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX10, active: S.battle.active }; });
+  assert(after.n === 0 && after.active === null, 'walking away: no refund, nothing active');
+  // The feed dialog.
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const Cr = await import('/js/creature.js');
+    const { rollTraits } = await import('/js/traits.js');
+    for (const id of Object.keys(S.creatures)) delete S.creatures[id];
+    const hid = S.habitatOrder[0];
+    for (const [i, rar] of ['common', 'common', 'common', 'common'].entries()) {
+      const c = { ...Cr.makeBaseCreature({ element: 'tide', rarity: rar, seed: 300 + i }), type: 'beast', cls: 'guardian', habitatId: i === 0 ? hid : null };
+      c.traits = rollTraits(c); c.name = Cr.speciesName(c); c.id = 'feed' + i; S.creatures[c.id] = c;
+    }
+  });
+  await page.click('#tabs .tab[data-tab="menagerie"]');
+  await page.waitForTimeout(250);
+  await page.evaluate(() => { document.querySelector('.creature-card')?.click(); });
+  await page.waitForSelector('#feed-row');
+  assert(/0\/2/.test(await page.textContent('#feed-row')), 'feed progress 0/2');
+  await page.click('#btn-feed');
+  await page.waitForSelector('#feed-grid .creature-card');
+  assert((await page.$$('#feed-grid .creature-card')).length === 3, 'three duplicates listed');
+  await page.click('#feed-grid .creature-card');
+  await page.waitForSelector('#cfm-yes');
+  const msg1 = await page.textContent('#modal');
+  assert(/1\/2 fed toward uncommon/.test(msg1) && /0\.25\/s outside a Meadow/.test(msg1), 'first feed dialog: ' + msg1);
+  await page.click('#cfm-yes');
+  await page.waitForSelector('#feed-row');
+  await page.click('#btn-feed');
+  await page.waitForSelector('#feed-grid .creature-card');
+  await page.click('#feed-grid .creature-card');
+  await page.waitForSelector('#feed-upkeep');
+  assert(/an uncommon bills 0\.25\/s outside a Meadow/.test(await page.textContent('#feed-upkeep')), 'the step dialog shows the new upkeep');
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `feed dialog overflows by ${overflow}px`);
+  await page.click('#cfm-yes');
+  await page.waitForTimeout(150);
+  const fin = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { r: S.creatures.feed0.rarity, n: Object.keys(S.creatures).length }; });
+  assert(fin.r === 'uncommon' && fin.n === 2, 'after two feeds: ' + JSON.stringify(fin));
+  // At the sell floor the dialog says why instead of listing.
+  await page.evaluate(() => { document.querySelector('#feed-row #btn-feed')?.click(); });
+  await page.waitForSelector('#feed-why');
+  assert(/at least 3/.test(await page.textContent('#feed-why')), 'the sell-floor refusal should show in the dialog');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 069: bar taps count on basic turns only: a special turn ignores them and records nothing, a builder turn keeps the caps, a fizzled special lets them count; replay unchanged', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const Bt = await import('/js/battle.js');
+    const CB = C.CONFIG.battle;
+    const fails = [];
+    const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
+    // Step to the fighter's turn with `energy`, then fire `tap` with `bar` bar taps. Returns what that action did.
+    const turn = (s, boost, energy, tap, bar) => {
+      const f = { ...makeBaseCreature({ element: 'ember', cls: 'brute', rarity: 'rare', seed: s * 41 }), traits: [] };
+      const b = Bt.startBattle(f, Bt.makeOpponent(f, s), s, boost);
+      while (b.next !== 'you') Bt.stepBattle(b);
+      b.you.energy = energy;
+      const i = b.you.actions;
+      const ev = Bt.stepBattle(b, tap, bar);
+      return { b, i, ev, energy: b.you.energy, moved: ev.find(e => e.kind === 'move')?.move };
+    };
+    for (let s = 1; s <= 30; s++) {
+      for (const boost of [null, { charge: 'tapX3' }, { charge: 'tapX10' }]) {
+        // A special fires: the taps add nothing and aren't recorded (same action as with no taps at all).
+        const cost = Bt.moveCostOf({ traits: [] }, 'flareBurst');
+        const sp = turn(s, boost, cost, 'flareBurst', 4), sp0 = turn(s, boost, cost, 'flareBurst', 0);
+        if (sp.moved !== 'flareBurst') fails.push(`seed ${s}: the special should fire`);
+        if (sp.energy !== sp0.energy || JSON.stringify(sp.ev) !== JSON.stringify(sp0.ev)) fails.push(`seed ${s}: taps on a special turn changed it (${sp.energy} vs ${sp0.energy})`);
+        if (sp.i in sp.b.taps.charge) fails.push(`seed ${s}: taps on a special turn were recorded`);
+        // Taps can't pay for the special: one short of the cost, 4 taps (×10 even) → it fizzles to the builder.
+        const short = turn(s, boost, cost - 1, 'flareBurst', 4);
+        if (short.moved !== 'cinderSnap' || !short.ev.some(e => e.kind === 'fizzle')) fails.push(`seed ${s}: taps paid for a special`);
+        // A fizzled special: the builder fires and the taps count, with the caps, and are recorded.
+        const mult = Bt.tapMultOf(boost);
+        const gain = Bt.energyGainOf(short.b.you.c);
+        const t = Bt.tapEnergy(4, mult);
+        if (short.energy !== Math.min(CB.maxEnergy, cost - 1 + t.energy + gain)) fails.push(`seed ${s} ×${mult}: fizzle turn energy ${short.energy}, expected ${cost - 1} + ${t.energy} + ${gain}`);
+        if (short.b.taps.charge[short.i] !== 4) fails.push(`seed ${s}: fizzle turn taps not recorded`);
+        // A builder turn: 20 taps → 4 counted, at most energyCapPerAction from taps.
+        const bt = turn(s, boost, 0, null, 20);
+        const want = Math.min(CB.maxEnergy, Math.min(4 * CB.tap.energy * mult, CB.tap.energyCapPerAction) + Bt.energyGainOf(bt.b.you.c));
+        if (bt.moved !== 'cinderSnap' || bt.energy !== want || bt.b.taps.charge[bt.i] !== 4) fails.push(`seed ${s} ×${mult}: builder turn ${bt.energy} (want ${want}), recorded ${bt.b.taps.charge[bt.i]}`);
+      }
+    }
+    // Replay (ADR 0009): same seed + specials + taps + boost = same fight; the recorded taps replay it; bar taps
+    // sent for an action where a special fired make no difference; stepping and simulateBattle agree.
+    const boosts = [null, { charge: 'tapX3' }, { charge: 'tapX5' }, { charge: 'tapX10' }];
+    const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
+    let ignored = 0;
+    for (let s = 1; s <= 120; s++) {
+      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
+      const rival = Bt.makeOpponent(f, s);
+      const boost = boosts[s % 4];
+      const b = Bt.startBattle(f, rival, s, boost);
+      const sent = { charge: {} };
+      while (!b.over) {
+        if (b.next !== 'you') { Bt.stepBattle(b); continue; }
+        const i = b.you.actions, sp = smart(b), bar = (i + s) % 6;
+        if (sp) sent[i] = sp;
+        sent.charge[i] = bar;
+        Bt.stepBattle(b, sp, bar);
+      }
+      const r1 = Bt.simulateBattle(f, rival, s, sent, boost), r2 = Bt.simulateBattle(f, rival, s, sent, boost);
+      if (strip(r1) !== strip(r2)) fails.push(`seed ${s}: same seed + taps + boost, different fight`);
+      if (b.winner !== r1.winner || b.actions !== r1.actions || strip(r1) !== strip({ winner: b.winner, actions: b.actions, log: b.log })) fails.push(`seed ${s}: stepping and simulateBattle disagree`);
+      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, r1.taps, boost))) fails.push(`seed ${s}: the recorded taps don't replay it`);
+      // Drop the bar taps of every action that wasn't recorded (the special turns): same fight.
+      const kept = { ...sent, charge: {} };
+      for (const [i, n] of Object.entries(sent.charge)) if (i in r1.taps.charge) kept.charge[i] = n; else if (n) ignored++;
+      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, kept, boost))) fails.push(`seed ${s}: taps on special turns changed the fight`);
+      // Every fighter action whose move was a special has no recorded taps; every recorded action used the builder.
+      const mine = r1.log.filter(e => e.kind === 'move' && e.side === 'you');
+      mine.forEach((e, i) => {
+        if (!CB.moves[e.move].builder && i in r1.taps.charge) fails.push(`seed ${s}: taps recorded on action ${i} where a special fired`);
+        if (CB.moves[e.move].builder && sent.charge[i] && !(i in r1.taps.charge)) fails.push(`seed ${s}: taps on builder action ${i} were dropped`);
+      });
+    }
+    if (ignored < 50) fails.push(`the replay check should cover special turns with taps (${ignored})`);
+    return fails;
+  });
+  assert(out.length === 0, out.slice(0, 12).join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 069 UI: four move buttons in a fixed order (1 basic, 2-3 class, 4 element special) for every class; a queued special dims the bar and its taps pop nothing; Basic cancels it; Cinder matches; 390px', async () => {
+  const { page, ctx, errors } = await openPage();
+  const tut = readFileSync(join(ROOT, 'js', 'ui_tutorial.js'), 'utf8');
+  assert(/Taps only count on basic turns/.test(tut) && /four moves/.test(tut) && /1 Basic/.test(tut), 'Cinder\'s Ring tour should explain basic turns and the four moves');
+  const order = await page.evaluate(async () => {
+    const { CONFIG, CLASS_KEYS } = await import('/js/config.js');
+    const Bt = await import('/js/battle.js');
+    const U = await import('/js/ui_battle.js');
+    const fails = [];
+    for (const cls of CLASS_KEYS) for (const element of Object.keys(CONFIG.battle.elementMoves)) {
+      const [builder, special] = CONFIG.battle.elementMoves[element];
+      const want = [builder, ...CONFIG.battle.classMoves[cls], special];
+      const got = U.buttonOrder(Bt.movesOf({ element, cls }));
+      if (got.join() !== want.join()) fails.push(`${element} ${cls}: ${got} (want ${want})`);
+    }
+    return fails;
+  });
+  assert(order.length === 0, order.join('\n'));
+  await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js');
+    CONFIG.battle.stepMs = 4000;      // slow: nothing moves while the test taps
+    CONFIG.battle.startEnergy = 100;  // every special lit from the start
+  });
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.waitForTimeout(200);
+  const classes = await page.evaluate(async () => (await import('/js/config.js')).CLASS_KEYS);
+  for (const cls of classes) {
+    // One creature of each class: the fight shows its four buttons in order.
+    const want = await page.evaluate(async cls => {
+      const { S } = await import('/js/state.js');
+      const { CONFIG } = await import('/js/config.js');
+      const c = Object.values(S.creatures)[0];
+      c.cls = cls;
+      const [builder, special] = CONFIG.battle.elementMoves[c.element];
+      return [builder, ...CONFIG.battle.classMoves[cls], special];
+    }, cls);
+    await page.click('#tabs .tab[data-tab="menagerie"]');
+    await page.click('#tabs .tab[data-tab="ring"]');
+    await page.waitForTimeout(150);
+    await page.click('#ring-roster .creature-card');
+    await page.click('#btn-spar');
+    await page.waitForSelector('#specials button');
+    const btns = await page.$$eval('#specials button', els => els.map(e => ({ id: e.dataset.move, basic: !!e.dataset.basic, text: e.textContent.replace(/\s+/g, ' ').trim(), q: e.classList.contains('queued') })));
+    assert(btns.map(b => b.id).join() === want.join(), `${cls}: buttons ${btns.map(b => b.id)} (want ${want})`);
+    assert(btns.map(b => b.text[0]).join('') === '1234', `${cls}: numbered 1-4: ${btns.map(b => b.text)}`);
+    assert(btns[0].basic && /Basic · auto/.test(btns[0].text) && btns[0].q, `${cls}: 1 is the basic, lit as auto: ${JSON.stringify(btns[0])}`);
+    assert(btns.slice(1).every(b => !b.basic && /\d+⚡/.test(b.text)), `${cls}: 2-4 show their cost`);
+    if (cls === classes[0]) {
+      // Queue the element special: the bar dims, the hint says basic turns only, taps pop nothing.
+      await page.click('#specials button[data-move]:nth-child(4)');
+      assert(await page.$eval('#tap-energy', el => el.classList.contains('off')), 'a queued special should dim the bar');
+      assert(/Basic turns only/.test(await page.textContent('#fight-hint')), 'hint while a special is queued');
+      assert(!(await page.$eval('#specials button[data-basic]', el => el.classList.contains('queued'))), 'Basic no longer lit while a special is queued');
+      for (let i = 0; i < 3; i++) await page.click('#tap-energy');
+      assert((await page.$$('#tap-energy .tap-pop')).length === 0, 'taps that won\'t count should pop nothing');
+      // Basic cancels it: the bar is live again and a tap pops.
+      await page.click('#specials button[data-basic]');
+      assert(!(await page.$eval('#tap-energy', el => el.classList.contains('off'))), 'Basic should cancel the queued special');
+      assert(await page.$eval('#specials button[data-basic]', el => el.classList.contains('queued')), 'Basic lit again');
+      assert(!/Basic turns only/.test(await page.textContent('#fight-hint')) && /Tap 1 Basic to cancel|tap 1 Basic to cancel/.test(await page.textContent('#fight-hint')), 'normal hint back');
+      await page.click('#tap-energy');
+      assert((await page.$$('#tap-energy .tap-pop')).length === 1, 'a tap on a basic turn pops');
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert(overflow <= 1, `fight with four buttons overflows by ${overflow}px`);
+      const fit = await page.$$eval('#specials button', els => els.every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= window.innerWidth));
+      assert(fit, 'all four buttons fit at 390px');
+      if (process.env.SHOT_069) await page.screenshot({ path: process.env.SHOT_069 });
+    }
+    await page.click('#fight-leave');
+    await page.evaluate(async () => { const Sp = await import('/js/sparring.js'); if (Sp.activeSpar()) Sp.abandonSpar(); });
+    await page.waitForTimeout(100);
+  }
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
 });
 
 rmSync(SHIP_TMP, { recursive: true, force: true });

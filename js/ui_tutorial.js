@@ -243,8 +243,9 @@ const RING_STEPS = [
   {
     id: 'ring-you', target: '#fight .fighter.you', rewind: backToStart,
     say: `This is <b>your monster</b>. The <b style="color:var(--good)">green bar</b> is its health.
-      The <b style="color:var(--gold)">yellow bar</b> is <b>energy ⚡</b>. It fills up a bit every time
-      your monster does its automatic move.`,
+      The <b style="color:var(--gold)">yellow bar</b> is <b>energy ⚡</b>. <b>Tap the bar to fill it!</b>
+      Your monster does its <b>basic move</b> on its own, and each basic turn the bar fills a bit, plus a little more
+      for every tap. Taps only count on basic turns.`,
     next: 'OK',
   },
   {
@@ -262,9 +263,10 @@ const RING_STEPS = [
   },
   {
     id: 'ring-specials', target: '#specials', rewind: backToStart,
-    say: `These buttons are your <b>specials</b>. Right now they're grey: a button <b>lights up</b>
-      once your energy bar ⚡ is full enough. When one lights up, <b>tap it</b>, and your monster
-      uses it on its next turn. Tap specials whenever they light up. That's the whole trick!`,
+    say: `These are your <b>four moves</b>. <b>1 Basic</b> is lit: your monster uses it on its own.
+      <b>2, 3 and 4</b> are specials. Right now they're grey: a special <b>lights up</b> once your energy bar ⚡
+      is full enough. Tap it and your monster uses it on its next turn (tap <b>1 Basic</b> to change your mind).
+      Tap the bar on basic turns, tap specials when they light up. That's the whole trick!`,
     next: 'Got it',
   },
   {

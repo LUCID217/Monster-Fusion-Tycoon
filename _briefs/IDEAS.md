@@ -24,3 +24,6 @@ Eugene's ideas waiting for a design or build brief. Not approved work: nothing h
 
 ## Onboarding
 - A tutorial that makes the economy of coins, essence and relics clear to players. Small and independent; can go early.
+
+## Game feel
+- The game has no sound at all today (2026-12-09). Sound effects and maybe music in the game itself (taps, hatch crack, fusion reveal, Collect) would add juice for players, and clips could then capture real game audio instead of added effects. Raised when Eugene asked for "some juice... sound design" in the clips.

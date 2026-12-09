@@ -81,6 +81,9 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Builder / Special** | A move that fires automatically and builds energy / a move the keeper taps that spends energy | `builder: true` / `cost` |
 | **Energy** | 0..`maxEnergy` bar; builders fill it (charm speeds it up), specials spend it | `energy`, `energyGainOf()` |
 | **Tap** | The keeper firing a special; recorded per fighter action so a fight replays exactly | `taps` |
+| **Bar tap / tap to fill** | The keeper tapping the energy bar (brief 067): the first 4 taps of a fighter action add 4 × the charge multiplier each, at most 25 an action (brief 070; was 40); recorded per action next to the specials. Basic turns only (brief 069): on an action where a special fires they add nothing and aren't recorded | `taps.charge`, `tapGain()`, `tapEnergy()`, `CONFIG.battle.tap` |
+| **Tap charge** | A one-fight ×3 / ×5 / ×10 multiplier on bar taps, bought with essence, sealed into the fight's boost at the start and used up | `S.items`, `buyTapCharge()`, `S.battle.active.boost`, `tapMultOf()` |
+| **Feed / duplicate** | Feeding a creature of the same species (not rarer) into another; it is used up, and enough of them move the target one rarity step up, to legendary (brief 067) | `feeding.js` (`feedDuplicate()`), `creature.copies`, `CONFIG.rarityUp` |
 | **Paid win** | A win that pays coins + essence; `dailyRewardedWins` a day | `paidWinsLeft()`, `S.battle.dailyWins` |
 
 ## Art
