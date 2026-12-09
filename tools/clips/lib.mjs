@@ -28,10 +28,12 @@ export const CLIP = {
   height: 1920,
   minSec: CONFIG.length.minSec,
   maxSec: CONFIG.length.maxSec,
-  titleSec: CONFIG.titleSec,         // 0 to ~1 s: "Monster Fusion Tycoon" over gameplay already moving
-  titleFadeSec: CONFIG.titleFadeSec,
-  endCardSec: CONFIG.endCardSec,     // the last ~1.8 s: end card over the frozen last frame
-  pillFromSec: CONFIG.pillFromSec,   // the CTA pill from ~1.5 s until the end card
+  logo: CONFIG.logo,                 // brief 066: the 2C logo 0 to ~2.2 s over gameplay already moving
+  watermark: CONFIG.watermark,       // brief 066: the studio watermark from the logo's fade-out to the end card
+  endCardSec: CONFIG.endCardSec,     // the last ~2 s: end card over the frozen last frame
+  pillFromSec: CONFIG.pillFromSec,   // the CTA pill from ~2.3 s (after the logo) until the end card
+  hatchPicture: CONFIG.hatchPicture, // brief 066: where the hatch card's creature picture is, to start the payoff hold on it
+  masterName: '_master-no-text.mp4', // brief 066: renamed from master.mp4 so nobody watches it as the finished clip
   idle: CONFIG.idle,
   audio: CONFIG.audio,
   // ffmpeg encode for the master and every language file (brief 060 step 4).

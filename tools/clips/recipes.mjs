@@ -20,7 +20,7 @@
 import { CLIP } from './lib.mjs';
 
 // Fixed waits in capture.mjs's moment scripts (seconds).
-const HATCH = { tapGap: 0.5, revealAfterTap: 0.28, holdMid: 1.2, holdLast: 2.4, waitAfterTap: 0.48 };
+export const HATCH = { tapGap: 0.5, revealAfterTap: 0.28, holdMid: 1.2, holdLast: 2.4, waitAfterTap: 0.48 };
 const DEX = { openToCardGap: 5.4 };
 
 /**
@@ -77,6 +77,9 @@ export const RECIPES = {
   /**
    * Hatch: the first egg tapped open, one egg from the middle (dropped if the clip runs
    * long), then the last egg, held on its reveal (the payoff).
+   * Brief 066: the egg fades out and the creature's picture fades in after the card says
+   * "It hatched!", so the hold is counted from cap.pictureAt (the first frame where the
+   * picture has appeared, measured by cut.mjs's withPicture) when that is later.
    */
   hatch(cap, act) {
     const eggs = cap.segments.filter(s => /^egg \d+$/.test(s.label));
@@ -90,10 +93,12 @@ export const RECIPES = {
     });
     const first = timeline[0], lastEgg = timeline[timeline.length - 1];
     const mid = timeline.length > 2 ? timeline[Math.floor((timeline.length - 1) / 2)] : null;
+    const pic = Number.isFinite(cap.pictureAt) && cap.pictureAt > lastEgg.reveal && cap.pictureAt < lastEgg.s.b ? cap.pictureAt : null;
+    const hold = pic ?? lastEgg.reveal;
     const windows = [
       { a: first.s.a, b: first.reveal + 0.65, label: first.s.label, collapse: true },
       ...(mid ? [{ a: mid.s.a + 0.2, b: mid.reveal + 0.55, label: mid.s.label, collapse: true, optional: true }] : []),
-      { a: lastEgg.s.a, b: Math.min(lastEgg.s.b, lastEgg.reveal + 1.9), minB: lastEgg.reveal + 1.2, maxB: lastEgg.s.b, label: lastEgg.s.label, payoff: true },
+      { a: lastEgg.s.a, b: Math.min(lastEgg.s.b, hold + 1.9), minB: Math.min(lastEgg.s.b, hold + 1.2), maxB: lastEgg.s.b, label: lastEgg.s.label, payoff: true },
     ];
     const events = [];
     for (const e of timeline) {
@@ -105,7 +110,7 @@ export const RECIPES = {
       events.push({ t: e.reveal, sfx: 'pop', gain: 1 });
       events.push({ t: e.reveal + 0.04, sfx: 'sparkle', gain: e.last ? 1 : 0.75 });
     }
-    return { windows, events, payoffT: lastEgg.reveal + 0.8 };
+    return { windows, events, payoffT: Math.min(lastEgg.s.b, hold + 0.8), pictureLateSec: pic === null ? 0 : +(pic - lastEgg.reveal).toFixed(3) };
   },
 
   /**

@@ -1,7 +1,7 @@
 // ============================================================================
 // tools/clips/cut.mjs: one text-free master per capture (brief 060 step 4).
 //
-//   node tools/clips/cut.mjs --raw <id>/raw --out <id>/master.mp4
+//   node tools/clips/cut.mjs --raw <id>/raw --out <id>/_master-no-text.mp4
 //
 // Brief 063: 8-12 s (config.json). The moment's recipe (recipes.mjs) picks windows of
 // real footage: hook, action, payoff. They are joined with hard cuts; still stretches
@@ -15,7 +15,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { CLIP, args, run, isMain } from './lib.mjs';
-import { recipeFor, idleIn } from './recipes.mjs';
+import { recipeFor, idleIn, HATCH } from './recipes.mjs';
 import { mixCues, writeWav } from './sfx/synth.mjs';
 
 /** Index of the frame on screen at time t (the last frame that arrived at or before t). */
@@ -118,7 +118,53 @@ export function planCut(cap, { minSec = CLIP.minSec, maxSec = CLIP.maxSec, endCa
   cues.push({ t: +endCardFrom.toFixed(3), sfx: 'chime', gain: 1 });
   cues.sort((x, y) => x.t - y.t);
 
-  return { entries, segments: windows, intervals: mapped, body, tail, total, endCardFrom, cues };
+  return { entries, segments: windows, intervals: mapped, body, tail, total, endCardFrom, cues, pictureLateSec: recipe.pictureLateSec ?? 0 };
+}
+
+/**
+ * The first moment, after the blank card between egg and creature, where the last egg's
+ * creature picture has appeared (brief 066): its ink (255 minus mean brightness in
+ * CLIP.hatchPicture.box) back to inkShare of the settled picture's. Pure: inks is
+ * [{ t, ink }] in time order, ending on the settled picture. null when it can't tell.
+ */
+export function pictureAppeared(inks, share = CLIP.hatchPicture.inkShare) {
+  if (inks.length < 3) return null;
+  const settled = inks[inks.length - 1].ink;
+  if (!(settled > 5)) return null; // no picture to wait for (it never loaded): leave the hold as it was
+  let low = 0;
+  for (let i = 1; i < inks.length; i++) if (inks[i].ink < inks[low].ink) low = i;
+  for (let i = low; i < inks.length; i++) if (inks[i].ink >= share * settled) return inks[i].t;
+  return null;
+}
+
+/** Ink of each frame in [a, b] inside the hatch picture's box, from one ffmpeg run. */
+function pictureInks(rawDir, frames, a, b) {
+  const pick = frames.filter(f => f.t >= a && f.t <= b);
+  if (pick.length < 3) return [];
+  const list = join(rawDir, 'picture.ffconcat');
+  writeFileSync(list, concatList(join(rawDir, 'frames'), pick.map(f => ({ f: f.f, dur: 1 / CLIP.fps }))));
+  const { x, y, w, h } = CLIP.hatchPicture.box;
+  const r = run('ffmpeg', ['-hide_banner', '-nostats', '-f', 'concat', '-safe', '0', '-i', list,
+    '-vf', `crop=${w}:${h}:${x}:${y},signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-`, '-f', 'null', '-']);
+  const ys = [...r.stdout.matchAll(/YAVG=([\d.]+)/g)].map(m => Number(m[1]));
+  if (!r.ok || ys.length < pick.length) return [];
+  return pick.map((f, i) => ({ t: f.t, ink: 255 - ys[i] }));
+}
+
+/**
+ * Brief 066: for a hatch capture, set cap.pictureAt to when the last egg's creature picture
+ * has appeared, so the payoff hold starts on it (recipes.mjs). Needs ffmpeg; other moments
+ * and captures it can't read are returned unchanged.
+ */
+export function withPicture(cap, rawDir) {
+  if (cap.moment !== 'hatch' || Number.isFinite(cap.pictureAt)) return cap;
+  const eggs = cap.segments.filter(s => /^egg \d+$/.test(s.label));
+  const last = eggs[eggs.length - 1];
+  if (!last) return cap;
+  // From the third tap (the hold and the wait after it are capture.mjs's fixed waits) to the end of the hold.
+  const tap3 = last.b - HATCH.holdLast - HATCH.waitAfterTap;
+  const t = pictureAppeared(pictureInks(rawDir, cap.frames, tap3 - 0.2, last.b));
+  return t === null ? cap : { ...cap, pictureAt: t };
 }
 
 /** ffconcat text for the planned frames. */
@@ -142,8 +188,8 @@ function loudnormFilter(wav) {
 }
 
 /** Cut rawDir (frames/ + capture.json) into outFile, with the sound mix. Returns the plan. */
-export function cutMaster(rawDir, outFile) {
-  const cap = JSON.parse(readFileSync(join(rawDir, 'capture.json'), 'utf8'));
+export function cutMaster(rawDir, outFile, cap = null) {
+  cap = withPicture(cap ?? JSON.parse(readFileSync(join(rawDir, 'capture.json'), 'utf8')), rawDir);
   const plan = planCut(cap);
   const list = join(rawDir, 'cut.ffconcat');
   writeFileSync(list, concatList(join(rawDir, 'frames'), plan.entries));
@@ -163,7 +209,7 @@ export function cutMaster(rawDir, outFile) {
 
 if (isMain(import.meta.url)) {
   const a = args();
-  if (!a.raw || !a.out) { console.log('usage: node tools/clips/cut.mjs --raw <id>/raw --out <id>/master.mp4'); process.exit(1); }
+  if (!a.raw || !a.out) { console.log('usage: node tools/clips/cut.mjs --raw <id>/raw --out <id>/_master-no-text.mp4'); process.exit(1); }
   const plan = cutMaster(a.raw, a.out);
   console.log(`${a.out}: ${plan.total.toFixed(2)} s (${plan.segments.length} segments, end card from ${plan.endCardFrom.toFixed(2)} s)`);
 }

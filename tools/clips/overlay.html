@@ -2,7 +2,9 @@
 <!--
   tools/clips/overlay.html: the CTA pill and the end card, drawn at 1080×1920 on a
   transparent page and screenshotted to PNG by overlays.mjs (brief 060 step 5).
-  overlays.mjs calls window.drawOverlay(kind, text): kind 'pill' or 'end'.
+  overlays.mjs calls window.drawOverlay(kind, text, layout): kind 'logo', 'pill', 'watermark' or 'end'.
+  Brief 066: the logo and the end card use the 2C logo (brand/logo_2C.png), and the studio
+  watermark (brand/watermark_ets.png) sits top centre, just below the game's top bar.
   Safe zones: nothing in the bottom 320 px or the right 140 px (TikTok / Reels buttons).
   Fonts are the system's own (no external fetches): Windows has Segoe UI and Arial Black.
 -->
@@ -28,7 +30,7 @@
     box-shadow: 0 8px 0 rgba(42, 34, 56, .55), 0 14px 34px rgba(0, 0, 0, .28); white-space: nowrap;
     font-family: "Arial Black", "Segoe UI", Arial, sans-serif; }
 
-  /* End card: the last frame dimmed, the name, the bio line large, the sub line small. */
+  /* End card: the last frame dimmed, the 2C logo (with its "by Ebon Tide Studios" line), the bio line large, the sub line small. */
   .dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, rgba(42, 34, 56, .70), rgba(20, 14, 30, .88)); }
   .card { position: absolute; left: 150px; right: var(--safe-right); top: 0; bottom: var(--safe-bottom);
     display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff; }
@@ -36,37 +38,42 @@
     letter-spacing: 1px; text-shadow: 0 6px 0 var(--plum), 0 0 26px rgba(0, 0, 0, .45);
     -webkit-text-stroke: 3px var(--plum); paint-order: stroke fill; }
   .name .accent { color: var(--yellow); }
-  .bio { margin-top: 64px; background: var(--yellow); color: var(--plum); font-weight: 900; font-size: 74px;
+  .end-logo { width: 760px; height: auto; display: block; }
+  .bio { margin-top: 56px; background: var(--yellow); color: var(--plum); font-weight: 900; font-size: 74px;
     padding: 18px 54px 24px; border-radius: 999px; border: 6px solid var(--plum); box-shadow: 0 9px 0 rgba(0, 0, 0, .35);
     font-family: "Arial Black", "Segoe UI", Arial, sans-serif; white-space: nowrap; }
   .sub { margin-top: 34px; font-size: 44px; font-weight: 600; opacity: .92; }
-  /* Title hook (brief 063): the end card's logo, without the dim, in the top third over gameplay. */
-  .title-card { position: absolute; left: 60px; right: var(--safe-right); top: 190px;
-    display: flex; justify-content: center; text-align: center; color: #fff; }
-  .title-card .name { font-size: 112px; text-shadow: 0 7px 0 var(--plum), 0 0 34px rgba(0, 0, 0, .55); -webkit-text-stroke: 4px var(--plum); }
-  .studio { margin-top: 90px; font-size: 32px; font-weight: 600; letter-spacing: 4px; text-transform: uppercase; opacity: .62; }
+  /* Logo hook (brief 066): the 2C logo fitted into config.json's logo.box, over gameplay. */
+  .hook-logo { position: absolute; object-fit: contain; }
+  /* Studio watermark (brief 066): white on a soft dark pill, small, top centre below the game's top bar. */
+  .wm { position: absolute; height: auto; }
 </style>
 </head>
 <body>
 <div class="stage" id="stage"></div>
 <script>
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  /** kind 'title' | 'pill' | 'end'; text { pill, bio, sub, game, studio } */
-  window.drawOverlay = (kind, t) => {
+  const loaded = () => Promise.all([...document.images].map(i => (i.complete ? (i.naturalWidth ? null : Promise.reject(new Error('image failed: ' + i.src))) : new Promise((ok, bad) => { i.onload = ok; i.onerror = () => bad(new Error('image failed: ' + i.src)); }))));
+  /**
+   * kind 'logo' | 'pill' | 'watermark' | 'end'; text { pill, bio, sub, game, studio };
+   * layout { logoBox: { x, y, w, h }, watermark: { opacity, widthShare, top } } from config.json.
+   */
+  window.drawOverlay = (kind, t, layout) => {
     const stage = document.getElementById('stage');
-    const logo = () => String(t.game).split(' ').map((w, i) => (i === 1 ? `<span class="accent">${esc(w)}</span>` : esc(w))).join('<br>');
-    if (kind === 'title') {
-      stage.innerHTML = `<div class="title-card"><div class="name">${logo()}</div></div>`;
+    const alt = esc(`${t.game} ${t.studio ? '· ' + t.studio : ''}`);
+    if (kind === 'logo') {
+      const b = layout.logoBox;
+      stage.innerHTML = `<img class="hook-logo" src="brand/logo_2C.png" alt="${alt}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">`;
     } else if (kind === 'pill') {
       stage.innerHTML = `<div class="pill-wrap"><div class="pill">${esc(t.pill)}</div></div>`;
+    } else if (kind === 'watermark') {
+      const w = layout.watermark, width = Math.round(1080 * w.widthShare);
+      stage.innerHTML = `<img class="wm" src="brand/watermark_ets.png" alt="${esc(t.studio)}" style="width:${width}px;left:${Math.round((1080 - width) / 2)}px;top:${w.top}px;opacity:${w.opacity}">`;
     } else {
-      // "Monster Fusion Tycoon": the middle word in yellow, one word per line.
-      const name = logo();
       stage.innerHTML = `<div class="dim"></div><div class="card">
-        <div class="name">${name}</div>
+        <img class="end-logo" src="brand/logo_2C.png" alt="${alt}">
         <div class="bio">${esc(t.bio)}</div>
-        <div class="sub">${esc(t.sub)}</div>
-        <div class="studio">${esc(t.studio)}</div></div>`;
+        <div class="sub">${esc(t.sub)}</div></div>`;
     }
     // Long lines (ES "enlace en el perfil", FIL "LARUIN NANG LIBRE") shrink until they fit the free width.
     const fit = (sel, maxW) => {
@@ -74,7 +81,7 @@
       let size = parseFloat(getComputedStyle(n).fontSize);
       while (n.getBoundingClientRect().width > maxW && size > 20) { size -= 2; n.style.fontSize = size + 'px'; }
     };
-    return document.fonts.ready.then(() => { fit('.pill', 760); fit('.bio', 760); fit('.sub', 760); return true; });
+    return Promise.all([document.fonts.ready, loaded()]).then(() => { fit('.pill', 760); fit('.bio', 760); fit('.sub', 760); return true; });
   };
 </script>
 </body>

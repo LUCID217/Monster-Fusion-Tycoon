@@ -2,15 +2,19 @@
 // tools/clips/selftest.mjs: checks the pipeline's pure parts without a browser or ffmpeg.
 //   node tools/clips/selftest.mjs
 // The cut plan (8-12 s, no speed change, still stretches cut, payoff hold, sound cues),
-// the ffconcat list, the burn arguments, the probe and loudness checks and the synthesised sounds. Exits non-zero on any failure.
+// the ffconcat list, the burn arguments (brief 066: logo, watermark, pill, end card), the
+// overlay probes, the hatch picture rule, the probe and loudness checks and the synthesised
+// sounds. Exits non-zero on any failure.
 // ============================================================================
 
-import { planCut, concatList, frameAt } from './cut.mjs';
-import { burnArgs } from './burn.mjs';
-import { checkProbe, checkLoudness } from './verify.mjs';
+import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { planCut, concatList, frameAt, pictureAppeared } from './cut.mjs';
+import { burnArgs, endCardFrom } from './burn.mjs';
+import { checkProbe, checkLoudness, overlayProbes, logoOnlyBox } from './verify.mjs';
 import { SOUNDS, mixCues } from './sfx/synth.mjs';
 import { activity, idleIn } from './recipes.mjs';
-import { CLIP, rngFrom } from './lib.mjs';
+import { CLIP, HERE, rngFrom } from './lib.mjs';
 
 let failed = 0;
 const check = (name, cond, detail = '') => { if (!cond) { failed++; console.log(`✗ ${name} ${detail}`); } else console.log(`✓ ${name}`); };
@@ -102,17 +106,70 @@ check('frameAt in the still patch', frames[frameAt(frames, 111)].t < 110);
   check('path with a space is quoted', lines[1].startsWith("file '") && lines[1].includes('Some Folder'));
   check('last file repeated', lines[lines.length - 1] === lines[lines.length - 3]);
 }
-// 8. Burn: title for the first ~1 s, pill from ~1.5 s to the end card, end card last ~1.8 s, sound copied.
+// 8. Burn (brief 066): the 2C logo 0 to ~2.2 s, the watermark from the logo's fade-out to
+// the end card, the pill after the logo, the end card the last ~2 s, sound copied.
 {
-  const argv = burnArgs({ master: 'm.mp4', title: 't.png', pill: 'p.png', end: 'e.png', out: 'o.mp4', duration: 10 });
+  const argv = burnArgs({ master: 'm.mp4', logo: 'l.png', pill: 'p.png', watermark: 'w.png', end: 'e.png', out: 'o.mp4', duration: 10 });
   const fc = argv[argv.indexOf('-filter_complex') + 1];
-  const endFrom = (10 - CLIP.endCardSec).toFixed(3);
-  check('title only in the first second', fc.includes(`enable='lt(t,${CLIP.titleSec})'`), fc);
-  check('title fades in and out', fc.includes('fade=t=in:st=0') && fc.includes('fade=t=out'), fc);
-  check('pill timed to the end card', fc.includes(`between(t,${CLIP.pillFromSec},${endFrom})`), fc);
-  check('end card timed to the end', fc.includes(`gte(t,${endFrom})`), fc);
+  const L = CLIP.logo, f = v => v.toFixed(3);
+  const endFrom = f(10 - CLIP.endCardSec);
+  check('inputs: master, logo, pill, watermark, end card', ['m.mp4', 'l.png', 'p.png', 'w.png', 'e.png'].every((x, i) => argv.filter(y => y === '-i').length === 5 && argv[argv.indexOf(x) - 1] === '-i'));
+  check('logo fades in from 0', fc.includes(`[1:v]format=rgba,fade=t=in:st=0:d=${f(L.fadeInSec)}`), fc);
+  check('logo fades out from its hold end', fc.includes(`fade=t=out:st=${f(L.fadeOutFromSec)}:d=${f(L.fadeOutSec)}`), fc);
+  check('logo gone by goneBySec', fc.includes(`[0:v][lg]overlay=0:0:enable='lt(t,${f(L.goneBySec)})'`), fc);
+  check('watermark from the logo fade-out to the end card', fc.includes(`[3:v]format=rgba,fade=t=in:st=${f(L.fadeOutFromSec)}`) && fc.includes(`[v0][wm]overlay=0:0:enable='between(t,${f(L.fadeOutFromSec)},${endFrom})'`), fc);
+  check('pill from pillFromSec to the end card', fc.includes(`[v1][2:v]overlay=0:0:enable='between(t,${f(CLIP.pillFromSec)},${endFrom})'`), fc);
+  check('end card timed to the end', fc.includes(`[v2][4:v]overlay=0:0:enable='gte(t,${endFrom})'`), fc);
+  check('end card start shared with verify', near(endCardFrom(10), 10 - CLIP.endCardSec));
   check('sound kept and copied', argv.includes('0:a:0') && argv.join(' ').includes('-c:a copy'));
   check('same video encode as the master', argv.join(' ').includes(CLIP.encodeVideo.join(' ')));
+}
+// 8b. Logo timing (brief 066): readable for long enough, gone before the pill.
+{
+  const L = CLIP.logo;
+  check('config: logo fully on screen and still from 0.15 s to 1.9 s', L.fadeInSec <= 0.15 && L.fadeOutFromSec >= 1.9, JSON.stringify(L));
+  check('config: logo faded out before goneBySec ≤ 2.2 s', L.fadeOutFromSec + L.fadeOutSec <= L.goneBySec + 1e-9 && L.goneBySec <= 2.2);
+  check('config: pill starts after the logo has gone', CLIP.pillFromSec > L.goneBySec);
+  check('config: watermark about 60% opacity, about 28% of the width', near(CLIP.watermark.opacity, 0.6, 0.11) && near(CLIP.watermark.widthShare, 0.28, 0.05));
+  const b = L.box;
+  check('config: logo about 80% of the width, top of the frame, clear of the right-hand strip', b.w >= 0.75 * CLIP.width && b.x + b.w <= CLIP.width - 140 && b.y < CLIP.height / 3);
+  check('config: end card 2 s', near(CLIP.endCardSec, 2));
+  for (const name of ['logo_2C.png', 'watermark_ets.png']) {
+    const file = join(HERE, 'brand', name);
+    check(`brand/${name} committed and under 400 KB`, existsSync(file) && statSync(file).size < 400 * 1024);
+  }
+}
+// 8c. Overlay probes (brief 066): what verify.mjs looks for, and when.
+{
+  const boxes = { logo: { x: 68, y: 109, w: 864, h: 693 }, watermark: { x: 389, y: 138, w: 302, h: 87 }, pill: { x: 200, y: 1400, w: 540, h: 120 }, endLogo: { x: 100, y: 330, w: 800, h: 640 }, endBio: { x: 120, y: 1030, w: 750, h: 140 } };
+  const pr = overlayProbes(10, boxes);
+  const at = name => pr.find(x => x[0].startsWith(name));
+  check('probe: logo at 0.5 s', at('logo at 0.5')?.[3] === true);
+  check('probe: logo at 1.8 s', at('logo at 1.8')?.[3] === true);
+  check('probe: logo gone at 2.4 s', near(at('logo gone')?.[1], 2.4) && at('logo gone')[3] === false);
+  check('probe: pill not before 2.2 s', at('pill not yet')?.[1] <= 2.2 && at('pill not yet')[1] > CLIP.logo.fadeOutFromSec && at('pill not yet')[3] === false);
+  check('probe: pill and watermark mid-clip', at('pill mid')?.[3] === true && at('watermark mid')?.[3] === true && at('watermark mid')[1] > 2.4 && at('watermark mid')[1] < 8);
+  check('probe: end card logo and pill in the last second', at('end card logo')?.[1] > 9 && at('end card pill')?.[1] > 9);
+  const lo = logoOnlyBox(boxes.logo, boxes.watermark);
+  check('logo-gone box stays below the watermark', lo.y >= boxes.watermark.y + boxes.watermark.h && lo.y + lo.h === boxes.logo.y + boxes.logo.h && lo.h > 300);
+}
+// 8d. Hatch picture (brief 066): the payoff hold starts when the creature picture has appeared.
+{
+  const inks = [40, 38, 30, 12, 2, 1, 1, 0.5, 6, 18, 33, 41, 45, 46].map((ink, i) => ({ t: 200 + i * 0.05, ink }));
+  check('picture: first frame back to 70% after the blank card', near(pictureAppeared(inks), 200 + 10 * 0.05));
+  check('picture: the egg before the blank does not count', pictureAppeared(inks) > 200 + 7 * 0.05);
+  check('picture: no picture at all, no change', pictureAppeared(inks.map(x => ({ ...x, ink: 0.5 }))) === null);
+  const cap = hatchCap(4);
+  const p0 = planCut(cap);
+  const last = cap.segments[3], reveal = last.b - 2.4 - 0.48 + 0.28; // recipes.mjs's estimate (HATCH waits)
+  const late = reveal + 0.4;
+  const p1 = planCut({ ...cap, pictureAt: late });
+  const pay0 = p0.segments[p0.segments.length - 1], pay1 = p1.segments[p1.segments.length - 1];
+  check('picture late: the payoff hold is counted from the picture', pay1.b - late >= 1.2 - 1e-6 && pay1.b > pay0.b, `${pay1.b - late}`);
+  check('picture late: reported', near(p1.pictureLateSec, 0.4, 1e-3) && p0.pictureLateSec === 0);
+  check('picture late: still 8-12 s', p1.total >= CLIP.minSec - 1e-6 && p1.total <= CLIP.maxSec + 1e-6, `${p1.total}`);
+  const pEarly = planCut({ ...cap, pictureAt: reveal - 0.2 });
+  check('picture before the reveal estimate: the hold is unchanged', near(pEarly.segments.at(-1).b, pay0.b));
 }
 // 9. Probe and loudness checks; the config's limits.
 {
@@ -126,7 +183,7 @@ check('frameAt in the still patch', frames[frameAt(frames, 111)].t < 110);
   check('-20 LUFS fails', checkLoudness({ lufs: -20, truePeak: -8 }).length === 1);
   check('clipping fails', checkLoudness({ lufs: -14, truePeak: 0.3 }).length === 1);
   check('config: 8-12 s', CLIP.minSec === 8 && CLIP.maxSec === 12);
-  check('config: pill after the title, end card leaves room', CLIP.pillFromSec >= CLIP.titleSec && CLIP.endCardSec >= 1.5 && CLIP.endCardSec <= 2);
+  check('config: pill after the logo, end card leaves room', CLIP.pillFromSec >= CLIP.logo.goneBySec && CLIP.endCardSec >= 1.5 && CLIP.endCardSec <= 2);
 }
 // 9b. Sounds: made by our code, the same every time, never silent, never clipping.
 {

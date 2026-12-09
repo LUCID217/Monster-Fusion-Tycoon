@@ -1,18 +1,27 @@
 // ============================================================================
-// tools/clips/overlays.mjs: the CTA pill and end card as transparent PNGs, one set
-// per language, from strings.json (brief 060 step 5). Drawn by overlay.html in Chromium,
-// so á, ã, ñ and the rest come out clean.
+// tools/clips/overlays.mjs: the logo hook, the CTA pill, the studio watermark and the end
+// card as transparent PNGs, one set per language, from strings.json (briefs 060, 066).
+// Drawn by overlay.html in Chromium, so á, ã, ñ and the rest come out clean.
 //
-//   node tools/clips/overlays.mjs [--out <dir>]     → <dir>/<LANG>_title.png, <LANG>_pill.png, <LANG>_end.png
-//                                                     and boxes.json (where each one draws, for the self-check)
-// The title (brief 063) is the game's name in the end card's logo style; it is the same
-// in every language but drawn per language so every file has its own set.
+//   node tools/clips/overlays.mjs [--out <dir>]
+//     → <dir>/<LANG>_logo.png, <LANG>_pill.png, <LANG>_watermark.png, <LANG>_end.png
+//       and boxes.json (where each one draws, for the self-check)
+// The logo and the watermark (brief 066: tools/clips/brand/) are the same in every
+// language but drawn per language so every file has its own set.
 // ============================================================================
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HERE, CLIP, playwright, args, isMain } from './lib.mjs';
+
+export const KINDS = ['logo', 'pill', 'watermark', 'end'];
+
+/** Where the logo and the watermark go, from config.json (brief 066). */
+export const LAYOUT = { logoBox: CLIP.logo.box, watermark: CLIP.watermark };
+
+/** A drawn rectangle as whole pixels. */
+const rect = b => ({ x: Math.floor(b.left), y: Math.floor(b.top), w: Math.ceil(b.right - b.left), h: Math.ceil(b.bottom - b.top) });
 
 export function loadStrings() {
   const s = JSON.parse(readFileSync(join(HERE, 'strings.json'), 'utf8'));
@@ -24,8 +33,9 @@ export function loadStrings() {
 }
 
 /**
- * Render every language's overlays into outDir. Returns { [lang]: { title, pill, end } } (file paths).
- * Also writes boxes.json: { [lang]: { [kind]: { x, y, w, h } } }, the drawn area of each.
+ * Render every language's overlays into outDir. Returns { [lang]: { logo, pill, watermark, end } } (file paths).
+ * Also writes boxes.json: { [lang]: { [kind]: { x, y, w, h }, endLogo, endBio } }, the drawn area of each
+ * (an image's drawn area is the picture itself, not its empty margin).
  * Pass a launched browser to reuse it.
  */
 export async function renderOverlays(outDir, browser = null) {
@@ -42,21 +52,29 @@ export async function renderOverlays(outDir, browser = null) {
     boxes[lang] = {};
     const t = { ...strings.langs[lang], game: strings.game, studio: strings.studio };
     out[lang] = {};
-    for (const kind of ['title', 'pill', 'end']) {
-      await page.evaluate(([k, text]) => window.drawOverlay(k, text), [kind, t]);
+    for (const kind of KINDS) {
+      await page.evaluate(([k, text, layout]) => window.drawOverlay(k, text, layout), [kind, t, LAYOUT]);
       // Nothing may cross the safe zones (bottom 320 px, right 140 px).
-      const box = await page.evaluate(() => {
-        let r = { left: 1e9, top: 1e9, right: 0, bottom: 0 };
-        document.querySelectorAll('.pill, .name, .bio, .sub, .studio').forEach(n => {
+      const parts = await page.evaluate(() => {
+        // object-fit: contain draws the picture smaller than its element: measure what is drawn.
+        const drawn = n => {
           const b = n.getBoundingClientRect();
-          r = { left: Math.min(r.left, b.left), top: Math.min(r.top, b.top), right: Math.max(r.right, b.right), bottom: Math.max(r.bottom, b.bottom) };
-        });
-        return r;
+          if (n.tagName !== 'IMG' || !n.naturalWidth) return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+          const k = Math.min(b.width / n.naturalWidth, b.height / n.naturalHeight), w = n.naturalWidth * k, h = n.naturalHeight * k;
+          const left = b.left + (b.width - w) / 2, top = b.top + (b.height - h) / 2;
+          return { left, top, right: left + w, bottom: top + h };
+        };
+        const each = {};
+        document.querySelectorAll('.pill, .bio, .sub, img').forEach(n => { each[n.className] = drawn(n); });
+        return each;
       });
+      const all = Object.values(parts);
+      const box = { left: Math.min(...all.map(b => b.left)), top: Math.min(...all.map(b => b.top)), right: Math.max(...all.map(b => b.right)), bottom: Math.max(...all.map(b => b.bottom)) };
       if (box.right > CLIP.width - 140 || box.bottom > CLIP.height - 320) {
-        throw new Error(`${lang} ${kind}: text reaches ${Math.round(box.right)}×${Math.round(box.bottom)}, into the platform button zone`);
+        throw new Error(`${lang} ${kind}: reaches ${Math.round(box.right)}×${Math.round(box.bottom)}, into the platform button zone`);
       }
-      boxes[lang][kind] = { x: Math.floor(box.left), y: Math.floor(box.top), w: Math.ceil(box.right - box.left), h: Math.ceil(box.bottom - box.top) };
+      boxes[lang][kind] = rect(box);
+      if (kind === 'end') { boxes[lang].endLogo = rect(parts['end-logo']); boxes[lang].endBio = rect(parts.bio); }
       const file = join(outDir, `${lang}_${kind}.png`);
       await page.screenshot({ path: file, omitBackground: true });
       out[lang][kind] = file;

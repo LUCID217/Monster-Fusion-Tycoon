@@ -1,10 +1,41 @@
 {
-  "_about": "Clip shape and sound settings for tools/clips (brief 063). Change lengths and timings here, not in code. Times in seconds.",
-  "length": { "minSec": 8, "maxSec": 12 },
-  "titleSec": 1.0,
-  "titleFadeSec": 0.12,
-  "pillFromSec": 1.5,
-  "endCardSec": 1.8,
+  "_about": "Clip shape and sound settings for tools/clips (briefs 063, 066). Change lengths and timings here, not in code. Times in seconds; boxes in 1080x1920 clip pixels.",
+  "length": {
+    "minSec": 8,
+    "maxSec": 12
+  },
+  "logo": {
+    "_about": "Brief 066: the 2C logo (tools/clips/brand/logo_2C.png) replaces the text title over gameplay already moving. It fades in from 0, is fully on screen and still from fadeInSec to fadeOutFromSec, fades out over fadeOutSec and is gone by goneBySec. box: where it is fitted (centred) in the top of the frame, inside the right-hand button strip.",
+    "fadeInSec": 0.1,
+    "fadeOutFromSec": 1.9,
+    "fadeOutSec": 0.25,
+    "goneBySec": 2.2,
+    "box": {
+      "x": 68,
+      "y": 96,
+      "w": 864,
+      "h": 720
+    }
+  },
+  "pillFromSec": 2.3,
+  "watermark": {
+    "_about": "Brief 066: the studio watermark (tools/clips/brand/watermark_ets.png, white on a soft dark pill) from the logo's fade-out to the end card, small, top centre just below the game's top bar (which ends at about y 125).",
+    "fadeInSec": 0.25,
+    "opacity": 0.6,
+    "widthShare": 0.28,
+    "top": 138
+  },
+  "endCardSec": 2.0,
+  "hatchPicture": {
+    "_about": "Brief 066: in hatch clips the payoff hold starts on the first frame where the creature picture has appeared. box: the picture's place on the hatch card in the capture's own pixels (432x768); appeared = its ink (255 minus mean brightness) back to inkShare of the settled picture's, after the blank card between egg and creature.",
+    "box": {
+      "x": 141,
+      "y": 258,
+      "w": 150,
+      "h": 160
+    },
+    "inkShare": 0.7
+  },
   "idle": {
     "_about": "A still stretch (no new screencast frames closer together than gapSec) longer than keepSec is cut down to keepSec, except in the payoff. That only drops waits; nothing is sped up.",
     "gapSec": 0.15,
