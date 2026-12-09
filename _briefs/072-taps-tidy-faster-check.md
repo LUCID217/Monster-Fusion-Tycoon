@@ -1,6 +1,6 @@
 # 072: Taps always land, tidy, faster check
 
-**Status:** open
+**Status:** done (report 094, 2026-12-10, `feat/taps-and-ring`, not pushed)
 **Written:** 2026-12-10 by Claude (chat), from audit report 093. Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 **Eugene's answer to report 093 E1-E8 (10 Dec):** "Yes".
 
