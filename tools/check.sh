@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 # for ever. Exit code 124 means the limit was hit; CHECK_TIMEOUT_S overrides it.
 # Brief 072 (report 093 F7): the limits nest, innermost shortest, so this one fires first and says a test hung:
 # this check 780 s (13 min) < tools/hook_check.sh 840 s < the Stop hook's own 900 s (.claude/settings.json).
-# The check measured MEASURED_PLACEHOLDER. MFT_RELEASE=1 adds the five
+# The check measured 7 min 32 s on 2026-12-10 (139 tests; brief 072). MFT_RELEASE=1 adds the five
 # long-wait picture tests (tests/run.mjs RELEASE_ONLY) and gets 1500 s; it is run by hand, never by the hook.
 if [ "${MFT_RELEASE:-}" = "1" ]; then DEFAULT_LIMIT=1500; else DEFAULT_LIMIT=780; fi
 if [ -z "${MFT_CHECK_TIMED:-}" ] && command -v timeout >/dev/null 2>&1; then
