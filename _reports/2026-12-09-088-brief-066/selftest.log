@@ -1,0 +1,112 @@
+✓ hatch ×4: total in 8-12 s
+✓ hatch ×4: total is whole frames
+✓ hatch ×4: end card is the last 2 s
+✓ hatch ×4: no speed change (frames add up to the footage kept)
+✓ hatch ×4: footage kept in order, never twice
+✓ hatch ×4: whoosh under the title at 0 s
+✓ hatch ×4: chime on the end card
+✓ hatch ×4: every cue inside the clip
+✓ hatch ×4: the payoff is the last window
+✓ hatch ×4: a reveal sparkle before the end card
+✓ hatch ×5: total in 8-12 s
+✓ hatch ×5: total is whole frames
+✓ hatch ×5: end card is the last 2 s
+✓ hatch ×5: no speed change (frames add up to the footage kept)
+✓ hatch ×5: footage kept in order, never twice
+✓ hatch ×5: whoosh under the title at 0 s
+✓ hatch ×5: chime on the end card
+✓ hatch ×5: every cue inside the clip
+✓ hatch ×5: the payoff is the last window
+✓ hatch ×5: a reveal sparkle before the end card
+✓ hatch ×2: total in 8-12 s
+✓ hatch ×2: total is whole frames
+✓ hatch ×2: end card is the last 2 s
+✓ hatch ×2: no speed change (frames add up to the footage kept)
+✓ hatch ×2: footage kept in order, never twice
+✓ hatch ×2: whoosh under the title at 0 s
+✓ hatch ×2: chime on the end card
+✓ hatch ×2: every cue inside the clip
+✓ hatch ×2: the payoff is the last window
+✓ hatch ×2: a reveal sparkle before the end card
+✓ dex: total in 8-12 s
+✓ dex: total is whole frames
+✓ dex: end card is the last 2 s
+✓ dex: no speed change (frames add up to the footage kept)
+✓ dex: footage kept in order, never twice
+✓ dex: whoosh under the title at 0 s
+✓ dex: chime on the end card
+✓ dex: every cue inside the clip
+✓ dex: the payoff is the last window
+✓ dex: a reveal sparkle before the end card
+✓ hatch: opens on the first egg
+✓ hatch: last egg is the payoff
+✓ hatch: tap sounds
+✓ hatch: crack sounds
+✓ hatch: pop sounds
+✓ hatch: three taps before the first pop
+✓ dex: no still stretch over keepSec outside the payoff
+✓ dex: cutting still stretches makes the clip shorter
+✓ dex: the payoff hold is kept whole (≥ 1.4 s after the card opens)
+✓ dex: page flips heard
+✓ long: optional middle egg dropped
+✓ long: within the tighter limit
+✓ short: lengthened to the minimum
+✓ frameAt before the first frame
+✓ frameAt in the still patch
+✓ ffconcat header
+✓ path with a space is quoted
+✓ last file repeated
+✓ inputs: master, logo, pill, watermark, end card
+✓ logo fades in from 0
+✓ logo fades out from its hold end
+✓ logo gone by goneBySec
+✓ watermark from the logo fade-out to the end card
+✓ pill from pillFromSec to the end card
+✓ end card timed to the end
+✓ end card start shared with verify
+✓ sound kept and copied
+✓ same video encode as the master
+✓ config: logo fully on screen and still from 0.15 s to 1.9 s
+✓ config: logo faded out before goneBySec ≤ 2.2 s
+✓ config: pill starts after the logo has gone
+✓ config: watermark about 60% opacity, about 28% of the width
+✓ config: logo about 80% of the width, top of the frame, clear of the right-hand strip
+✓ config: end card 2 s
+✓ brand/logo_2C.png committed and under 400 KB
+✓ brand/watermark_ets.png committed and under 400 KB
+✓ probe: logo at 0.5 s
+✓ probe: logo at 1.8 s
+✓ probe: logo gone at 2.4 s
+✓ probe: pill not before 2.2 s
+✓ probe: pill and watermark mid-clip
+✓ probe: end card logo and pill in the last second
+✓ logo-gone box stays below the watermark
+✓ picture: first frame back to 70% after the blank card
+✓ picture: the egg before the blank does not count
+✓ picture: no picture at all, no change
+✓ picture late: the payoff hold is counted from the picture
+✓ picture late: reported
+✓ picture late: still 8-12 s
+✓ picture before the reveal estimate: the hold is unchanged
+✓ good file passes
+✓ no audio fails
+✓ 13 s fails
+✓ 7 s fails
+✓ 720p fails
+✓ -14 LUFS, -2 dBTP passes
+✓ -20 LUFS fails
+✓ clipping fails
+✓ config: 8-12 s
+✓ config: pill after the logo, end card leaves room
+✓ sound whoosh: same every time, finite, peak 0.5-1
+✓ sound tap: same every time, finite, peak 0.5-1
+✓ sound crack: same every time, finite, peak 0.5-1
+✓ sound pop: same every time, finite, peak 0.5-1
+✓ sound sparkle: same every time, finite, peak 0.5-1
+✓ sound rise: same every time, finite, peak 0.5-1
+✓ sound flip: same every time, finite, peak 0.5-1
+✓ sound chime: same every time, finite, peak 0.5-1
+✓ mix: as long as the clip, peak ≤ 0.9 before loudnorm
+✓ same seed, same picks
+✓ another seed, other picks
+SELFTEST: OK
