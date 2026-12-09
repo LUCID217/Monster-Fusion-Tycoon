@@ -102,7 +102,6 @@ export const CONFIG = {
     baseStatMin: 20,            // each base stat = min + roll × range + rarity step × perRarity
     baseStatRange: 30,          // ...so a common rolls 20..50
     baseStatPerRarity: 8,       // ...+8 per rarity step above common
-    variantThresholds: [0.70, 0.92], // seed roll below [0] = standard (70%), below [1] = dusk (22%), else bright (8%)
   },
 
   // --------------------------------------------------------------------------
@@ -474,7 +473,6 @@ export const CONFIG = {
     addCoins: [1000, 100000],   // "+" buttons per currency
     addEssence: [50, 1000],
     addRelics: [5, 50],
-    gallerySize: 72,            // gallery tile px
   },
 
 };

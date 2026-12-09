@@ -25,7 +25,7 @@ import { hashStr } from './rng.js';
 import { artOptions, artStatus, intendedArtKey, resolveCreatureArt, stageOf, artImage, hybridPairOf, shownCode, creatureArtUrl } from './art.js';
 import {
   openModal, closeModal, confirmModal, toast, renderResources, renderActiveTab, currentTab,
-  lastShownCreature, esc,
+  lastShownCreature, esc, copyText,
 } from './ui.js';
 import { startTutorial, tutorialRunning } from './ui_tutorial.js';
 
@@ -223,18 +223,9 @@ export function bugNote() {
   return lines.join('\n');
 }
 
-function copyText(text, area) {
-  const done = ok => toast(ok ? '📋 Copied. Paste it to chat.' : 'Select the text and copy it.', ok ? '' : 'bad');
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(text).then(() => done(true), () => fallback());
-  } else fallback();
-  function fallback() {
-    if (!area) return done(false);
-    area.focus(); area.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch { /* ignore */ }
-    done(ok);
-  }
+/** Copy and say so (ui.js copyText does the copying; brief 072). */
+function copyAndSay(text, area) {
+  copyText(text, area).then(ok => toast(ok ? '📋 Copied. Paste it to chat.' : 'Select the text and copy it.', ok ? '' : 'bad'));
 }
 
 export function showBugNote() {
@@ -246,7 +237,7 @@ export function showBugNote() {
       <button id="dk-note-copy" class="primary">📋 Copy</button></div>`);
   const area = m.querySelector('#dk-note');
   m.querySelector('#dk-note-close').addEventListener('click', closeModal);
-  m.querySelector('#dk-note-copy').addEventListener('click', () => copyText(area.value, area));
+  m.querySelector('#dk-note-copy').addEventListener('click', () => copyAndSay(area.value, area));
 }
 
 // --- Panel UI ------------------------------------------------------------------------------
@@ -398,7 +389,7 @@ function wirePanel() {
     storeSet(CONFIG.save.key, null);
     toast('REAL save reset.');
   }, 'Reset REAL save'));
-  on('#sv-export', () => { const t = $('#sv-text'); t.value = JSON.stringify(S); copyText(t.value, t); });
+  on('#sv-export', () => { const t = $('#sv-text'); t.value = JSON.stringify(S); copyAndSay(t.value, t); });
   on('#sv-import', () => {
     const raw = $('#sv-text').value.trim();
     let save;
@@ -459,7 +450,7 @@ function showArt(key) {
     <div class="dk-grid">${BIOMES.map(b => `<div class="dk-hab">${img(96, artImage('habitat', b))}<span class="dim dk-small">${b}</span></div>`).join('')}</div>
     <div class="row" style="justify-content:flex-end;gap:10px"><button id="dk-art-close">Close</button><button id="dk-art-copy" class="primary">📋 Copy code</button></div>`);
   m.querySelector('#dk-art-close').addEventListener('click', closeModal);
-  m.querySelector('#dk-art-copy').addEventListener('click', () => copyText(`${shownCode(key)} (${STATUS_LABEL[status]})`));
+  m.querySelector('#dk-art-copy').addEventListener('click', () => copyAndSay(`${shownCode(key)} (${STATUS_LABEL[status]})`));
 }
 
 function parentFrom(s) {

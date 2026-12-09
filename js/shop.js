@@ -4,7 +4,7 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, spend, tutorialFreeEgg } from './state.js';
+import { S, spend, tutorialFreeEgg, ownedCreatureCount } from './state.js';
 import { makeBaseCreature } from './creature.js';
 import { registerDiscovery } from './fusion.js';
 import { mulberry32, weightedPick, freshSeed } from './rng.js';
@@ -21,10 +21,7 @@ export function eggPrice(element = null) {
   return element ? Math.round(base * (1 + SH.elementEggSurcharge)) : base;
 }
 
-/** Creatures the keeper owns, counting a pending fusion's child as one. */
-export function ownedCreatureCount() {
-  return Object.keys(S.creatures).length + (S.pendingFusion ? 1 : 0);
-}
+export { ownedCreatureCount }; // lives in state.js (brief 072); tests read it from here
 
 /**
  * Seer egg luck: each Seer ON EXHIBIT (placed in any habitat) shifts base-egg

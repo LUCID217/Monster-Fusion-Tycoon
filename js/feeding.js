@@ -10,18 +10,13 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S } from './state.js';
+import { S, ownedCreatureCount } from './state.js';
 import { speciesSignature } from './creature.js';
 import { hybridPairOf } from './art.js';
 import { rollTraits } from './traits.js';
 import { inSparringRing } from './economy.js';
 
 const rarityIdx = r => CONFIG.rarity.order.indexOf(r);
-
-/** Creatures the keeper owns, counting a pending fusion's child as one (the sell floor's count, economy.js). */
-function ownedCount() {
-  return Object.keys(S.creatures).length + (S.pendingFusion ? 1 : 0);
-}
 
 /** Duplicates fed so far toward the next step, and how many the step takes (null at the top). */
 export function feedProgress(c) {
@@ -47,7 +42,7 @@ export function cantFeed(target) {
   if (!canStillClimb(target)) return rarityIdx(target.rarity) >= rarityIdx(CONFIG.rarityUp.maxRarity)
     ? `Feeding stops at ${CONFIG.rarityUp.maxRarity}: only fusion goes higher.` : 'This creature can\'t be fed.';
   if (inSparringRing(target)) return 'It\'s fighting in the Ring right now.';
-  if (ownedCount() <= CONFIG.shop.mercyMinCreatures) {
+  if (ownedCreatureCount() <= CONFIG.shop.mercyMinCreatures) {
     return `You need at least ${CONFIG.shop.mercyMinCreatures + 1} creatures to feed one.`;
   }
   return null;

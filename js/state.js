@@ -89,6 +89,12 @@ export function setState(next) { S = next; }
 
 // --- Small shared helpers ---------------------------------------------------
 
+/** Creatures the keeper owns, counting a pending fusion's child as one (the egg mercy rule, the sell floor and
+ *  feeding's floor all count this way; one function since brief 072). */
+export function ownedCreatureCount() {
+  return Object.keys(S.creatures).length + (S.pendingFusion ? 1 : 0);
+}
+
 export function creaturesInHabitat(habitatId) {
   return Object.values(S.creatures).filter(c => c.habitatId === habitatId);
 }

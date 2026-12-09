@@ -620,13 +620,16 @@ export function downloadText(filename, text) {
   setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
 }
 
-/** Copy `text` to the clipboard. Resolves true only once the browser confirms it; false where it refuses. */
-export async function copyText(text) {
+/** Copy `text` to the clipboard. Resolves true only once the browser confirms it; false where it refuses.
+ *  With `area` (a text box holding the text), a refused clipboard falls back to selecting it and the old copy command
+ *  (the dev kit's notes; brief 072 made this the one copy helper). */
+export async function copyText(text, area = null) {
   try {
-    if (!navigator.clipboard || !navigator.clipboard.writeText) return false;
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch { return false; }
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; }
+  } catch { /* the fallback below */ }
+  if (!area) return false;
+  area.focus(); area.select();
+  try { return document.execCommand('copy'); } catch { return false; }
 }
 
 /**

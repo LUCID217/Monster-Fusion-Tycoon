@@ -349,8 +349,7 @@ function drawCreatureSVG(c) {
   return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
 }
 
-/** Colour variant from seed (mirrors creature.js variantOf; duplicated here
- *  so the art module stays self-contained for a future swap). */
+/** Colour variant from seed, for the procedural fallback drawing only (no other module reads variants since brief 072). */
 function variantRoll(seed) {
   const r = mulberry32((seed >>> 0) ^ 0x7a71)();
   return r < 0.70 ? 0 : r < 0.92 ? 1 : 2;
