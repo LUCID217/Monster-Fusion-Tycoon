@@ -42,10 +42,33 @@ export function switchTab(name) {
   renderActiveTab();
 }
 
+// Brief 072 (report 093 F1): a press that is still down when the tick rebuilds the tab used to land its release on a
+// new button, so no click fired (13% of 100 ms presses were lost). While a pointer is down inside the visible panel
+// the rebuild waits; it runs once the pointer is released, cancelled or leaves the window.
+const pressesInPanel = new Set(); // pointerIds pressed inside the visible panel
+let renderWaiting = false;        // a rebuild was skipped while a press was down
+
+function releasePress(e) {
+  if (e && e.pointerId !== undefined) pressesInPanel.delete(e.pointerId); else pressesInPanel.clear();
+  if (pressesInPanel.size || !renderWaiting) return;
+  renderWaiting = false;
+  // After the click this release produces has been handled (a mouse click follows pointerup in the same task).
+  setTimeout(renderActiveTab, 0);
+}
+document.addEventListener('pointerdown', e => {
+  const panel = document.getElementById(`tab-${activeTab}`);
+  if (panel && e.target instanceof Node && panel.contains(e.target)) pressesInPanel.add(e.pointerId);
+}, true);
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, releasePress, true);
+document.documentElement.addEventListener('pointerleave', () => releasePress(null));
+window.addEventListener('blur', () => releasePress(null));
+document.addEventListener('visibilitychange', () => releasePress(null));
+
 /** Re-render only the visible tab (called every UI frame — keep renderers cheap). */
 export function renderActiveTab() {
   const panel = document.getElementById(`tab-${activeTab}`);
   if (!panel) return;
+  if (pressesInPanel.size) { renderWaiting = true; return; } // brief 072: never rebuild under a finger
   // Don't clobber a text field the player is typing in (import box, etc.) —
   // the periodic tick re-render would wipe their input mid-keystroke.
   const ae = document.activeElement;

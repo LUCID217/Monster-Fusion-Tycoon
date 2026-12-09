@@ -46,13 +46,48 @@ await new Promise(r => server.listen(0, r));
 const BASE = `http://localhost:${server.address().port}/`;
 
 // --- harness -------------------------------------------------------------------
+// Brief 072 (report 093 Part 4, E7). Each entry is matched against test names; each must match exactly one test.
+// Release-only: five tests that mostly wait on picture downloads (5 min 20 s of a 12.5-minute check, report 093).
+// They run only with MFT_RELEASE=1 (`MFT_RELEASE=1 bash tools/check.sh`), which a release must pass.
+const RELEASE_ONLY = [
+  '(043 F3, F4)',          // 94 s
+  '(043 F1c, 054 F1)',     // 62 s
+  '(054 N5)',              // 62 s
+  'brief 054 F2 (',        // 61 s
+  'brief 054 N14 (',       // 41 s
+];
+// Quarantined: these still run (when their group runs) and are reported, but a failure prints QUARANTINED FAIL and
+// does not fail the check. Hunting found no fix (reports 082, 093); fix one, then take it off this list.
+const QUARANTINED = [
+  ['brief 039 B:', 'flaky, cause never established (named in 13 reports; report 093)'],
+  ['(043 F1a)', 'about 1 run in 3 alone: the browser\'s new loopback connections sometimes get answers 10 s late on this PC (report 082)'],
+  ['(043 F3, F4)', 'about 1 run in 20, the same loopback cause as 043 F1a (report 082)'],
+];
+const RELEASE = process.env.MFT_RELEASE === '1';
+const listed = new Map([...RELEASE_ONLY, ...QUARANTINED.map(q => q[0])].map(m => [m, 0]));
+const skippedForRelease = [];
+const quarantinedFails = [];
 let failures = 0;
 const results = [];
+const runStart = Date.now();
+let testsRun = 0;
 async function test(name, fn) {
+  for (const m of listed.keys()) if (name.includes(m)) listed.set(m, listed.get(m) + 1);
   // TEST_GREP=<regex> runs only the matching tests (a quick loop while working; check.sh runs them all).
   if (process.env.TEST_GREP && !new RegExp(process.env.TEST_GREP).test(name)) return;
-  try { await fn(); results.push(`✓ ${name}`); }
-  catch (e) { failures++; results.push(`✗ ${name}\n    ${e.message.split('\n').join('\n    ')}`); }
+  if (!RELEASE && RELEASE_ONLY.some(m => name.includes(m))) { skippedForRelease.push(name); return; }
+  const quarantine = QUARANTINED.find(([m]) => name.includes(m));
+  const t0 = Date.now();
+  let line;
+  try { await fn(); line = `✓ ${name}`; }
+  catch (e) {
+    const why = `\n    ${e.message.split('\n').join('\n    ')}`;
+    if (quarantine) { quarantinedFails.push(name); line = `QUARANTINED FAIL: ${name} (${quarantine[1]})${why}`; }
+    else { failures++; line = `✗ ${name}${why}`; }
+  }
+  results.push(line);
+  testsRun++;
+  console.log(`[${((Date.now() - t0) / 1000).toFixed(1)} s] ${line}`); // as each test finishes: a long run never looks hung
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 
@@ -694,6 +729,72 @@ await test('brief 053: a keeper who finishes Cinder\'s tour needs no coin hint; 
     assert(JSON.stringify(out.hints) === JSON.stringify({ coins: done, essence: false, relics: false }), `old save (tour done ${done}): ${JSON.stringify(out.hints)}`);
     await ctx2.close();
   }
+});
+
+// --- Brief 072 (report 093 F1, F4) ------------------------------------------------------------------
+await test('brief 072 (report 093 F1): a press held across a tick still lands (100, 200 and 400 ms holds on Buy egg)', async () => {
+  for (const hold of [100, 200, 400]) {
+    const { page, ctx, errors } = await openPage();
+    await page.click('#tabs .tab[data-tab="shop"]');
+    await page.waitForSelector('#buy-egg');
+    const count = () => page.evaluate(async () => Object.keys((await import('/js/state.js')).S.creatures).length);
+    const before = await count();
+    const box = await (await page.$('#buy-egg')).boundingBox();
+    await page.evaluate(() => { window.__pressed = document.getElementById('buy-egg'); });
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(hold / 2);
+    // The tick's rebuild lands while the press is down (the loop calls exactly this every second).
+    await page.evaluate(async () => (await import('/js/ui.js')).renderActiveTab());
+    await page.waitForTimeout(hold / 2);
+    const same = await page.evaluate(() => document.getElementById('buy-egg') === window.__pressed);
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    const after = await count();
+    assert(same, `${hold} ms: the tab was rebuilt under the press`);
+    assert(after === before + 1, `${hold} ms: the press was dropped (creatures ${before} -> ${after})`);
+    // The skipped rebuild runs on release: the button is a fresh one again.
+    await page.waitForTimeout(1200);
+    assert(await page.evaluate(() => document.getElementById('buy-egg') !== window.__pressed), `${hold} ms: the tab was never rebuilt after the release`);
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  }
+});
+
+await test('brief 072 (report 093 F4): two tabs: tab B buys 2 eggs; tab A reloads and never writes its older save over B\'s', async () => {
+  const { page: a, ctx, errors } = await openPage();
+  const read = p => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('mft_save') || 'null'); return s && { n: Object.keys(s.creatures).length, coins: Math.round(s.resources.coins) }; });
+  await a.evaluate(async () => { (await import('/js/save.js')).saveGame(); window.__tabA = 'not reloaded'; });
+  const b = await ctx.newPage();
+  const bErrors = [];
+  b.on('pageerror', e => bErrors.push(e.message));
+  await b.goto(BASE); await b.waitForSelector('#tabs .tab'); await b.waitForTimeout(300);
+  const aReloaded = a.waitForEvent('load', { timeout: 8000 }).then(() => true, () => false);
+  const stored = await b.evaluate(async () => {
+    const { buyEgg } = await import('/js/shop.js');
+    const { saveGame } = await import('/js/save.js');
+    const ok = [buyEgg().ok, buyEgg().ok];
+    saveGame();
+    return ok;
+  });
+  assert(stored.every(Boolean), 'tab B could not buy 2 eggs');
+  const afterB = await read(b);
+  await aReloaded;
+  await a.waitForSelector('#tabs .tab'); await a.waitForTimeout(500);
+  // Tab A saves on its own (autosave, hide) and by hand: the stored save must still be B's.
+  await a.evaluate(async () => { (await import('/js/save.js')).saveGame(); });
+  await a.waitForTimeout(500);
+  const afterA = await read(a);
+  const aState = await a.evaluate(async () => ({ reloaded: window.__tabA === undefined, n: Object.keys((await import('/js/state.js')).S.creatures).length }));
+  assert(aState.reloaded, 'tab A did not reload after tab B saved');
+  assert(afterA.n === afterB.n && afterA.n >= 5, `tab A wrote its older save over B's: stored ${JSON.stringify(afterA)}, B had ${JSON.stringify(afterB)}`);
+  assert(aState.n === afterB.n, `tab A reloaded but plays ${aState.n} creatures, the stored save has ${afterB.n}`);
+  // A's save made B reload; B's reload writes nothing back, so the two tabs never reload each other in a loop.
+  await a.evaluate(() => { window.__tabA = 'after'; });
+  await a.waitForTimeout(2500);
+  assert(await a.evaluate(() => window.__tabA) === 'after', 'tab A reloaded again: the two tabs reload each other');
+  assert(errors.length === 0 && bErrors.length === 0, 'console errors: ' + [...errors, ...bErrors].join(' | '));
+  await ctx.close();
 });
 
 await test('layout: the last thing on every tab can scroll clear of the bottom tab bar (390px)', async () => {
@@ -5887,6 +5988,12 @@ rmSync(SHIP_TMP, { recursive: true, force: true });
 
 await browser.close();
 server.close();
-console.log(results.join('\n'));
+// Brief 072: a list entry that matches no test, or several, would silently skip or forgive the wrong test.
+if (!process.env.TEST_GREP) for (const [m, n] of listed) if (n !== 1) { failures++; results.push(`✗ runner: the release-only or quarantine entry "${m}" matches ${n} tests (it must match exactly 1)`); }
+console.log('\n--- summary ---');
+console.log(results.filter(r => /^(✗|QUARANTINED FAIL)/.test(r)).join('\n') || 'Every test that ran passed.');
+if (skippedForRelease.length) console.log(`Skipped ${skippedForRelease.length} release-only picture-download tests (MFT_RELEASE=1 runs them; a release must).`);
+if (quarantinedFails.length) console.log(`${quarantinedFails.length} quarantined test(s) failed; they do not fail the check.`);
+console.log(`${testsRun} tests ran in ${((Date.now() - runStart) / 1000).toFixed(0)} s.`);
 console.log(failures ? `\n${failures} FAILED` : '\nAll green.');
 process.exit(failures ? 1 : 0);
