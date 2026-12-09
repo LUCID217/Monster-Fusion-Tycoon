@@ -1,0 +1,20 @@
+{
+  "_about": "Clip shape and sound settings for tools/clips (brief 063). Change lengths and timings here, not in code. Times in seconds.",
+  "length": { "minSec": 8, "maxSec": 12 },
+  "titleSec": 1.0,
+  "titleFadeSec": 0.12,
+  "pillFromSec": 1.5,
+  "endCardSec": 1.8,
+  "idle": {
+    "_about": "A still stretch (no new screencast frames closer together than gapSec) longer than keepSec is cut down to keepSec, except in the payoff. That only drops waits; nothing is sped up.",
+    "gapSec": 0.15,
+    "keepSec": 0.7
+  },
+  "audio": {
+    "_about": "Sound effects are synthesised by tools/clips/sfx/synth.mjs (our own code, no samples). The mix is normalised to lufs with a true-peak ceiling.",
+    "lufs": -14,
+    "lufsTolerance": 1.5,
+    "truePeakDb": -1.5,
+    "sampleRate": 48000
+  }
+}

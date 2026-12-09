@@ -40,6 +40,10 @@
     padding: 18px 54px 24px; border-radius: 999px; border: 6px solid var(--plum); box-shadow: 0 9px 0 rgba(0, 0, 0, .35);
     font-family: "Arial Black", "Segoe UI", Arial, sans-serif; white-space: nowrap; }
   .sub { margin-top: 34px; font-size: 44px; font-weight: 600; opacity: .92; }
+  /* Title hook (brief 063): the end card's logo, without the dim, in the top third over gameplay. */
+  .title-card { position: absolute; left: 60px; right: var(--safe-right); top: 190px;
+    display: flex; justify-content: center; text-align: center; color: #fff; }
+  .title-card .name { font-size: 112px; text-shadow: 0 7px 0 var(--plum), 0 0 34px rgba(0, 0, 0, .55); -webkit-text-stroke: 4px var(--plum); }
   .studio { margin-top: 90px; font-size: 32px; font-weight: 600; letter-spacing: 4px; text-transform: uppercase; opacity: .62; }
 </style>
 </head>
@@ -47,15 +51,17 @@
 <div class="stage" id="stage"></div>
 <script>
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  /** kind 'pill' | 'end'; text { pill, bio, sub, game, studio } */
+  /** kind 'title' | 'pill' | 'end'; text { pill, bio, sub, game, studio } */
   window.drawOverlay = (kind, t) => {
     const stage = document.getElementById('stage');
-    if (kind === 'pill') {
+    const logo = () => String(t.game).split(' ').map((w, i) => (i === 1 ? `<span class="accent">${esc(w)}</span>` : esc(w))).join('<br>');
+    if (kind === 'title') {
+      stage.innerHTML = `<div class="title-card"><div class="name">${logo()}</div></div>`;
+    } else if (kind === 'pill') {
       stage.innerHTML = `<div class="pill-wrap"><div class="pill">${esc(t.pill)}</div></div>`;
     } else {
       // "Monster Fusion Tycoon": the middle word in yellow, one word per line.
-      const words = String(t.game).split(' ');
-      const name = words.map((w, i) => (i === 1 ? `<span class="accent">${esc(w)}</span>` : esc(w))).join('<br>');
+      const name = logo();
       stage.innerHTML = `<div class="dim"></div><div class="card">
         <div class="name">${name}</div>
         <div class="bio">${esc(t.bio)}</div>

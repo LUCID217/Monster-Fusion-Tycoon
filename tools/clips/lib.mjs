@@ -4,6 +4,7 @@
 // ============================================================================
 
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -17,21 +18,29 @@ export function playwright() {
   return require('playwright');
 }
 
+/** Clip shape and sound settings (brief 063): lengths and timings live in config.json, not in code. */
+export const CONFIG = JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8'));
+
 /** The pipeline's settings, in one place. */
 export const CLIP = {
   fps: 30,
   width: 1080,
   height: 1920,
-  minSec: 15,
-  maxSec: 30,
-  endCardSec: 2,       // last ~2 s: end card over the frozen last frame
-  pillFromSec: 3,      // the CTA pill comes on at ~3 s and stays until the end card
+  minSec: CONFIG.length.minSec,
+  maxSec: CONFIG.length.maxSec,
+  titleSec: CONFIG.titleSec,         // 0 to ~1 s: "Monster Fusion Tycoon" over gameplay already moving
+  titleFadeSec: CONFIG.titleFadeSec,
+  endCardSec: CONFIG.endCardSec,     // the last ~1.8 s: end card over the frozen last frame
+  pillFromSec: CONFIG.pillFromSec,   // the CTA pill from ~1.5 s until the end card
+  idle: CONFIG.idle,
+  audio: CONFIG.audio,
   // ffmpeg encode for the master and every language file (brief 060 step 4).
-  encode: ['-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
-    '-preset', 'veryfast', '-crf', '20', '-movflags', '+faststart',
-    '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000'],
+  encodeVideo: ['-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
+    '-preset', 'veryfast', '-crf', '20', '-movflags', '+faststart'],
+  encodeAudio: ['-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-ar', String(CONFIG.audio.sampleRate)],
   langs: ['EN', 'ES', 'PT-BR', 'ID', 'FIL'],
 };
+CLIP.encode = [...CLIP.encodeVideo, ...CLIP.encodeAudio];
 
 /** Seeded PRNG (mulberry32), so a run with the same seed picks the same eggs, pairs and pages. */
 export function rngFrom(seed) {

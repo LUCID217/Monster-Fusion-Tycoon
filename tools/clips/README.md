@@ -1,6 +1,8 @@
 # tools/clips: marketing clip pipeline (brief 060)
 
-Records real gameplay from the **live** game by script, cuts vertical 1080×1920 clips of 15-30 s, and burns in the CTA pill and end card in five languages (EN, ES, PT-BR, ID, FIL). The output is the ets-creative hand-off. Nothing here posts, schedules or uploads anything: everything stays on the laptop.
+Records real gameplay from the **live** game by script, cuts vertical 1080×1920 clips of 8-12 s with sound effects, and burns in the title, the CTA pill and the end card in five languages (EN, ES, PT-BR, ID, FIL).
+
+**Clip shape (brief 063):** 0-1 s the title "Monster Fusion Tycoon" (the end card's logo) over gameplay already moving; then straight into the action (taps, crack, fusion, Dex pages), cutting only waits; the payoff; the pill from ~1.5 s; the end card for the last ~1.8 s. Total 8-12 s. Lengths and timings live in `config.json`, not in code. Sound effects are synthesised by our own code (`sfx/`, see its README): no music, no samples. The output is the ets-creative hand-off. Nothing here posts, schedules or uploads anything: everything stays on the laptop.
 
 The tool only reads the game. It changes nothing under `js/`, `css/`, `dist/` or the save schema.
 
@@ -13,7 +15,8 @@ node tools/clips/make.mjs --week 2026-W50 --count 6 --seed 1
 - `--count N`: clips to make. Moments take turns: hatch, fusion, dex, hatch, ... (`--moments` changes the cycle).
 - `--seed S`: same seed, same eggs, pairs and Dex pages. Use a new seed each week.
 - `--capture-only`: no ffmpeg needed. Captures, overlays, `cover.jpg`, `sheet.jpg`, `handoff.md` and `manifest.json` (planned lengths), but no MP4s and no self-check. Exits 3 when ffmpeg is missing, because the batch is not finished.
-- `--reuse`: use each clip's existing `raw/capture.json` instead of capturing again. Run this after `--capture-only` once ffmpeg is installed, to cut what was already captured.
+- `--reuse`: use each clip's existing `raw/capture.json` instead of capturing again. Run this after `--capture-only` once ffmpeg is installed, or to recut a week after the shape or sounds change.
+- A run never deletes an earlier run's files: MP4s, covers, sheet, hand-off, manifest and overlays already in the week folder are moved to `_replaced/<date-time>/` with a `REPLACED.md` note first. Don't post anything from `_replaced/`.
 
 Without `ffmpeg` and `ffprobe` on PATH, `make.mjs` stops before capturing anything (exit 2). The tool never installs anything.
 
@@ -23,14 +26,15 @@ Needs: Node, the `playwright` package and its Chromium (the same ones `tests/run
 
 | File | What |
 |---|---|
-| `<id>/master.mp4` | text-free master: H.264 High, yuv420p, 30 fps, 1080×1920, CRF 20, `+faststart`, silent AAC stereo |
-| `<id>/<id>_<LANG>.mp4` | one per language: pill from ~3 s, end card for the last ~2 s |
+| `<id>/master.mp4` | text-free master: H.264 High, yuv420p, 30 fps, 1080×1920, CRF 20, `+faststart`, AAC stereo 48 kHz with the sound effects at about -14 LUFS |
+| `<id>/<id>_<LANG>.mp4` | one per language: title 0-1 s, pill from ~1.5 s, end card for the last ~1.8 s; the master's sound copied |
 | `<id>/cover.jpg` | the payoff frame, full size |
-| `<id>/raw/` | the capture: `frames/*.jpg`, `capture.json` (segments, marks, what it shows), `cut.ffconcat`, `cut.json` |
-| `_overlays/` | `<LANG>_pill.png`, `<LANG>_end.png` (transparent 1080×1920) |
-| `manifest.json` | the batch: seed, source, save schema, and per clip what it shows (creature names, rarity), length, timings |
+| `<id>/raw/` | the capture: `frames/*.jpg`, `capture.json` (segments, marks, what it shows), `cut.ffconcat`, `cut.json` (windows kept, sound cues), `sfx-mix.wav` (the mix before loudnorm) |
+| `_overlays/` | `<LANG>_title.png`, `<LANG>_pill.png`, `<LANG>_end.png` (transparent 1080×1920) and `boxes.json` (where each draws, for the self-check) |
+| `manifest.json` | the batch: seed, source, save schema, shape, audio, and per clip what it shows (creature names, rarity), length, timings, sounds |
+| `_replaced/<date-time>/` | an earlier run's files, kept, with `REPLACED.md` |
 | `handoff.md` | the ets-creative table, one row per clip with its 5 files grouped under it |
-| `sheet.jpg` | contact sheet: one row per clip (hook, mid, payoff, end card in EN) |
+| `sheet.jpg` | contact sheet: one row per clip, as cut (title at 0.5 s, mid, payoff, end card; EN) |
 
 Ids: `mft-<week>-<nn>-<moment>`, for example `mft-2026-W50-03-dex`.
 
@@ -40,12 +44,14 @@ Ids: `mft-<week>-<nn>-<moment>`, for example `mft-2026-W50-03-dex`.
 |---|---|
 | `preflight.mjs` | ffmpeg and ffprobe on PATH? Prints versions, or exits 2 |
 | `capture.mjs` | builds a keeper save on the live site, records one moment (`--moment hatch\|fusion\|dex --seed S --out dir`) |
-| `cut.mjs` | raw capture → `master.mp4` (`--raw <id>/raw --out <id>/master.mp4`) |
-| `overlays.mjs` + `overlay.html` | pill and end card PNGs per language, from `strings.json` |
+| `recipes.mjs` | per moment: which windows of footage the clip keeps and where the sounds go |
+| `cut.mjs` | raw capture → `master.mp4` with the sound mix (`--raw <id>/raw --out <id>/master.mp4`) |
+| `sfx/synth.mjs` | the sound effects, made in code (`--out <dir>` writes them as WAVs to listen to) |
+| `overlays.mjs` + `overlay.html` | title, pill and end card PNGs per language, from `strings.json` |
 | `burn.mjs` | master + overlays → the 5 language files |
-| `verify.mjs` | self-check of a week (`--week 2026-W50`): size, fps, codec, pixel format, length, audio, all 5 languages |
+| `verify.mjs` | self-check of a week (`--week 2026-W50`): size, fps, codec, pixel format, length 8-12 s, audio at -14 LUFS ± 1.5 and not clipping, title on screen in the first second (and gone after it), pill and end card on screen, all 5 languages |
 | `make.mjs` | all of the above in order |
-| `selftest.mjs` | checks the pure parts (cut plan, ffconcat list, burn arguments, probe check) without a browser or ffmpeg |
+| `selftest.mjs` | checks the pure parts (cut plan and recipes, sound cues, synthesised sounds, ffconcat list, burn arguments, probe and loudness checks) without a browser or ffmpeg |
 | `compare_capture.mjs` | recordVideo vs CDP screencast on the same screen (why the tool uses screencast) |
 
 ## How a capture works
@@ -69,3 +75,13 @@ Ids: `mft-<week>-<nn>-<moment>`, for example `mft-2026-W50-03-dex`.
 ## Safe zones
 
 Nothing is drawn in the bottom 320 px or the right 140 px (TikTok and Reels buttons). `overlays.mjs` measures every text box and fails if one crosses into those zones; long lines (ES "enlace en el perfil", FIL "LARUIN NANG LIBRE") shrink to fit.
+
+## How a clip is cut (brief 063)
+
+`recipes.mjs` picks windows of real footage per moment, in order:
+
+- **hatch**: the first egg tapped open (taps, crack, reveal), one egg from the middle (dropped if the clip would run past 12 s), the last egg held on its reveal.
+- **fusion**: two creatures tapped, the odds, Fuse and the bar starting, the reveal; then the newborn fused again and held on its reveal. The fusion timer is cut, never sped up. The first round is dropped if the clip would run long.
+- **dex**: the fullest element's page turning to the silhouettes, one species opened, then the last species opened and held.
+
+Times come from what `capture.mjs` recorded and its fixed waits, snapped to the screencast's own record of when the screen changed (a new frame after a still stretch). Any still stretch longer than `idle.keepSec` (0.7 s) is cut down to that, except the payoff hold. If `capture.mjs`'s moment scripts change their waits, change the offsets at the top of `recipes.mjs`.

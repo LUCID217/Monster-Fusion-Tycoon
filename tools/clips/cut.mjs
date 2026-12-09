@@ -3,17 +3,20 @@
 //
 //   node tools/clips/cut.mjs --raw <id>/raw --out <id>/master.mp4
 //
-// The capture's segments (hook, build-up, payoff) are joined with hard cuts that
-// only drop waiting (loading, the fusion timer); nothing is sped up or slowed down.
-// The last frame is held for the end card (~2 s). Length is kept to 15-30 s: a
-// short clip holds its payoff longer, a long one drops middle segments.
-// H.264 High, yuv420p (limited range: the screencast JPEGs are full range and are converted, or ffprobe reports yuvj420p), 30 fps, 1080×1920, -preset veryfast -crf 20, +faststart,
-// with a silent AAC stereo track (some platforms refuse video with no audio).
+// Brief 063: 8-12 s (config.json). The moment's recipe (recipes.mjs) picks windows of
+// real footage: hook, action, payoff. They are joined with hard cuts; still stretches
+// longer than idle.keepSec are cut down (waits, never the payoff hold). Nothing is sped
+// up or slowed down. The last frame is held for the end card (~1.8 s).
+// The sounds (sfx/synth.mjs, made by our own code) are mixed to the cut and normalised
+// to about -14 LUFS (two-pass loudnorm).
+// H.264 High, yuv420p (limited range: the screencast JPEGs are full range and are converted, or ffprobe reports yuvj420p), 30 fps, 1080×1920, -preset veryfast -crf 20, +faststart, AAC stereo 48 kHz.
 // ============================================================================
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { CLIP, args, run, isMain } from './lib.mjs';
+import { recipeFor, idleIn } from './recipes.mjs';
+import { mixCues, writeWav } from './sfx/synth.mjs';
 
 /** Index of the frame on screen at time t (the last frame that arrived at or before t). */
 export function frameAt(frames, t) {
@@ -24,36 +27,68 @@ export function frameAt(frames, t) {
 }
 
 /**
- * Plan the cut: which frames, for how long. Pure (no ffmpeg), so it can be tested.
- * Returns { entries: [{ f, dur }], segments, body, tail, total }.
+ * Plan the cut (brief 063): the moment's recipe picks windows of real footage, still
+ * stretches longer than CLIP.idle.keepSec are cut down (never in the payoff), and the
+ * total is fitted to CLIP.minSec-CLIP.maxSec including the end card. Pure (no ffmpeg),
+ * so it can be tested.
+ * Returns { entries: [{ f, dur }], segments, intervals, body, tail, total, endCardFrom, cues }.
+ * cues: the sounds on the clip's own timeline [{ t, sfx, gain }].
  */
-export function planCut(cap, { minSec = CLIP.minSec, maxSec = CLIP.maxSec, endCardSec = CLIP.endCardSec, fps = CLIP.fps } = {}) {
+export function planCut(cap, { minSec = CLIP.minSec, maxSec = CLIP.maxSec, endCardSec = CLIP.endCardSec, fps = CLIP.fps, keepSec = CLIP.idle.keepSec } = {}) {
   const frames = cap.frames;
   if (!frames?.length) throw new Error('capture has no frames');
-  const first = frames[0].t;
-  const last = cap.endT ?? frames[frames.length - 1].t;
-  let segs = cap.segments
-    .map(s => ({ ...s, a: Math.max(first, s.a), b: Math.min(last, s.b) }))
-    .filter(s => s.b - s.a > 0.05)
-    .sort((x, y) => x.a - y.a);
-  if (!segs.length) throw new Error('capture has no usable segments');
-  const len = () => segs.reduce((n, s) => n + (s.b - s.a), 0);
+  const recipe = recipeFor(cap);
+  const intervalsOf = ws => {
+    const out = [];
+    for (const w of ws) {
+      let pieces = [{ a: w.a, b: w.b }];
+      // Still stretches are cut in collapse windows; in the payoff only before collapseBefore (never its hold).
+      const limit = w.payoff ? (w.collapseBefore ?? -Infinity) : (w.collapse ? Infinity : -Infinity);
+      for (const idle of idleIn(recipe.act, w.a, w.b)) {
+        if (idle.b - idle.a <= keepSec || idle.b > limit + 1e-6) continue;
+        const cutA = idle.a + keepSec, cutB = idle.b >= w.b - 1e-6 ? w.b : idle.b - 0.04;
+        if (cutB - cutA < 0.05) continue;
+        pieces = pieces.flatMap(p => (cutB <= p.a || cutA >= p.b) ? [p] : [{ a: p.a, b: cutA }, { a: cutB, b: p.b }].filter(q => q.b - q.a > 1e-3));
+      }
+      out.push(...pieces.map(p => ({ ...p, label: w.label })));
+    }
+    return out;
+  };
+  const len = ivs => ivs.reduce((n, i) => n + (i.b - i.a), 0);
 
-  // Too long: drop middle segments (never the hook or the payoff), then trim the hook's start.
-  while (len() + endCardSec > maxSec && segs.length > 2) segs.splice(Math.floor(segs.length / 2), 1);
-  if (len() + endCardSec > maxSec) segs[0].a += len() + endCardSec - maxSec;
-  // Too short: hold the payoff longer while there is footage, then hold the last frame.
+  let windows = recipe.windows.map(w => ({ ...w }));
+  let ivs = intervalsOf(windows);
+  // Too long: shorten the payoff hold down to its minimum, then drop the optional windows.
+  const shrinkPayoff = () => {
+    const pay = windows[windows.length - 1];
+    if (len(ivs) + endCardSec > maxSec && pay.minB !== undefined) {
+      pay.b = Math.max(pay.minB, pay.b - (len(ivs) + endCardSec - maxSec));
+      ivs = intervalsOf(windows);
+    }
+  };
+  shrinkPayoff();
+  if (len(ivs) + endCardSec > maxSec && windows.some(w => w.optional)) {
+    windows = recipe.windows.filter(w => !w.optional).map(w => ({ ...w }));
+    ivs = intervalsOf(windows);
+    shrinkPayoff();
+  }
+  const pay = windows[windows.length - 1];
+  if (len(ivs) + endCardSec > maxSec + 1e-6) throw new Error(`${cap.moment}: ${(len(ivs) + endCardSec).toFixed(2)} s even at its shortest (limit ${maxSec} s)`);
+  // Too short: hold the payoff longer while there is footage, then freeze the last frame.
   let tail = endCardSec;
-  const short = minSec - (len() + endCardSec);
+  const short = minSec - (len(ivs) + endCardSec);
   if (short > 0) {
-    const end = segs[segs.length - 1];
-    const extra = Math.min(short, last - end.b);
-    end.b += extra;
-    tail += short - extra;
+    const extra = Math.max(0, Math.min(short, (pay.maxB ?? pay.b) - pay.b));
+    pay.b += extra;
+    ivs = intervalsOf(windows);
+    tail += Math.max(0, minSec - (len(ivs) + endCardSec));
   }
 
   const entries = [];
-  for (const s of segs) {
+  const mapped = [];
+  let out = 0;
+  for (const s of ivs) {
+    mapped.push({ ...s, out });
     let i = frameAt(frames, s.a), cursor = s.a;
     while (cursor < s.b - 1e-6) {
       const next = i + 1 < frames.length ? frames[i + 1].t : Infinity;
@@ -66,12 +101,24 @@ export function planCut(cap, { minSec = CLIP.minSec, maxSec = CLIP.maxSec, endCa
       cursor = end;
       if (end === next) i++;
     }
+    out += s.b - s.a;
   }
   const body = entries.reduce((n, e) => n + e.dur, 0);
   entries[entries.length - 1].dur += tail; // the end card sits on the frozen last frame
-  // Whole frames at 30 fps.
-  const total = Math.round((body + tail) * fps) / fps;
-  return { entries, segments: segs, body, tail, total, endCardFrom: Math.round((total - endCardSec) * fps) / fps };
+  const total = Math.round((body + tail) * fps) / fps; // whole frames
+  const endCardFrom = Math.round((total - endCardSec) * fps) / fps;
+
+  // Sounds: the recipe's events that survive the cut, on the clip's clock, plus the title and end card.
+  const toOut = t => { const m = mapped.find(x => t >= x.a - 1e-6 && t < x.b); return m ? m.out + (t - m.a) : null; };
+  const cues = [{ t: 0, sfx: 'whoosh', gain: 1 }];
+  for (const e of recipe.events) {
+    const t = toOut(e.t);
+    if (t !== null && t < endCardFrom - 0.05) cues.push({ t: +t.toFixed(3), sfx: e.sfx, gain: e.gain });
+  }
+  cues.push({ t: +endCardFrom.toFixed(3), sfx: 'chime', gain: 1 });
+  cues.sort((x, y) => x.t - y.t);
+
+  return { entries, segments: windows, intervals: mapped, body, tail, total, endCardFrom, cues };
 }
 
 /** ffconcat text for the planned frames. */
@@ -83,17 +130,31 @@ export function concatList(framesDir, entries) {
   return lines.join('\n') + '\n';
 }
 
-/** Cut rawDir (frames/ + capture.json) into outFile. Returns the plan. */
+/** Two-pass loudness normalisation settings for ffmpeg's loudnorm (pass 1 measures). */
+function loudnormFilter(wav) {
+  const { lufs, truePeakDb } = CLIP.audio;
+  const base = `loudnorm=I=${lufs}:TP=${truePeakDb}:LRA=11`;
+  const r = run('ffmpeg', ['-hide_banner', '-nostats', '-i', wav, '-af', `${base}:print_format=json`, '-f', 'null', '-']);
+  const m = /\{[\s\S]*?\}/.exec(r.stderr.slice(r.stderr.lastIndexOf('[Parsed_loudnorm')));
+  if (!r.ok || !m) throw new Error(`loudnorm measure failed on ${wav}:\n${r.stderr.trim().slice(-600)}`);
+  const j = JSON.parse(m[0]);
+  return `${base}:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true,aresample=${CLIP.audio.sampleRate}`;
+}
+
+/** Cut rawDir (frames/ + capture.json) into outFile, with the sound mix. Returns the plan. */
 export function cutMaster(rawDir, outFile) {
   const cap = JSON.parse(readFileSync(join(rawDir, 'capture.json'), 'utf8'));
   const plan = planCut(cap);
   const list = join(rawDir, 'cut.ffconcat');
   writeFileSync(list, concatList(join(rawDir, 'frames'), plan.entries));
+  const wav = join(rawDir, 'sfx-mix.wav');
+  writeWav(wav, mixCues(plan.cues, plan.total, CLIP.audio.sampleRate), CLIP.audio.sampleRate);
   writeFileSync(join(rawDir, 'cut.json'), JSON.stringify({ ...plan, entries: plan.entries.length }, null, 1));
   const r = run('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error',
     '-f', 'concat', '-safe', '0', '-i', list,
-    '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000',
+    '-i', wav,
     '-vf', `fps=${CLIP.fps},scale=${CLIP.width}:${CLIP.height}:flags=lanczos:in_range=pc:out_range=tv,setsar=1,format=yuv420p`,
+    '-af', loudnormFilter(wav),
     '-map', '0:v:0', '-map', '1:a:0', '-t', plan.total.toFixed(3),
     ...CLIP.encode, outFile]);
   if (!r.ok) throw new Error(`ffmpeg cut failed for ${rawDir}:\n${r.stderr.trim()}`);
