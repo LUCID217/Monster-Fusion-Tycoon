@@ -45,8 +45,8 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   from config and the art's pair, so creatures saved with Wyrm-era names show
   the current ones (the stored name is never changed). Share strings carry no
   lineage, so an imported hybrid draws its body image and takes that body's name.
-- **Breeding Den** — pick two parents (the roster sorts by newest, tier,
-  rarity or power and filters by element), pay coins + essence, watch the
+- **Breeding Den** — pick two parents (the roster sorts by newest, level,
+  fusion depth, rarity or power and filters by element), pay coins + essence, watch the
   ritual resolve. Parents are consumed. The child resolves **one axis at a time**:
   - *Element* follows the cycle Ember → Stone → Frost → Tide → Grove → Ember.
     Same element is kept, apart from the small base mutation chance
