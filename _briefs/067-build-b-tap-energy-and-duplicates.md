@@ -1,6 +1,6 @@
 # 067: Build B: tap-to-fill energy and feeding duplicates
 
-**Status:** open
+**Status:** done (report 087, 2026-12-09)
 **Written:** 2026-12-09 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 
 ## Goal
