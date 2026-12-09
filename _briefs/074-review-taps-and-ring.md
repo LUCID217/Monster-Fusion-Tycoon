@@ -1,6 +1,6 @@
 # 074: Release review of briefs 072 and 073
 
-**Status:** open
+**Status:** done (report 096, 2026-12-10: safe to release, nothing Critical or High)
 **Written:** 2026-12-10 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 
 ## Goal
