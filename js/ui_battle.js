@@ -8,13 +8,18 @@
 // (lit as "auto"; tapping it cancels a queued special), 2-3 the class moves,
 // 4 the element special. Bar taps count on basic turns only, so while a special
 // is set to fire the bar is dimmed and taps show no "+N".
+// Brief 073 (the Ring feels live): a bar tap shows on the bar at once; a special
+// queued for your turn fires within CONFIG.battle.fireMs; hits shake, crits
+// flash, numbers float; the rival's signalled big move shows on its card
+// ("Winding up") and the class move that answers it glows. The engine and its
+// order of actions are untouched: the page only changes when it calls stepBattle().
 // Closing the modal mid-fight walks away: no reward, no penalty.
 // ============================================================================
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
 import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText } from './ui.js';
-import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf } from './battle.js';
+import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf, tapEnergy, isAnswer } from './battle.js';
 import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, tapChargeKeys, tapChargesOwned, buyTapCharge } from './sparring.js';
 import { saveGame } from './save.js';
 import { displayName } from './creature.js';
@@ -43,7 +48,8 @@ function render(panel) {
     <div class="section">
       <h2 style="margin-bottom:2px">🥊 Sparring Ring</h2>
       <div class="dim" style="font-size:.8rem">Pick a creature and fight a wild rival. Basic moves fire on their own:
-        <b>tap the ⚡ bar</b> on basic turns to fill it, and <b>tap a special</b> when its energy is ready. Losing costs nothing.</div>
+        <b>tap the ⚡ bar</b> on basic turns to fill it. When the rival is <b>winding up</b> a big move,
+        <b>answer it</b> with your glowing class move. Losing costs nothing.</div>
       <div class="ring-stats">
         <span>🏆 <b class="num">${rec.wins}</b> won</span>
         <span>💪 <b class="num">${rec.losses}</b> close call${rec.losses === 1 ? '' : 's'}</span>
@@ -112,6 +118,10 @@ function chargesHtml() {
 // --- The fight ---------------------------------------------------------------
 
 let timer = null;
+let lastFight = null; // the last fight played on this page (brief 073: tests replay it)
+
+/** The last fight this page played: what finishSpar() was given and what the page showed. For tests. */
+export function fightRecord() { return lastFight; }
 
 function startFight(fighter) {
   if (!fighter) return;
@@ -127,6 +137,7 @@ function startFight(fighter) {
   const sparId = r.spar.id;
   let queued = null;
   let barTaps = 0; // taps on the energy bar for the fighter's next action
+  lastFight = { seed: r.spar.seed, boost: r.spar.boost, fighter: r.fighter, rival: r.rival, b };
   const m = openModal(`
     <div class="fight" id="fight" data-spar="${sparId}">
       <div class="fighter foe">${sideHtml(b.foe, 'Rival')}</div>
@@ -146,19 +157,31 @@ function startFight(fighter) {
   const root = m.querySelector('#fight');
 
   const refresh = () => {
+    // Brief 073: the bar shows a tap at once. Taps that will count (basic turns only) show as a lighter part of
+    // the bar on top of the energy the engine holds; the engine adds them when the fighter's action fires.
+    const pending = !b.over && !specialNext() ? Math.min(B.maxEnergy - b.you.energy, tapEnergy(barTaps, mult).energy) : 0;
     for (const f of [b.you, b.foe]) {
       const el = root.querySelector(`.fighter.${f.side}`);
       el.querySelector('.hp > div').style.width = `${100 * f.hp / f.maxHp}%`;
       el.querySelector('.hp-num').textContent = `${f.hp}/${f.maxHp}${f.shield ? ` +${f.shield}🛡️` : ''}`;
       el.querySelector('.en > div').style.width = `${100 * f.energy / B.maxEnergy}%`;
-      el.querySelector('.en-num').textContent = `${f.energy}⚡`;
+      const pend = f === b.you ? pending : 0;
+      el.querySelector('.en > .pend')?.style.setProperty('width', `${100 * pend / B.maxEnergy}%`);
+      el.querySelector('.en-num').textContent = `${f.energy + pend}⚡`;
       el.querySelector('.fx').textContent = statusIcons(f);
     }
+    // The rival's signalled big move (or, after Seer foresight, its next move) on its card.
+    const wind = root.querySelector('#windup');
+    const next = b.over ? null : b.foe.signal || b.foe.shown;
+    wind.classList.toggle('hidden', !next);
+    wind.classList.toggle('signal', !!(next && b.foe.signal));
+    if (next) { const mv = moveInfo(next); wind.textContent = b.foe.signal ? `⚠️ Winding up: ${mv.icon} ${mv.name}` : `👁️ Next: ${mv.icon} ${mv.name}`; }
     for (const btn of root.querySelectorAll('#specials button')) {
       if (btn.dataset.basic) { btn.disabled = b.over; btn.classList.toggle('queued', !queued); continue; }
       const why = cantUse(b, 'you', btn.dataset.move);
       btn.disabled = b.over || !!why;
       btn.classList.toggle('queued', queued === btn.dataset.move);
+      btn.classList.toggle('answer', !b.over && !!b.foe.signal && !why && isAnswer(btn.dataset.move));
     }
     // Taps count on basic turns only (brief 069): dim the bar while a special is set to fire.
     const off = specialNext();
@@ -168,7 +191,15 @@ function startFight(fighter) {
   // Will the fighter's next action be a special? The engine decides from the same state when it steps.
   const specialNext = () => !!queued && !cantUse(b, 'you', queued);
 
-  const stop = () => { clearInterval(timer); timer = null; };
+  const stop = () => { clearTimeout(timer); timer = null; };
+  let dueAt = 0;
+  const schedule = ms => { clearTimeout(timer); dueAt = performance.now() + ms; timer = setTimeout(tick, ms); };
+  // A special queued for the fighter's turn fires within a beat (brief 073). Only the wait changes: the same
+  // stepBattle() call comes next either way, so the order of actions and the replay are the same.
+  const fireSoon = () => {
+    const beat = Math.min(B.fireMs, B.stepMs);
+    if (timer && b.next === 'you' && specialNext() && dueAt - performance.now() > beat) schedule(beat);
+  };
   const done = () => {
     stop();
     const res = finishSpar(sparId, b.taps);
@@ -192,6 +223,7 @@ function startFight(fighter) {
     // The Basic button cancels a queued special (UI only: the replay records a special only when one is tapped).
     queued = btn.dataset.basic || queued === btn.dataset.move ? null : btn.dataset.move;
     refresh();
+    fireSoon();
   });
   root.querySelector('#fight-leave').addEventListener('click', () => { closeModal(); });
   // Tap to fill (brief 067): a tap counts toward the fighter's next action; a "+N" pops only for a tap that counts.
@@ -207,11 +239,11 @@ function startFight(fighter) {
     pop.style.left = `${20 + (barTaps * 17) % 60}%`;
     root.querySelector('#tap-energy').appendChild(pop);
     setTimeout(() => pop.remove(), 700);
+    refresh(); // the bar moves on the tap (brief 073)
   });
 
-  refresh();
-  stop();
-  timer = setInterval(() => {
+  function tick() {
+    timer = null;
     // The modal was closed (Leave, backdrop, Escape) or replaced: walk away.
     if (!root.isConnected || document.getElementById('modal-backdrop').classList.contains('hidden')) {
       stop();
@@ -219,7 +251,7 @@ function startFight(fighter) {
       renderActiveTab();
       return;
     }
-    if (fightHold()) return; // Cinder is talking: the fight waits
+    if (fightHold()) { schedule(B.stepMs); return; } // Cinder is talking: the fight waits
     const tap = b.next === 'you' ? queued : null;
     const bar = b.next === 'you' ? barTaps : 0;
     if (b.next === 'you') { queued = null; barTaps = 0; }
@@ -230,9 +262,59 @@ function startFight(fighter) {
       log.insertAdjacentHTML('afterbegin', `<div class="ev ev-${ev.kind} ${ev.side ? 'ev-' + ev.side : ''}">${esc(ev.text)}</div>`);
     }
     while (log.children.length > 7) log.lastElementChild.remove();
+    hitFeedback(root, events);
     refresh();
-    if (b.over) done();
-  }, B.stepMs);
+    if (b.over) { done(); return; }
+    // Your turn next: a special already queued fires within a beat; after a signal you get longer to answer.
+    if (b.next === 'you' && specialNext()) schedule(Math.min(B.fireMs, B.stepMs));
+    else if (b.next === 'you' && b.foe.signal) schedule(B.stepMs * B.signalSteps);
+    else schedule(B.stepMs);
+  }
+
+  refresh();
+  stop();
+  schedule(B.stepMs);
+}
+
+// --- Hit feedback (brief 073): from the events the engine already emits -------
+
+const COUNTER_WORDS = { block: 'Blocked!', break: 'Broken!', ward: 'Warded!', fizzle: 'Fizzled!' };
+
+/** Shake the creature that's hit, flash a critical, float damage and heal numbers, "miss" / "blocked" words. */
+function hitFeedback(root, events) {
+  let n = 0;
+  for (const ev of events) {
+    if (!ev.side) continue;
+    const card = root.querySelector(`.fighter.${ev.side}`);
+    if (!card) continue;
+    if (ev.kind === 'damage') {
+      if (ev.hp === 0 && ev.amount > 0) { floatText(card, 'blocked', 'fl-word', n++); continue; }
+      restart(card.querySelector('.fart'), 'shake');
+      if (ev.crit) restart(card, 'crit');
+      floatText(card, `-${ev.hp ?? ev.amount}${ev.crit ? '!' : ''}`, ev.crit ? 'fl-dmg fl-crit' : 'fl-dmg', n++);
+    } else if (ev.kind === 'heal' && ev.amount > 0) floatText(card, `+${ev.amount}`, 'fl-heal', n++);
+    else if (ev.kind === 'dodge') floatText(card, 'miss', 'fl-word', n++);
+    else if (ev.kind === 'fizzle') floatText(card, 'fizzle', 'fl-word', n++);
+    else if (ev.kind === 'counter') floatText(card, COUNTER_WORDS[ev.how] || 'Countered!', 'fl-word fl-counter', n++);
+    else if (ev.kind === 'windup') restart(card, 'winding');
+  }
+}
+
+function restart(el, cls) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth; // restart the CSS animation
+  el.classList.add(cls);
+}
+
+function floatText(card, text, cls, i) {
+  const span = document.createElement('span');
+  span.className = `fl ${cls}`;
+  span.textContent = text;
+  span.style.top = `${30 + (i % 3) * 18}%`;
+  span.style.animationDelay = `${(i % 4) * 0.08}s`;
+  card.appendChild(span);
+  setTimeout(() => span.remove(), 1000);
 }
 
 // --- Result banners: a win is a party; a loss is never called a loss ----------
@@ -285,7 +367,8 @@ function closeBanner(b, res = {}) {
       ? `${esc(displayName(b.foe.c))} was down to just ${left}% HP!`
       : `${esc(displayName(b.you.c))} gave it everything. Next one's yours!`}</div>
     ${xpLine(res.xp)}
-    <div class="fb-tip">Tip: tap the ⚡ bar on basic turns to fill it, and tap a special as soon as its energy is ready. Rematches are free!</div>
+    <div class="fb-tip">Tip: watch the rival's card. When it's <b>winding up</b>, tap your glowing class move to answer it,
+      and keep enough ⚡ for that answer. Tap the bar on basic turns. Rematches are free!</div>
     <div class="fb-actions"><button id="fight-again" class="primary">🥊 Rematch</button><button id="fight-leave">Back to the ring</button></div>
   </div>`;
 }
@@ -297,15 +380,15 @@ export function buttonOrder(moves) {
   return [builder, class0, class1, special];
 }
 
-const HINT = 'Tap the ⚡ bar on basic turns to fill it. Tap a move to fire it next; tap 1 Basic to cancel.';
+const HINT = 'Tap the ⚡ bar on basic turns. Rival winding up? Answer with your glowing move. Tap 1 Basic to cancel.';
 
 /** One side of the fight. The keeper's side (`mult` given) has its energy bar as a big tap target (brief 067). */
 function sideHtml(f, label, mult = null) {
   const el = ELEMENTS[f.c.element];
   const energy = mult === null
-    ? '<div class="bar en"><div></div></div><div class="num tiny en-num"></div>'
+    ? '<div class="bar en"><div></div></div><div class="num tiny en-num"></div><div id="windup" class="windup hidden"></div>'
     : `<button id="tap-energy" class="en-tap" aria-label="Tap to fill energy">
-        <div class="bar en"><div></div></div>
+        <div class="bar en"><div></div><div class="pend"></div></div>
         <span class="tap-label"><span class="num en-num"></span> · Tap to fill${mult > 1 ? ` <b>×${mult}</b>` : ''}</span>
       </button>`;
   return `<div class="fart"></div>
@@ -317,7 +400,7 @@ function sideHtml(f, label, mult = null) {
 }
 
 function statusIcons(f) {
-  const icons = { burn: '🔥', chill: '🥶', thorns: '🌵', vulnerable: '💔', taunted: '📣', weakened: '🌀', foresight: '👁️' };
+  const icons = { burn: '🔥', chill: '🥶', thorns: '🌵', vulnerable: '💔', taunted: '📣', weakened: '🌀', foresight: '👁️', braced: '🛡️', ward: '🫧' };
   return Object.keys(f.status).map(k => icons[k] || '').join('');
 }
 

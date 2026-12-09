@@ -582,6 +582,29 @@ h3 { font-size: 1rem; }
 .specials button .mi { font-size: 1.4rem; }
 .specials button.queued { background: var(--accent); color: #fff; border-color: var(--accent); }
 .specials button.queued .dim { color: #fff; }
+/* Brief 073: the Ring feels live. Taps show on the bar at once; hits shake, crits flash, numbers float;
+   the rival's signalled big move shows on its card and the move that answers it glows. */
+.fighter { position: relative; }
+.en-tap .bar.en { display: flex; }
+.fighter.you .bar.en > .pend { background: var(--gold); opacity: .45; transition: width .1s; }
+.windup { margin-top: 4px; font-size: .74rem; font-weight: 700; padding: 2px 6px; border-radius: 8px; background: var(--bg); display: inline-block; }
+.windup.signal { color: #fff; background: var(--bad); animation: windup-pulse .9s ease-in-out infinite; }
+.specials button.answer:not(.queued) { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 12px var(--gold); animation: windup-pulse .9s ease-in-out infinite; }
+.fart.shake { animation: hit-shake .35s ease-out; }
+.fighter.crit { animation: crit-flash .4s ease-out; }
+.fighter.winding .fart { animation: windup-pulse .9s ease-in-out 2; }
+.fl { position: absolute; left: 50%; z-index: 3; font-weight: 800; pointer-events: none; white-space: nowrap;
+  text-shadow: 0 1px 0 #fff, 0 0 3px #fff; animation: float-up .9s ease-out both; }
+.fl-dmg { color: var(--bad); font-size: 1.1rem; }
+.fl-crit { font-size: 1.45rem; color: #e0571b; }
+.fl-heal { color: var(--good); font-size: 1rem; }
+.fl-word { color: var(--text-dim); font-size: .95rem; font-style: italic; }
+.fl-counter { color: var(--accent); font-size: 1.15rem; font-style: normal; }
+@keyframes hit-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@keyframes crit-flash { 0% { box-shadow: 0 0 0 3px #ffd34d, 0 0 18px #ffb300; background: #fff6cf; } 100% { box-shadow: none; } }
+@keyframes windup-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes float-up { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.8); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -30px) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .fart.shake, .fighter.crit, .fighter.winding .fart, .windup.signal, .specials button.answer, .fl { animation: none; } }
 
 /* Brief 025: test builds that may show provisional creature art (ART_ALLOW_PROVISIONAL). */
 #test-art-badge {
