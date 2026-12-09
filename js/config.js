@@ -310,7 +310,7 @@ export const CONFIG = {
     tap: {
       energy: 4,                // energy one counted tap adds, × the fight's sealed charge multiplier
       perActionCap: 4,          // only the first this many taps of a fighter action count
-      energyCapPerAction: 40,   // taps add at most this much energy in one action
+      energyCapPerAction: 25,   // taps add at most this much energy in one action
       multipliers: { tapX3: 3, tapX5: 5, tapX10: 10 }, // a charge's multiplier (bought: CONFIG.shop.tapCharges)
     },
     xp: {                       // brief 058 (design ring-and-growth 2b): XP a settled fight gives the fighter

@@ -5273,7 +5273,7 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
   } finally { stop(); }
 });
 
-await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-clicker gets 4 taps and 40 energy), the rival keeps 25, the same seed + specials + taps + charge replays the same fight', async () => {
+await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-clicker gets 4 taps and at most energyCapPerAction), the rival keeps 25, the same seed + specials + taps + charge replays the same fight', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const C = await import('/js/config.js');
@@ -5283,26 +5283,27 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
     const fails = [];
     // The numbers (design section 9, Eugene's E6 A).
     for (const k of Object.keys(CB.elementMoves)) if (CB.moves[CB.elementMoves[k][0]].gain !== 10) fails.push(`builder ${k} gain should be 10`);
-    if (CB.rivalBuilderGain !== 25 || CB.tap.energy !== 4 || CB.tap.perActionCap !== 4 || CB.tap.energyCapPerAction !== 40) fails.push('tap numbers ' + JSON.stringify(CB.tap));
+    if (CB.rivalBuilderGain !== 25 || CB.tap.energy !== 4 || CB.tap.perActionCap !== 4 || CB.tap.energyCapPerAction !== 25) fails.push('tap numbers ' + JSON.stringify(CB.tap));
     if (JSON.stringify(CB.tap.multipliers) !== JSON.stringify({ tapX3: 3, tapX5: 5, tapX10: 10 })) fails.push('multipliers');
     if (JSON.stringify(C.CONFIG.shop.tapCharges) !== JSON.stringify({ tapX3: { essence: 5 }, tapX5: { essence: 12 }, tapX10: { essence: 30 } })) fails.push('charge prices');
     // Per tap and per action.
+    // Brief 070: the expected per-tap gains come from CONFIG.battle.tap (only the pin above is a literal): the running
+    // total of counted taps × energy × mult, clipped at energyCapPerAction, tap by tap.
     const seq = m => [1, 2, 3, 4, 5, 6].map(n => Bt.tapGain(n, m));
-    if (seq(1).join() !== '4,4,4,4,0,0') fails.push('×1 taps ' + seq(1));
-    if (seq(3).join() !== '12,12,12,4,0,0') fails.push('×3 taps ' + seq(3));
-    if (seq(5).join() !== '20,20,0,0,0,0') fails.push('×5 taps ' + seq(5));
-    if (seq(10).join() !== '40,0,0,0,0,0') fails.push('×10 taps ' + seq(10));
+    const upTo = (n, m) => Math.min(Math.min(n, CB.tap.perActionCap) * CB.tap.energy * m, CB.tap.energyCapPerAction);
+    const want = m => [1, 2, 3, 4, 5, 6].map(n => upTo(n, m) - upTo(n - 1, m));
+    for (const m of [1, 3, 5, 10]) if (seq(m).join() !== want(m).join()) fails.push(`×${m} taps ${seq(m)} (want ${want(m)})`);
     for (const m of [1, 3, 5, 10]) {
       const sum = seq(m).reduce((a, b) => a + b, 0);
       const t = Bt.tapEnergy(20, m);
-      if (t.counted !== 4 || t.energy !== sum || t.energy > 40) fails.push(`×${m}: 20 taps should be 4 counted, ${sum} energy: ${JSON.stringify(t)}`);
+      if (t.counted !== 4 || t.energy !== sum || t.energy > CB.tap.energyCapPerAction) fails.push(`×${m}: 20 taps should be 4 counted, ${sum} energy: ${JSON.stringify(t)}`);
       if (Bt.tapEnergy(4, m).energy !== t.energy) fails.push(`×${m}: taps past the cap added energy`);
     }
     if (Bt.tapMultOf(null) !== 1 || Bt.tapMultOf({ charge: 'tapX5' }) !== 5 || Bt.tapMultOf({ charge: 'bogus' }) !== 1 || Bt.tapMultOf({ tapMult: 99 }) !== 1) fails.push('tapMultOf');
     // Idle fighter: 10 a builder; the rival 25 (same charm, no traits).
     const plain = { ...makeBaseCreature({ element: 'ember', rarity: 'common', seed: 11 }), traits: [] };
     if (Bt.energyGainOf(plain) >= Bt.energyGainOf(plain, undefined, CB.rivalBuilderGain)) fails.push('rival builder should out-gain the idle fighter');
-    // Auto-clicker in the simulation: 20 taps an action → 4 counted, ≤ 40 energy from taps, both ways of running.
+    // Auto-clicker in the simulation: 20 taps an action → 4 counted, ≤ energyCapPerAction energy from taps, both ways of running.
     for (let s = 1; s <= 40; s++) {
       const f = { ...makeBaseCreature({ rarity: 'rare', seed: s * 53 }), traits: [] };
       const rival = Bt.makeOpponent(f, s);
@@ -5321,7 +5322,7 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
     }
     // Replay (ADR 0009): seed + specials + taps + charge → the same fight; the recorded taps replay it; charges and taps matter.
     const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
-    let chargeDiffers = 0, tapsDiffer = 0;
+    let tapsDiffer = 0;
     const boosts = [null, { charge: 'tapX3' }, { charge: 'tapX5' }, { charge: 'tapX10' }];
     for (let s = 1; s <= 120; s++) {
       const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
@@ -5338,13 +5339,32 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
       const b = Bt.startBattle(f, rival, s, boost);
       while (!b.over) Bt.stepBattle(b, b.next === 'you' ? (taps[b.you.actions] ?? null) : null, b.next === 'you' ? (taps.charge[b.you.actions] ?? 0) : 0);
       if (b.winner !== r1.winner || b.actions !== r1.actions) fails.push(`seed ${s}: stepping and simulateBattle disagree`);
-      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, taps, boosts[(s + 1) % 4]))) chargeDiffers++;
       if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, { ...taps, charge: {} }, boost))) tapsDiffer++;
     }
-    // Brief 069: taps on actions where a special fires no longer count, so this pattern (specials on a third of the
-    // actions) gives the charge fewer taps to scale: 38 of 120 at 069 (was 40+). The charge's real edge is pinned in
-    // the scripted-keeper check below and in the brief 069 test.
-    if (chargeDiffers < 30) fails.push(`the charge should change fights (${chargeDiffers}/120)`);
+    // The charge changes fights (brief 070, review 090 F2). Its own pattern, so it checks the mechanic and not the cap:
+    // a keeper who fires the dearest usable special when ready and taps the bar 1-3 times on every basic turn, with the
+    // charge against the next one in the list (none/×3/×5/×10). Run at caps 40, 30 and 25 (CONFIG changed in memory,
+    // put back after): 94, 87 and 83 of 120 at brief 070. A replay that ignores the boost gives 0, so 60 has room.
+    const smartKeeper = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
+    const keeperFight = (f, rival, s, boost) => {
+      const b = Bt.startBattle(f, rival, s, boost);
+      while (!b.over) { const me = b.next === 'you'; Bt.stepBattle(b, me ? smartKeeper(b) : null, me ? 1 + ((b.you.actions * 3 + s) % 3) : 0); }
+      return JSON.stringify({ w: b.winner, a: b.actions, log: b.log });
+    };
+    const cap0 = CB.tap.energyCapPerAction, chargeAt = {};
+    try {
+      for (const cap of [40, 30, 25]) {
+        CB.tap.energyCapPerAction = cap;
+        let n = 0;
+        for (let s = 1; s <= 120; s++) {
+          const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
+          const rival = Bt.makeOpponent(f, s);
+          if (keeperFight(f, rival, s, boosts[s % 4]) !== keeperFight(f, rival, s, boosts[(s + 1) % 4])) n++;
+        }
+        chargeAt[cap] = n;
+      }
+    } finally { CB.tap.energyCapPerAction = cap0; }
+    for (const [cap, n] of Object.entries(chargeAt)) if (n < 60) fails.push(`the charge should change fights at cap ${cap} (${n}/120)`);
     if (tapsDiffer < 60) fails.push(`bar taps should change fights (${tapsDiffer}/120)`);
     // A keeper who fires specials does better tapping the bar than not, and better still with a ×10 charge.
     const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
@@ -5360,10 +5380,10 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
       idle += play(f, rival, s, 0, null); tap4 += play(f, rival, s, 4, null); x10 += play(f, rival, s, 4, { charge: 'tapX10' });
     }
     if (!(tap4 > idle && x10 > tap4)) fails.push(`win counts should rise idle < tapping < ×10: ${idle}, ${tap4}, ${x10}`);
-    return { fails, idle, tap4, x10 };
+    return { fails, idle, tap4, x10, chargeAt };
   });
   assert(out.fails.length === 0, out.fails.slice(0, 12).join('\n'));
-  console.log(`  (067 wins of 300 rare fights, specials fired when ready: no bar taps ${out.idle}, 4 taps ${out.tap4}, 4 taps ×10 ${out.x10})`);
+  console.log(`  (067 wins of 300 rare fights, specials fired when ready: no bar taps ${out.idle}, 4 taps ${out.tap4}, 4 taps ×10 ${out.x10}; the charge changes fights at caps 40/30/25: ${out.chargeAt[40]}/${out.chargeAt[30]}/${out.chargeAt[25]} of 120)`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -5466,7 +5486,9 @@ await test('brief 067: feeding duplicates: 2/3/4/5 a step to legendary, never my
     const { eggPrice, ownedCreatureCount } = await import('/js/shop.js');
     const fails = [];
     if (JSON.stringify(CONFIG.rarityUp.copiesPerStep) !== JSON.stringify({ common: 2, uncommon: 3, rare: 4, epic: 5 }) || CONFIG.rarityUp.maxRarity !== 'legendary') fails.push('rarityUp numbers');
-    // Loop check (design 8): the copies a step costs sell for at least what the step adds to the sell value.
+    // Same-rarity sell check: copies AT THE TARGET'S RARITY sell for at least what the step adds to the sell value.
+    // This is not the loop guard: feeding takes any copy that isn't rarer, so 14 commons (420 sold) climb a common to
+    // legendary (3,200). The guard is the egg price (design 2a, Eugene's E1 b, brief 070): see the brief 070 feeding test.
     const SV = CONFIG.economy.sellValueByRarity, ord = CONFIG.rarity.order;
     for (const [r, n] of Object.entries(CONFIG.rarityUp.copiesPerStep)) {
       const next = ord[ord.indexOf(r) + 1];
@@ -5555,6 +5577,71 @@ await test('brief 067: feeding duplicates: 2/3/4/5 a step to legendary, never my
   await ctx.close();
 });
 
+await test('brief 070: feeding: commons from eggs cost more than a common → legendary climb is worth; a hybrid feeds into a hybrid of its species; a base creature with a hybrid\'s element, body and class is refused', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Cr = await import('/js/creature.js');
+    const Fd = await import('/js/feeding.js');
+    const { hybridPairOf } = await import('/js/art.js');
+    const { eggPrice } = await import('/js/shop.js');
+    const fails = [];
+    S.pendingFusion = null;
+    for (const id of Object.keys(S.creatures)) delete S.creatures[id];
+    // Review 090 E1 (b): the loop guard is the egg price. The cheapest legal inputs: commons, every one from an egg,
+    // the first eggs ever bought (eggsBought from 0), no element pick, and (impossibly) every egg the wanted species.
+    // The target and its copies are 1 + the sum of copiesPerStep eggs. Even then the eggs cost more than the
+    // legendary sells for plus the sell value of the commons it used up. (Real luck: 1 egg in 25 with an element pick.)
+    const SV = CONFIG.economy.sellValueByRarity;
+    const copies = Object.values(CONFIG.rarityUp.copiesPerStep).reduce((x, y) => x + y, 0);
+    for (let i = 0; i < CONFIG.shop.mercyMinCreatures + 1; i++) { const c = Cr.makeBaseCreature({ rarity: 'common', seed: 600 + i }); S.creatures[c.id] = c; }
+    const bought0 = S.counters.eggsBought;
+    let eggCoins = 0;
+    for (let k = 0; k <= copies; k++) {
+      S.counters.eggsBought = k;
+      const p = eggPrice();
+      if (!(p > 0)) fails.push(`egg ${k + 1} priced ${p}`);
+      eggCoins += p;
+    }
+    S.counters.eggsBought = bought0;
+    const worth = SV[CONFIG.rarityUp.maxRarity] + copies * SV.common;
+    if (copies !== 14) fails.push('copies common → legendary ' + copies);
+    if (!(eggCoins > worth)) fails.push(`${copies + 1} eggs cost ${eggCoins}, not more than the legendary + the commons used up (${worth})`);
+    // Hybrids (review 090 F5): the species key comes from the lineage ledger.
+    for (const id of Object.keys(S.creatures)) delete S.creatures[id];
+    const mkHybrid = seed => {
+      const c = { ...Cr.makeBaseCreature({ element: 'tide', rarity: 'common', seed }), type: 'beast', cls: 'seer' };
+      S.creatures[c.id] = c;
+      S.lineage[c.id] = { at: 0, a: { id: -1, type: 'beast', element: 'tide', cls: 'seer' }, b: { id: -2, type: 'wyrm', element: 'tide', cls: 'seer' } };
+      return c;
+    };
+    const h1 = mkHybrid(611), h2 = mkHybrid(612), h3 = mkHybrid(613);
+    const base = { ...Cr.makeBaseCreature({ element: 'tide', rarity: 'common', seed: 614 }), type: 'beast', cls: 'seer' };
+    S.creatures[base.id] = base;
+    if (hybridPairOf(h1) !== 'beast_wyrm' || hybridPairOf(base) !== null) fails.push('setup: hybrid pair');
+    if (Cr.speciesSignature(h1) === Cr.speciesSignature(base)) fails.push('setup: the hybrid and the base share a species key');
+    // A base creature with the hybrid's element, body and class is another species: refused both ways, not listed.
+    const rb = Fd.feedDuplicate(h1.id, base.id);
+    if (rb.ok || !S.creatures[base.id] || !/same species/.test(rb.why)) fails.push('a base creature was fed into a hybrid: ' + JSON.stringify(rb));
+    if (Fd.feedDuplicate(base.id, h3.id).ok || !S.creatures[h3.id]) fails.push('a hybrid was fed into a base creature');
+    if (Fd.feedCandidates(h1).some(c => c.id === base.id)) fails.push('the base creature is listed for the hybrid');
+    // One hybrid into another of the same species works, and the step happens at copiesPerStep.common.
+    if (!Fd.feedCandidates(h1).some(c => c.id === h2.id)) fails.push('the other hybrid should be listed');
+    const r1 = Fd.feedDuplicate(h1.id, h2.id);
+    if (!r1.ok || S.creatures[h2.id]) fails.push('a hybrid fed into its species was refused: ' + JSON.stringify(r1));
+    if (!S.lineage[h2.id]) fails.push('the fed hybrid\'s ledger record should stay');
+    const r2 = Fd.feedDuplicate(h1.id, h3.id);
+    if (CONFIG.rarityUp.copiesPerStep.common === 2 && (!r2.ok || !r2.stepped || h1.rarity !== 'uncommon')) fails.push('two hybrid copies should step it up: ' + JSON.stringify(r2));
+    if (hybridPairOf(h1) !== 'beast_wyrm') fails.push('the stepped hybrid lost its pair');
+    return { fails, eggCoins, worth };
+  });
+  assert(out.fails.length === 0, out.fails.join('\n'));
+  console.log(`  (15 eggs at the cheapest: ${out.eggCoins} coins vs legendary + 14 commons sold: ${out.worth})`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('brief 067 UI: the Ring sells and seals a charge, the energy bar is a thumb-sized tap target with a "+N" only for a counted tap; the feed dialog lists duplicates and shows the new upkeep; Cinder says "tap the bar"; 390px', async () => {
   const { page, ctx, errors } = await openPage();
   const src = readFileSync(join(ROOT, 'js', 'ui_tutorial.js'), 'utf8');
@@ -5584,7 +5671,8 @@ await test('brief 067 UI: the Ring sells and seals a charge, the energy bar is a
   assert(/×10/.test(await page.textContent('#tap-energy')), 'the bar should show the ×10');
   for (let i = 0; i < 6; i++) await page.click('#tap-energy');
   const pops = await page.$$eval('#tap-energy .tap-pop', els => els.map(e => e.textContent));
-  assert(pops.length === 1 && pops[0] === '+40⚡', '×10: one tap fills the action (+40), the rest show nothing: ' + JSON.stringify(pops));
+  const fill = await page.evaluate(async () => { const T = (await import('/js/config.js')).CONFIG.battle.tap; return Math.min(T.energy * T.multipliers.tapX10, T.energyCapPerAction); });
+  assert(pops.length === 1 && pops[0] === `+${fill}⚡`, `×10: one tap fills the action (+${fill}), the rest show nothing: ` + JSON.stringify(pops));
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 1, `fight overflows by ${overflow}px`);
   await page.click('#fight-leave');

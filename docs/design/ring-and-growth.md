@@ -57,7 +57,7 @@ Eugene's call: "if you get the same monster again it contributes to the tier cla
 | How many per step? | common→uncommon 2, uncommon→rare 3, rare→epic 4, epic→legendary 5 (one creature each, any level). The fed creature may not be rarer than the target. | See the sell check below. 14 duplicates from common to legendary. |
 | What does a step do? | `rarity` +1; each stat +8 (the egg step, `js/config.js:104`); traits re-rolled from the same seed at the new rarity (`js/traits.js:61-70`), so legendary still gets its burden; the Dex best specimen updates, no discovery bounty. | Keeps one rule for "what a rare is". Re-rolling from the seed is deterministic and the first boon stays the same (the boon draws come first). |
 | Selling duplicates for coins | Unchanged: sell at `sellValue()`. Feeding pays no coins. | |
-| Why it can't bring back the free-egg sell loop | Feeding is refused at or below the sell floor (owned ≤ `mercyMinCreatures`, `js/economy.js:172-175`), exactly like selling, so a keeper can't feed down to one creature to make eggs free again (`js/shop.js:18`). And the coins never pay: the copies a step costs are worth at least what the step adds to the sell value (2×30 ≥ 90−30; 3×90 ≥ 300−90; 4×300 ≥ 1000−300; 5×1000 ≥ 3200−1000). Eggs cost 100+ coins, more than any duplicate's sell value. |
+| Why it can't bring back the free-egg sell loop | Feeding is refused at or below the sell floor (owned ≤ `mercyMinCreatures`, `js/economy.js:172-175`), exactly like selling, so a keeper can't feed down to one creature to make eggs free again (`js/shop.js:18`). And the coins never pay, because of the **egg price** (Eugene's E1 b, review 090, brief 070). A copy only has to be not rarer than the target, so 14 commons (420 coins sold) climb a common to legendary (3,200 sold): the copies' sell value is not the guard. The guard is where copies come from: eggs, at 100 coins, +15% for every egg ever bought, and an element pick (+50%) is the only aim a keeper has. Even at the impossible best case (the target and its 14 copies are the first 15 eggs ever bought, no element pick, every egg the wanted species) the eggs cost 100 + 115 + 132 + … + 708 = **4,758 coins**, more than the legendary's 3,200 plus the 14 commons' 420 (3,620). With real luck it's far worse: with an element pick about 1 egg in 25 is the wanted species (5 bodies × 5 classes), and each costs 1.5×. Fusion stays the rarity engine. (Tested by `brief 070: feeding`, from `CONFIG`.) |
 
 Warning in the feed dialog: the new rarity's upkeep (an uncommon bills 0.25/s, a legendary 14/s outside a Meadow).
 
@@ -148,8 +148,8 @@ XP 0 into that level. Rarity unchanged. No XP is paid for the levels given (`xpT
 Eugene's note: "an energy bar you tap to fill, with store items adding tap multipliers ×3, ×5, ×10". The bar is the Ring's existing energy bar (0-100, `js/config.js:275`).
 
 - **Builders give less on their own**: 25 → 10 energy each (`CONFIG.battle.moves.*.gain`), so tapping matters.
-- **Tap the bar**: each tap during the fighter's action adds `tapEnergy` 4 energy × the multiplier. Only the first `tapsPerActionCap` 4 taps of an action count, and taps add at most `tapEnergyCapPerAction` 40 energy an action.
-- So per action: idle 10; tapping 4 times 26 (today's 25); ×3 needs 4 taps to reach 50 (10 + 40); ×5 2 taps; ×10 1 tap. A multiplier makes the cap quicker to reach and raises what a normal tapper gets; it never goes past 50 an action.
+- **Tap the bar**: each tap during the fighter's action adds `tapEnergy` 4 energy × the multiplier. Only the first `tapsPerActionCap` 4 taps of an action count, and taps add at most `tapEnergyCapPerAction` 25 energy an action (brief 070, report 089 E1: was 40, which let a charged keeper win 95%; at 25 it's 74% against 63% without a charge).
+- So per action: idle 10; tapping 4 times 26 (today's 25); ×3 needs 3 taps to reach 35 (10 + 25); ×5 2 taps; ×10 1 tap. A multiplier makes the cap quicker to reach and raises what a normal tapper gets; it never goes past 35 an action.
 - **Multipliers are charges**, one per fight, chosen before it starts and sealed into the fight (`S.battle.active.boost`): ×3 for 5 essence, ×5 for 12, ×10 for 30. Bought in the Ring corner of the Meadow store (section 6). They are an essence sink: a win pays 3 essence. Permanent multipliers are option B in E6.
 - **The rival** keeps the builder gain of 25 it has today and doesn't tap, so a keeper who taps 4 times is where they are now, and charges give an edge.
 - **Replay (ADR 0009).** Tap counts are recorded per fighter action next to the specials (`b.taps`, `js/battle.js:245`), e.g. `charge: { 3: 4, 4: 2 }`, and `finishSpar()` re-simulates with them; the multiplier comes from the sealed boost, never from what the UI showed. `battle.js` stays pure.
@@ -255,7 +255,7 @@ Rates are rough estimates from the formulas, not measured in play. A first-week 
 | `battle.moves.<builder>.gain` | 10 (was 25) for the fighter; `battle.rivalBuilderGain` 25 | 4 |
 | `battle.tap.energy` | 4 | 4 |
 | `battle.tap.perActionCap` | 4 taps | 4 |
-| `battle.tap.energyCapPerAction` | 40 | 4 |
+| `battle.tap.energyCapPerAction` | 25 (brief 070, report 089 E1; was 40) | 4 |
 | `battle.tap.multipliers` | `{ tapX3: 3, tapX5: 5, tapX10: 10 }` | 4 |
 | `shop.tapCharges` | `{ tapX3: { essence: 5 }, tapX5: { essence: 12 }, tapX10: { essence: 30 } }` | 4 |
 | `rarityUp.copiesPerStep` | `{ common: 2, uncommon: 3, rare: 4, epic: 5 }` | 2a |

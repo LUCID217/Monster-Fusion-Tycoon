@@ -125,7 +125,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   charm): 10 for the keeper's fighter, 25 for a rival (brief 067). The keeper
   **taps the energy bar** to fill it: each tap adds 4 × the fight's charge
   multiplier toward the fighter's next move, only the first 4 taps of a move
-  count and taps add at most 40 a move, so an auto-clicker gets nothing a keen
+  count and taps add at most 25 a move, so an auto-clicker gets nothing a keen
   player can't. **Tap charges** (×3, ×5, ×10 for 5, 12, 30 essence) are bought
   in the Ring before a fight; one is chosen per fight, sealed into the fight
   when it starts (`S.battle.active.boost`) and used up then, win, lose or walk
@@ -264,7 +264,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
 | `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 067: ×3 5, ×5 12, ×10 30 essence) |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
-| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap, `rivalBuilderGain` 25 and `tap` (brief 067: `energy` 4 a tap, `perActionCap` 4 taps, `energyCapPerAction` 40, `multipliers` ×3/×5/×10 by charge; the fighter's builders give their `moves.*.gain` 10), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
+| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap, `rivalBuilderGain` 25 and `tap` (brief 067: `energy` 4 a tap, `perActionCap` 4 taps, `energyCapPerAction` 25 (brief 070; was 40), `multipliers` ×3/×5/×10 by charge; the fighter's builders give their `moves.*.gain` 10), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
 | `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool), `feedXpRefund` 0.25 (the same for a fed duplicate, brief 067) |
 | `CONFIG.rarityUp` | feeding duplicates (brief 067): `copiesPerStep` (common 2, uncommon 3, rare 4, epic 5) and `maxRarity` (legendary); a step adds `creatures.baseStatPerRarity` to each stored stat |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
