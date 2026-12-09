@@ -137,7 +137,19 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   fires the taps add nothing and aren't recorded. The fight shows **four
   buttons in a fixed order**: 1 the basic (lit as "auto"), 2 and 3 the
   class's moves, 4 the element special. The keeper **taps** a special to
-  fire it on the next move; tapping 1 Basic cancels it. Stats:
+  fire it on the next move (within a beat when it's already the fighter's
+  turn, brief 073); tapping 1 Basic cancels it. **Counter-moves** (brief 073,
+  Eugene's E8): the rival picks each move one action ahead. When that is its
+  element special, its big move, it **signals** it ("Winding up" on its card,
+  only when it can pay for it) and the hit lands `windup.powerMult` ×2.3. One
+  class move per class **answers** it and glows while it stands: Guardian
+  Bulwark blocks 80%, Brute Heavy Slam breaks it if it lands first (the move
+  and its cost are lost), Seer Foresight dodges it and shows the rival's next
+  2 moves, Tender Cleanse stops its after-effect, Trickster Energy Drain takes
+  the energy it needs so it fizzles. A countered rival is **exposed** (×2
+  damage for 3 of its actions). Element specials cost ×1.5 (75, Rockslide 90)
+  and rivals copy stats × 0.65. Hits shake the card, crits flash, damage and
+  heal numbers float, and the bar shows a tap the moment it lands. Stats:
   vitality → HP, power → damage, charm → energy gain + crit. The element
   cycle matters: an element that overcomes the other hits ×1.3, the reverse
   is resisted ×0.8. Traits become ring passives (Prodigy +damage, Fragile
@@ -199,7 +211,8 @@ written for people who have never played a game: what the Ring is (friendly,
 losing costs nothing) → pick a fighter → the 4 moves (one automatic, three
 specials) → Spar! → the health and energy bars → the rival → elements (who
 beats whom, listed from the cycle) → the specials light up when energy is
-ready, tap them → what a win pays / rematches are free → ⚙️ replay → *Let's
+ready; when the rival is winding up, the class move that answers it glows
+(brief 073) → what a win pays / rematches are free → ⚙️ replay → *Let's
 fight!*. Strict order: the fight holds completely still for the whole tour and
 only starts when the keeper taps *Let's fight!*; Cinder then steps aside for
 the fight and the result. ⚙️ → *Ring tour with Cinder* replays it any time; it
@@ -272,7 +285,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
 | `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 067: ×3 5, ×5 12, ×10 30 essence) |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
-| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap, `rivalBuilderGain` 25 and `tap` (brief 067: `energy` 4 a tap, `perActionCap` 4 taps, `energyCapPerAction` 25 (brief 070; was 40), `multipliers` ×3/×5/×10 by charge; the fighter's builders give their `moves.*.gain` 10), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
+| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, `windup` (brief 073: `chance` 0.75 the rival picks its big move when it can pay, `powerMult` 2.3, `exposed` ×2 for 3) and each class answer as `moves.*.answer`, UI pacing `stepMs`/`fireMs`/`signalSteps`, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap, `rivalBuilderGain` 25 and `tap` (brief 067: `energy` 4 a tap, `perActionCap` 4 taps, `energyCapPerAction` 25 (brief 070; was 40), `multipliers` ×3/×5/×10 by charge; the fighter's builders give their `moves.*.gain` 10), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
 | `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool), `feedXpRefund` 0.25 (the same for a fed duplicate, brief 067) |
 | `CONFIG.rarityUp` | feeding duplicates (brief 067): `copiesPerStep` (common 2, uncommon 3, rare 4, epic 5) and `maxRarity` (legendary); a step adds `creatures.baseStatPerRarity` to each stored stat |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |

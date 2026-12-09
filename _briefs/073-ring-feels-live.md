@@ -1,6 +1,6 @@
 # 073: The Ring feels live (Option A)
 
-**Status:** open
+**Status:** done (report 095, 2026-12-10)
 **Written:** 2026-12-10 by Claude (chat), from audit report 093 Part 3. Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 **Eugene's answer to report 093 E1-E8 (10 Dec):** "Yes". E8 was the balance change in step 5. Option A stays: the basic move is automatic (Eugene, 9 Dec: "We'll do A for now the player base will inform us if they are not happy with the direction").
 

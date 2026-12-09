@@ -1,0 +1,157 @@
+browser floor: OK (Chrome 89 / iOS 16.4 with the import map; no .at(, structuredClone, replaceAll, findLast, ??=, ||=, &&= in js/ or tools/sw.template.js tools/sw.kill.js dist/sw.js)
+budgets: page 673 KiB (max 1024), creature pictures all <= 60 KiB
+[2.6 s] ✓ smoke: every tab renders, zero console errors, no 390px overflow
+[0.8 s] ✓ fusion rules: element / type / class axes
+[0.9 s] ✓ migration: v4 save → v5 → v6 → v7 → v8 → v10, creatures carry over, lineage preserved, no tutorial for old keepers, no accents, old hybrids get their own Dex slots
+[0.7 s] ✓ share strings: MFT2 round-trip, MFT1 legacy import, garbage fails gracefully
+[0.7 s] ✓ balance: no early coin bleed, radiant egg gate, eggs never rare+
+[0.0 s] ✓ hard rules: static source scan (CLAUDE.md rules 1, 6, 7)
+[0.8 s] ✓ sealed fusion: outcome fixed at Fuse, identical after a reload
+[22.7 s] ✓ tutorial: a new keeper is walked through every core action by doing it
+[9.0 s] ✓ tutorial replay: buying an egg mid-tour can always be hatched (Cinder steps aside)
+[0.9 s] ✓ tutorial: skipping still finishes cleanly and pays the farewell gift once
+[0.9 s] ✓ brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG
+[15.6 s] ✓ brief 053: each currency hint shows once, never during Cinder's tour, and not again after a reload
+[3.1 s] ✓ brief 053: a keeper who finishes Cinder's tour needs no coin hint; an older save gets coins counted as explained only if its tour was done
+[7.3 s] ✓ brief 072 (report 093 F1): a press held across a tick still lands (100, 200 and 400 ms holds on Buy egg)
+[4.9 s] ✓ brief 072 (report 093 F4): two tabs: tab B buys 2 eggs; tab A reloads and never writes its older save over B's
+[4.0 s] ✓ layout: the last thing on every tab can scroll clear of the bottom tab bar (390px)
+[5.6 s] ✓ reveal: the newborn card pops CONFIG.ui.revealPops times, then stops (no replay every tick)
+[1.1 s] ✓ playtest: 60 fusions through the real pipeline, art + share + save on every child
+[0.7 s] ✓ N1: mercy rule cannot be farmed; element eggs cost the surcharge
+[0.8 s] ✓ N2: den rarity odds come from fusionOdds() and match the roll
+[0.7 s] ✓ N5: imports are view-only (no adopt, no discovery, no milestones)
+[1.8 s] ✓ N6: a save that is null loads into a playable game
+[1.8 s] ✓ N6: a save that is a number loads into a playable game
+[1.8 s] ✓ N6: a save that is an array loads into a playable game
+[1.7 s] ✓ N6: a save that is broken JSON loads into a playable game
+[1.7 s] ✓ N6: a save that is no version loads into a playable game
+[1.8 s] ✓ N6: a save that is a newer version loads into a playable game
+[1.6 s] ✓ N6: a save that is missing nested fields loads into a playable game
+[33.9 s] ✓ brief 035: a newer-version save stays byte-identical through boot, 10 ticks, autosave, manual save and wipe; the keeper is told
+[1.6 s] ✓ brief 035: an unreadable save goes to a timestamped backup; four failures keep the newest 3
+[0.8 s] ✓ brief 035: an unmigratable save is backed up too, and an existing backup is never overwritten
+[1.9 s] ✓ brief 035: if the backup cannot be written, mft_save is unchanged and saving is off
+[0.7 s] ✓ brief 036: storage full with 3 old backups: the oldest is pruned first, the new backup is written and the fresh game saves
+[1.6 s] ✓ brief 036: Wipe while saving is off downloads the exact raw save first; cancel changes nothing; confirm deletes it and turns saving on
+[1.3 s] ✓ brief 036 follow-up: Start over while a newer-version save has saving off deletes nothing and offers no download; it says to reload or update
+[23.7 s] ✓ brief 056 (report 067 F6): a next-version save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+[23.7 s] ✓ brief 056 (report 067 F6): a v99 save stored while a page is open survives autosave, Save, tab hide, Start over and reload byte-identical; saving off is shown
+[1.0 s] ✓ brief 056 (report 067 F6): Start over confirmed after a newer save was stored deletes nothing and keeps the game in memory
+[0.7 s] ✓ brief 056 (report 067 F6): a same-version, older or unreadable stored save is written over as before
+[4.8 s] ✓ report 051 E1: with downloads blocked (sandboxed frame), Start over claims no download, says to check the file, and Copy save text gives the exact stored text
+[0.9 s] ✓ report 051 E2: Confirm deletes nothing if the stored save changed after the download (another tab), and says why
+[1.5 s] ✓ report 051 E3: odd backup keys (legacy single key, non-digit and 16-digit suffixes) are never pruned or changed
+[0.7 s] ✓ report 051 E3: a backup that reads back different from what was written counts as failed: saving off, mft_save unchanged
+[1.0 s] ✓ report 051 E3: if the save cannot actually be removed, Start over changes nothing and saving stays off
+[1.0 s] ✓ brief 036: a backup dated in the future (phone clock once ahead) is pruned before real ones
+[8.9 s] ✓ art: older layered designs (creature images off): a design for all 100 non-Pouncer species, Pouncer placeholder, Cinder plain body, procedural fallback
+[0.7 s] ✓ creature images (brief 025): every body/class/element/stage and hybrid resolves to its own image or the documented fallback
+[0.1 s] ✓ art delivery (brief 028): every catalogue code has a shipped 256px and 128px picture under 60 KB, loaded by path
+[1.6 s] ✓ art delivery (brief 028): cards draw only when near the screen, pick 128px or 256px by box size, and release far offscreen
+[11.1 s] ✓ art delivery (brief 028 fix): 10 income ticks on the habitat screen with 6 creatures make no new picture requests and no new art nodes
+[1.3 s] ✓ art delivery (brief 028 fix): a re-mount reuses the drawn node only while the art is unchanged; a second card for the same creature gets its own copy
+[2.6 s] ✓ brief 034 fix 1: a hidden screen keeps its pictures, and switching back shows no grey frame
+[1.3 s] ✓ brief 034 fix 2: a picture still in a hidden screen is moved, not copied, and the pool follows the copy on screen
+[0.7 s] ✓ brief 034 fix 2 follow-up: a tab switch never forces a layout per card to decide what is on screen
+[1.3 s] ✓ brief 034 fix 3: an already-decoded picture is drawn at once in a new card (no grey frame), attached or not yet attached
+[4.8 s] ✓ brief 034 fix 4 (brief 043): a picture download stalled past the decode timeout keeps the loading shape, with no picture node, and is drawn when it arrives
+[2.8 s] ✓ brief 039 F2: a picture whose request fails keeps the loading shape, is never pooled, and is drawn on the first retry with no reload or tab switch
+[1.3 s] ✓ brief 039 B: a waiting box shows the pale loading shape (no "?", no body, no dark fill, still under reduced motion); undiscovered Dex cells keep "?"; offline it is the no-signal shape and back online the picture is drawn
+[5.3 s] ✓ brief 054 F1 (report 063 F1): with no worker, a picture download that never ends is given up after the last retry wait and asked for again, and the new request draws it
+[6.5 s] ✓ brief 054 N3 (report 063 F3): with ticks paused, a picture that failed in the creature window is asked for again after the last wait once the listed retries are used up (nothing re-renders a window: only the timer can ask)
+[0.7 s] ✓ brief 041 5a: art for a creature with its own picture resolves without the 60 ms delay; the drawn fallback is still async
+[4.4 s] ✓ brief 041 5b: with a seeded save, after idle, the first Den visit shows no loading shape in any on-screen card and asks for no picture
+[0.8 s] ✓ brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the Dex page it opens on is warmed as 128px thumbnails (3x, a species seen but not owned)
+[2.9 s] ✓ brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own creatures left of CONFIG.artDelivery.decodedCache
+[5.7 s] ✓ brief 041 (report 059 P5): after a fusion, the newborn's card picture is decoded at the next idle moment and its card draws at once
+[0.7 s] ✓ brief 041 fade: a screen fades in over at most .1 s, opacity only (no slide)
+[0.4 s] ✓ release guard (briefs 026/027): check.sh fails on main while provisional art or the dev kit is on
+[0.7 s] ✓ dev kit (brief 032): the release build (DEV_KIT_BUILD off) never shows the kit, even with ?dev=1
+[1.8 s] ✓ dev kit (brief 027): hidden without ?dev=1, remembered once opened, ?dev=0 turns it off
+[3.1 s] ✓ dev kit (brief 027): spawned creatures are valid and survive a save + reload; the panel fits 390px
+[1.7 s] ✓ dev kit (brief 027): dev and real saves stay separate
+[0.7 s] ✓ dev kit (brief 027): "run all pairs" covers every body pair, and no hybrid falls back
+[0.8 s] ✓ body switch (brief 025): a body switched off is never hatched, fused or a rival; old ones load and draw a placeholder
+[1.7 s] ✓ art: designed body x class creatures and two-tone accent markings (brief 005)
+[0.8 s] ✓ two-tone: accent only on legendary/mythic from different-element parents, sealed, survives save + share
+[1.3 s] ✓ migration: v7 save → v8 adds an empty battle record, creatures and lineage untouched
+[0.8 s] ✓ battle: 20 moves from element + class, same seed + taps = same fight, energy stays in 0..max
+[0.8 s] ✓ battle: element advantage, traits as passives, tapping specials wins more
+[0.7 s] ✓ sparring rewards: paid once per win, daily cap, losing costs nothing, fighters stop earning
+[5.3 s] ✓ ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves on the creature card, 390px
+[3.1 s] ✓ ring banners: a big VICTORY banner with the reward; a close fight cheers you on, never "lost"
+[0.7 s] ✓ N3: balance numbers live in CONFIG (static scan of logic modules, traits read CONFIG)
+[0.7 s] ✓ N8: radiant eggs unlock at exactly CONFIG.shop.radiantEggUnlockFusions fusions
+[0.7 s] ✓ N8: rare+ creatures in a meadow bill no upkeep and earn the sanctuary fraction
+[2.0 s] ✓ N8: no 390px overflow in the creature modal, lineage tree and den preview
+[13.4 s] ✓ ring tour: Cinder walks a first-time visitor through a real fight, then never again (unless replayed from ⚙️)
+[2.3 s] ✓ ring tour: waits until the first-run tutorial is over; v8 saves meet it on their next Ring visit
+[0.7 s] ✓ names follow the art: every catalogue code (bodies, stages, elements, hybrids) has the name and body label of the image it draws
+[2.0 s] ✓ no Wyrm on screen: an old save with Wyrm-era names, a Pouncer hybrid and its lineage render with no reptile word
+[0.7 s] ✓ brief 046: the Dex rebuild gives the frozen v9 test save exactly the base and hybrid discoveries it made, and changes nothing it is given
+[1.1 s] ✓ brief 046 migration: a v9 save boots as v10 with exactly the base and hybrid discoveries it made; backed up first; v9 log kept; nothing else changes; loading again changes nothing
+[0.6 s] ✓ brief 046 migration: a v9 save with no hybrids is unchanged except the version and the kept v9 log; claimed discovery milestones move to the new steps without paying again
+[1.9 s] ✓ brief 046 migration: a newer-version save with a v9-shaped Dex is never touched: no rebuild, no backup, saving off
+[1.3 s] ✓ brief 056 (report 067 F6): a newer save stored while a page is loading is neither backed up nor overwritten (migration and unreadable paths)
+[1.2 s] ✓ brief 046 migration (report 065 E4): if the backup cannot be written the save migrates anyway; if the migrated save only fits without its backup, the backup makes room
+[1.2 s] ✓ brief 046: a fresh fusion that makes a Skyhoof Guardian fills the hybrid slot, not a base slot; the whole seeded script gives exactly its tally; a first hybrid is a new species
+[0.6 s] ✓ brief 048 step 1 (report 067 F2): a v4 save keeps a base species found while its base creature is still owned, whatever the counts say
+[0.0 s] ✓ brief 048 step 2 (report 067 F1, Eugene accepted): a hybrid bred back with a parent body folds two hybrid-only base slots into one hybrid slot: 4 species before, 3 after
+[0.0 s] ✓ brief 048 step 3 (report 067 F3): the replay budget is 50,000 and a save with an edited fusion counter and no known fused child rebuilds in under 200 ms, proving nothing it cannot
+[1.3 s] ✓ brief 048 step 4 (report 067 F4, Eugene: leave it claimable): a step reached but not claimed under the old numbers can be claimed once after the step, and never pays twice
+[0.0 s] ✓ brief 048 step 5 (report 067 F5): the discovery milestone steps cannot change without a save-schema bump (claims are stored by step number)
+[7.3 s] ✓ brief 046: the Dex is a storybook for everyone: 3 pages an element, arrows, dots, keys, drag and swipe turn the page, x / 375, a hybrid opens its window; the dev kit is not needed; 390px
+[0.0 s] ✓ built bundle: no player-visible "wyrm" (only allowlisted internal identifiers)
+[1.1 s] ✓ dist bundle loads over file:// with zero console errors
+[0.0 s] ✓ brief 040/044: dist/_headers ships the cache rules (assets, sw.js and the page all no-cache; never immutable), and netlify.toml no longer holds [[headers]]
+[15.9 s] ✓ brief 044: check_deploy.sh passes on dist/, warns on a stale build, and fails when /assets/ or its 404 is kept
+[0.8 s] ✓ shipped build over http (1): the service worker installs, precaches and controls the page
+[2.3 s] ✓ shipped build over http (2): an offline reload boots with 0 console errors and pictures from mft-art
+[3.9 s] ✓ shipped build over http (3): a new build with a changed picture takes over on the first reload and cleans up
+[5.9 s] ✓ shipped build over http (4): a precache entry that 404s keeps the old worker, the game loads, a later good build installs
+[11.4 s] ✓ shipped build over http (F3): a page answering after 10 s is served from the cache within 3000 ms + 1 s, and the cache still updates
+[2.2 s] ✓ shipped build over http (F3): a page answering 503 loads the game from the cache
+[1.1 s] ✓ shipped build over http (F5): with a cached copy, a page answering 302 sends the tab to the new address
+[1.7 s] ✓ shipped build over http (F4): a picture opened in its own tab is not stored as the page; offline the game still loads
+[1.5 s] ✓ shipped build over http (039): offline with the worker, a never-shown creature shows the no-signal shape; back online it shows the picture and mft-art holds it
+[6.9 s] ✓ shipped build over http (043 F1a): picture downloads held 6 s then closed are never drawn or kept; cards keep the loading shape and, once the server recovers, are drawn on the first retry with no reload
+[14.5 s] ✓ shipped build over http (043 F1b): picture downloads held 6 s then sent show the loading shape until they arrive, then the picture, with one request each
+[8.4 s] ✓ shipped build over http (043 F3, report 059 P1): with every retry used up, an online event or the tab being shown again asks at once and the picture is drawn
+[2.8 s] ✓ shipped build over http (9): manifest hashes match the picture bytes and every /assets/ request carries the right ?v=
+[0.8 s] ✓ shipped build over http (kill 1): --kill-sw ships tools/sw.kill.js as sw.js and stamps the page; the normal dist/ is untouched
+[6.6 s] ✓ shipped build over http (kill 2): a normal install, then a --kill-sw build: two reloads leave no worker and no mft- caches, the game loads from the network with 0 console errors, and a later normal build registers again
+[1.0 s] ✓ brief 058 migration: the frozen v10 save boots as v11; each tier band gets its E1 level and keeps its picture; every v11 field; backed up first; pending fusion and ledger untouched; a reload changes nothing
+[2.5 s] ✓ brief 058 migration: a newer-version (v99) save is left untouched: no step, no backup, saving off; a fight on at migration keeps no boost
+[0.0 s] ✓ brief 062 (review 081 E2): README's "schemaVersion: N" is CONFIG.save.schemaVersion, and README names the v11 save and growth knobs
+[0.6 s] ✓ brief 062 (review 081 E1, accepted): a migrated tier-7 creature is level 11 and earns the level-11 growth boost from the first v11 load, with nothing paid
+[0.7 s] ✓ brief 058: level and stage: XP curve (pinned from the design), stage from level at 5/6 and 10/11, levelling, the pool past 15, teens raised, growth read by revenue, happiness and the Ring but not fusion or upkeep
+[0.7 s] ✓ brief 058: fight XP: a win gives 30 and a loss 12, once per settled fight, for the first 15 fights a day; a new day resets it; the Ring fights the grown fighter and the rival copies it; XP at 15 goes to the pool
+[0.7 s] ✓ brief 058: a fused child starts at level 1; 25% of its parents' lifetime XP goes to the pool; the Dex keeps the best level reached, even after the creature is gone
+[1.0 s] ✓ brief 058: cards show "Lv · rarity" (no tier); the creature window shows the stage, XP and "Fusion depth"; den, lineage and Ring follow; 390px
+[4.0 s] ✓ brief 058: the Dex stage cards: a base species shows baby, kid and teen with the unreached stages blacked out; levelling unlocks them; a hybrid shows its one picture with stage chips (E7); 390px
+[8.0 s] ✓ shipped build over http (051, 058): dist/ is a fresh build of the sources, and its v9 → v10 → v11 steps give the same Dex, dexV9, owed and claimed steps, relics, levels, v11 fields and backup as the sources on the frozen v9 and v10 saves, the P2 probe and an owed-step save
+  (067 wins of 300 rare fights, specials fired when ready: no bar taps 158, 4 taps 193, 4 taps ×10 195; the charge changes fights at caps 40/30/25: 93/83/81 of 120)
+[0.8 s] ✓ brief 067: tap to fill: the numbers, the per-action caps (an auto-clicker gets 4 taps and at most energyCapPerAction), the rival keeps 25, the same seed + specials + taps + charge replays the same fight
+[0.7 s] ✓ brief 067: finishSpar replays with the sealed boost only: a page that showed a bigger multiplier, or sent extra taps, changes nothing
+[0.7 s] ✓ brief 067: tap charges are bought only when essence covers them, used up at beginSpar(), never refunded (walk away, lose, win)
+[0.7 s] ✓ brief 067: feeding duplicates: 2/3/4/5 a step to legendary, never mythic; refused at the sell floor, for a rarer or other species, in a fight or a pending fusion; traits re-rolled from the seed; no discovery bounty, no coins; 25% XP to the pool
+  (15 eggs at the cheapest: 4758 coins vs legendary + 14 commons sold: 3620)
+[0.7 s] ✓ brief 070: feeding: commons from eggs cost more than a common → legendary climb is worth; a hybrid feeds into a hybrid of its species; a base creature with a hybrid's element, body and class is refused
+[10.0 s] ✓ brief 067 UI: the Ring sells and seals a charge, the energy bar is a thumb-sized tap target with a "+N" only for a counted tap; the feed dialog lists duplicates and shows the new upkeep; Cinder says "tap the bar"; 390px
+[0.8 s] ✓ brief 069: bar taps count on basic turns only: a special turn ignores them and records nothing, a builder turn keeps the caps, a fizzled special lets them count; replay unchanged
+[3.9 s] ✓ brief 069 UI: four move buttons in a fixed order (1 basic, 2-3 class, 4 element special) for every class; a queued special dims the bar and its taps pop nothing; Basic cancels it; Cinder matches; 390px
+  (073 answers seen: {"block":47,"break":21,"dodge":49,"ward":92,"fizzle":41})
+[0.8 s] ✓ brief 073: the rival signals its big move only when it can afford it; each class answer does what it says (block, break, dodge and reveal, ward, fizzle); a countered rival is exposed; same seed + taps = same fight
+  (073 win rates: {"nothing":"37.0","tapsOnly":"37.0","only4":"68.2","answer":"80.5","brute":"83.4","guardian":"82.3","tender":"71.0","seer":"82.4","trickster":"81.0"})
+[1.1 s] ✓ brief 073: the Ring win-rate table, in bands (2,000 simulated fights a line, commons at level 1, numbers from CONFIG)
+[4.2 s] ✓ brief 073 UI: a tap moves the bar at once; a queued special fires within a beat; the wind-up shows on the rival card and its answer glows; counters, damage numbers and shakes show; the page's fight replays identically in finishSpar; tip and Cinder teach answering; 390px
+
+--- summary ---
+Every test that ran passed.
+Skipped 5 release-only picture-download tests (MFT_RELEASE=1 runs them; a release must).
+142 tests ran in 457 s.
+
+All green.
+CHECK: OK
+exit 0 seconds 459
