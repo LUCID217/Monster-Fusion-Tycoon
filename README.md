@@ -4,6 +4,8 @@ A browser-based monster-fusion collection + tycoon game. Breed and fuse fantasy
 creatures into unique hybrids, then run a menagerie that turns those creatures
 into a self-sustaining economy — grind it, expand it, optimise it.
 
+**How this repo is worked:** agents do the building, files do the remembering, `tools/check.sh` decides when work is done, a fresh agent reviews it, and Eugene makes the calls that are hard to undo. Money, odds and saves hide the worst bugs.
+
 ## Run it
 
 ```
@@ -26,8 +28,8 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
 - **Base species: 5 × 5 × 5 = 125.** Every creature is an **element** (Ember,
   Stone, Frost, Tide, Grove) × a **body type** (Beast, Pouncer, Avian, Crawler,
   Construct) × a **class** (Brute, Guardian, Tender, Seer, Trickster). The set
-  is finite and knowable; dice, colour/pattern variants, traits and lineage
-  depth keep individuals varied inside it.
+  is finite and knowable; dice, traits, growth and lineage depth keep
+  individuals varied inside it.
 - **Hybrid species: 250 more, 375 in all** (brief 046, ADR 0013). A creature
   fused from two different bodies is a hybrid species: element × hybrid family
   (10) × class. It has its own Dex slot and never fills a base slot.
@@ -101,8 +103,9 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   Base rows are body types; hybrid rows are families, named even before any is
   found. Undiscovered species show as "?". (Hidden secret recipes are a
   planned later pass.)
-- **Objectives** — date-seeded dailies + lifetime milestones. Milestones are
-  the only faucet for relics (premium material — earned, never bought).
+- **Objectives** — date-seeded dailies + lifetime milestones. Milestones pay
+  relics (premium material); the Shop can also forge one from
+  `CONFIG.shop.relicCostEssence` essence (a steep, lossy trade).
 - **Lineage** — every fusion is recorded in an append-only ancestry ledger
   (`S.lineage`, childId → parent snapshots, ~0.4 KB of JSON per fusion — a
   1000-fusion save spends ~400 KB of the ~5 MB localStorage budget). The 🌳
@@ -219,6 +222,9 @@ monster-fusion-tycoon/
     fusion.js        — deterministic fusion + discovery log registration
     economy.js       — habitats, happiness, revenue/maintenance tick, offline
     shop.js          — eggs, resource exchange, staff logic
+    feeding.js       — feeding duplicates: a same-species copy moves a creature one rarity step up (brief 067)
+    growth.js        — creature levels 1-15 from XP, growth stage and stat boost (brief 058)
+    lineage.js       — the append-only ancestry ledger (S.lineage)
     objectives.js    — dailies + milestones logic
     battle.js        — Sparring Ring simulation: pure, seeded (moves, rivals, one action per step)
     sparring.js      — Sparring Ring state: start/settle a fight, rewards once, daily cap, record
@@ -236,6 +242,8 @@ monster-fusion-tycoon/
     ui_objectives.js — Objectives tab (+ claimable badge)
     ui_share.js      — share/import modals, #c= URL handling
     ui_help.js       — "How to play" guide (⚙️ menu)
+    ui_lineage.js    — the 🌳 family-tree view
+    ui_money.js      — Cinder's one-time currency hints (brief 053)
     ui_hatch.js      — tap-to-hatch reveal for every egg
     ui_tutorial.js   — Cinder's guided first run (spotlight + speech bubble)
     main.js          — bootstrap + 1s game loop + autosave
@@ -258,7 +266,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.fusion` | fusion coin/essence costs + per-tier scaling, resolve time, stat variance (±25%), per-tier stat growth, max tier, and the per-axis rules: feeds stat bonus, volatile odds/mutation/stat/rarity bonuses, base mutation chance, the rarer-parent type weight and the full-tie type weight |
 | `CONFIG.classes` | Brute revenue/upkeep multipliers, Guardian happiness, Tender upkeep cuts, Seer egg luck + rarity bonus, Trickster mutation bonus |
 | `CONFIG.economy` | per-rarity revenue/sec and maintenance/sec tables, vitality upkeep discount, happiness→revenue curve, the sulk threshold (below it: zero income, full upkeep), happiness drivers (biome match, crowding and the fill where it starts, charm, decorations), collect-pool cap, offline cap + the shortest absence reported, the longest live tick, starting resources |
-| `CONFIG.creatures` | base egg/starter stat roll (min, range, + per rarity step) and the colour-variant odds (70/22/8) |
+| `CONFIG.creatures` | base egg/starter stat roll (min, range, + per rarity step) |
 | `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
