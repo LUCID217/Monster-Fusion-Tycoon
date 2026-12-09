@@ -9,16 +9,20 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Brief 051 (review 070 E3): an overall time limit, so a hung browser or server can't stall a run (or the Stop hook)
-# for ever. The whole check normally takes 7 to 10 minutes; CHECK_TIMEOUT_S overrides the 25-minute limit.
-# Exit code 124 means the limit was hit.
+# for ever. Exit code 124 means the limit was hit; CHECK_TIMEOUT_S overrides it.
+# Brief 072 (report 093 F7): the limits nest, innermost shortest, so this one fires first and says a test hung:
+# this check 780 s (13 min) < tools/hook_check.sh 840 s < the Stop hook's own 900 s (.claude/settings.json).
+# The check measured MEASURED_PLACEHOLDER. MFT_RELEASE=1 adds the five
+# long-wait picture tests (tests/run.mjs RELEASE_ONLY) and gets 1500 s; it is run by hand, never by the hook.
+if [ "${MFT_RELEASE:-}" = "1" ]; then DEFAULT_LIMIT=1500; else DEFAULT_LIMIT=780; fi
 if [ -z "${MFT_CHECK_TIMED:-}" ] && command -v timeout >/dev/null 2>&1; then
   export MFT_CHECK_TIMED=1
   set +e
-  timeout --kill-after=30 "${CHECK_TIMEOUT_S:-1500}" bash "$0" "$@"
+  timeout --kill-after=30 "${CHECK_TIMEOUT_S:-$DEFAULT_LIMIT}" bash "$0" "$@"
   code=$?
   set -e
   if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
-    echo "FAIL: tools/check.sh hit its ${CHECK_TIMEOUT_S:-1500} s time limit (a test or the build hung)." >&2
+    echo "FAIL: tools/check.sh hit its ${CHECK_TIMEOUT_S:-$DEFAULT_LIMIT} s time limit (a test or the build hung)." >&2
   fi
   exit "$code"
 fi
