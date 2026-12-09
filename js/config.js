@@ -290,11 +290,13 @@ export const CONFIG = {
     overcomeMult: 1.3,          // attacker's element overcomes the defender's (ember > frost …): bonus damage
     resistMult: 0.8,            // defender's element overcomes the attacker's: reduced damage
     maxActions: 80,             // fight stops after this many actions; higher HP share wins (tie → rival)
-    opponentStatMult: 0.88,     // rivals copy the fighter's stats × this...
+    opponentStatMult: 0.65,     // rivals copy the fighter's stats × this (brief 073: 0.88 → 0.65, its big move now hits harder)...
     opponentStatVariance: 0.10, // ...±10% per stat (seeded)
     aiSpecialChance: 0.6,       // rival fires a useful special it can afford with this chance per action
     healBelowHp: 0.6,           // rival only heals below this HP share
     stepMs: 750,                // UI pacing: one action every this many ms (not balance)
+    fireMs: 250,                // UI pacing (brief 073): a special queued for your turn fires within this (or stepMs)
+    signalSteps: 2,             // UI pacing (brief 073): after the rival signals, your turn waits this many stepMs
     closeCallHp: 0.35,          // UI: a fight ending with the rival at or below this HP share gets a "So close!" banner
     rewards: {                  // paid once per WIN, for at most dailyRewardedWins wins a day
       coinsBase: 25,            // coins per win at tier 1...
@@ -306,6 +308,16 @@ export const CONFIG = {
     // moves.<builder>.gain (10) on their own; tapping the energy bar adds the rest. The rival never taps and its
     // builders give rivalBuilderGain. Taps are recorded per fighter action (taps.charge), so a fight replays exactly.
     rivalBuilderGain: 25,       // energy a rival's builder gives (before charm and chill)
+    // Counter-moves (brief 073, Eugene's E8): the rival picks each move one action ahead and signals its element
+    // special ("Winding up"). A class move with an `answer` (below, in moves) beats the signalled move when used
+    // in between: block (part of the hit), breaks (lands first: the move is lost, and this share of its cost
+    // with it), reveal (foresight dodges it and shows the rival's next moves), ward (no after-effect), fizzle
+    // (drain takes the energy it needs).
+    windup: {
+      chance: 0.75,             // when the rival can pay for its big move, it picks (and signals) it with this chance
+      powerMult: 2.3,           // a signalled big move hits this much harder than the same move unsignalled
+      exposed: { mult: 2, turns: 3 }, // a countered rival takes this much more damage for this many of its actions
+    },
     tap: {
       energy: 4,                // energy one counted tap adds, × the fight's sealed charge multiplier
       perActionCap: 4,          // only the first this many taps of a fighter action count
@@ -355,22 +367,23 @@ export const CONFIG = {
       frostNip:    { name: 'Frost Nip',    icon: '❄️', builder: true, power: 10, gain: 10 },
       sprayJab:    { name: 'Spray Jab',    icon: '💧', builder: true, power: 10, gain: 10 },
       thornLash:   { name: 'Thorn Lash',   icon: '🌿', builder: true, power: 10, gain: 10 },
-      // Element specials: tap to fire, spend energy.
-      flareBurst:  { name: 'Flare Burst',  icon: '💥', cost: 50, power: 26, burn: { dmg: 5, turns: 3 } },
-      rockslide:   { name: 'Rockslide',    icon: '⛰️', cost: 60, power: 40 },
-      hailstorm:   { name: 'Hailstorm',    icon: '🌨️', cost: 50, power: 24, chill: { mult: 0.5, turns: 3 } },
-      undertow:    { name: 'Undertow',     icon: '🌊', cost: 50, power: 26, lifesteal: 0.5 },
-      brambleWall: { name: 'Bramble Wall', icon: '🌵', cost: 45, power: 18, thorns: { reflect: 0.4, turns: 3 } },
+      // Element specials: tap to fire, spend energy. Brief 073: costs ×1.5 (50/60/45 before), so button 4 alone
+      // stops being the only right answer.
+      flareBurst:  { name: 'Flare Burst',  icon: '💥', cost: 75, power: 26, burn: { dmg: 5, turns: 3 } },
+      rockslide:   { name: 'Rockslide',    icon: '⛰️', cost: 90, power: 40 },
+      hailstorm:   { name: 'Hailstorm',    icon: '🌨️', cost: 75, power: 24, chill: { mult: 0.5, turns: 3 } },
+      undertow:    { name: 'Undertow',     icon: '🌊', cost: 75, power: 26, lifesteal: 0.5 },
+      brambleWall: { name: 'Bramble Wall', icon: '🌵', cost: 68, power: 18, thorns: { reflect: 0.4, turns: 3 } },
       // Class specials.
-      heavySlam:   { name: 'Heavy Slam',   icon: '🪓', cost: 65, power: 44 },
+      heavySlam:   { name: 'Heavy Slam',   icon: '🪓', cost: 65, power: 44, answer: { breaks: 1 } },
       armourBreak: { name: 'Armour Break', icon: '🔨', cost: 35, power: 12, vulnerable: { mult: 1.3, turns: 3 } },
-      bulwark:     { name: 'Bulwark',      icon: '🛡️', cost: 40, power: 0, shieldPct: 0.25 },
+      bulwark:     { name: 'Bulwark',      icon: '🛡️', cost: 40, power: 0, shieldPct: 0.25, answer: { block: 0.8 } },
       taunt:       { name: 'Taunt',        icon: '📣', cost: 30, power: 6, taunted: { turns: 2 } },
       mend:        { name: 'Mend',         icon: '💚', cost: 45, power: 0, healPct: 0.30 },
-      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 0, healPct: 0.10, cleanse: true },
+      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 0, healPct: 0.35, cleanse: true, answer: { ward: true } },
       weaken:      { name: 'Weaken',       icon: '🌀', cost: 35, power: 8, weakened: { mult: 0.7, turns: 3 } },
-      foresight:   { name: 'Foresight',    icon: '👁️', cost: 30, power: 0, foresight: { turns: 4 } },
-      energyDrain: { name: 'Energy Drain', icon: '🔋', cost: 20, power: 6, drain: 35 },
+      foresight:   { name: 'Foresight',    icon: '👁️', cost: 30, power: 0, foresight: { turns: 4 }, answer: { reveal: 2 } },
+      energyDrain: { name: 'Energy Drain', icon: '🔋', cost: 20, power: 6, drain: 35, answer: { fizzle: true } },
       switcheroo:  { name: 'Switcheroo',   icon: '🔀', cost: 30, power: 10, swap: true },
     },
   },
