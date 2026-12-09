@@ -1,14 +1,19 @@
 // ============================================================================
 // battle.js — the Sparring Ring simulation (brief 006). Pure: no DOM, no S,
-// no Math.random, no async. Two creatures + a seed + the keeper's taps in,
-// an event log and a winner out. Same seed + same taps = same fight (ADR 0009).
+// no Math.random, no async. Two creatures + a seed + the keeper's taps + the
+// fight's sealed boost in, an event log and a winner out. Same seed + same taps
+// + same boost = same fight (ADR 0009).
 //
-//   const b = startBattle(fighter, rival, seed);
-//   while (!b.over) stepBattle(b, tapOrNull);   // one action per call
-//   // or, in one go: simulateBattle(fighter, rival, seed, taps)
+//   const b = startBattle(fighter, rival, seed, boost);
+//   while (!b.over) stepBattle(b, tapOrNull, barTaps);   // one action per call
+//   // or, in one go: simulateBattle(fighter, rival, seed, taps, boost)
 //
 // `taps` maps the fighter's action index (0, 1, 2 …) to the special move id
-// the keeper tapped for that action. Rival choices come from the seed.
+// the keeper tapped for that action, and `taps.charge` maps it to how many
+// times the keeper tapped the energy bar for it (brief 067), e.g.
+// { 3: 'flareBurst', charge: { 3: 4, 4: 2 } }. `boost` is what was sealed in
+// S.battle.active.boost when the fight began ({ charge: 'tapX5' } or null): the
+// tap multiplier comes only from there. Rival choices come from the seed.
 // All numbers live in CONFIG.battle.
 // ============================================================================
 
@@ -82,10 +87,34 @@ export function maxHpOf(c) {
   return Math.max(1, Math.round((B.hpBase + c.stats.vitality * B.hpPerVitality) * battlePassives(c).hpMult));
 }
 
-/** Energy a builder move adds (before chill). */
-export function energyGainOf(c, builderId = movesOf(c)[0]) {
+/** Energy a builder move adds (before chill). `base` is the move's gain for the keeper's fighter; a rival's
+ *  builders give CONFIG.battle.rivalBuilderGain (brief 067: the fighter tops up by tapping, the rival can't). */
+export function energyGainOf(c, builderId = movesOf(c)[0], base = B.moves[builderId].gain) {
   const charmMult = Math.min(B.energyGainCap, 1 + c.stats.charm / B.energyCharmRef);
-  return Math.round(B.moves[builderId].gain * charmMult * battlePassives(c).energyMult);
+  return Math.round(base * charmMult * battlePassives(c).energyMult);
+}
+
+// --- Tap to fill (brief 067, design ring-and-growth 4) ------------------------
+
+/** The tap multiplier a fight's sealed boost gives: its charge's CONFIG.battle.tap.multipliers entry, 1 with none. */
+export function tapMultOf(boost) {
+  const mults = CONFIG.battle.tap.multipliers;
+  return boost && Object.prototype.hasOwnProperty.call(mults, boost.charge) ? mults[boost.charge] : 1;
+}
+
+/** Energy the keeper's `n`th tap on the bar in one action adds (n from 1), with multiplier `mult`: 0 once the tap
+ *  doesn't count (past CONFIG.battle.tap.perActionCap taps, or past energyCapPerAction energy). */
+export function tapGain(n, mult) {
+  const T = CONFIG.battle.tap;
+  if (!(n >= 1) || n > T.perActionCap) return 0;
+  return Math.max(0, Math.min(T.energy * mult, T.energyCapPerAction - T.energy * mult * (n - 1)));
+}
+
+/** The taps of one action that count, and the energy they add together: min(counted × energy × mult, the cap). */
+export function tapEnergy(taps, mult) {
+  const T = CONFIG.battle.tap;
+  const counted = Math.max(0, Math.min(T.perActionCap, Math.floor(Number(taps) || 0)));
+  return { counted, energy: Math.min(counted * T.energy * mult, T.energyCapPerAction) };
 }
 
 /** Energy a special costs this creature (after Frugal / Hoarder). */
@@ -146,15 +175,16 @@ function makeSide(c, side) {
 
 function clampEnergy(e) { return Math.max(0, Math.min(B.maxEnergy, Math.round(e))); }
 
-/** New battle. `fighter` is the keeper's creature, `rival` the AI's. */
-export function startBattle(fighter, rival, seed) {
+/** New battle. `fighter` is the keeper's creature, `rival` the AI's, `boost` the fight's sealed boost (or null). */
+export function startBattle(fighter, rival, seed, boost = null) {
   const rng = mulberry32(seed >>> 0);
   const you = makeSide(fighter, 'you');
   const foe = makeSide(rival, 'foe');
   const first = fighter.stats.charm > rival.stats.charm ? 'you'
     : fighter.stats.charm < rival.stats.charm ? 'foe'
     : rng() < 0.5 ? 'you' : 'foe';
-  return { seed: seed >>> 0, rng, you, foe, next: first, actions: 0, over: false, winner: null, log: [], taps: {} };
+  return { seed: seed >>> 0, rng, you, foe, next: first, actions: 0, over: false, winner: null, log: [],
+    taps: { charge: {} }, tapMult: tapMultOf(boost) };
 }
 
 /** Why `side` can't use special `id` right now (null = it can). */
@@ -220,9 +250,11 @@ function hit(b, atk, def, m, events) {
 /**
  * Advance one action. `tap` is the special the keeper tapped (used only when
  * it's the fighter's turn and the move is usable; otherwise the builder fires).
+ * `barTaps` is how many times the keeper tapped the energy bar for this action
+ * (fighter's turn only): the counted ones add their energy before the move.
  * Returns this action's events (also appended to b.log).
  */
-export function stepBattle(b, tap = null) {
+export function stepBattle(b, tap = null, barTaps = 0) {
   if (b.over) return [];
   const f = b[b.next];
   const o = b[b.next === 'you' ? 'foe' : 'you'];
@@ -243,6 +275,11 @@ export function stepBattle(b, tap = null) {
   if (f.hp > 0) {
     let id;
     if (f.side === 'you') {
+      const filled = tapEnergy(barTaps, b.tapMult); // tapping fills the bar first, so it can pay for this action's special
+      if (filled.counted) {
+        b.taps.charge[f.actions] = filled.counted;
+        f.energy = clampEnergy(f.energy + filled.energy);
+      }
       if (tap && f.moves.includes(tap)) b.taps[f.actions] = tap;
       id = tap && !cantUse(b, 'you', tap) && !B.moves[tap].builder ? tap : f.moves[0];
       if (tap && id !== tap) events.push({ kind: 'fizzle', side: 'you', text: `${B.moves[tap]?.name || 'That move'} fizzles (${cantUse(b, 'you', tap)}).` });
@@ -255,7 +292,8 @@ export function stepBattle(b, tap = null) {
 
     const dealt = hit(b, f, o, m, events);
     if (m.builder) {
-      const gain = Math.round(energyGainOf(f.c, id) * (f.status.chill?.mult ?? 1));
+      const base = f.side === 'you' ? m.gain : CONFIG.battle.rivalBuilderGain;
+      const gain = Math.round(energyGainOf(f.c, id, base) * (f.status.chill?.mult ?? 1));
       f.energy = clampEnergy(f.energy + gain);
     }
     if (m.lifesteal && dealt) {
@@ -320,9 +358,14 @@ export function stepBattle(b, tap = null) {
   return events;
 }
 
-/** Run a whole fight. taps: { fighterActionIndex: moveId }. */
-export function simulateBattle(fighter, rival, seed, taps = {}) {
-  const b = startBattle(fighter, rival, seed);
-  while (!b.over) stepBattle(b, b.next === 'you' ? (taps[b.you.actions] ?? null) : null);
+/** Run a whole fight. taps: { fighterActionIndex: moveId, charge: { fighterActionIndex: barTaps } }; boost: the
+ *  fight's sealed boost (S.battle.active.boost), the only source of the tap multiplier. */
+export function simulateBattle(fighter, rival, seed, taps = {}, boost = null) {
+  const b = startBattle(fighter, rival, seed, boost);
+  const charge = taps && typeof taps.charge === 'object' && taps.charge ? taps.charge : {};
+  while (!b.over) {
+    const i = b.you.actions;
+    stepBattle(b, b.next === 'you' ? (taps[i] ?? null) : null, b.next === 'you' ? (charge[i] ?? 0) : 0);
+  }
   return { winner: b.winner, actions: b.actions, log: b.log, you: b.you, foe: b.foe, taps: b.taps };
 }

@@ -121,8 +121,15 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   *builder* and *special*, plus its class's two specials (Brute: Heavy Slam,
   Armour Break · Guardian: Bulwark, Taunt · Tender: Mend, Cleanse · Seer:
   Weaken, Foresight · Trickster: Energy Drain, Switcheroo), 20 moves in all.
-  Builders fire on their own and fill the **energy** bar (0–100, faster with
-  charm); the keeper **taps** a special to fire it on the next move. Stats:
+  Builders fire on their own and add a little **energy** (0–100, faster with
+  charm): 10 for the keeper's fighter, 25 for a rival (brief 067). The keeper
+  **taps the energy bar** to fill it: each tap adds 4 × the fight's charge
+  multiplier toward the fighter's next move, only the first 4 taps of a move
+  count and taps add at most 40 a move, so an auto-clicker gets nothing a keen
+  player can't. **Tap charges** (×3, ×5, ×10 for 5, 12, 30 essence) are bought
+  in the Ring before a fight; one is chosen per fight, sealed into the fight
+  when it starts (`S.battle.active.boost`) and used up then, win, lose or walk
+  away. The keeper also **taps** a special to fire it on the next move. Stats:
   vitality → HP, power → damage, charm → energy gain + crit. The element
   cycle matters: an element that overcomes the other hits ×1.3, the reverse
   is resisted ×0.8. Traits become ring passives (Prodigy +damage, Fragile
@@ -130,10 +137,22 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   trade-off. A **win** pays coins (`coinsBase` + `coinsPerTier` per tier) and
   essence, for the first `dailyRewardedWins` (5) wins a day; losing costs
   nothing. The fighter **earns nothing** in its habitat while it fights.
-  Fights are seeded: the same seed and taps replay the same fight (ADR 0009);
-  the payout re-runs the simulation from the stored seed + taps. Leaving
+  Fights are seeded: the same seed, specials, bar taps and charge replay the
+  same fight (ADR 0009); the payout re-runs the simulation from the stored
+  seed + taps, with the multiplier read from the sealed boost, never the page. Leaving
   mid-fight (or reloading) walks away with no reward and no penalty. Each
   creature's moves, HP, energy gain and crit show in its detail view.
+- **Feeding duplicates** (brief 067, `docs/design/ring-and-growth.md` 2a) —
+  from a creature's window, "Feed a duplicate" lists owned creatures of the
+  same species (`speciesSignature()`, base or hybrid) that are not rarer and
+  not fighting. The fed one is used up (25% of its lifetime XP goes to the XP
+  pool); after 2 (common), 3 (uncommon), 4 (rare) or 5 (epic) the creature
+  moves one rarity step up: each stored stat +8, traits re-rolled from its
+  seed at the new rarity, `copies` back to 0, the Dex best specimen updated
+  (no discovery bounty). Feeding stops at legendary (mythic stays a fusion
+  prize), pays no coins and is refused at or below the sell floor
+  (`mercyMinCreatures`), exactly like selling. The dialog shows the new
+  rarity's upkeep before it confirms.
 - **Sharing** — export any creature as an offline share string / URL; import
   and view someone else's (view-only: imports never join your game).
 
@@ -238,10 +257,11 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
-| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy), radiant egg price/gate/odds, staff prices/effects and unlock gates |
+| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 067: ×3 5, ×5 12, ×10 30 essence) |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
-| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap, and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
-| `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool) |
+| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap, `rivalBuilderGain` 25 and `tap` (brief 067: `energy` 4 a tap, `perActionCap` 4 taps, `energyCapPerAction` 40, `multipliers` ×3/×5/×10 by charge; the fighter's builders give their `moves.*.gain` 10), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
+| `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool), `feedXpRefund` 0.25 (the same for a fed duplicate, brief 067) |
+| `CONFIG.rarityUp` | feeding duplicates (brief 067): `copiesPerStep` (common 2, uncommon 3, rare 4, epic 5) and `maxRarity` (legendary); a step adds `creatures.baseStatPerRarity` to each stored stat |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
 | `CONFIG.ui` | presentation timings (fusion reveal pops, how often the empty-treasury warning may show) |
 | `CONFIG.save` | localStorage key, **schemaVersion**, autosave interval |
@@ -345,8 +365,9 @@ source sheets are kept in `assets/_reference/`.
   a fight on at migration gets `boost: null`); `bestLevel` on each Dex entry;
   and the counters `levelUps`, `feeds`, `skillsLearned`, `xpEarned`,
   `teensRaised` (0). Only `level`, `xp`, `xpTotal`, `xpPool`, `xpFights`,
-  `bestLevel`, `levelUps`, `xpEarned` and `teensRaised` are used so far; the
-  rest wait for builds B and C, so those need no further save change.
+  `bestLevel`, `levelUps`, `xpEarned` and `teensRaised` were used by build A;
+  build B (brief 067) uses `copies`, `items`, `battle.active.boost` and
+  `feeds`; the rest wait for build C, so none needs a further save change.
   Each creature starts at the level that keeps the picture it showed under
   v10, from a tier → level table frozen in `save.js` (`TIER_LEVEL_V11`, never
   read from `STAGE_TIERS` or `CONFIG.growth`):

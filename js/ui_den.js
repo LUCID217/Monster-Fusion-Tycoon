@@ -20,7 +20,7 @@ registerTab('den', render);
 let pickA = null, pickB = null;
 let lastRevealId = null; // creature id to show a one-time reveal animation for
 let revealStartedAt = 0;  // when that reveal began (the den re-renders every tick)
-let sortBy = 'newest';   // roster sort: newest | tier | rarity | power
+let sortBy = 'newest';   // roster sort: newest | level | tier | rarity | power
 let filterEl = '';       // roster element filter ('' = all)
 
 const RARITY_ORDER = CONFIG.rarity.order;

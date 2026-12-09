@@ -20,6 +20,7 @@ import { saveGame } from './save.js';
 import { artImage } from './art.js';
 import { showShareModal } from './ui_share.js';
 import { displayName } from './creature.js';
+import { feedCandidates, feedDuplicate, feedProgress, cantFeed, canStillClimb, nextRarity } from './feeding.js';
 
 registerTab('menagerie', render);
 
@@ -266,6 +267,7 @@ function openCreature(c) {
       <button id="btn-share" class="ghost" title="Export as a share string">📤 Share</button>
       <button id="btn-release" class="ghost bad" title="Retire this creature for coins">💰 Sell ${fmt(sellValue(c))}</button>
     </div>
+    ${feedRowHtml(c)}
     <div class="dim" style="margin-top:6px">Tip: creatures are happiest in habitats matching their element.</div>`;
   showCreatureModal(c, extra, m => {
     m.querySelector('#move-select').addEventListener('change', e => {
@@ -276,6 +278,7 @@ function openCreature(c) {
       saveGame(); closeModal();
     });
     m.querySelector('#btn-share').addEventListener('click', () => showShareModal(c));
+    m.querySelector('#btn-feed')?.addEventListener('click', () => openFeed(c));
     m.querySelector('#btn-release').addEventListener('click', () => {
       confirmModal(
         `Sell <b>${esc(displayName(c))}</b> for <b class="gold">${fmt(sellValue(c))}</b> 🪙? This is permanent.`,
@@ -288,4 +291,62 @@ function openCreature(c) {
         '💰 Sell');
     });
   });
+}
+
+// --- Feeding duplicates (brief 067, design ring-and-growth 2a) -----------------------
+
+/** The creature window's feed line: duplicates fed toward the next rarity, and the button. */
+function feedRowHtml(c) {
+  if (!canStillClimb(c)) {
+    return `<div class="dim" style="font-size:.76rem;margin-top:6px" id="feed-row">🍖 Feeding duplicates stops at
+      ${CONFIG.rarityUp.maxRarity}: only fusion goes higher.</div>`;
+  }
+  const { copies, need } = feedProgress(c);
+  return `<div class="row spread" style="margin-top:8px" id="feed-row">
+    <span class="dim" style="font-size:.78rem">🍖 Duplicates fed: <b class="num">${copies}/${need}</b> toward ${nextRarity(c)}</span>
+    <button id="btn-feed" class="ghost">🍖 Feed a duplicate</button></div>`;
+}
+
+/** "Feed a duplicate": the owned creatures of the same species that can be fed into `c`. */
+function openFeed(c) {
+  const why = cantFeed(c);
+  const list = why ? [] : feedCandidates(c);
+  const { copies, need } = feedProgress(c);
+  const m = openModal(`
+    <h3 style="margin-top:0">🍖 Feed a duplicate</h3>
+    <div class="dim" style="font-size:.8rem">Feed <b>${esc(displayName(c))}</b> another of its species (not rarer than it).
+      The one you feed is used up; ${Math.round(CONFIG.growth.feedXpRefund * 100)}% of its XP goes to your XP pool.
+      ${need !== null ? `<b>${copies}/${need}</b> fed toward ${nextRarity(c)}.` : ''}</div>
+    <div id="feed-list" style="margin:10px 0">${why
+      ? `<div class="bad" id="feed-why">${esc(why)}</div>`
+      : list.length ? '<div class="card-grid" id="feed-grid"></div>'
+        : '<div class="dim" id="feed-why">No duplicates of this species to feed yet. Hatch or fuse another one!</div>'}</div>
+    <div class="row" style="justify-content:flex-end"><button id="feed-close">Close</button></div>`);
+  const grid = m.querySelector('#feed-grid');
+  if (grid) for (const food of list) grid.appendChild(creatureCard(food, { onClick: () => confirmFeed(c, food) }));
+  m.querySelector('#feed-close').addEventListener('click', () => openCreature(c));
+}
+
+/** "an uncommon", "a legendary". */
+const aOrAn = w => `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
+
+/** Confirm one feed. Shows what it does, and the new rarity's upkeep when this feed makes the step. */
+function confirmFeed(c, food) {
+  const { copies, need } = feedProgress(c);
+  const steps = copies + 1 >= need;
+  const next = nextRarity(c);
+  const upkeep = CONFIG.economy.rarityMaintenancePerSec[next]; // shown as written in CONFIG (0.25, 14), not rounded
+  const sanctuary = CONFIG.habitats.sanctuaryBiomes.map(b => ELEMENTS[b]?.label || (b[0].toUpperCase() + b.slice(1))).join(' or ');
+  confirmModal(`Feed <b>${esc(displayName(food))}</b> (${food.rarity}, Lv ${food.level ?? 1}) to <b>${esc(displayName(c))}</b>?
+    It is used up for good.<br><br>${steps
+      ? `<b class="gold">${esc(displayName(c))} becomes ${next}!</b> Each stat +${CONFIG.creatures.baseStatPerRarity}, traits re-rolled for ${next}.<br>
+        <span class="bad" id="feed-upkeep">${upkeep > 0 ? `Upkeep: ${aOrAn(next)} bills ${upkeep}/s outside a ${sanctuary}.` : `${aOrAn(next)[0].toUpperCase()}${aOrAn(next).slice(1)} bills no upkeep.`}</span>`
+      : `${copies + 1}/${need} fed toward ${next}. Upkeep at ${next}: ${upkeep}/s outside a ${sanctuary}.`}`,
+  () => {
+    const res = feedDuplicate(c.id, food.id);
+    if (!res.ok) { toast(res.why, 'bad'); return; }
+    toast(res.stepped ? `🍖 ${esc(displayName(c))} is now <b class="gold">${res.rarity}</b>!` : `🍖 Fed: ${res.copies}/${res.need} toward ${nextRarity(c)}.`, res.stepped ? 'gold' : '');
+    saveGame(); renderResources();
+    openCreature(c);
+  }, '🍖 Feed');
 }
