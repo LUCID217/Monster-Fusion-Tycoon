@@ -2735,7 +2735,7 @@ await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves
   const active = await page.evaluate(async () => (await import('/js/state.js')).S.battle.active);
   assert(active && active.seed >= 0, 'fight not recorded as active');
   for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
-    const btn = await page.$('#specials button:not([disabled])');
+    const btn = await page.$('#specials button:not([data-basic]):not([disabled])');
     if (btn) await btn.click({ timeout: 200 }).catch(() => {});
     await page.waitForTimeout(25);
   }
@@ -3038,7 +3038,7 @@ await test('ring tour: Cinder walks a first-time visitor through a real fight, t
   order.push(await page.$('#tut') ? 'tour' : 'no-tour');
   for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
     if (await page.$('#tut')) throw new Error('Cinder came back during the fight');
-    const btn = await page.$('#specials button:not([disabled])');
+    const btn = await page.$('#specials button:not([data-basic]):not([disabled])');
     if (btn) await btn.click().catch(() => {});
     await page.waitForTimeout(60);
   }
@@ -5341,7 +5341,10 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
       if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, taps, boosts[(s + 1) % 4]))) chargeDiffers++;
       if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, { ...taps, charge: {} }, boost))) tapsDiffer++;
     }
-    if (chargeDiffers < 40) fails.push(`the charge should change fights (${chargeDiffers}/120)`);
+    // Brief 069: taps on actions where a special fires no longer count, so this pattern (specials on a third of the
+    // actions) gives the charge fewer taps to scale: 38 of 120 at 069 (was 40+). The charge's real edge is pinned in
+    // the scripted-keeper check below and in the brief 069 test.
+    if (chargeDiffers < 30) fails.push(`the charge should change fights (${chargeDiffers}/120)`);
     if (tapsDiffer < 60) fails.push(`bar taps should change fights (${tapsDiffer}/120)`);
     // A keeper who fires specials does better tapping the bar than not, and better still with a ×10 charge.
     const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
@@ -5629,6 +5632,165 @@ await test('brief 067 UI: the Ring sells and seals a charge, the energy bar is a
   await page.evaluate(() => { document.querySelector('#feed-row #btn-feed')?.click(); });
   await page.waitForSelector('#feed-why');
   assert(/at least 3/.test(await page.textContent('#feed-why')), 'the sell-floor refusal should show in the dialog');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 069: bar taps count on basic turns only: a special turn ignores them and records nothing, a builder turn keeps the caps, a fizzled special lets them count; replay unchanged', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const Bt = await import('/js/battle.js');
+    const CB = C.CONFIG.battle;
+    const fails = [];
+    const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
+    // Step to the fighter's turn with `energy`, then fire `tap` with `bar` bar taps. Returns what that action did.
+    const turn = (s, boost, energy, tap, bar) => {
+      const f = { ...makeBaseCreature({ element: 'ember', cls: 'brute', rarity: 'rare', seed: s * 41 }), traits: [] };
+      const b = Bt.startBattle(f, Bt.makeOpponent(f, s), s, boost);
+      while (b.next !== 'you') Bt.stepBattle(b);
+      b.you.energy = energy;
+      const i = b.you.actions;
+      const ev = Bt.stepBattle(b, tap, bar);
+      return { b, i, ev, energy: b.you.energy, moved: ev.find(e => e.kind === 'move')?.move };
+    };
+    for (let s = 1; s <= 30; s++) {
+      for (const boost of [null, { charge: 'tapX3' }, { charge: 'tapX10' }]) {
+        // A special fires: the taps add nothing and aren't recorded (same action as with no taps at all).
+        const cost = Bt.moveCostOf({ traits: [] }, 'flareBurst');
+        const sp = turn(s, boost, cost, 'flareBurst', 4), sp0 = turn(s, boost, cost, 'flareBurst', 0);
+        if (sp.moved !== 'flareBurst') fails.push(`seed ${s}: the special should fire`);
+        if (sp.energy !== sp0.energy || JSON.stringify(sp.ev) !== JSON.stringify(sp0.ev)) fails.push(`seed ${s}: taps on a special turn changed it (${sp.energy} vs ${sp0.energy})`);
+        if (sp.i in sp.b.taps.charge) fails.push(`seed ${s}: taps on a special turn were recorded`);
+        // Taps can't pay for the special: one short of the cost, 4 taps (×10 even) → it fizzles to the builder.
+        const short = turn(s, boost, cost - 1, 'flareBurst', 4);
+        if (short.moved !== 'cinderSnap' || !short.ev.some(e => e.kind === 'fizzle')) fails.push(`seed ${s}: taps paid for a special`);
+        // A fizzled special: the builder fires and the taps count, with the caps, and are recorded.
+        const mult = Bt.tapMultOf(boost);
+        const gain = Bt.energyGainOf(short.b.you.c);
+        const t = Bt.tapEnergy(4, mult);
+        if (short.energy !== Math.min(CB.maxEnergy, cost - 1 + t.energy + gain)) fails.push(`seed ${s} ×${mult}: fizzle turn energy ${short.energy}, expected ${cost - 1} + ${t.energy} + ${gain}`);
+        if (short.b.taps.charge[short.i] !== 4) fails.push(`seed ${s}: fizzle turn taps not recorded`);
+        // A builder turn: 20 taps → 4 counted, at most energyCapPerAction from taps.
+        const bt = turn(s, boost, 0, null, 20);
+        const want = Math.min(CB.maxEnergy, Math.min(4 * CB.tap.energy * mult, CB.tap.energyCapPerAction) + Bt.energyGainOf(bt.b.you.c));
+        if (bt.moved !== 'cinderSnap' || bt.energy !== want || bt.b.taps.charge[bt.i] !== 4) fails.push(`seed ${s} ×${mult}: builder turn ${bt.energy} (want ${want}), recorded ${bt.b.taps.charge[bt.i]}`);
+      }
+    }
+    // Replay (ADR 0009): same seed + specials + taps + boost = same fight; the recorded taps replay it; bar taps
+    // sent for an action where a special fired make no difference; stepping and simulateBattle agree.
+    const boosts = [null, { charge: 'tapX3' }, { charge: 'tapX5' }, { charge: 'tapX10' }];
+    const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
+    let ignored = 0;
+    for (let s = 1; s <= 120; s++) {
+      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
+      const rival = Bt.makeOpponent(f, s);
+      const boost = boosts[s % 4];
+      const b = Bt.startBattle(f, rival, s, boost);
+      const sent = { charge: {} };
+      while (!b.over) {
+        if (b.next !== 'you') { Bt.stepBattle(b); continue; }
+        const i = b.you.actions, sp = smart(b), bar = (i + s) % 6;
+        if (sp) sent[i] = sp;
+        sent.charge[i] = bar;
+        Bt.stepBattle(b, sp, bar);
+      }
+      const r1 = Bt.simulateBattle(f, rival, s, sent, boost), r2 = Bt.simulateBattle(f, rival, s, sent, boost);
+      if (strip(r1) !== strip(r2)) fails.push(`seed ${s}: same seed + taps + boost, different fight`);
+      if (b.winner !== r1.winner || b.actions !== r1.actions || strip(r1) !== strip({ winner: b.winner, actions: b.actions, log: b.log })) fails.push(`seed ${s}: stepping and simulateBattle disagree`);
+      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, r1.taps, boost))) fails.push(`seed ${s}: the recorded taps don't replay it`);
+      // Drop the bar taps of every action that wasn't recorded (the special turns): same fight.
+      const kept = { ...sent, charge: {} };
+      for (const [i, n] of Object.entries(sent.charge)) if (i in r1.taps.charge) kept.charge[i] = n; else if (n) ignored++;
+      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, kept, boost))) fails.push(`seed ${s}: taps on special turns changed the fight`);
+      // Every fighter action whose move was a special has no recorded taps; every recorded action used the builder.
+      const mine = r1.log.filter(e => e.kind === 'move' && e.side === 'you');
+      mine.forEach((e, i) => {
+        if (!CB.moves[e.move].builder && i in r1.taps.charge) fails.push(`seed ${s}: taps recorded on action ${i} where a special fired`);
+        if (CB.moves[e.move].builder && sent.charge[i] && !(i in r1.taps.charge)) fails.push(`seed ${s}: taps on builder action ${i} were dropped`);
+      });
+    }
+    if (ignored < 50) fails.push(`the replay check should cover special turns with taps (${ignored})`);
+    return fails;
+  });
+  assert(out.length === 0, out.slice(0, 12).join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 069 UI: four move buttons in a fixed order (1 basic, 2-3 class, 4 element special) for every class; a queued special dims the bar and its taps pop nothing; Basic cancels it; Cinder matches; 390px', async () => {
+  const { page, ctx, errors } = await openPage();
+  const tut = readFileSync(join(ROOT, 'js', 'ui_tutorial.js'), 'utf8');
+  assert(/Taps only count on basic turns/.test(tut) && /four moves/.test(tut) && /1 Basic/.test(tut), 'Cinder\'s Ring tour should explain basic turns and the four moves');
+  const order = await page.evaluate(async () => {
+    const { CONFIG, CLASS_KEYS } = await import('/js/config.js');
+    const Bt = await import('/js/battle.js');
+    const U = await import('/js/ui_battle.js');
+    const fails = [];
+    for (const cls of CLASS_KEYS) for (const element of Object.keys(CONFIG.battle.elementMoves)) {
+      const [builder, special] = CONFIG.battle.elementMoves[element];
+      const want = [builder, ...CONFIG.battle.classMoves[cls], special];
+      const got = U.buttonOrder(Bt.movesOf({ element, cls }));
+      if (got.join() !== want.join()) fails.push(`${element} ${cls}: ${got} (want ${want})`);
+    }
+    return fails;
+  });
+  assert(order.length === 0, order.join('\n'));
+  await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js');
+    CONFIG.battle.stepMs = 4000;      // slow: nothing moves while the test taps
+    CONFIG.battle.startEnergy = 100;  // every special lit from the start
+  });
+  await page.click('#tabs .tab[data-tab="ring"]');
+  await page.waitForTimeout(200);
+  const classes = await page.evaluate(async () => (await import('/js/config.js')).CLASS_KEYS);
+  for (const cls of classes) {
+    // One creature of each class: the fight shows its four buttons in order.
+    const want = await page.evaluate(async cls => {
+      const { S } = await import('/js/state.js');
+      const { CONFIG } = await import('/js/config.js');
+      const c = Object.values(S.creatures)[0];
+      c.cls = cls;
+      const [builder, special] = CONFIG.battle.elementMoves[c.element];
+      return [builder, ...CONFIG.battle.classMoves[cls], special];
+    }, cls);
+    await page.click('#tabs .tab[data-tab="menagerie"]');
+    await page.click('#tabs .tab[data-tab="ring"]');
+    await page.waitForTimeout(150);
+    await page.click('#ring-roster .creature-card');
+    await page.click('#btn-spar');
+    await page.waitForSelector('#specials button');
+    const btns = await page.$$eval('#specials button', els => els.map(e => ({ id: e.dataset.move, basic: !!e.dataset.basic, text: e.textContent.replace(/\s+/g, ' ').trim(), q: e.classList.contains('queued') })));
+    assert(btns.map(b => b.id).join() === want.join(), `${cls}: buttons ${btns.map(b => b.id)} (want ${want})`);
+    assert(btns.map(b => b.text[0]).join('') === '1234', `${cls}: numbered 1-4: ${btns.map(b => b.text)}`);
+    assert(btns[0].basic && /Basic · auto/.test(btns[0].text) && btns[0].q, `${cls}: 1 is the basic, lit as auto: ${JSON.stringify(btns[0])}`);
+    assert(btns.slice(1).every(b => !b.basic && /\d+⚡/.test(b.text)), `${cls}: 2-4 show their cost`);
+    if (cls === classes[0]) {
+      // Queue the element special: the bar dims, the hint says basic turns only, taps pop nothing.
+      await page.click('#specials button[data-move]:nth-child(4)');
+      assert(await page.$eval('#tap-energy', el => el.classList.contains('off')), 'a queued special should dim the bar');
+      assert(/Basic turns only/.test(await page.textContent('#fight-hint')), 'hint while a special is queued');
+      assert(!(await page.$eval('#specials button[data-basic]', el => el.classList.contains('queued'))), 'Basic no longer lit while a special is queued');
+      for (let i = 0; i < 3; i++) await page.click('#tap-energy');
+      assert((await page.$$('#tap-energy .tap-pop')).length === 0, 'taps that won\'t count should pop nothing');
+      // Basic cancels it: the bar is live again and a tap pops.
+      await page.click('#specials button[data-basic]');
+      assert(!(await page.$eval('#tap-energy', el => el.classList.contains('off'))), 'Basic should cancel the queued special');
+      assert(await page.$eval('#specials button[data-basic]', el => el.classList.contains('queued')), 'Basic lit again');
+      assert(!/Basic turns only/.test(await page.textContent('#fight-hint')) && /Tap 1 Basic to cancel|tap 1 Basic to cancel/.test(await page.textContent('#fight-hint')), 'normal hint back');
+      await page.click('#tap-energy');
+      assert((await page.$$('#tap-energy .tap-pop')).length === 1, 'a tap on a basic turn pops');
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert(overflow <= 1, `fight with four buttons overflows by ${overflow}px`);
+      const fit = await page.$$eval('#specials button', els => els.every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= window.innerWidth));
+      assert(fit, 'all four buttons fit at 390px');
+      if (process.env.SHOT_069) await page.screenshot({ path: process.env.SHOT_069 });
+    }
+    await page.click('#fight-leave');
+    await page.evaluate(async () => { const Sp = await import('/js/sparring.js'); if (Sp.activeSpar()) Sp.abandonSpar(); });
+    await page.waitForTimeout(100);
+  }
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

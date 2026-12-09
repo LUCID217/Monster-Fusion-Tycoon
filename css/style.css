@@ -592,8 +592,11 @@ h3 { font-size: 1rem; }
 .charge-row .charge-use { flex: 1; text-align: left; }
 .charge-use.on, .charge-row.on .charge-use { background: var(--accent); color: #fff; border-color: var(--accent); }
 .charge-use.on .dim, .charge-row.on .charge-use .dim { color: #fff; }
-.specials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.specials button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px; font-size: .74rem; min-width: 0; }
+.specials { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.specials button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 2px 6px; font-size: .7rem; min-width: 0;
+  text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
+.specials button .mk { position: absolute; top: 2px; left: 5px; font-size: .66rem; font-weight: 700; opacity: .7; }
+.en-tap.off { opacity: .45; border-style: dotted; }
 .specials button .mi { font-size: 1.4rem; }
 .specials button.queued { background: var(--accent); color: #fff; border-color: var(--accent); }
 .specials button.queued .dim { color: #fff; }

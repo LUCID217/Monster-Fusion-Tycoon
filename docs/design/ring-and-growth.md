@@ -155,6 +155,7 @@ Eugene's note: "an energy bar you tap to fill, with store items adding tap multi
 - **Replay (ADR 0009).** Tap counts are recorded per fighter action next to the specials (`b.taps`, `js/battle.js:245`), e.g. `charge: { 3: 4, 4: 2 }`, and `finishSpar()` re-simulates with them; the multiplier comes from the sealed boost, never from what the UI showed. `battle.js` stays pure.
 - **Auto-clickers.** Only 4 taps an action count, and 4 taps in 750 ms is something a person can do, so a clicker gets nothing a keen player can't. Fight XP stops after 15 full fights a day and coins after 5 wins, so even a script settling fights in a loop gets one day's capped amount.
 - **A moved clock.** Charges have no timer. The day counters (paid wins, full-XP fights, dailies) use the local date (`js/objectives.js:25-28`); moving the clock forward already resets paid wins and dailies today. Proposal: keep `S.clock.maxSeen`; if the clock reads more than 10 minutes before it, don't start a new day and don't count offline time. A forward jump can't be caught offline, but it gets at most one day's caps and 2 hours of offline income per jump (`js/config.js:81`). This is a known limit, not new.
+- **Taps count on basic turns only; button order 1-2-3-4** (Eugene, 9 Dec, option A; brief 069): the basic move stays automatic, the fight shows 1 basic, 2-3 the class's moves, 4 the element special, and bar taps add energy only on actions where the basic move fires.
 - **Cinder's Ring tour** explains energy as filling by itself (`js/ui_tutorial.js:246`); its words change in brief B.
 
 ---

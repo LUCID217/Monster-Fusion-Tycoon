@@ -129,7 +129,12 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   player can't. **Tap charges** (×3, ×5, ×10 for 5, 12, 30 essence) are bought
   in the Ring before a fight; one is chosen per fight, sealed into the fight
   when it starts (`S.battle.active.boost`) and used up then, win, lose or walk
-  away. The keeper also **taps** a special to fire it on the next move. Stats:
+  away. Bar taps count on **basic turns only** (brief 069): the move is
+  chosen from the energy before the taps, and on a move where a special
+  fires the taps add nothing and aren't recorded. The fight shows **four
+  buttons in a fixed order**: 1 the basic (lit as "auto"), 2 and 3 the
+  class's moves, 4 the element special. The keeper **taps** a special to
+  fire it on the next move; tapping 1 Basic cancels it. Stats:
   vitality → HP, power → damage, charm → energy gain + crit. The element
   cycle matters: an element that overcomes the other hits ×1.3, the reverse
   is resisted ×0.8. Traits become ring passives (Prodigy +damage, Fragile

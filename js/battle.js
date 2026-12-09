@@ -11,7 +11,11 @@
 // `taps` maps the fighter's action index (0, 1, 2 …) to the special move id
 // the keeper tapped for that action, and `taps.charge` maps it to how many
 // times the keeper tapped the energy bar for it (brief 067), e.g.
-// { 3: 'flareBurst', charge: { 3: 4, 4: 2 } }. `boost` is what was sealed in
+// { 3: 'flareBurst', charge: { 4: 4, 5: 2 } }. Bar taps count only on basic
+// turns (brief 069): the move is chosen from the energy before the taps; if the
+// builder fires (a queued special that fizzles included) the counted taps add
+// their energy and are recorded, and if a special fires they are ignored and
+// nothing goes into `taps.charge` for that action. `boost` is what was sealed in
 // S.battle.active.boost when the fight began ({ charge: 'tapX5' } or null): the
 // tap multiplier comes only from there. Rival choices come from the seed.
 // All numbers live in CONFIG.battle.
@@ -251,7 +255,10 @@ function hit(b, atk, def, m, events) {
  * Advance one action. `tap` is the special the keeper tapped (used only when
  * it's the fighter's turn and the move is usable; otherwise the builder fires).
  * `barTaps` is how many times the keeper tapped the energy bar for this action
- * (fighter's turn only): the counted ones add their energy before the move.
+ * (fighter's turn only). They count on basic turns only (brief 069): the move is
+ * decided from the energy before the taps; if it's the builder (a fizzled special
+ * included) the counted taps add their energy before the move and go into
+ * b.taps.charge, and if a special fires they add nothing and aren't recorded.
  * Returns this action's events (also appended to b.log).
  */
 export function stepBattle(b, tap = null, barTaps = 0) {
@@ -275,14 +282,17 @@ export function stepBattle(b, tap = null, barTaps = 0) {
   if (f.hp > 0) {
     let id;
     if (f.side === 'you') {
-      const filled = tapEnergy(barTaps, b.tapMult); // tapping fills the bar first, so it can pay for this action's special
-      if (filled.counted) {
-        b.taps.charge[f.actions] = filled.counted;
-        f.energy = clampEnergy(f.energy + filled.energy);
-      }
       if (tap && f.moves.includes(tap)) b.taps[f.actions] = tap;
+      // The move is decided from the energy before this action's bar taps (brief 069: taps never pay for a special).
       id = tap && !cantUse(b, 'you', tap) && !B.moves[tap].builder ? tap : f.moves[0];
       if (tap && id !== tap) events.push({ kind: 'fizzle', side: 'you', text: `${B.moves[tap]?.name || 'That move'} fizzles (${cantUse(b, 'you', tap)}).` });
+      if (B.moves[id].builder) { // a basic turn: the bar taps count
+        const filled = tapEnergy(barTaps, b.tapMult);
+        if (filled.counted) {
+          b.taps.charge[f.actions] = filled.counted;
+          f.energy = clampEnergy(f.energy + filled.energy);
+        }
+      }
     } else {
       id = chooseRivalMove(b, f, o);
     }
