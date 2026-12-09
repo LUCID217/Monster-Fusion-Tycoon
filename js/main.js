@@ -8,7 +8,7 @@ import { CONFIG, ART_ALLOW_PROVISIONAL } from './config.js';
 import { S } from './state.js';
 import {
   loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey, lockedSaveText, discardLockedSave,
-  onSavingSwitchedOff, watchOtherTabs, otherTabSaved,
+  onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab,
 } from './save.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
@@ -214,7 +214,7 @@ function boot() {
   switchTab('menagerie');
   startLoop();
   warmSoon(); // brief 041: decode the keeper's pictures at idle, so a first visit to a screen shows no loading shape
-  if (!consumeReloadedForOtherTab()) saveGame(); // brief 072: a reload for another tab's save writes nothing back
+  if (!takeReloadedForOtherTab()) saveGame(); // brief 072: a reload for another tab's save writes nothing back
   handleShareHash(); // a #c=… share URL opens the import viewer
   // First visit (or a tour left half-way): Cinder walks the keeper through every core action.
   if (!location.hash && !S.tutorial.done) startTutorial();
@@ -274,17 +274,9 @@ document.addEventListener('visibilitychange', () => {
 // Brief 072 (report 093 F4): another tab saved, so this tab's game is older than the stored save. It stops saving
 // (save.js) and reloads from the stored save: now if the keeper is using it, else when it is shown or focused again.
 // A tab reloaded this way skips its boot save (see boot()), so two open tabs can never reload each other in a loop.
-const RELOADED_FOR_OTHER_TAB = 'mft_reloaded_for_other_tab'; // sessionStorage (this tab only), never in the save
 function reloadForOtherTab() {
-  try { sessionStorage.setItem(RELOADED_FOR_OTHER_TAB, '1'); } catch { /* the reload still happens */ }
+  markReloadForOtherTab();
   location.reload();
-}
-function consumeReloadedForOtherTab() {
-  try {
-    const was = sessionStorage.getItem(RELOADED_FOR_OTHER_TAB) === '1';
-    sessionStorage.removeItem(RELOADED_FOR_OTHER_TAB);
-    return was;
-  } catch { return false; }
 }
 watchOtherTabs(() => { if (document.visibilityState === 'visible' && document.hasFocus()) reloadForOtherTab(); });
 window.addEventListener('focus', () => { if (otherTabSaved()) reloadForOtherTab(); });

@@ -296,6 +296,21 @@ export function watchOtherTabs(onWritten) {
   });
 }
 
+// A tab that reloads for another tab's save notes it for its next load (sessionStorage: this tab only, never in the
+// save), so that load skips its boot save and two open tabs can never reload each other in a loop.
+const RELOADED_FOR_OTHER_TAB = 'mft_reloaded_for_other_tab';
+export function markReloadForOtherTab() {
+  try { sessionStorage.setItem(RELOADED_FOR_OTHER_TAB, '1'); } catch { /* the reload still happens */ }
+}
+/** True once, on the first load after markReloadForOtherTab(). */
+export function takeReloadedForOtherTab() {
+  try {
+    const was = sessionStorage.getItem(RELOADED_FOR_OTHER_TAB) === '1';
+    sessionStorage.removeItem(RELOADED_FOR_OTHER_TAB);
+    return was;
+  } catch { return false; }
+}
+
 export function saveGame() {
   if (!HAS_STORAGE || saveLock || otherTabWrote) return false;
   if (lockIfNewerStored(saveKey())) return false;
