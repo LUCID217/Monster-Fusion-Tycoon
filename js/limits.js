@@ -111,6 +111,7 @@ function dayStranded(date) {
  * west waits for the date to catch up), unless the stored date is stranded by a hold that has come down.
  */
 export function dayMayTurn(stored, today, now = Date.now()) {
+  noteClock(now); // so a date is never stored later than maxSeen, except by a hold that has come down
   if (!stored) return true;
   if (stored === today || clockBehind(now)) return false;
   return today > stored || dayStranded(stored);
