@@ -214,7 +214,8 @@ function boot() {
   switchTab('menagerie');
   startLoop();
   warmSoon(); // brief 041: decode the keeper's pictures at idle, so a first visit to a screen shows no loading shape
-  if (!takeReloadedForOtherTab()) saveGame(); // brief 072: a reload for another tab's save writes nothing back
+  if (!takeReloadedForOtherTab()) saveGame();
+  else saveOnceInUse(); // brief 072, review 096 F2: a reload for another tab's save writes back only once in use
   handleShareHash(); // a #c=… share URL opens the import viewer
   // First visit (or a tour left half-way): Cinder walks the keeper through every core action.
   if (!location.hash && !S.tutorial.done) startTutorial();
@@ -277,6 +278,22 @@ document.addEventListener('visibilitychange', () => {
 function reloadForOtherTab() {
   markReloadForOtherTab();
   location.reload();
+}
+// Review 096 F2 (brief 075): a tab reloaded for another tab's save writes its save once, when the keeper is using it
+// (visible and focused): at boot if it already is, else on its first focus or show. That save tells the other tab,
+// which then stops saving and reloads only when it gets focus, so a background tab can't keep reloading this one.
+// While this tab is hidden or unfocused it writes nothing back, so two tabs never reload each other in a loop.
+function saveOnceInUse() {
+  const inUse = () => document.visibilityState === 'visible' && document.hasFocus();
+  if (inUse()) { saveGame(); return; }
+  const onUse = () => {
+    if (!inUse()) return;
+    window.removeEventListener('focus', onUse);
+    document.removeEventListener('visibilitychange', onUse);
+    saveGame(); // refused if another tab saved meanwhile (this tab then reloads instead)
+  };
+  window.addEventListener('focus', onUse);
+  document.addEventListener('visibilitychange', onUse);
 }
 watchOtherTabs(() => { if (document.visibilityState === 'visible' && document.hasFocus()) reloadForOtherTab(); });
 window.addEventListener('focus', () => { if (otherTabSaved()) reloadForOtherTab(); });

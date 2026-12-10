@@ -761,11 +761,22 @@ await test('brief 072 (report 093 F1): a press held across a tick still lands (1
   }
 });
 
-await test('brief 072 (report 093 F4): two tabs: tab B buys 2 eggs; tab A reloads and never writes its older save over B\'s', async () => {
+// Review 096 F2 (brief 075): headless pages all report focus, but a real browser focuses one tab at a time. A test
+// tab whose sessionStorage holds '__t_bg' reports itself hidden and unfocused (it survives that tab's reloads).
+const BACKGROUND_TAB_STUB = () => {
+  const bg = () => { try { return sessionStorage.getItem('__t_bg') === '1'; } catch { return false; } };
+  const focus = Document.prototype.hasFocus;
+  document.hasFocus = function () { return !bg() && focus.call(this); };
+  Object.defineProperty(document, 'visibilityState', { get: () => (bg() ? 'hidden' : 'visible') });
+  Object.defineProperty(document, 'hidden', { get: () => bg() });
+};
+await test('brief 072 (report 093 F4): two tabs: tab B buys 2 eggs; tab A reloads and never writes its older save over B\'s; a background tab never reloads the tab in use (review 096 F2)', async () => {
   const { page: a, ctx, errors } = await openPage();
+  await a.addInitScript(BACKGROUND_TAB_STUB);
   const read = p => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('mft_save') || 'null'); return s && { n: Object.keys(s.creatures).length, coins: Math.round(s.resources.coins) }; });
   await a.evaluate(async () => { (await import('/js/save.js')).saveGame(); window.__tabA = 'not reloaded'; });
   const b = await ctx.newPage();
+  await b.addInitScript(BACKGROUND_TAB_STUB);
   const bErrors = [];
   b.on('pageerror', e => bErrors.push(e.message));
   await b.goto(BASE); await b.waitForSelector('#tabs .tab'); await b.waitForTimeout(300);
@@ -775,6 +786,7 @@ await test('brief 072 (report 093 F4): two tabs: tab B buys 2 eggs; tab A reload
     const { saveGame } = await import('/js/save.js');
     const ok = [buyEgg().ok, buyEgg().ok];
     saveGame();
+    sessionStorage.setItem('__t_bg', '1'); // the keeper then switches to tab A: B is in the background
     return ok;
   });
   assert(stored.every(Boolean), 'tab B could not buy 2 eggs');
@@ -795,6 +807,40 @@ await test('brief 072 (report 093 F4): two tabs: tab B buys 2 eggs; tab A reload
   assert(await a.evaluate(() => window.__tabA) === 'after', 'tab A reloaded again: the two tabs reload each other');
   assert(errors.length === 0 && bErrors.length === 0, 'console errors: ' + [...errors, ...bErrors].join(' | '));
   await ctx.close();
+
+  // Review 096 F2: tab A in use and saved; tab B opens in the background (hidden, unfocused) and stays there. B's boot
+  // save reloads A once; A, in use, then saves once, so B stops saving. A idles 45 s (two autosaves of B's): no reload.
+  const { page: a2, ctx: ctx2, errors: errors2 } = await openPage();
+  await a2.addInitScript(BACKGROUND_TAB_STUB);
+  await a2.evaluate(async () => { (await import('/js/save.js')).saveGame(); window.__tabA = 'before B'; });
+  const a2Reloaded = a2.waitForEvent('load', { timeout: 8000 }).then(() => true, () => false);
+  const b2 = await ctx2.newPage();
+  await b2.addInitScript(() => { try { sessionStorage.setItem('__t_bg', '1'); } catch { /* the stub then says focused */ } });
+  await b2.addInitScript(BACKGROUND_TAB_STUB);
+  const b2Errors = [];
+  b2.on('pageerror', e => b2Errors.push(e.message));
+  await b2.goto(BASE); await b2.waitForSelector('#tabs .tab');
+  assert(await b2.evaluate(() => document.visibilityState === 'hidden' && !document.hasFocus()), 'tab B should be hidden and unfocused');
+  assert(await a2Reloaded, 'tab A did not reload after background tab B\'s boot save');
+  await a2.waitForSelector('#tabs .tab'); await a2.waitForTimeout(500);
+  assert(await a2.evaluate(() => window.__tabA === undefined), 'tab A did not reload after B\'s boot save');
+  assert(await b2.evaluate(async () => (await import('/js/save.js')).otherTabSaved()), 'tab A in use should have saved once after its reload, so tab B stops saving');
+  await a2.evaluate(() => { window.__tabA = 'idle'; });
+  const idleMs = 45000;
+  assert(idleMs > 2 * 1000 * await a2.evaluate(async () => (await import('/js/config.js')).CONFIG.save.autosaveSeconds), 'the idle wait should cover two of B\'s autosaves');
+  await a2.waitForTimeout(idleMs);
+  assert(await a2.evaluate(() => window.__tabA) === 'idle', 'tab A reloaded while idle: the background tab keeps reloading the tab in use');
+  assert(await a2.evaluate(async () => (await import('/js/save.js')).saveGame()), 'tab A in use should still save');
+  // The keeper switches to B: A goes to the background, B is shown and focused, so B reloads (on focus) and plays
+  // the stored save; A, in the background, does not reload.
+  await a2.evaluate(() => { sessionStorage.setItem('__t_bg', '1'); window.__tabA = 'background'; });
+  const b2Reloaded = b2.waitForEvent('load', { timeout: 8000 }).then(() => true, () => false);
+  await b2.evaluate(() => { sessionStorage.removeItem('__t_bg'); window.dispatchEvent(new Event('focus')); });
+  assert(await b2Reloaded, 'tab B did not reload when it got focus');
+  await b2.waitForSelector('#tabs .tab'); await b2.waitForTimeout(2500);
+  assert(await a2.evaluate(() => window.__tabA) === 'background', 'tab A, in the background, reloaded');
+  assert(errors2.length === 0 && b2Errors.length === 0, 'console errors: ' + [...errors2, ...b2Errors].join(' | '));
+  await ctx2.close();
 });
 
 await test('layout: the last thing on every tab can scroll clear of the bottom tab bar (390px)', async () => {
