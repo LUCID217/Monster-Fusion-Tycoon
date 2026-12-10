@@ -6234,7 +6234,7 @@ await test('brief 073: the rival signals its big move only when it can afford it
   await ctx.close();
 });
 
-await test('brief 073: the Ring win-rate table, in bands (2,000 simulated fights a line, commons at level 1, numbers from CONFIG)', async () => {
+await test('brief 073: the Ring win-rate table, in bands, with brief 081\'s spam line per class (2,000 simulated fights a line, commons at level 1, numbers from CONFIG)', async () => {
   const { page, ctx, errors } = await openPage();
   const r = await page.evaluate(async () => {
     const C = await import('/js/config.js');
@@ -6248,6 +6248,8 @@ await test('brief 073: the Ring win-rate table, in bands (2,000 simulated fights
       tapsOnly: () => [null, T],
       only4: b => [can(b, b.you.moves[1]) ? b.you.moves[1] : null, T],
       answer: b => { const a = answerOf(b); return [b.foe.signal && can(b, a) ? a : null, T]; },
+      // Brief 081: the class answer whenever it's affordable, signal or not.
+      spam: b => { const a = answerOf(b); return [can(b, a) ? a : null, T]; },
     };
     const N = 2000;
     const rate = (line, cls) => {
@@ -6263,7 +6265,7 @@ await test('brief 073: the Ring win-rate table, in bands (2,000 simulated fights
     };
     const out = {};
     for (const k of Object.keys(lines)) out[k] = rate(lines[k]);
-    for (const k of C.CLASS_KEYS) out[k] = rate(lines.answer, k);
+    for (const k of C.CLASS_KEYS) { out[k] = rate(lines.answer, k); out['spam_' + k] = rate(lines.spam, k); }
     return out;
   });
   const t = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.toFixed(1)]));
@@ -6275,6 +6277,8 @@ await test('brief 073: the Ring win-rate table, in bands (2,000 simulated fights
   assert(r.only4 <= 70, `only button 4: ${t.only4}% (band at most 70, target 65)`);
   assert(r.answer >= 75 && r.answer >= r.only4 + 10, `answering signals: ${t.answer}% (at least 75 and 10 above only button 4, ${t.only4}%)`);
   for (const k of ['brute', 'guardian', 'tender', 'seer', 'trickster']) assert(r[k] >= r.nothing + 10, `${k} answering: ${t[k]}% should beat doing nothing (${t.nothing}%) by 10`);
+  // Brief 081: answering on signals beats pressing the answer whenever it's affordable, by 5 for every class.
+  for (const k of ['brute', 'guardian', 'tender', 'seer', 'trickster']) assert(r[k] >= r['spam_' + k] + 5, `${k} answering: ${t[k]}% should beat its spam line (${t['spam_' + k]}%) by 5`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
