@@ -144,6 +144,15 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   so stepping the clock back and forth can't refill twice. A forward jump
   can't be caught offline: it gets at most 2 refills of each allowance, one
   day's dailies and 2 hours of offline income (login will settle it).
+  The guard holds for at most `CONFIG.clock.holdMaxSec` (86400 s, 24 hours by
+  the device clock) from when the game first sees the clock behind: `maxSeen`
+  comes down to that point, and when the hold ends the device clock is
+  accepted (a window or day stored later than `maxSeen` comes back to now,
+  refilling once and starting a new day). While it holds, the limit lines say
+  "your clock moved back" instead of a refill time (brief 079, review 099 F2).
+  A day only moves forward: a local date that sorts before the stored one (a
+  time-zone change) starts no new dailies or XP fights (`dayMayTurn()`, brief
+  079, review 099 F1).
 - **Lineage** — every fusion is recorded in an append-only ancestry ledger
   (`S.lineage`, childId → parent snapshots, ~0.4 KB of JSON per fusion — a
   1000-fusion save spends ~400 KB of the ~5 MB localStorage budget). The 🌳
@@ -325,7 +334,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
 | `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence) |
 | `CONFIG.limits` | the 4-hour clock (brief 076): `windowSeconds` 14,400, `maxStoredRefills` 2, and `allowances` (each `refill`, `periodSeconds`, `maxStoredRefills`): `buyEssence` 10, `collectEssence` 2, `paidWins` 1, `buyRelic` 1 per 43,200 s holding 1 |
-| `CONFIG.clock` | the moved-clock guard: `backwardsToleranceSec` 600 |
+| `CONFIG.clock` | the moved-clock guard: `backwardsToleranceSec` 600, `holdMaxSec` 86400 (the longest it holds) |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
 | `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, `windup` (brief 073: `chance` 0.75 the rival picks its big move when it can pay, `powerMult` 2.3, `exposed` ×2 for 3) and each class answer as `moves.*.answer`, UI pacing `stepMs`/`fireMs`/`signalSteps`, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards (paid wins: `CONFIG.limits.allowances.paidWins`), `rivalBuilderGain` 25 and `tap` (brief 067: `energy` 4 a tap, `perActionCap` 4 taps, `energyCapPerAction` 25 (brief 070; was 40), `multipliers` (one since brief 076: `tapX5` ×5); the fighter's builders give their `moves.*.gain` 10), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
 | `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool), `feedXpRefund` 0.25 (the same for a fed duplicate, brief 067) |

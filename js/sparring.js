@@ -9,7 +9,7 @@
 import { CONFIG } from './config.js';
 import { S } from './state.js';
 import { earnCoins, grant, spend } from './wallet.js';
-import { allowanceLeft, allowanceCap, useAllowance, clockBehind } from './limits.js';
+import { allowanceLeft, allowanceCap, useAllowance, dayMayTurn } from './limits.js';
 import { freshSeed } from './rng.js';
 import { makeOpponent, simulateBattle } from './battle.js';
 import { todayStr } from './objectives.js';
@@ -20,8 +20,10 @@ const R = CONFIG.battle.rewards;
 
 function record() {
   if (!S.battle) S.battle = { wins: 0, losses: 0, streak: 0, bestStreak: 0, dailyDate: null, xpFights: 0, active: null };
-  // A new day resets the XP fights, unless the clock was moved back past maxSeen (brief 076, report 093 F3).
-  if (S.battle.dailyDate !== todayStr() && !(S.battle.dailyDate && clockBehind())) { S.battle.dailyDate = todayStr(); S.battle.xpFights = 0; }
+  // A new day resets the XP fights, unless the clock was moved back past maxSeen (brief 076, report 093 F3) or the
+  // local date went back with a time-zone change (brief 079, review 099 F1): the same rule as the dailies.
+  const today = todayStr();
+  if (dayMayTurn(S.battle.dailyDate, today)) { S.battle.dailyDate = today; S.battle.xpFights = 0; }
   return S.battle;
 }
 

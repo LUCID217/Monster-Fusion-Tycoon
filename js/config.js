@@ -439,8 +439,11 @@ export const CONFIG = {
   // CLOCK — the moved-clock guard (report 093 F3, design ring-and-growth section 4). S.clock.maxSeen is the latest
   // time the game has seen. A device clock more than backwardsToleranceSec behind it starts no new window or day
   // and pays no offline time. A forward jump can't be caught offline (login will settle it).
+  // Brief 079 (review 099 F2): the guard holds for at most holdMaxSec of the device clock from when the game first
+  // sees it behind; then the device clock is accepted (maxSeen and every stored window or day come back to now).
   clock: {
     backwardsToleranceSec: 600,
+    holdMaxSec: 86400,          // 24 hours
   },
 
   // --------------------------------------------------------------------------

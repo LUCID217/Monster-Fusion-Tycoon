@@ -94,8 +94,8 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale });
+async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1, timezoneId = null } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale, ...(timezoneId ? { timezoneId } : {}) });
   // devBuild: serve js/config.js with DEV_KIT_BUILD on, as a test build would ship it (the release config has it off).
   if (devBuild) await ctx.route(/\/js\/config\.js(\?.*)?$/, async route => route.fulfill({ contentType: 'text/javascript',
     body: (await readFile(join(ROOT, 'js', 'config.js'), 'utf8')).replace(/^export const DEV_KIT_BUILD = (true|false);/m, 'export const DEV_KIT_BUILD = true;') }));
@@ -6537,6 +6537,106 @@ await test('brief 076: the clock guard: moving the clock back 1 hour, 1 day or 7
   assert(off.ahead === 0, `a clock a day behind maxSeen paid ${off.ahead} s offline`);
   assert(Math.abs(off.normal - 3600) < 30, `an hour away should pay about 3600 s: ${off.normal}`);
   assert(Math.abs(off.wroteBack - 3600) < 30, `a save written with the clock back counts from maxSeen, not its old lastSeen: ${off.wroteBack}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// Brief 079 (review 099 F1): a time-zone change moves the local date without moving Date.now(). One save booted in
+// Kiritimati (UTC+14), then Pago Pago (UTC-11, always an earlier date), then Kiritimati again gets one set of dailies
+// and one day of XP fights: a day only moves forward.
+await test('brief 079 (review 099 F1): a save booted in Pacific/Kiritimati, then Pacific/Pago_Pago, then Kiritimati keeps one set of dailies and one day of XP fights', async () => {
+  let save = null;
+  const seen = [];
+  for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago', 'Pacific/Kiritimati']) {
+    const { page, ctx, errors } = await openPage(BASE, save ? { timezoneId: zone, init: { fn: s => { if (!sessionStorage.getItem('__t_loaded')) { sessionStorage.setItem('__t_loaded', '1'); localStorage.setItem('mft_save', s); } }, arg: save } } : { timezoneId: zone });
+    await page.waitForTimeout(1500); // a few ticks: ensureDailies runs every tick
+    const r = await page.evaluate(async first => {
+      const { S } = await import('/js/state.js');
+      const O = await import('/js/objectives.js');
+      const Sp = await import('/js/sparring.js');
+      const { saveGame } = await import('/js/save.js');
+      O.ensureDailies(); Sp.paidWinsLeft(); // the day checks the tick and the Ring make
+      if (first) { // day one: every daily claimed, 7 XP fights used
+        for (const d of S.objectives.daily) d.claimed = true;
+        S.battle.xpFights = 7;
+      }
+      const out = { today: O.todayStr(), date: S.objectives.dailyDate, ids: S.objectives.daily.map(d => d.id).join(), claimed: S.objectives.daily.every(d => d.claimed),
+        battleDate: S.battle.dailyDate, xp: S.battle.xpFights, coins: Math.round(S.resources.coins), essence: S.resources.essence };
+      saveGame();
+      out.save = localStorage.getItem('mft_save');
+      return out;
+    }, save === null);
+    save = r.save; delete r.save;
+    seen.push({ zone, ...r });
+    assert(errors.length === 0, `${zone}: console errors: ` + errors.join(' | '));
+    await ctx.close();
+  }
+  const [k1, pp, k2] = seen;
+  assert(pp.today < k1.today, `Pago Pago's date should sort before Kiritimati's: ${pp.today} vs ${k1.today}`);
+  for (const r of [pp, k2]) {
+    assert(r.date === k1.date && r.ids === k1.ids && r.claimed, `${r.zone} rolled a new set of dailies: ${JSON.stringify(r)} after ${JSON.stringify(k1)}`);
+    assert(r.battleDate === k1.battleDate && r.xp === 7, `${r.zone} reset the day's XP fights: ${JSON.stringify(r)}`);
+    assert(r.essence <= k1.essence + 1, `${r.zone} paid essence again: ${r.essence} after ${k1.essence}`);
+  }
+  // The rule itself: a day turns forward, never back, and a first day always starts.
+  const rule = await (async () => {
+    const { page, ctx } = await openPage();
+    const out = await page.evaluate(async () => {
+      const L = await import('/js/limits.js');
+      return [L.dayMayTurn(null, '2026-12-10'), L.dayMayTurn('2026-12-10', '2026-12-10'), L.dayMayTurn('2026-12-09', '2026-12-10'), L.dayMayTurn('2026-12-10', '2026-12-09'), L.dayMayTurn('junk', '2026-12-09')];
+    });
+    await ctx.close();
+    return out;
+  })();
+  assert(rule.join() === 'true,false,true,false,true', `dayMayTurn: ${rule}`);
+});
+
+// Brief 079 (review 099 F2): a clock set a year ahead and put right holds refills for CONFIG.clock.holdMaxSec, not a
+// year. While it holds, the limit lines say the clock moved back; then the device clock is accepted: the allowances
+// refill, a new day starts, and the 4-hour windows turn as usual after that.
+await test('brief 079 (review 099 F2): a clock a year ahead, then back, then 25 hours on: the guard holds with "your clock moved back", then refills and the day come back', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: SHIFT_CLOCK, arg: null } });
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const L = await import('/js/limits.js');
+    const O = await import('/js/objectives.js');
+    const Sp = await import('/js/sparring.js');
+    const H = 3600e3, D = 24 * H;
+    const set = ms => { window.__shift = ms; L.noteClock(); };
+    const keys = Object.keys(CONFIG.limits.allowances);
+    const snap = name => ({ name, behind: L.clockBehind(), left: keys.map(k => L.allowanceLeft(k)), text: keys.map(k => L.allowanceText(k)),
+      day: (O.ensureDailies(), S.objectives.dailyDate), today: O.todayStr(), xp: (Sp.paidWinsLeft(), S.battle.xpFights) });
+    set(0);
+    // A year ahead: the allowances refill (a forward jump can't be caught offline) and a new day starts. All used.
+    set(365 * D);
+    O.ensureDailies(); Sp.paidWinsLeft();
+    for (const k of keys) { L.allowanceLeft(k); S.limits[k].left = 0; }
+    S.battle.xpFights = 7;
+    const ahead = { day: S.objectives.dailyDate };
+    // Put right, then 12 hours on: the guard holds.
+    set(0); const back = snap('back');
+    set(12 * H); const held = snap('12h');
+    // 25 hours on: past holdMaxSec, the device clock is accepted.
+    set(25 * H); const after = snap('25h');
+    for (const k of keys) S.limits[k].left = 0;
+    // 12 hours and a minute later every window has turned (the relic's 12 hours included): refills come back.
+    set(37 * H + 60e3); const later = snap('later');
+    return { hold: CONFIG.clock.holdMaxSec, ahead, back, held, after, later, refill: keys.map(k => CONFIG.limits.allowances[k].refill) };
+  });
+  assert(out.hold === 86400, `CONFIG.clock.holdMaxSec should be 86400 (24 hours): ${out.hold}`);
+  for (const r of [out.back, out.held]) {
+    assert(r.behind, `${r.name}: the guard should hold`);
+    assert(r.left.every(n => n === 0), `${r.name}: refilled while the guard holds: ${r.left}`);
+    assert(r.text.every(t => /your clock moved back/.test(t) && !/refills in/.test(t)), `${r.name}: the limit line should say the clock moved back: ${r.text.join(' | ')}`);
+    assert(r.day === out.ahead.day && r.xp === 7, `${r.name}: a new day started while the guard holds: ${r.day} (${r.xp} XP fights)`);
+  }
+  const a = out.after;
+  assert(!a.behind, '25 hours on: the guard should have let go');
+  assert(a.left.every((n, i) => n === out.refill[i]), `25 hours on: each allowance should refill once: ${a.left} (refill ${out.refill})`);
+  assert(a.text.every(t => !/your clock moved back/.test(t)), `25 hours on: the limit line still says the clock moved back: ${a.text.join(' | ')}`);
+  assert(a.day === a.today && a.xp === 0, `25 hours on: a new day should start: ${a.day} (today ${a.today}), ${a.xp} XP fights`);
+  assert(out.later.left.every(n => n > 0) && out.later.text.every(t => !/your clock moved back/.test(t)), `later windows should refill as usual: ${out.later.left}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

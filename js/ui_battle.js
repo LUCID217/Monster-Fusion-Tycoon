@@ -21,10 +21,10 @@ import { S } from './state.js';
 import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText } from './ui.js';
 import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf, tapEnergy, isAnswer } from './battle.js';
 import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, tapChargeKeys, tapChargesOwned, buyTapCharge } from './sparring.js';
-import { allowanceText, refillsInMs, spanText } from './limits.js';
+import { allowanceText, refillsInMs, spanText, clockBehind, CLOCK_MOVED_BACK } from './limits.js';
 
-/** When the next paid win comes (brief 076: the 4-hour clock). */
-const refillText = () => `in ${spanText(refillsInMs('paidWins'))}`;
+/** When the next paid win comes (brief 076: the 4-hour clock); while the clock guard holds, that it moved back (brief 079). */
+const refillText = () => (clockBehind() ? `on hold, ${CLOCK_MOVED_BACK}` : `in ${spanText(refillsInMs('paidWins'))}`);
 import { saveGame } from './save.js';
 import { displayName } from './creature.js';
 import { xpFightsLeft } from './growth.js';

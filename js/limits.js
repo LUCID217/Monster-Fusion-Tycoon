@@ -8,6 +8,14 @@
 // seen; a clock more than CONFIG.clock.backwardsToleranceSec behind it starts
 // no new window or day and pays no offline time. A refill only ever moves w
 // forward, so stepping the clock back and forth can't refill twice.
+// Brief 079 (review 099 F2): the guard holds for at most CONFIG.clock.holdMaxSec
+// of the device clock. The first time the game sees the clock behind, maxSeen
+// comes down to now + holdMaxSec, so a clock set a year ahead and put right
+// holds a day, not a year. When the hold ends, a window or day stored later
+// than maxSeen is stranded and is brought back to now (the device clock is
+// accepted). No saved field is added: the hold is kept in maxSeen itself.
+// Brief 079 (review 099 F1): a day only moves forward. A local date that sorts
+// before the stored one (a time-zone change) starts no new day.
 // ============================================================================
 
 import { CONFIG } from './config.js';
@@ -15,10 +23,12 @@ import { S } from './state.js';
 
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** Record that the game has seen time `now` (ms). Called by the tick, on boot and before each save. */
+/** Record that the game has seen time `now` (ms). Called by the tick, on boot, before each save and by every
+ *  allowance read. A clock seen behind caps the hold: maxSeen comes down to at most now + CONFIG.clock.holdMaxSec. */
 export function noteClock(now = Date.now()) {
   if (!isPlainObject(S.clock) || !Number.isFinite(S.clock.maxSeen)) S.clock = { maxSeen: now };
   else if (now > S.clock.maxSeen) S.clock.maxSeen = now;
+  else if (clockBehind(now)) S.clock.maxSeen = Math.min(S.clock.maxSeen, now + CONFIG.clock.holdMaxSec * 1000);
 }
 
 /** True when the device clock reads more than the tolerance behind the latest time seen (it was moved back). */
@@ -48,12 +58,16 @@ export function allowanceCap(key) {
  *  unless the clock is behind. A missing or broken entry starts with one refill's worth. */
 function slot(key, now) {
   const a = allowanceSpec(key);
+  noteClock(now); // so a window is never stored later than maxSeen, except by a hold that has come down
   const w = windowNo(now, a.periodSeconds);
   if (!isPlainObject(S.limits)) S.limits = {};
   let s = S.limits[key];
   if (!isPlainObject(s) || !Number.isInteger(s.left) || s.left < 0 || !Number.isInteger(s.w)) {
     s = S.limits[key] = { left: a.refill, w };
   }
+  // Brief 079: the hold is over and the window was stored by a clock later than any the game now accepts: back to
+  // now. The window of now counts as a new one, so it refills once here, and the windows after it as usual.
+  if (s.w > w && s.w > windowNo(S.clock.maxSeen, a.periodSeconds) && !clockBehind(now)) s.w = w - 1;
   const cap = allowanceCap(key);
   if (w > s.w && !clockBehind(now)) {
     s.left = Math.min(cap, s.left + a.refill * Math.min(w - s.w, a.maxStoredRefills));
@@ -77,6 +91,31 @@ export function useAllowance(key, n = 1, now = Date.now()) {
   return true;
 }
 
+// The most a local date runs ahead of UTC (UTC+14, Kiritimati): a true constant of the calendar, not a tuning number.
+const MAX_ZONE_AHEAD_MS = 14 * 3600 * 1000;
+
+/** True when 'YYYY-MM-DD' `date` (a local date the game stored) is later than any time zone's date at maxSeen: it
+ *  was stored by a clock the game no longer accepts (a hold that has come down), or it can't be read. */
+function dayStranded(date) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return true;
+  const seen = isPlainObject(S.clock) && Number.isFinite(S.clock.maxSeen) ? S.clock.maxSeen : Date.now();
+  return Date.UTC(+m[1], +m[2] - 1, +m[3]) > seen + MAX_ZONE_AHEAD_MS;
+}
+
+/**
+ * Whether a daily counter stored for local date `stored` may start a new day at local date `today` (brief 079,
+ * review 099 F1). One rule for the daily objectives and the Ring's XP fights: a day only moves forward. A first day
+ * always starts. Otherwise no new day while the clock is behind (brief 076), nor at a local date that sorts before
+ * the stored one (a time-zone change: dailies still turn at the keeper's local midnight, and a keeper who flies
+ * west waits for the date to catch up), unless the stored date is stranded by a hold that has come down.
+ */
+export function dayMayTurn(stored, today, now = Date.now()) {
+  if (!stored) return true;
+  if (stored === today || clockBehind(now)) return false;
+  return today > stored || dayStranded(stored);
+}
+
 /** Milliseconds until allowance `key` next refills (the start of the next period), or 0 when it is full. */
 export function refillsInMs(key, now = Date.now()) {
   const a = allowanceSpec(key);
@@ -93,12 +132,18 @@ export function spanText(ms) {
   return h ? `${h}h ${m}m` : `${m}m`;
 }
 
-/** The on-screen line for allowance `key`: "7 of 20 left · refills in 2h 14m" (or "· full"). */
+/** What a limit line says instead of a refill time while the guard holds (brief 079). */
+export const CLOCK_MOVED_BACK = 'your clock moved back';
+
+/** The on-screen line for allowance `key`: "7 of 20 left · refills in 2h 14m" (or "· full"); while the guard holds
+ *  and it isn't full, "7 of 20 left · your clock moved back" (brief 079: it won't refill at the time shown). */
 export function allowanceText(key, now = Date.now()) {
   const left = allowanceLeft(key, now), cap = allowanceCap(key);
   const wait = refillsInMs(key, now);
+  if (wait && clockBehind(now)) return `${left} of ${cap} left · ${CLOCK_MOVED_BACK}`;
   return `${left} of ${cap} left · ${wait ? `refills in ${spanText(wait)}` : 'full'}`;
 }
+
 
 /** The rule of allowance `key` in words, from CONFIG: "1 every 4 hours, up to 2 saved up" ("1 every 12 hours" when it
  *  holds only one refill). */
