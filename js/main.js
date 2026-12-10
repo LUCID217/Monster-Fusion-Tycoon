@@ -8,7 +8,7 @@ import { CONFIG, ART_ALLOW_PROVISIONAL } from './config.js';
 import { S } from './state.js';
 import {
   loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey, lockedSaveText, discardLockedSave,
-  onSavingSwitchedOff,
+  onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab,
 } from './save.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
@@ -214,7 +214,8 @@ function boot() {
   switchTab('menagerie');
   startLoop();
   warmSoon(); // brief 041: decode the keeper's pictures at idle, so a first visit to a screen shows no loading shape
-  saveGame();
+  if (!takeReloadedForOtherTab()) saveGame();
+  else saveOnceInUse(); // brief 072, review 096 F2: a reload for another tab's save writes back only once in use
   handleShareHash(); // a #c=… share URL opens the import viewer
   // First visit (or a tour left half-way): Cinder walks the keeper through every core action.
   if (!location.hash && !S.tutorial.done) startTutorial();
@@ -268,7 +269,34 @@ function startLoop() {
 // Save when the tab is hidden/closed — cheap insurance.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saveGame();
+  else if (otherTabSaved() && document.hasFocus()) reloadForOtherTab(); // brief 072: a stale tab reloads when shown
 });
+
+// Brief 072 (report 093 F4): another tab saved, so this tab's game is older than the stored save. It stops saving
+// (save.js) and reloads from the stored save: now if the keeper is using it, else when it is shown or focused again.
+// A tab reloaded this way skips its boot save (see boot()), so two open tabs can never reload each other in a loop.
+function reloadForOtherTab() {
+  markReloadForOtherTab();
+  location.reload();
+}
+// Review 096 F2 (brief 075): a tab reloaded for another tab's save writes its save once, when the keeper is using it
+// (visible and focused): at boot if it already is, else on its first focus or show. That save tells the other tab,
+// which then stops saving and reloads only when it gets focus, so a background tab can't keep reloading this one.
+// While this tab is hidden or unfocused it writes nothing back, so two tabs never reload each other in a loop.
+function saveOnceInUse() {
+  const inUse = () => document.visibilityState === 'visible' && document.hasFocus();
+  if (inUse()) { saveGame(); return; }
+  const onUse = () => {
+    if (!inUse()) return;
+    window.removeEventListener('focus', onUse);
+    document.removeEventListener('visibilitychange', onUse);
+    saveGame(); // refused if another tab saved meanwhile (this tab then reloads instead)
+  };
+  window.addEventListener('focus', onUse);
+  document.addEventListener('visibilitychange', onUse);
+}
+watchOtherTabs(() => { if (document.visibilityState === 'visible' && document.hasFocus()) reloadForOtherTab(); });
+window.addEventListener('focus', () => { if (otherTabSaved()) reloadForOtherTab(); });
 
 boot();
 

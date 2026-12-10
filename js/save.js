@@ -278,8 +278,41 @@ function lockIfNewerStored(key) {
   return true;
 }
 
+// Brief 072 (report 093 F4): two tabs of the game. When another tab writes the save, this tab's game in memory is
+// older than the stored one, so it never saves again (not even on hide or unload) and main.js reloads it from the
+// stored save. Session-only, never saved; no save-format change (a revision counter waits for the economy brief).
+let otherTabWrote = false;
+
+/** True once another tab has written this game's save since this page loaded. */
+export function otherTabSaved() { return otherTabWrote; }
+
+/** Call `onWritten` when another tab writes (or clears) this game's save. Set once by main.js at boot. */
+export function watchOtherTabs(onWritten) {
+  if (!HAS_STORAGE) return;
+  window.addEventListener('storage', e => {
+    if (e.storageArea !== localStorage || (e.key !== null && e.key !== saveKey())) return;
+    otherTabWrote = true;
+    onWritten();
+  });
+}
+
+// A tab that reloads for another tab's save notes it for its next load (sessionStorage: this tab only, never in the
+// save), so that load skips its boot save and two open tabs can never reload each other in a loop.
+const RELOADED_FOR_OTHER_TAB = 'mft_reloaded_for_other_tab';
+export function markReloadForOtherTab() {
+  try { sessionStorage.setItem(RELOADED_FOR_OTHER_TAB, '1'); } catch { /* the reload still happens */ }
+}
+/** True once, on the first load after markReloadForOtherTab(). */
+export function takeReloadedForOtherTab() {
+  try {
+    const was = sessionStorage.getItem(RELOADED_FOR_OTHER_TAB) === '1';
+    sessionStorage.removeItem(RELOADED_FOR_OTHER_TAB);
+    return was;
+  } catch { return false; }
+}
+
 export function saveGame() {
-  if (!HAS_STORAGE || saveLock) return false;
+  if (!HAS_STORAGE || saveLock || otherTabWrote) return false;
   if (lockIfNewerStored(saveKey())) return false;
   try {
     S.lastSeen = Date.now();
@@ -500,6 +533,7 @@ export function discardLockedSave(expected) {
 /** Start over. Returns false, changing nothing (not even the game in memory), only when a save from a newer version
  *  was stored since this page loaded: saving switches off instead (report 067 F6). */
 export function wipeSave() {
+  if (otherTabWrote) return false; // brief 072: another tab owns the save now; this page reloads
   if (HAS_STORAGE && !saveLock && lockIfNewerStored(saveKey())) return false;
   if (HAS_STORAGE && !saveLock) { // brief 035: a save this page can't use is never removed
     try { localStorage.removeItem(saveKey()); } catch { /* ignore */ }

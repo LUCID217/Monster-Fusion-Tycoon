@@ -1,0 +1,16 @@
+nothing            35.8%  signals/fight 0.84 answered 0.00
+tapsOnly           36.0%  signals/fight 0.85 answered 0.00
+only4              67.0%  signals/fight 0.72 answered 0.00
+oldTip             66.6%  signals/fight 1.02 answered 0.27
+answer             80.0%  signals/fight 1.09 answered 1.03
+answerPlus4        84.0%  signals/fight 1.00 answered 0.93
+answer_brute       83.3%  signals/fight 0.81 answered 0.66
+answer_guardian    82.1%  signals/fight 0.95 answered 0.87
+answer_tender      70.1%  signals/fight 0.88 answered 0.85
+answer_seer        82.4%  signals/fight 0.92 answered 0.88
+answer_trickster   80.9%  signals/fight 1.88 answered 1.85
+nothing_brute      35.8%  signals/fight 0.84 answered 0.00
+nothing_guardian   35.8%  signals/fight 0.84 answered 0.00
+nothing_tender     35.8%  signals/fight 0.84 answered 0.00
+nothing_seer       35.8%  signals/fight 0.84 answered 0.00
+nothing_trickster  35.8%  signals/fight 0.84 answered 0.00

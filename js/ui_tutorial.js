@@ -264,9 +264,10 @@ const RING_STEPS = [
   {
     id: 'ring-specials', target: '#specials', rewind: backToStart,
     say: `These are your <b>four moves</b>. <b>1 Basic</b> is lit: your monster uses it on its own.
-      <b>2, 3 and 4</b> are specials. Right now they're grey: a special <b>lights up</b> once your energy bar ⚡
-      is full enough. Tap it and your monster uses it on its next turn (tap <b>1 Basic</b> to change your mind).
-      Tap the bar on basic turns, tap specials when they light up. That's the whole trick!`,
+      <b>2 and 3</b> are your class moves, <b>4</b> your element special. A special <b>lights up</b> once your energy
+      bar ⚡ is full enough; tap it and it fires on your turn (tap <b>1 Basic</b> to change your mind).
+      The trick: watch the wild monster. When it's <b>winding up</b> a big move, the class move that answers it
+      <b>glows</b>. Tap it! Keep energy for that answer, and fire <b>4</b> when you have some to spare.`,
     next: 'Got it',
   },
   {

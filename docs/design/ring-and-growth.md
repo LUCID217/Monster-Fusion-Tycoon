@@ -1,6 +1,6 @@
 # Ring and growth: design (brief 052)
 
-**Status:** proposal, paper only. Nothing here is built. Written 2026-12-07 (overnight queue). Decisions for Eugene are in report `_reports/2026-12-07-073-ring-and-growth-design.md` (E1 to E7); this file is the reasoning and the numbers behind them.
+**Status:** builds A (levels, PR #23) and B (tap energy, charges, feeding, PR #24) are live; build C and the clock guard are not built. Written 2026-12-07 (overnight queue) as a proposal. Decisions for Eugene are in report `_reports/2026-12-07-073-ring-and-growth-design.md` (E1 to E7); this file is the reasoning and the numbers behind them.
 
 **In one paragraph.** A creature gets its **species** from a fusion or an egg, as today. From then on it climbs two ladders. **Levels 1 to 15** come from XP, earned mostly by sparring; the level sets its growth stage (baby 1-5, kid 6-10, teen 11-15) and makes it a little stronger. **Rarity** still comes from the fusion dice, and on top of that, feeding a **duplicate of the same species** into a creature moves it one rarity step up, as far as legendary (mythic stays a fusion-only prize). The tap-to-fill energy bar, five element trainers, a store in every habitat and a shared XP pool hang off those two ladders. Today's "T3" stays in the game as **fusion depth** (it drives fusion cost and time) but leaves the creature cards. One save change (schema 11) carries all of it.
 

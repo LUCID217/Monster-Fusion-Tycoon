@@ -85,15 +85,6 @@ export function speciesSignature(c, pair = hybridPairOf(c)) {
   return `${c.element}|${pair ? HYBRID_KEY_PREFIX + pair : c.type}|${c.cls}`;
 }
 
-/** Colour/pattern variant (0..2) — part of the cheap variation layer.
- *  Derived from seed, never stored, so it can't drift. */
-export function variantOf(c) {
-  const r = mulberry32((c.seed >>> 0) ^ 0x7a71)();
-  const [standard, dusk] = CONFIG.creatures.variantThresholds;
-  return r < standard ? 0 : r < dusk ? 1 : 2; // standard, dusk, bright
-}
-export const VARIANT_LABELS = ['', 'Dusk variant', 'Bright variant'];
-
 // --- Construction -----------------------------------------------------------
 
 /**

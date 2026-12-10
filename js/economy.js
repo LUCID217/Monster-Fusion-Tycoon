@@ -11,7 +11,7 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, creaturesInHabitat, habitatCapacity, earnCoins, spend } from './state.js';
+import { S, creaturesInHabitat, habitatCapacity, earnCoins, spend, ownedCreatureCount } from './state.js';
 import { baseRevenuePerSec, maintenancePerSec, grownStats } from './creature.js';
 import { ownMults, auraOn } from './traits.js';
 const CL = CONFIG.classes;
@@ -169,8 +169,7 @@ export function sellCreature(c) {
   if (!S.creatures[c.id]) return { ok: false, why: 'Already gone.' };
   // Mercy-rule guard: selling down to the free-egg threshold would let a
   // keeper farm free eggs for coins, so the last creatures can't be sold.
-  const owned = Object.keys(S.creatures).length + (S.pendingFusion ? 1 : 0);
-  if (owned <= CONFIG.shop.mercyMinCreatures) {
+  if (ownedCreatureCount() <= CONFIG.shop.mercyMinCreatures) {
     return { ok: false, why: `You need at least ${CONFIG.shop.mercyMinCreatures + 1} creatures to sell one.` };
   }
   const value = sellValue(c);

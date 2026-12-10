@@ -46,10 +46,10 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Revenue** | Earnings per second | `revenuePerSec()` |
 | **Happiness** | Scales revenue; boosted by biome match, Guardians, decorations | `happinessOf()`, `happinessBreakdown()` |
 | **Keeper's Advisor** | UI that names every money-loser and why | `moneyIssueOf()` |
-| **Coins / Essence / Relics** | Soft currency / fusion currency / premium material (earned only from milestones) | `coins`, `essence`, `relics` |
+| **Coins / Essence / Relics** | Soft currency / fusion currency / premium material (from milestones, or forged in the Shop from `CONFIG.shop.relicCostEssence` essence) | `coins`, `essence`, `relics`, `forgeRelic()` |
 | **Egg / Radiant egg** | Shop hatch, common/uncommon only / guaranteed rare+, locked until enough fusions | `buyEgg()`, `buyRadiantEgg()`, `radiantEggUnlocked()` |
 | **Mercy rule** | Eggs are free when the player owns fewer than `mercyMinCreatures` (2), a pending fusion's child counting as one | `eggPrice()`, `ownedCreatureCount()` |
-| **Sell floor** | Selling is refused at or below `mercyMinCreatures` owned, so mercy eggs can't be farmed (ADR 0008) | `canSell()` |
+| **Sell floor** | Selling (and feeding) is refused at or below `mercyMinCreatures` owned, so mercy eggs can't be farmed (ADR 0008) | `sellCreature()`, `ownedCreatureCount()` |
 | **Element egg** | An egg whose element you pick, +50% (`CONFIG.shop.elementEggSurcharge`) | `eggPrice(element)`, `buyEgg(element)` |
 
 ## Records
@@ -91,8 +91,6 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | --- | --- | --- |
 | **Art library** | The Grok vinyl-toy source images | `assets/` (see `assets/README.md`) |
 | **Art module** | Generated inline WebP version of the library; never hand-edit | `js/art_assets.js`, `tools/art/build_game_art.py` |
-| **Body anchors** | Head top/width, face centre/width and hand point of each body, in 0–100 canvas units | `BODY_ANCHORS` (art.js) |
-| **Gear layout** | Which gear piece goes in which slot (hand, band, cap, top, brow, face) and its size | `GEAR_LAYOUT` (art.js) |
 | **Element filter** | SVG gradient map that recolours a greyscale body to its element palette | `mf-<element>`, `ELEMENT_PALETTES` |
 | **Loading shape** | What an art box shows while its creature picture is on its way: a pale rounded block in the card's own colours with a soft shimmer (still under `prefers-reduced-motion`). No body shape, no "?" (brief 039) | `.art-loading` (style.css), `showLoading()` (ui.js) |
 | **No-signal shape** | The loading shape, still, with a small no-signal mark: the picture failed and every retry in `CONFIG.artDelivery.retryMs` is used up, or the phone is offline. Drawn by the page, never the service worker; while the box is on screen the picture is asked for again at the last wait, and at once when the phone comes back online or the tab is shown again (brief 043) | `.art-nosignal`, `artFailed()` (ui.js) |

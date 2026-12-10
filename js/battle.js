@@ -18,6 +18,12 @@
 // nothing goes into `taps.charge` for that action. `boost` is what was sealed in
 // S.battle.active.boost when the fight began ({ charge: 'tapX5' } or null): the
 // tap multiplier comes only from there. Rival choices come from the seed.
+// Counter-moves (brief 073, Eugene's E8): the rival picks each move one action
+// ahead (foe.plan). When that move is its element special, its big move, it
+// signals it ('windup' event, foe.signal) and the signalled hit lands
+// CONFIG.battle.windup.powerMult harder. Each class move with an `answer` in
+// CONFIG.battle.moves beats it when used in between (block, break, dodge,
+// ward, fizzle). A rival only signals a move it can afford.
 // All numbers live in CONFIG.battle.
 // ============================================================================
 
@@ -64,8 +70,25 @@ export function moveDesc(id) {
   if (m.foresight) bits.push(`dodges the rival's next special (${m.foresight.turns} turns)`);
   if (m.drain) bits.push(`steals ${m.drain} energy`);
   if (m.swap) bits.push('swaps your debuffs for the rival\'s buffs');
+  const line = answerText(id);
+  if (line) bits.push(`answer to a wind-up: ${line}`);
   return bits.join(', ');
 }
+
+/** What a move does as an answer to a signalled big move (brief 073), from its CONFIG answer, or ''. */
+export function answerText(id) {
+  const a = B.moves[id]?.answer;
+  if (!a) return '';
+  if (a.block) return `blocks ${Math.round(a.block * 100)}% of the hit`;
+  if (a.breaks) return 'breaks it if it lands first';
+  if (a.reveal) return `dodges it and shows the rival's next ${a.reveal} moves`;
+  if (a.ward) return 'stops the effect it would leave';
+  if (a.fizzle) return 'steals the energy it needs, so it fizzles';
+  return '';
+}
+
+/** Does move `id` answer a signalled big move? (The button that glows while the rival winds up.) */
+export function isAnswer(id) { return !!B.moves[id]?.answer; }
 
 // --- Fighter stats (shown on cards outside the ring too) ---------------------
 
@@ -174,6 +197,7 @@ function makeSide(c, side) {
     side, c, maxHp, hp: maxHp,
     energy: clampEnergy(B.startEnergy + p.startEnergy),
     shield: 0, status: {}, actions: 0, passives: p, moves: movesOf(c),
+    plan: null, signal: null, shown: null, reveal: 0, // the rival's next move, signalled or revealed (brief 073)
   };
 }
 
@@ -187,8 +211,43 @@ export function startBattle(fighter, rival, seed, boost = null) {
   const first = fighter.stats.charm > rival.stats.charm ? 'you'
     : fighter.stats.charm < rival.stats.charm ? 'foe'
     : rng() < 0.5 ? 'you' : 'foe';
-  return { seed: seed >>> 0, rng, you, foe, next: first, actions: 0, over: false, winner: null, log: [],
+  const b = { seed: seed >>> 0, rng, you, foe, next: first, actions: 0, over: false, winner: null, log: [],
     taps: { charge: {} }, tapMult: tapMultOf(boost) };
+  planRival(b, []); // with the start energy: a signal only if the rival can already afford its big move
+  return b;
+}
+
+/** The rival picks its next move now (brief 073). Its element special, its big move, is signalled one action
+ *  ahead; a revealed plan (Seer foresight) is shown whatever it is. Only moves it can afford are picked. */
+function planRival(b, events) {
+  const f = b.foe, o = b.you;
+  f.plan = chooseRivalMove(b, f, o);
+  f.signal = f.plan === f.moves[1] ? f.plan : null;
+  f.shown = null;
+  if (f.signal) {
+    const m = B.moves[f.signal];
+    events.push({ kind: 'windup', side: 'foe', move: f.signal, text: `${displayName(f.c)} is winding up ${m.icon} ${m.name}!` });
+  } else if (f.reveal > 0) {
+    f.reveal--;
+    f.shown = f.plan;
+    const m = B.moves[f.plan];
+    events.push({ kind: 'intent', side: 'foe', move: f.plan, text: `👁️ Next: ${m.icon} ${m.name}.` });
+  }
+}
+
+/** The rival's signal is called off (its move broken, or it can no longer pay for it): it uses its basic. */
+function cancelSignal(f, events, how, text) {
+  f.plan = f.moves[0];
+  f.signal = null;
+  f.shown = null;
+  events.push({ kind: 'counter', side: f.side, how, text });
+  exposeRival(f, events);
+}
+
+/** A countered rival is left exposed: it takes windup.exposed.mult damage for windup.exposed.turns of its actions. */
+function exposeRival(f, events) {
+  f.status.vulnerable = { ...B.windup.exposed };
+  events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} is left exposed!` });
 }
 
 /** Why `side` can't use special `id` right now (null = it can). */
@@ -216,23 +275,36 @@ function useful(b, f, o, id) {
 
 function chooseRivalMove(b, f, o) {
   const specials = f.moves.slice(1).filter(id => !cantUse(b, f.side, id) && useful(b, f, o, id));
+  // Brief 073: the big move (its element special), when it can pay for it, comes first with windup.chance.
+  if (specials.includes(f.moves[1]) && b.rng() < B.windup.chance) return f.moves[1];
   if (specials.length && b.rng() < B.aiSpecialChance) return pick(b.rng, specials);
   return f.moves[0];
 }
 
-function hit(b, atk, def, m, events) {
+/** One move's hit. `signalled` = the rival's signalled big move landing (brief 073). Returns the damage dealt,
+ *  or -1 when the hit was dodged (nothing lands: no damage and no effect on the defender). */
+function hit(b, atk, def, m, events, signalled = false) {
   const variance = 1 + (b.rng() * 2 - 1) * B.damageVariance;
   const crit = b.rng() < critChanceOf(atk.c);
   if (!m.power) return 0;
   if (!m.builder && def.status.foresight) {
     delete def.status.foresight;
     events.push({ kind: 'dodge', side: def.side, text: `${displayName(def.c)} saw it coming and dodged!` });
-    return 0;
+    if (signalled) exposeRival(atk, events);
+    return -1;
   }
   const matchup = matchupMult(atk.c.element, def.c.element);
   let dmg = m.power * (1 + atk.c.stats.power / B.damagePowerRef) * variance * matchup
     * (crit ? B.critMult : 1) * atk.passives.damageMult
-    * (atk.status.weakened?.mult ?? 1) * (def.status.vulnerable?.mult ?? 1);
+    * (atk.status.weakened?.mult ?? 1) * (def.status.vulnerable?.mult ?? 1)
+    * (signalled ? B.windup.powerMult : 1);
+  if (signalled && def.status.braced) {
+    const block = def.status.braced.block;
+    delete def.status.braced;
+    events.push({ kind: 'counter', side: def.side, how: 'block', text: `${displayName(def.c)} braces and blocks ${Math.round(block * 100)}%!` });
+    dmg *= 1 - block;
+    exposeRival(atk, events);
+  }
   dmg = Math.max(1, Math.round(dmg));
   let toHp = dmg;
   if (def.shield > 0) {
@@ -241,7 +313,7 @@ function hit(b, atk, def, m, events) {
     if (absorbed) events.push({ kind: 'shield', side: def.side, amount: absorbed, text: `${displayName(def.c)}'s shield soaks ${absorbed}.` });
   }
   def.hp = Math.max(0, def.hp - toHp);
-  events.push({ kind: 'damage', side: def.side, amount: dmg, crit, matchup, text:
+  events.push({ kind: 'damage', side: def.side, amount: dmg, hp: toHp, crit, matchup, text:
     `${dmg} damage to ${displayName(def.c)}${crit ? ', critical!' : ''}${matchup > 1 ? ' (super effective)' : matchup < 1 ? ' (resisted)' : ''}.` });
   if (def.status.thorns && dmg > 0) {
     const back = Math.max(1, Math.round(dmg * def.status.thorns.reflect));
@@ -267,6 +339,7 @@ export function stepBattle(b, tap = null, barTaps = 0) {
   const o = b[b.next === 'you' ? 'foe' : 'you'];
   const events = [];
   const fresh = new Set(); // self-buffs applied this action don't tick down until the next one
+  let signalled = false;   // the rival's signalled big move fires this action
 
   // Start of turn: burn, regen.
   if (f.status.burn) {
@@ -294,19 +367,32 @@ export function stepBattle(b, tap = null, barTaps = 0) {
         }
       }
     } else {
-      id = chooseRivalMove(b, f, o);
+      // The move it planned last action (brief 073); one it can no longer use (taunted, drained) fizzles.
+      id = f.plan ?? f.moves[0];
+      if (cantUse(b, f.side, id)) {
+        events.push({ kind: 'fizzle', side: f.side, text: `${B.moves[id].name} fizzles (${cantUse(b, f.side, id)}).` });
+        id = f.moves[0];
+      }
+      signalled = id === f.signal;
+      f.plan = f.signal = f.shown = null;
     }
     const m = B.moves[id];
     events.push({ kind: 'move', side: f.side, move: id, text: `${displayName(f.c)}: ${m.icon} ${m.name}` });
     if (!m.builder) f.energy = clampEnergy(f.energy - moveCostOf(f.c, id));
+    // Tender's cleanse answer: the signalled move leaves no effect (statuses, lifesteal, its own buffs).
+    const warded = signalled && !!o.status.ward;
+    if (warded) { events.push({ kind: 'counter', side: o.side, how: 'ward', text: `${displayName(o.c)}'s cleanse wards off the after-effect!` }); exposeRival(f, events); }
 
-    const dealt = hit(b, f, o, m, events);
+    const dealtRaw = hit(b, f, o, m, events, signalled);
+    const dodged = dealtRaw < 0;
+    const dealt = Math.max(0, dealtRaw);
+    const effects = !warded;
     if (m.builder) {
       const base = f.side === 'you' ? m.gain : CONFIG.battle.rivalBuilderGain;
       const gain = Math.round(energyGainOf(f.c, id, base) * (f.status.chill?.mult ?? 1));
       f.energy = clampEnergy(f.energy + gain);
     }
-    if (m.lifesteal && dealt) {
+    if (m.lifesteal && dealt && effects) {
       const h = Math.min(f.maxHp - f.hp, Math.round(dealt * m.lifesteal));
       if (h > 0) { f.hp += h; events.push({ kind: 'heal', side: f.side, amount: h, text: `${displayName(f.c)} drinks back ${h} HP.` }); }
     }
@@ -323,14 +409,16 @@ export function stepBattle(b, tap = null, barTaps = 0) {
       f.shield = Math.round(f.maxHp * m.shieldPct);
       events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} raises a ${f.shield} shield.` });
     }
-    if (m.thorns) { f.status.thorns = { ...m.thorns }; fresh.add('thorns'); events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} grows thorns.` }); }
+    if (m.thorns && effects) { f.status.thorns = { ...m.thorns }; fresh.add('thorns'); events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} grows thorns.` }); }
     if (m.foresight) { f.status.foresight = { ...m.foresight }; fresh.add('foresight'); events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} foresees the next big hit.` }); }
-    if (o.hp > 0) {
+    if (o.hp > 0 && effects && !dodged) {
       for (const k of ['burn', 'chill', 'vulnerable', 'taunted', 'weakened']) {
         if (m[k]) { o.status[k] = { ...m[k] }; events.push({ kind: 'status', side: o.side, text: `${displayName(o.c)} is ${k === 'taunted' ? 'taunted' : k === 'vulnerable' ? 'exposed' : k}.` }); }
       }
       if (m.drain) {
-        const took = Math.min(o.energy, m.drain);
+        // Trickster's answer: during a signal it steals at least what the signalled move needs.
+        const need = o.signal && m.answer?.fizzle ? o.energy - moveCostOf(o.c, o.signal) + 1 : 0;
+        const took = Math.min(o.energy, Math.max(m.drain, need));
         o.energy = clampEnergy(o.energy - took);
         f.energy = clampEnergy(f.energy + took);
         events.push({ kind: 'status', side: o.side, text: `${displayName(f.c)} drains ${took} energy.` });
@@ -345,15 +433,19 @@ export function stepBattle(b, tap = null, barTaps = 0) {
         events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} swaps fortunes!` });
       }
     }
+    if (f.side === 'you' && o.hp > 0) answerSignal(b, f, o, m, dealt, dodged, events);
   }
 
   // End of turn: tick the actor's timed statuses.
   for (const k of TIMED) {
     if (f.status[k] && !fresh.has(k) && --f.status[k].turns <= 0) delete f.status[k];
   }
+  // A brace or ward lasts until the rival's next action is over.
+  if (f.side === 'foe') { delete o.status.braced; delete o.status.ward; }
   f.actions++;
   b.actions++;
   b.next = o.side;
+  if (f.side === 'foe' && f.hp > 0 && o.hp > 0) planRival(b, events);
 
   if (b.you.hp <= 0 || b.foe.hp <= 0) {
     b.over = true;
@@ -366,6 +458,34 @@ export function stepBattle(b, tap = null, barTaps = 0) {
   if (b.over) events.push({ kind: 'end', winner: b.winner, text: b.winner === 'you' ? `${displayName(b.you.c)} wins!` : `${displayName(b.foe.c)} wins.` });
   b.log.push(...events);
   return events;
+}
+
+/** The keeper's move `m` against the rival's signal (brief 073): what its CONFIG answer does. Foresight reveals the
+ *  rival's next moves whenever it is used. A signal the rival can no longer pay for (drained, taunted) is called off. */
+function answerSignal(b, f, o, m, dealt, dodged, events) {
+  const a = m.answer;
+  if (a?.reveal) {
+    o.reveal = a.reveal;
+    if (o.plan && !o.signal) { o.reveal--; o.shown = o.plan; const pm = B.moves[o.plan];
+      events.push({ kind: 'intent', side: 'foe', move: o.plan, text: `👁️ Next: ${pm.icon} ${pm.name}.` }); }
+  }
+  if (!o.signal) return;
+  const sm = B.moves[o.signal];
+  if (a?.block) {
+    f.status.braced = { block: a.block };
+    events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} braces for ${sm.name}.` });
+  }
+  if (a?.ward) {
+    f.status.ward = {};
+    events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} is warded against ${sm.name}.` });
+  }
+  if (a?.breaks && dealt > 0 && !dodged) {
+    o.energy = clampEnergy(o.energy - Math.round(moveCostOf(o.c, o.signal) * a.breaks));
+    cancelSignal(o, events, 'break', `${displayName(f.c)} breaks the wind-up! ${sm.name} is lost.`);
+    return;
+  }
+  const why = cantUse(b, o.side, o.signal);
+  if (why) cancelSignal(o, events, 'fizzle', `${displayName(o.c)}'s ${sm.name} fizzles (${why})!`);
 }
 
 /** Run a whole fight. taps: { fighterActionIndex: moveId, charge: { fighterActionIndex: barTaps } }; boost: the
