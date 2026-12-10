@@ -7,7 +7,6 @@ import { CONFIG, ELEMENTS, TYPES, CLASSES, feedsTarget } from './config.js';
 import { S } from './state.js';
 import { fusionCost, fusionTimeSec, canFuse, startFusion, fusionOdds } from './fusion.js';
 import { classRecipeTableHtml, elementCycleHtml } from './ui_help.js';
-import { spend } from './state.js';
 import {
   registerTab, creatureCard, mountArt, fmt, esc, toast, renderResources, warmSoon, levelText, depthText,
 } from './ui.js';
@@ -127,7 +126,7 @@ function render(panel) {
   panel.querySelector('#den-filter').addEventListener('change', e => { filterEl = e.target.value; render(panel); });
 
   panel.querySelector('#btn-fuse')?.addEventListener('click', () => {
-    const res = startFusion(pickA, pickB, spend);
+    const res = startFusion(pickA, pickB);
     if (!res.ok) return toast(res.why, 'bad');
     pickA = pickB = null;
     lastRevealId = null;

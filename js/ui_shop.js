@@ -4,7 +4,9 @@
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
-import { eggPrice, eggWeights, buyEgg, buyRadiantEgg, radiantEggUnlocked, sellEssence, buyEssence, breakRelic, forgeRelic, STAFF, hireStaff, staffUnlocked } from './shop.js';
+import { eggPrice, eggWeights, buyEgg, buyRadiantEgg, radiantEggUnlocked, sellEssence, buyEssence, breakRelic, forgeRelic, buyRelic, STAFF, hireStaff, staffUnlocked } from './shop.js';
+import { allowanceLeft, allowanceText } from './limits.js';
+import { radiantOddsText } from './ui_help.js';
 import { registerTab, fmt, toast, renderResources, renderActiveTab } from './ui.js';
 import { saveGame } from './save.js';
 import { artImage } from './art.js';
@@ -37,6 +39,7 @@ function render(panel) {
         ${radiantEggUnlocked()
           ? `<button id="buy-radiant" style="width:100%" title="Guaranteed rare or better. Rare+ creatures cost real upkeep!">${eggIcon('radiant', 26) || '✨'} Radiant egg (rare or better) · ${CONFIG.shop.radiantEggRelics} 🏺</button>`
           : `<button disabled style="width:100%">🔒 ${eggIcon('radiant', 22)} Radiant egg unlocks after ${CONFIG.shop.radiantEggUnlockFusions} fusions (${S.counters.fusions}/${CONFIG.shop.radiantEggUnlockFusions})</button>`}
+        <div class="dim" style="font-size:.78rem;margin-top:6px" id="radiant-odds">Radiant odds: ${radiantOddsText()}. Rare and better creatures cost real upkeep.</div>
       </div>
     </div>
 
@@ -62,10 +65,13 @@ function render(panel) {
     <details class="section">
       <summary style="cursor:pointer;font-weight:600">♻️ Exchange currencies <span class="dim">(you lose some value)</span></summary>
       <div class="shop-grid" style="margin-top:10px">
-        ${xchg('sell-essence', '💠 → 🪙', `Sell 1 essence for ${SH.coinsPerEssence} coins`, S.resources.essence >= 1)}
-        ${xchg('buy-essence', '🪙 → 💠', `Buy 1 essence for ${SH.essenceCostCoins} coins`, S.resources.coins >= SH.essenceCostCoins)}
-        ${xchg('break-relic', '🏺 → 💠', `Break 1 relic into ${SH.essencePerRelic} essence`, S.resources.relics >= 1)}
-        ${xchg('forge-relic', '💠 → 🏺', `Forge 1 relic from ${SH.relicCostEssence} essence`, S.resources.essence >= SH.relicCostEssence)}
+        ${xchg('sell-essence', '💠 → 🪙', `Sell 1 essence for ${fmt(SH.coinsPerEssence)} coins`, S.resources.essence >= 1)}
+        ${xchg('buy-essence', '🪙 → 💠', `Buy 1 essence for ${fmt(SH.essenceCostCoins)} coins`,
+          S.resources.coins >= SH.essenceCostCoins && allowanceLeft('buyEssence') >= 1, 'buyEssence')}
+        ${xchg('break-relic', '🏺 → 💠', `Break 1 relic into ${fmt(SH.essencePerRelic)} essence`, S.resources.relics >= 1)}
+        ${xchg('forge-relic', '💠 → 🏺', `Forge 1 relic from ${fmt(SH.relicCostEssence)} essence`, S.resources.essence >= SH.relicCostEssence)}
+        ${xchg('buy-relic', '🪙 → 🏺', `Buy 1 relic for ${SH.relicCostCoins.toLocaleString('en-US')} coins`,
+          S.resources.coins >= SH.relicCostCoins && allowanceLeft('buyRelic') >= 1, 'buyRelic')}
       </div>
     </details>`;
 
@@ -88,6 +94,7 @@ function render(panel) {
   wire('buy-essence', buyEssence);
   wire('break-relic', breakRelic);
   wire('forge-relic', forgeRelic);
+  wire('buy-relic', buyRelic);
 
   panel.querySelectorAll('button[data-staff]').forEach(b =>
     b.addEventListener('click', () => {
@@ -105,9 +112,11 @@ function doEgg(element) {
   showHatch(res.creature, { eggKey: element || 'mystery', isNew: res.isNew });
 }
 
-function xchg(id, arrow, desc, enabled) {
+/** One exchange card. `limit` (an allowance key, brief 076) adds its "7 of 20 left · refills in 2h 14m" line. */
+function xchg(id, arrow, desc, enabled, limit = null) {
   return `<div class="shop-item">
     <h3>${arrow}</h3><div class="desc">${desc}</div>
+    ${limit ? `<div class="dim limit-line" data-limit="${limit}">${allowanceText(limit)}</div>` : ''}
     <button id="${id}" ${enabled ? '' : 'disabled'}>Exchange</button>
   </div>`;
 }

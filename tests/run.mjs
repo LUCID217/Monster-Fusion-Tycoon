@@ -594,6 +594,7 @@ await test('brief 053: Help has "How money works" with a card per currency, its 
   await page.click('#btn-menu'); await page.click('#btn-help');
   await page.click('#help-money > summary');
   const cards = await page.$$eval('#help-money .money-card', ns => ns.map(n => ({ key: n.dataset.money, text: n.innerText })));
+  const radiantPcts = await page.evaluate(async () => (await import('/js/shop.js')).radiantEggOdds().odds.map(o => o.pct));
   assert(cards.map(c => c.key).join() === 'coins,essence,relics', 'one card each for coins, essence, relics: ' + cards.map(c => c.key));
   for (const c of cards) assert(/Get it:/.test(c.text) && /Spend it on:/.test(c.text) && /💡/.test(c.text), `${c.key} card lacks get / spend / tip: ${c.text}`);
   const has = (key, n, what) => assert(cards.find(c => c.key === key).text.includes(n.toLocaleString('en-US')) || cards.find(c => c.key === key).text.includes(String(n)),
@@ -605,7 +606,9 @@ await test('brief 053: Help has "How money works" with a card per currency, its 
   for (const [n, what] of [[C.economy.essenceTricklePerCollect, 'essenceTricklePerCollect'], [C.economy.discoveryEssenceBonus, 'discoveryEssenceBonus'],
     [C.objectives.dailyRewardEssence, 'dailyRewardEssence'], [C.battle.rewards.essence, 'battle essence']])
     assert(ess.includes(`+${n}`), `essence card should show +${n} (${what}): ${ess}`);
-  has('essence', C.fusion.baseCostEssence, 'fusion.baseCostEssence'); has('essence', C.shop.essenceCostCoins, 'shop.essenceCostCoins');
+  has('essence', C.fusion.baseCostEssence, 'fusion.baseCostEssence'); has('essence', C.shop.tapCharges.tapX5.essence, 'shop.tapCharges.tapX5.essence');
+  // Brief 076: the exchange rates moved to the exchange table under the cards (its own test); the relic's coin price stays here.
+  has('relics', C.shop.relicCostCoins, 'shop.relicCostCoins');
   has('relics', C.objectives.milestoneRelics, 'milestoneRelics'); has('relics', C.shop.relicCostEssence, 'relicCostEssence');
   has('relics', C.shop.groundskeeperCost, 'groundskeeperCost'); has('relics', C.shop.fusionRitualistCost, 'fusionRitualistCost');
   has('relics', C.shop.radiantEggUnlockFusions, 'radiantEggUnlockFusions'); has('relics', C.shop.essencePerRelic, 'essencePerRelic');
@@ -634,7 +637,11 @@ await test('brief 053: Help has "How money works" with a card per currency, its 
     C.habitats.decorationCost, C.battle.rewards.coinsBase, C.economy.essenceTricklePerCollect, C.economy.discoveryEssenceBonus,
     C.objectives.dailyRewardEssence, C.battle.rewards.essence, C.fusion.baseCostEssence, C.shop.essenceCostCoins, C.objectives.milestoneRelics,
     C.shop.relicCostEssence, C.shop.groundskeeperCost, C.shop.fusionRitualistCost, C.shop.radiantEggUnlockFusions, C.shop.radiantEggRelics,
-    C.shop.essencePerRelic].map(String));
+    C.shop.essencePerRelic,
+    // Brief 076: the 4-hour limits in words, the tap charge, the coin relic and the radiant odds.
+    C.shop.tapCharges.tapX5.essence, C.shop.relicCostCoins, C.limits.allowances.collectEssence.refill, C.limits.allowances.collectEssence.periodSeconds / 3600,
+    C.limits.allowances.collectEssence.refill * C.limits.allowances.collectEssence.maxStoredRefills, C.limits.allowances.buyRelic.refill,
+    C.limits.allowances.buyRelic.periodSeconds / 3600, ...radiantPcts].map(String));
   for (const c of cards) for (const n of c.text.replace(/,(?=\d{3})/g, '').match(/\d+/g) || [])
     assert(allowed.has(n), `${c.key} card shows ${n}, which is not one of its CONFIG values`);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -2667,7 +2674,8 @@ await test('migration: v7 save → v8 adds an empty battle record, creatures and
     if (S.version !== CONFIG.save.schemaVersion || S.version < 8) fails.push('version ' + S.version);
     if (!S.battle.tour || S.battle.tour.done !== false) fails.push('v9 ring tour pending ' + JSON.stringify(S.battle.tour));
     const b = S.battle;
-    if (!b || b.wins !== 0 || b.losses !== 0 || b.streak !== 0 || b.dailyWins !== 0 || b.active !== null) fails.push('battle record ' + JSON.stringify(b));
+    // b.dailyWins was in the v8 record; the 11 -> 12 step drops it (brief 076: paid wins are an allowance).
+    if (!b || b.wins !== 0 || b.losses !== 0 || b.streak !== 0 || 'dailyWins' in b || b.active !== null) fails.push('battle record ' + JSON.stringify(b));
     if (JSON.stringify(S.lineage) !== JSON.stringify(v7.lineage)) fails.push('lineage changed');
     for (const [id, c] of Object.entries(v7.creatures)) {
       const n = S.creatures[id];
@@ -2812,6 +2820,8 @@ await test('sparring rewards: paid once per win, daily cap, losing costs nothing
     const { revenuePerSec } = await import('/js/economy.js');
     const { baseRevenuePerSec } = await import('/js/creature.js');
     const R = CONFIG.battle.rewards;
+    const PW = CONFIG.limits.allowances.paidWins; // brief 076: paid wins are a 4-hour allowance (was dailyRewardedWins a day)
+    const paidNow = Sp.paidWinsLeft();
     const fails = [];
     const { grown } = await import('/js/creature.js');
     const placed = Object.values(S.creatures).find(c => c.habitatId !== null);
@@ -2822,7 +2832,7 @@ await test('sparring rewards: paid once per win, daily cap, losing costs nothing
     // Seeds the idle fighter (no taps) wins / loses.
     const outcome = s => Bt.simulateBattle(grown(placed), Bt.makeOpponent(grown(placed), s), s, {}).winner;
     const winSeeds = [], loseSeeds = [];
-    for (let s = 1; s < 600 && (winSeeds.length < R.dailyRewardedWins + 2 || !loseSeeds.length); s++) (outcome(s) === 'you' ? winSeeds : loseSeeds).push(s);
+    for (let s = 1; s < 600 && (winSeeds.length < paidNow + 2 || !loseSeeds.length); s++) (outcome(s) === 'you' ? winSeeds : loseSeeds).push(s);
     // While fighting, the fighter earns nothing.
     const r = Sp.beginSpar(placed.id, winSeeds[0]);
     if (!r.ok) fails.push('beginSpar failed');
@@ -2836,16 +2846,15 @@ await test('sparring rewards: paid once per win, daily cap, losing costs nothing
     if (want.coins !== R.coinsBase + R.coinsPerTier * (placed.tier - 1)) fails.push('reward not from CONFIG');
     if (Sp.finishSpar(r.spar.id, {}).ok || S.resources.coins - c0 !== want.coins) fails.push('settling twice paid twice');
     if (!(revenuePerSec(placed) > 0)) fails.push('fighter did not go back to earning');
-    // The daily cap.
+    // The allowance: no more paid wins in this window once it is used.
     for (const s of winSeeds.slice(1)) { const g = Sp.beginSpar(placed.id, s); Sp.finishSpar(g.spar.id, {}); }
-    if (S.battle.dailyWins !== R.dailyRewardedWins) fails.push('daily paid wins ' + S.battle.dailyWins);
-    if (Sp.paidWinsLeft() !== 0) fails.push('paid wins left after the cap');
+    if (Sp.paidWinsLeft() !== 0) fails.push('paid wins left after the allowance');
     const paid = S.resources.coins - c0;
-    if (paid !== want.coins * R.dailyRewardedWins) fails.push(`paid past the cap: ${paid}`);
+    if (paid !== want.coins * paidNow) fails.push(`paid past the allowance: ${paid}`);
     if (S.battle.wins !== winSeeds.length) fails.push('wins counted ' + S.battle.wins);
-    // A new day resets the cap.
-    S.battle.dailyDate = '2000-01-01';
-    if (Sp.paidWinsLeft() !== R.dailyRewardedWins) fails.push('cap did not reset on a new day');
+    // A new window refills one refill.
+    S.limits.paidWins.w -= 1;
+    if (Sp.paidWinsLeft() !== PW.refill) fails.push('the allowance did not refill in a new window');
     // Losing costs nothing and resets the streak.
     const c1 = S.resources.coins, e1 = S.resources.essence;
     const L = Sp.beginSpar(placed.id, loseSeeds[0]);
@@ -2856,11 +2865,11 @@ await test('sparring rewards: paid once per win, daily cap, losing costs nothing
     const A = Sp.beginSpar(placed.id, winSeeds[0]);
     Sp.abandonSpar();
     if (Sp.finishSpar(A.spar.id, {}).ok || S.battle.wins !== winSeeds.length) fails.push('abandoned fight paid or counted');
-    // Balance guard: a full day of capped wins at the top tier pays less than
-    // one hour of the weakest common's base revenue (rewards never out-earn habitats).
+    // Balance guard (brief 006; per window since brief 076, report 098 E1): the most paid wins one window can hold, at
+    // the top tier, pay less than the weakest common's base revenue over that window (rewards never out-earn habitats).
     const weakest = { rarity: 'common', cls: 'tender', stats: { power: 20 } };
-    const dayMax = (R.coinsBase + R.coinsPerTier * (CONFIG.fusion.maxTier - 1)) * R.dailyRewardedWins;
-    if (!(dayMax < baseRevenuePerSec(weakest) * 3600)) fails.push(`battle rewards out-earn habitats: ${dayMax}/day`);
+    const windowMax = (R.coinsBase + R.coinsPerTier * (CONFIG.fusion.maxTier - 1)) * PW.refill * PW.maxStoredRefills;
+    if (!(windowMax < baseRevenuePerSec(weakest) * PW.periodSeconds)) fails.push(`battle rewards out-earn habitats: ${windowMax}/window`);
     return fails;
   });
   assert(out.length === 0, out.join('\n'));
@@ -2971,9 +2980,12 @@ await test('N3: balance numbers live in CONFIG (static scan of logic modules, tr
     'main.js': ['60'],                 // seconds -> minutes in the offline toast
     'battle.js': ['0.5'],              // fair coin flip for who moves first on a charm tie
     'legacy.js': ['5'],                // pre-v5 remap picks from the 5 types / 5 classes
+    'state.js': ['16'],                // brief 076: deviceId is 16 random bytes, written in hex (radix 16)
+    'limits.js': ['3600', '60000', '60'], // brief 076: seconds -> hours, ms -> minutes, minutes -> hours in the refill text
+    'wallet.js': ['50'],               // brief 076: how many recent changes the in-memory log keeps (not saved, not balance)
   };
   const files = ['creature.js', 'economy.js', 'fusion.js', 'shop.js', 'objectives.js', 'traits.js', 'main.js',
-    'battle.js', 'sparring.js', 'lineage.js', 'state.js', 'legacy.js', 'share.js'];
+    'battle.js', 'sparring.js', 'lineage.js', 'state.js', 'legacy.js', 'share.js', 'wallet.js', 'limits.js'];
   const fails = [];
   for (const f of files) {
     const lines = strip(await readFile(join(ROOT, 'js', f), 'utf8')).split('\n');
@@ -3389,6 +3401,13 @@ function withoutV11(save) {
   if (s.battle) { delete s.battle.xpFights; if (s.battle.active) delete s.battle.active.boost; }
   if (s.counters) for (const f of ['levelUps', 'feeds', 'skillsLearned', 'xpEarned', 'teensRaised']) delete s.counters[f];
   for (const f of ['xpPool', 'items', 'clock']) delete s[f];
+  for (const f of ['limits', 'rev', 'deviceId', 'grantsApplied']) delete s[f]; // brief 076: the 11 -> 12 step's fields
+  return s;
+}
+/** Brief 076: an older save as the 11 -> 12 step leaves its untouched parts (battle.dailyWins is dropped), to compare. */
+function asV12(save) {
+  const s = JSON.parse(JSON.stringify(save));
+  if (s.battle) delete s.battle.dailyWins;
   return s;
 }
 /** A Dex map as { base: key -> count, hybrid: key -> count }. */
@@ -3503,11 +3522,11 @@ await test('brief 046 migration: a v9 save boots as v10 with exactly the base an
       off: save.savingOffReason(), toldBackup: save.savedBackupKey() };
   });
   const a0 = await read();
-  // Brief 058: the save goes on to v11; the v9 -> v10 checks below read it with the v11 fields taken out.
+  // Brief 058, 076: the save goes on to v12; the v9 -> v10 checks below read it with the v11 and v12 fields taken out.
   const a = { ...a0, live: withoutV11(a0.live), stored: withoutV11(a0.stored) };
   const v9 = JSON.parse(raw);
-  assert(a.schema === 11, `the save schema should be 11 (brief 058 pins this; brief 046 made it 10): ${a.schema}`);
-  assert(a.live.version === 11 && a.stored.version === 11 && a.off === null, `the v9 save should load through v10 as v11, be stored as v11 and keep saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
+  assert(a.schema === 12, `the save schema should be 12 (brief 076 pins this; brief 046 made it 10): ${a.schema}`);
+  assert(a.live.version === 12 && a.stored.version === 12 && a.off === null, `the v9 save should load through v10 and v11 as v12, be stored as v12 and keep saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
   // Exactly the expected discoveries, live and stored.
   for (const [where, disc] of [['live', a.live.discovered], ['stored', a.stored.discovered]]) {
     const got = splitDex(disc);
@@ -3525,7 +3544,7 @@ await test('brief 046 migration: a v9 save boots as v10 with exactly the base an
   assert(canon(a.stored.dexV9) === canon(v9.discovered) && canon(a.live.dexV9) === canon(v9.discovered), 'dexV9 should be the v9 discovery log, unchanged');
   for (const k of Object.keys(v9)) {
     if (['version', 'discovered', 'lastSeen', 'resources', 'collectPool', 'counters', 'objectives'].includes(k)) continue;
-    assert(canon(a.stored[k]) === canon(v9[k]), `the migration changed "${k}"`);
+    assert(canon(a.stored[k]) === canon(asV12(v9)[k]), `the migration changed "${k}"`);
   }
   assert(canon(a.live.creatures) === canon(v9.creatures) && canon(a.live.lineage) === canon(v9.lineage) && canon(a.live.pendingFusion) === canon(v9.pendingFusion),
     'creatures, the lineage ledger and the pending fusion must be untouched');
@@ -3555,7 +3574,7 @@ await test('brief 046 migration: a v9 save boots as v10 with exactly the base an
   await page.waitForSelector('#tabs .tab');
   await page.waitForTimeout(300);
   const c = await read();
-  assert(c.live.version === 11 && canon(c.live.discovered) === canon(before.stored.discovered) && canon(c.live.dexV9) === canon(v9.discovered),
+  assert(c.live.version === 12 && canon(c.live.discovered) === canon(before.stored.discovered) && canon(c.live.dexV9) === canon(v9.discovered),
     'loading the migrated save again changed its Dex');
   b = await backupsOf(page);
   assert(b.length === 1 && b[0].v === raw, `loading the migrated save again wrote another backup: ${b.map(x => x.k)}`);
@@ -3580,12 +3599,12 @@ await test('brief 046 migration: a v9 save with no hybrids is unchanged except t
     return { stored: JSON.parse(localStorage.getItem('mft_save')), steps: CONFIG.objectives.discoveryMilestones, list, again, relics, relicsAfter: S.resources.relics,
       found: Object.keys(S.discovered).length };
   });
-  out.stored = withoutV11(out.stored); // brief 058: the save goes on to v11; compare the v9 -> v10 part as before
-  assert(out.stored.version === 11 && canon(out.stored.discovered) === canon(v9.discovered) && canon(out.stored.dexV9) === canon(v9.discovered),
+  out.stored = withoutV11(out.stored); // briefs 058, 076: the save goes on to v12; compare the v9 -> v10 part as before
+  assert(out.stored.version === 12 && canon(out.stored.discovered) === canon(v9.discovered) && canon(out.stored.dexV9) === canon(v9.discovered),
     'a v9 save with no hybrids should keep its Dex exactly');
   for (const k of Object.keys(v9)) {
     if (['version', 'lastSeen', 'resources', 'collectPool', 'counters', 'objectives'].includes(k)) continue;
-    assert(canon(out.stored[k]) === canon(v9[k]), `the migration changed "${k}" in a save with no hybrids`);
+    assert(canon(out.stored[k]) === canon(asV12(v9)[k]), `the migration changed "${k}" in a save with no hybrids`);
   }
   const b = await backupsOf(page);
   assert(b.length === 1 && b[0].v === raw, 'the save should still be backed up before the step');
@@ -3603,7 +3622,7 @@ await test('brief 046 migration: a v9 save with no hybrids is unchanged except t
 });
 
 await test('brief 046 migration: a newer-version save with a v9-shaped Dex is never touched: no rebuild, no backup, saving off', async () => {
-  const raw = dexV9Raw(s => { s.version = 12; }); // one past the current schema (11, brief 058)
+  const raw = dexV9Raw(s => { s.version = 13; }); // one past the current schema (12, brief 076)
   const { page, ctx, errors } = await openPage(BASE, { init: seedEachLoad(raw) });
   await page.waitForTimeout(1200); // a couple of ticks
   const out = await page.evaluate(async () => {
@@ -3659,7 +3678,7 @@ await test('brief 046 migration (report 065 E4): if the backup cannot be written
     return { off: save.savingOffReason(), ok: save.saveGame(), stored: JSON.parse(localStorage.getItem('mft_save')), keys: Object.keys(localStorage).filter(k => k.includes('.backup')) };
   });
   const gotA = splitDex(a.stored.discovered);
-  assert(a.off === null && a.ok === true && a.stored.version === 11 && a.keys.length === 0, `with no room for a backup the save should still migrate and save: ${JSON.stringify({ off: a.off, ok: a.ok, v: a.stored.version, keys: a.keys })}`);
+  assert(a.off === null && a.ok === true && a.stored.version === 12 && a.keys.length === 0, `with no room for a backup the save should still migrate and save: ${JSON.stringify({ off: a.off, ok: a.ok, v: a.stored.version, keys: a.keys })}`);
   assert(sortedCounts(gotA.hybrid) === sortedCounts(truth.hybrid) && canon(a.stored.dexV9) === canon(JSON.parse(raw).discovered), 'migrated without a backup, the Dex should be rebuilt and the v9 log kept inside the save');
   assert(one.errors.length === 0, 'console errors: ' + one.errors.join(' | '));
   await one.ctx.close();
@@ -3681,7 +3700,7 @@ await test('brief 046 migration (report 065 E4): if the backup cannot be written
     const save = await import('/js/save.js');
     return { off: save.savingOffReason(), ok: save.saveGame(), stored: JSON.parse(localStorage.getItem('mft_save')), keys: Object.keys(localStorage).filter(k => k.includes('.backup')) };
   });
-  assert(c.off === null && c.ok === true && c.stored.version === 11 && c.keys.length === 0,
+  assert(c.off === null && c.ok === true && c.stored.version === 12 && c.keys.length === 0,
     `the migrated save should be stored once its backup made room, and later saves should work: ${JSON.stringify({ off: c.off, ok: c.ok, v: c.stored.version, keys: c.keys })}`);
   assert(sortedCounts(splitDex(c.stored.discovered).hybrid) === sortedCounts(truth.hybrid) && canon(c.stored.dexV9) === canon(JSON.parse(raw).discovered), 'the stored save should be the migrated one, with the v9 log inside');
   assert(two.errors.length === 0, 'console errors: ' + two.errors.join(' | '));
@@ -3771,7 +3790,7 @@ await test('brief 048 step 1 (report 067 F2): a v4 save keeps a base species fou
       v9: Object.fromEntries(Object.entries(S.dexV9).map(([k, e]) => [k, e.count])) };
   });
   const base = DEX_P2.owned.base, hybrid = DEX_P2.owned.hybrid;
-  assert(out.version === 11, `the v4 save should come through every step to v11 (brief 058): ${out.version}`);
+  assert(out.version === 12, `the v4 save should come through every step to v12 (brief 076): ${out.version}`);
   assert(out.owned[base] === 'tide|wyrm|brute' && out.owned[hybrid] === 'tide|wyrm|brute', `the probe's two creatures should both be tide|wyrm|brute: ${JSON.stringify(out.owned)}`);
   assert(out.v9['tide|wyrm|brute'] === 1, `the v9 log should hold one sighting in tide|wyrm|brute (the trap): ${JSON.stringify(out.v9)}`);
   const e = out.dex['tide|wyrm|brute'];
@@ -4897,6 +4916,17 @@ function dexV10Raw(change = null) {
   if (change) change(s);
   return JSON.stringify(s);
 }
+// The frozen v11 test save: the frozen v10 save as the v11 game (origin/main 1c261bb) stored it, holding tap charges
+// ×3 2, ×5 1, ×10 3 and 3 paid wins used (tests/fixtures/dex_v11_save.json, written once by brief 076).
+const DEX_V11 = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'dex_v11_save.json'), 'utf8'));
+function dexV11Raw(change = null) {
+  const s = JSON.parse(DEX_V11.save);
+  if (s.pendingFusion) s.pendingFusion.resolveAt = Date.now() + 1e9;
+  s.lastSeen = Date.now();
+  if (change) change(s);
+  return JSON.stringify(s);
+}
+
 // The v10 -> v11 starting levels, pinned from Eugene's E1 (tiers 1-3 -> 1, 4-6 -> 6, 7+ -> 11).
 const E1_LEVEL = t => (t <= 3 ? 1 : t <= 6 ? 6 : 11);
 const E1_STAGE = t => (t <= 3 ? 'baby' : t <= 6 ? 'kid' : 'teen');
@@ -4920,8 +4950,9 @@ await test('brief 058 migration: the frozen v10 save boots as v11; each tier ban
       snapStages: p ? [stageOf(p.parentSnapshotA), stageOf(p.parentSnapshotB)] : null };
   });
   const a = await read();
-  assert(a.schema === 11, `the save schema should be 11 (brief 058 pins this): ${a.schema}`);
-  assert(a.live.version === 11 && a.stored.version === 11 && a.off === null, `the v10 save should load and be stored as v11 with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
+  // Brief 076: the save goes on through the 11 -> 12 step (its own test checks that step); the v11 fields are read here.
+  assert(a.schema === 12, `the save schema should be 12 (brief 076 pins this; brief 058 made it 11): ${a.schema}`);
+  assert(a.live.version === 12 && a.stored.version === 12 && a.off === null, `the v10 save should load and be stored as v12 with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
   // Each creature: the E1 level from its tier, no XP, and the picture it showed under v10.
   for (const [id, c] of Object.entries(v10.creatures)) {
     const got = a.stored.creatures[id];
@@ -4934,7 +4965,7 @@ await test('brief 058 migration: the frozen v10 save boots as v11; each tier ban
   assert(bands.every((t, i) => a.stored.creatures[Object.keys(v10.creatures)[i]].level === E1_LEVEL(t)), 'tier bands 3, 4, 6, 7, 12 should get levels 1, 6, 6, 11, 11');
   // The rest of the v11 fields.
   for (const h of Object.values(a.stored.habitats)) assert(h.fixture === null, `a habitat should get fixture: null: ${JSON.stringify(h)}`);
-  assert(a.stored.xpPool === 0 && canon(a.stored.items) === canon({ tapX3: 0, tapX5: 0, tapX10: 0 }), `xpPool and items: ${a.stored.xpPool} ${JSON.stringify(a.stored.items)}`);
+  assert(a.stored.xpPool === 0 && canon(a.stored.items) === canon({ tapX5: 0 }), `xpPool and items (one charge since v12): ${a.stored.xpPool} ${JSON.stringify(a.stored.items)}`);
   assert(a.stored.battle.xpFights === 0, `battle.xpFights: ${a.stored.battle.xpFights}`);
   for (const f of ['levelUps', 'feeds', 'skillsLearned', 'xpEarned', 'teensRaised']) assert(a.stored.counters[f] === 0, `counters.${f} should start at 0: ${a.stored.counters[f]}`);
   assert(Number.isFinite(a.stored.clock?.maxSeen) && Math.abs(a.stored.clock.maxSeen - a.now) < 60000, `clock.maxSeen should be the load time: ${JSON.stringify(a.stored.clock)}`);
@@ -4958,7 +4989,7 @@ await test('brief 058 migration: the frozen v10 save boots as v11; each tier ban
     if (['version', 'lastSeen', 'creatures', 'habitats', 'discovered', 'battle', 'counters', 'resources', 'collectPool', 'objectives'].includes(k)) continue;
     assert(canon(a.stored[k]) === canon(v10[k]), `the step changed "${k}"`);
   }
-  assert(Object.keys(a.stored).sort().join() === [...Object.keys(v10), 'xpPool', 'items', 'clock'].sort().join(), `the stored save's fields: ${Object.keys(a.stored).sort()}`);
+  assert(Object.keys(a.stored).sort().join() === [...Object.keys(v10), 'xpPool', 'items', 'clock', 'limits', 'rev', 'deviceId', 'grantsApplied'].sort().join(), `the stored save's fields: ${Object.keys(a.stored).sort()}`);
   assert(a.stored.resources.essence === v10.resources.essence && a.stored.resources.relics === v10.resources.relics, 'the step must pay nothing');
   // The teen milestone ladder starts at 0: migrated teens pay no relics.
   const ms = await page.evaluate(async () => (await import('/js/objectives.js')).milestoneList().filter(m => m.id.startsWith('teen_')));
@@ -4984,8 +5015,8 @@ await test('brief 058 migration: the frozen v10 save boots as v11; each tier ban
   await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
   const c = await read();
   for (const k of Object.keys(before.stored)) {
-    if (['lastSeen', 'resources', 'collectPool', 'counters'].includes(k)) continue; // ticks move these
-    assert(canon(c.live[k]) === canon(before.stored[k]), `loading the v11 save again changed "${k}"`);
+    if (['lastSeen', 'resources', 'collectPool', 'counters', 'rev', 'clock'].includes(k)) continue; // ticks and saves move these
+    assert(canon(c.live[k]) === canon(before.stored[k]), `loading the migrated save again changed "${k}"`);
   }
   b = await backupsOf(page);
   assert(b.length === 1, `loading the v11 save again wrote another backup: ${b.map(x => x.k)}`);
@@ -5050,7 +5081,7 @@ await test('brief 062 (review 081 E1, accepted): a migrated tier-7 creature is l
     return { version: S.version, level: c.level, xp: c.xp, xpTotal: c.xpTotal, stats: c.stats, mult: growthMult(c), m,
       rev: revenuePerSec(c), ruled: revenuePerSec(ruled), base: revenuePerSec({ ...c, level: 1 }), res: { ...S.resources } };
   }, id);
-  assert(r.version === 11, `the save should be v11: ${r.version}`);
+  assert(r.version === 12, `the save should be v12 (through v11): ${r.version}`);
   assert(r.level === 11 && r.xp === 0 && r.xpTotal === 0, `a migrated tier-7 creature should be level 11 with no XP paid: ${JSON.stringify(r)}`);
   assert(JSON.stringify(r.stats) === JSON.stringify(v10.creatures[id].stats), `the step must not change stored stats: ${JSON.stringify(r.stats)}`);
   assert(Math.abs(r.m - 1.3) < 1e-9 && Math.abs(r.mult - r.m) < 1e-9, `level 11 should read stats ×1.3 (design 2b): ${r.mult}`);
@@ -5337,7 +5368,7 @@ await test('brief 058: the Dex stage cards: a base species shows baby, kid and t
 // 070's probe_dist.mjs.
 // Brief 058: extended to the 10 -> 11 step: every save now comes through to v11, and the frozen v10 save is added; the
 // creatures' levels, the Dex bestLevel and the other v11 fields must match between dist/ and the sources too.
-await test('shipped build over http (051, 058): dist/ is a fresh build of the sources, and its v9 → v10 → v11 steps give the same Dex, dexV9, owed and claimed steps, relics, levels, v11 fields and backup as the sources on the frozen v9 and v10 saves, the P2 probe and an owed-step save', async () => {
+await test('shipped build over http (051, 058): dist/ is a fresh build of the sources, and its v9 → v10 → v11 → v12 steps give the same Dex, dexV9, owed and claimed steps, relics, levels, v11 and v12 fields and backup as the sources on the frozen v9, v10 and v11 saves, the P2 probe and an owed-step save', async () => {
   // 1. dist/ must be what the sources build today (byte for byte), so a stale bundle fails here even if the
   //    behaviour below happens to agree. The build is deterministic (check.sh relies on that too).
   const fresh = join(SHIP_TMP, 'fresh051');
@@ -5359,6 +5390,8 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
     }),
     // Brief 058: the frozen v10 save with a creature in each tier band, through the 10 -> 11 step only.
     frozenV10: dexV10Raw(s => { Object.values(s.creatures).slice(0, 5).forEach((c, i) => { c.tier = [3, 4, 6, 7, 12][i]; }); }),
+    // Brief 076: the frozen v11 save (charges held, paid wins used), through the 11 -> 12 step only.
+    frozenV11: dexV11Raw(),
   };
   // Clear storage and seed the save once, before the page's script runs on the next load.
   const seedClean = raw => ({ fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('mft_save', v); sessionStorage.setItem('seeded', '1'); } }, arg: raw });
@@ -5370,6 +5403,7 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
       creatures: s.creatures, habitats: s.habitats, xpPool: s.xpPool ?? null, items: s.items ?? null, xpFights: s.battle?.xpFights ?? null,
       growthCounters: s.counters && ['levelUps', 'feeds', 'skillsLearned', 'xpEarned', 'teensRaised'].map(k => s.counters[k]),
       pending: s.pendingFusion, lineage: s.lineage, clock: typeof s.clock?.maxSeen === 'number',
+      limits: s.limits ?? null, grantsApplied: s.grantsApplied ?? null, rev: s.rev ?? null, deviceId: s.deviceId ?? null, dailyWins: s.battle?.dailyWins,
       backups, sw: !!navigator.serviceWorker?.controller };
   });
   async function migrate(base, raw, withWorker) {
@@ -5398,8 +5432,8 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
       const seeded = JSON.parse(raw);
       const seededCount = Object.keys((seeded.version >= 10 ? seeded.dexV9 : seeded.discovered) || {}).length;
       assert(d.sw, `${name}: the dist page was not under the service worker`);
-      assert(d.version === CONFIG.save.schemaVersion && s.version === CONFIG.save.schemaVersion && CONFIG.save.schemaVersion === 11,
-        `${name}: both should migrate to v11 (dist ${d.version}, source ${s.version})`);
+      assert(d.version === CONFIG.save.schemaVersion && s.version === CONFIG.save.schemaVersion && CONFIG.save.schemaVersion === 12,
+        `${name}: both should migrate to v12 (dist ${d.version}, source ${s.version})`);
       // The seeded save is the one that loaded: its v9 log is kept as dexV9 (a fresh game would have none).
       assert(d.dexV9 && Object.keys(d.dexV9).length === seededCount, `${name}: dist dexV9 should hold the seeded ${seededCount} entries: ${d.dexV9 && Object.keys(d.dexV9).length}`);
       // Brief 058: the 10 -> 11 step ran in dist/: every creature has its E1 level and every Dex entry a bestLevel.
@@ -5409,6 +5443,12 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
       }
       assert(Object.values(d.discovered).every(e => Number.isInteger(e.bestLevel)), `${name}: every dist Dex entry should have a bestLevel`);
       assert(d.xpPool === 0 && d.xpFights === 0 && d.clock && d.growthCounters.join() === '0,0,0,0,0', `${name}: dist v11 fields: ${JSON.stringify([d.xpPool, d.xpFights, d.clock, d.growthCounters])}`);
+      // Brief 076: the 11 -> 12 step ran in dist/ too (the allowances' left counts; their window numbers are the load time's).
+      assert(d.limits && Number.isInteger(d.rev) && d.rev >= 1 && /^[0-9a-f]{32}$/.test(d.deviceId) && canon(d.grantsApplied) === '[]' && d.dailyWins === undefined,
+        `${name}: dist v12 fields: ${JSON.stringify([d.limits, d.rev, d.deviceId, d.grantsApplied, d.dailyWins])}`);
+      const lefts = x => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v.left]));
+      assert(canon(lefts(d.limits)) === canon(lefts(s.limits)), `${name}: limits differ between dist/ and the sources: ${JSON.stringify([d.limits, s.limits])}`);
+      if (name === 'frozenV11') assert(canon(d.items) === canon({ tapX5: 6 }), `frozenV11: dist should convert 2 + 1 + 3 charges to 6: ${JSON.stringify(d.items)}`);
       for (const f of ['discovered', 'dexV9', 'owed', 'claimed', 'relics', 'rebuild', 'creatures', 'habitats', 'xpPool', 'items', 'xpFights', 'growthCounters', 'pending', 'lineage'])
         assert(canon(d[f]) === canon(s[f]), `${name}: ${f} differs between dist/ and the sources:\n dist   ${canon(d[f]).slice(0, 400)}\n source ${canon(s[f]).slice(0, 400)}`);
       // The backup made before the step is the save exactly as stored, in both.
@@ -5431,8 +5471,9 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
     // The numbers (design section 9, Eugene's E6 A).
     for (const k of Object.keys(CB.elementMoves)) if (CB.moves[CB.elementMoves[k][0]].gain !== 10) fails.push(`builder ${k} gain should be 10`);
     if (CB.rivalBuilderGain !== 25 || CB.tap.energy !== 4 || CB.tap.perActionCap !== 4 || CB.tap.energyCapPerAction !== 25) fails.push('tap numbers ' + JSON.stringify(CB.tap));
-    if (JSON.stringify(CB.tap.multipliers) !== JSON.stringify({ tapX3: 3, tapX5: 5, tapX10: 10 })) fails.push('multipliers');
-    if (JSON.stringify(C.CONFIG.shop.tapCharges) !== JSON.stringify({ tapX3: { essence: 5 }, tapX5: { essence: 12 }, tapX10: { essence: 30 } })) fails.push('charge prices');
+    // Brief 076 (report 093 F5) pins one charge, ×5 for 10 essence (was ×3 / ×5 / ×10 for 5 / 12 / 30).
+    if (JSON.stringify(CB.tap.multipliers) !== JSON.stringify({ tapX5: 5 })) fails.push('multipliers');
+    if (JSON.stringify(C.CONFIG.shop.tapCharges) !== JSON.stringify({ tapX5: { essence: 10 } })) fails.push('charge prices');
     // Per tap and per action.
     // Brief 070: the expected per-tap gains come from CONFIG.battle.tap (only the pin above is a literal): the running
     // total of counted taps × energy × mult, clipped at energyCapPerAction, tap by tap.
@@ -5454,7 +5495,7 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
     for (let s = 1; s <= 40; s++) {
       const f = { ...makeBaseCreature({ rarity: 'rare', seed: s * 53 }), traits: [] };
       const rival = Bt.makeOpponent(f, s);
-      const b = Bt.startBattle(f, rival, s, { charge: 'tapX10' });
+      const b = Bt.startBattle(f, rival, s, { charge: 'tapX5' });
       while (!b.over) {
         const mine = b.next === 'you';
         const e0 = b.you.energy;
@@ -5465,12 +5506,14 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
       const many = {}, capped = {};
       for (let i = 0; i < 60; i++) { many[i] = 20; capped[i] = 4; }
       const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
-      if (strip(Bt.simulateBattle(f, rival, s, { charge: many }, { charge: 'tapX3' })) !== strip(Bt.simulateBattle(f, rival, s, { charge: capped }, { charge: 'tapX3' }))) fails.push(`seed ${s}: taps past the cap changed the fight`);
+      if (strip(Bt.simulateBattle(f, rival, s, { charge: many }, { charge: 'tapX5' })) !== strip(Bt.simulateBattle(f, rival, s, { charge: capped }, { charge: 'tapX5' }))) fails.push(`seed ${s}: taps past the cap changed the fight`);
     }
     // Replay (ADR 0009): seed + specials + taps + charge → the same fight; the recorded taps replay it; charges and taps matter.
     const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
     let tapsDiffer = 0;
-    const boosts = [null, { charge: 'tapX3' }, { charge: 'tapX5' }, { charge: 'tapX10' }];
+    const boosts = [null, { charge: 'tapX5' }]; // brief 076: one charge
+    // The replay checks keep brief 067's mix: no charge in 1 fight of 4, a charge in the rest (×3/×5/×10 then, ×5 now).
+    const replayBoosts = [null, { charge: 'tapX5' }, { charge: 'tapX5' }, { charge: 'tapX5' }];
     for (let s = 1; s <= 120; s++) {
       const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
       const rival = Bt.makeOpponent(f, s);
@@ -5479,7 +5522,7 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
         if ((i * 7 + s) % 3 === 0) taps[i] = Bt.movesOf(f)[1 + ((i + s) % 3)];
         if ((i + s) % 2 === 0) taps.charge[i] = (i * 3 + s) % 7;
       }
-      const boost = boosts[s % 4];
+      const boost = replayBoosts[s % replayBoosts.length];
       const r1 = Bt.simulateBattle(f, rival, s, taps, boost), r2 = Bt.simulateBattle(f, rival, s, taps, boost);
       if (strip(r1) !== strip(r2)) fails.push(`seed ${s}: same seed + taps + charge, different fight`);
       if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, r1.taps, boost))) fails.push(`seed ${s}: the recorded taps don't replay it`);
@@ -5490,7 +5533,7 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
     }
     // The charge changes fights (brief 070, review 090 F2). Its own pattern, so it checks the mechanic and not the cap:
     // a keeper who fires the dearest usable special when ready and taps the bar 1-3 times on every basic turn, with the
-    // charge against the next one in the list (none/×3/×5/×10). Run at caps 40, 30 and 25 (CONFIG changed in memory,
+    // charge against the other one in the list (none / ×5 since brief 076; was none/×3/×5/×10). Run at caps 40, 30 and 25 (CONFIG changed in memory,
     // put back after): 94, 87 and 83 of 120 at brief 070. A replay that ignores the boost gives 0, so 60 has room.
     const smartKeeper = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
     const keeperFight = (f, rival, s, boost) => {
@@ -5506,14 +5549,14 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
         for (let s = 1; s <= 120; s++) {
           const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
           const rival = Bt.makeOpponent(f, s);
-          if (keeperFight(f, rival, s, boosts[s % 4]) !== keeperFight(f, rival, s, boosts[(s + 1) % 4])) n++;
+          if (keeperFight(f, rival, s, boosts[s % boosts.length]) !== keeperFight(f, rival, s, boosts[(s + 1) % boosts.length])) n++;
         }
         chargeAt[cap] = n;
       }
     } finally { CB.tap.energyCapPerAction = cap0; }
     for (const [cap, n] of Object.entries(chargeAt)) if (n < 60) fails.push(`the charge should change fights at cap ${cap} (${n}/120)`);
     if (tapsDiffer < 60) fails.push(`bar taps should change fights (${tapsDiffer}/120)`);
-    // A keeper who fires specials does better tapping the bar than not, and better still with a ×10 charge.
+    // A keeper who fires specials does better tapping the bar than not, and better still with the ×5 charge.
     const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
     const play = (f, rival, s, bar, boost) => {
       const b = Bt.startBattle(f, rival, s, boost);
@@ -5524,13 +5567,13 @@ await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-cl
     for (let s = 1; s <= 300; s++) {
       const f = makeBaseCreature({ rarity: 'rare', seed: s * 31 });
       const rival = Bt.makeOpponent(f, s);
-      idle += play(f, rival, s, 0, null); tap4 += play(f, rival, s, 4, null); x10 += play(f, rival, s, 4, { charge: 'tapX10' });
+      idle += play(f, rival, s, 0, null); tap4 += play(f, rival, s, 4, null); x10 += play(f, rival, s, 4, { charge: 'tapX5' });
     }
-    if (!(tap4 > idle && x10 > tap4)) fails.push(`win counts should rise idle < tapping < ×10: ${idle}, ${tap4}, ${x10}`);
+    if (!(tap4 > idle && x10 > tap4)) fails.push(`win counts should rise idle < tapping < ×5: ${idle}, ${tap4}, ${x10}`);
     return { fails, idle, tap4, x10, chargeAt };
   });
   assert(out.fails.length === 0, out.fails.slice(0, 12).join('\n'));
-  console.log(`  (067 wins of 300 rare fights, specials fired when ready: no bar taps ${out.idle}, 4 taps ${out.tap4}, 4 taps ×10 ${out.x10}; the charge changes fights at caps 40/30/25: ${out.chargeAt[40]}/${out.chargeAt[30]}/${out.chargeAt[25]} of 120)`);
+  console.log(`  (067 wins of 300 rare fights, specials fired when ready: no bar taps ${out.idle}, 4 taps ${out.tap4}, 4 taps ×5 ${out.x10}; the charge changes fights at caps 40/30/25: ${out.chargeAt[40]}/${out.chargeAt[30]}/${out.chargeAt[25]} of 120)`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -5547,11 +5590,11 @@ await test('brief 067: finishSpar replays with the sealed boost only: a page tha
     const f = Object.values(S.creatures).find(c => c.habitatId !== null);
     f.level = CONFIG.growth.maxLevel; // XP to the pool: the fighter can't change between fights
     const g = Cr.grown(f);
-    // The taps a keeper with a ×10 charge would make (4 on the bar each action, specials when ready), plus junk a
-    // page might send. Then a seed those taps win with the ×10 sealed and lose with no charge.
+    // The taps a keeper with the ×5 charge would make (4 on the bar each action, specials when ready), plus junk a
+    // page might send (a ×10 it never sold). Then a seed those taps win with the ×5 sealed and lose with no charge.
     const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CONFIG.battle.moves[y].cost - CONFIG.battle.moves[x].cost)[0] ?? null;
     const tapsFor = s => {
-      const b = Bt.startBattle(g, Bt.makeOpponent(g, s), s, { charge: 'tapX10' });
+      const b = Bt.startBattle(g, Bt.makeOpponent(g, s), s, { charge: 'tapX5' });
       while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null, b.next === 'you' ? 4 : 0);
       return { ...b.taps, mult: 10, tapMult: 10, boost: { charge: 'tapX10' } };
     };
@@ -5559,16 +5602,16 @@ await test('brief 067: finishSpar replays with the sealed boost only: a page tha
     let seed = null, taps = null;
     for (let s = 1; s < 3000 && seed === null; s++) {
       const t = tapsFor(s);
-      if (win(s, t, { charge: 'tapX10' }) === 'you' && win(s, t, null) === 'foe') { seed = s; taps = t; }
+      if (win(s, t, { charge: 'tapX5' }) === 'you' && win(s, t, null) === 'foe') { seed = s; taps = t; }
     }
     if (seed === null) return ['no seed where the charge decides the fight'];
     const r = Sp.beginSpar(f.id, seed);
     if (r.spar.boost !== null) fails.push('no charge chosen: boost should be null');
     const res = Sp.finishSpar(r.spar.id, taps);
     if (res.winner !== 'foe') fails.push('the page\'s multiplier was used: ' + res.winner);
-    S.items.tapX10 = 1;
-    const r2 = Sp.beginSpar(f.id, seed, 'tapX10');
-    if (JSON.stringify(r2.spar.boost) !== JSON.stringify({ charge: 'tapX10' }) || JSON.stringify(S.battle.active.boost) !== JSON.stringify({ charge: 'tapX10' })) fails.push('the charge should be sealed in S.battle.active.boost');
+    S.items.tapX5 = 1;
+    const r2 = Sp.beginSpar(f.id, seed, 'tapX5');
+    if (JSON.stringify(r2.spar.boost) !== JSON.stringify({ charge: 'tapX5' }) || JSON.stringify(S.battle.active.boost) !== JSON.stringify({ charge: 'tapX5' })) fails.push('the charge should be sealed in S.battle.active.boost');
     const res2 = Sp.finishSpar(r2.spar.id, taps);
     if (res2.winner !== 'you') fails.push('the sealed charge was not used in the replay');
     return fails;
@@ -5601,18 +5644,22 @@ await test('brief 067: tap charges are bought only when essence covers them, use
     if (Sp.beginSpar(f.id, 7, 'tapX5').ok || S.battle.active) fails.push('fight started with a charge not held');
     if (Sp.beginSpar(f.id, 7, 'bogus').ok || S.battle.active) fails.push('fight started with an unknown charge');
     // Used up at the start; walking away doesn't refund it.
-    const a = Sp.beginSpar(f.id, 7, 'tapX3');
-    if (!a.ok || S.items.tapX3 !== 0) fails.push('charge not used up at beginSpar');
+    S.items.tapX5 = 1;
+    const a = Sp.beginSpar(f.id, 7, 'tapX5');
+    if (!a.ok || S.items.tapX5 !== 0) fails.push('charge not used up at beginSpar');
     Sp.abandonSpar();
-    if (S.items.tapX3 !== 0) fails.push('walking away refunded the charge');
+    if (S.items.tapX5 !== 0) fails.push('walking away refunded the charge');
     // Settling (win or lose) doesn't refund it either; one charge per fight.
-    S.items.tapX10 = 2;
+    S.items.tapX5 = 2;
     for (let s = 1; s <= 2; s++) {
-      const g = Sp.beginSpar(f.id, 100 + s, 'tapX10');
+      const g = Sp.beginSpar(f.id, 100 + s, 'tapX5');
       Sp.finishSpar(g.spar.id, {});
-      if (S.items.tapX10 !== 2 - s) fails.push(`after fight ${s}: ${S.items.tapX10} left`);
+      if (S.items.tapX5 !== 2 - s) fails.push(`after fight ${s}: ${S.items.tapX5} left`);
     }
-    if (Sp.beginSpar(f.id, 9, 'tapX10').ok) fails.push('a used-up charge started a fight');
+    if (Sp.beginSpar(f.id, 9, 'tapX5').ok) fails.push('a used-up charge started a fight');
+    // Brief 076: the old ×3 and ×10 are gone: not sold, and not usable even if a save says it holds one.
+    S.items.tapX10 = 1;
+    if (Sp.buyTapCharge('tapX10').ok || Sp.beginSpar(f.id, 9, 'tapX10').ok) fails.push('an old ×10 charge was sold or used');
     return fails;
   });
   assert(out.length === 0, out.join('\n'));
@@ -5802,29 +5849,31 @@ await test('brief 067 UI: the Ring sells and seals a charge, the energy bar is a
   await page.waitForTimeout(200);
   await page.click('#ring-roster .creature-card');
   await page.waitForSelector('#ring-charges');
-  await page.click('#ring-charges button[data-buy="tapX10"]');
+  await page.click('#ring-charges button[data-buy="tapX5"]');
   await page.waitForTimeout(100);
-  const bought = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX10, ess: S.resources.essence }; });
-  assert(bought.n === 1 && bought.ess === 70, 'buying ×10 should cost 30 essence: ' + JSON.stringify(bought));
-  assert(/×10/.test(await page.textContent('#btn-spar')), 'the bought charge should be chosen for the next fight');
+  const bought = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX5, ess: S.resources.essence }; });
+  assert(bought.n === 1 && bought.ess === 90, 'buying the ×5 should cost 10 essence (brief 076): ' + JSON.stringify(bought));
+  assert(/×5/.test(await page.textContent('#btn-spar')), 'the bought charge should be chosen for the next fight');
   let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 1, `ring with charges overflows by ${overflow}px`);
   await page.click('#btn-spar');
   await page.waitForSelector('#tap-energy');
-  const st = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX10, boost: S.battle.active?.boost }; });
-  assert(st.n === 0 && st.boost?.charge === 'tapX10', 'the charge should be used up and sealed: ' + JSON.stringify(st));
+  const st = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX5, boost: S.battle.active?.boost }; });
+  assert(st.n === 0 && st.boost?.charge === 'tapX5', 'the charge should be used up and sealed: ' + JSON.stringify(st));
   const box = await page.$eval('#tap-energy', el => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; });
   assert(box.h >= 44 && box.w >= 120, 'the tap target should be thumb-sized: ' + JSON.stringify(box));
-  assert(/×10/.test(await page.textContent('#tap-energy')), 'the bar should show the ×10');
+  assert(/×5/.test(await page.textContent('#tap-energy')), 'the bar should show the ×5');
   for (let i = 0; i < 6; i++) await page.click('#tap-energy');
   const pops = await page.$$eval('#tap-energy .tap-pop', els => els.map(e => e.textContent));
-  const fill = await page.evaluate(async () => { const T = (await import('/js/config.js')).CONFIG.battle.tap; return Math.min(T.energy * T.multipliers.tapX10, T.energyCapPerAction); });
-  assert(pops.length === 1 && pops[0] === `+${fill}⚡`, `×10: one tap fills the action (+${fill}), the rest show nothing: ` + JSON.stringify(pops));
+  // Brief 076: with the ×5, each counted tap pops what it adds until the action's cap; the rest show nothing.
+  const want = await page.evaluate(async () => { const Bt = await import('/js/battle.js'); const T = (await import('/js/config.js')).CONFIG.battle.tap;
+    return [1, 2, 3, 4, 5, 6].map(n => Bt.tapGain(n, T.multipliers.tapX5)).filter(g => g > 0).map(g => `+${g}⚡`); });
+  assert(want.length >= 1 && JSON.stringify(pops) === JSON.stringify(want), `×5: the taps should pop ${JSON.stringify(want)}, the rest nothing: ` + JSON.stringify(pops));
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 1, `fight overflows by ${overflow}px`);
   await page.click('#fight-leave');
   await page.waitForTimeout(4200);
-  const after = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX10, active: S.battle.active }; });
+  const after = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX5, active: S.battle.active }; });
   assert(after.n === 0 && after.active === null, 'walking away: no refund, nothing active');
   // The feed dialog.
   await page.evaluate(async () => {
@@ -5891,7 +5940,7 @@ await test('brief 069: bar taps count on basic turns only: a special turn ignore
       return { b, i, ev, energy: b.you.energy, moved: ev.find(e => e.kind === 'move')?.move };
     };
     for (let s = 1; s <= 30; s++) {
-      for (const boost of [null, { charge: 'tapX3' }, { charge: 'tapX10' }]) {
+      for (const boost of [null, { charge: 'tapX5' }]) { // brief 076: one charge
         // A special fires: the taps add nothing and aren't recorded (same action as with no taps at all).
         const cost = Bt.moveCostOf({ traits: [] }, 'flareBurst');
         const sp = turn(s, boost, cost, 'flareBurst', 4), sp0 = turn(s, boost, cost, 'flareBurst', 0);
@@ -5915,13 +5964,13 @@ await test('brief 069: bar taps count on basic turns only: a special turn ignore
     }
     // Replay (ADR 0009): same seed + specials + taps + boost = same fight; the recorded taps replay it; bar taps
     // sent for an action where a special fired make no difference; stepping and simulateBattle agree.
-    const boosts = [null, { charge: 'tapX3' }, { charge: 'tapX5' }, { charge: 'tapX10' }];
+    const boosts = [null, { charge: 'tapX5' }]; // brief 076: one charge
     const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
     let ignored = 0;
     for (let s = 1; s <= 120; s++) {
       const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
       const rival = Bt.makeOpponent(f, s);
-      const boost = boosts[s % 4];
+      const boost = boosts[s % boosts.length];
       const b = Bt.startBattle(f, rival, s, boost);
       const sent = { charge: {} };
       while (!b.over) {
@@ -6311,6 +6360,362 @@ await test('brief 073 UI: a tap moves the bar at once; a queued special fires wi
   if (rep.winner !== 'you') assert(/winding up/.test(rep.tip) && /answer/.test(rep.tip), 'the tip should teach answering: ' + rep.tip);
   const src = readFileSync(join(ROOT, 'js', 'ui_battle.js'), 'utf8');
   assert(!/as soon as its energy is ready/.test(src), 'the old losing tip is gone');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// --- Brief 076: economy floor on a 4-hour clock (save schema 12) ------------------------------------------------
+/** A page-side clock offset: every Date.now() and new Date() reads real time + `ms` (set from the test). */
+const SHIFT_CLOCK = () => {
+  const real = Date.now.bind(Date);
+  window.__shift = 0;
+  Date.now = () => real() + window.__shift;
+};
+
+await test('brief 076: only wallet.js changes S.resources (static scan, and it catches a stray write); grant() and spend() refuse a negative, zero, fractional or NaN amount', async () => {
+  const strip = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1');
+  // A write is an assignment to S.resources (or one of its currencies), ++/--, or Object.assign onto it.
+  const WRITE = /\bresources\s*(?:\.\s*\w+|\[[^\]]+\])?\s*(?:[-+*/]?=(?!=)|\+\+|--)|\+\+\s*S\.resources|--\s*S\.resources|Object\.assign\(\s*S\.resources/;
+  for (const bad of ['S.resources.essence += 5;', 'S.resources.coins = 0;', 'S.resources[k] -= n;', 'S.resources.relics++;', 'Object.assign(S.resources, x);'])
+    assert(WRITE.test(bad), `the scan should catch: ${bad}`);
+  for (const ok of ['if (S.resources.coins >= 5) x();', 'const r = S.resources.essence === 3;', 'resources: {'])
+    assert(!WRITE.test(ok), `the scan should not flag: ${ok}`);
+  // wallet.js is the one place; devkit.js is the dev build's cheat panel (never in a release build: DEV_KIT_BUILD).
+  const fails = [];
+  for (const f of (await readdir(join(ROOT, 'js'))).filter(f => f.endsWith('.js') && !['wallet.js', 'devkit.js'].includes(f))) {
+    const src = strip(await readFile(join(ROOT, 'js', f), 'utf8'));
+    src.split('\n').forEach((line, i) => { if (WRITE.test(line)) fails.push(`${f}:${i + 1}: ${line.trim()}`); });
+  }
+  assert(fails.length === 0, 'currency written outside wallet.js:\n' + fails.join('\n'));
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const W = await import('/js/wallet.js');
+    const Sh = await import('/js/shop.js');
+    S.resources.coins = 1e6; S.resources.essence = 1e4; S.resources.relics = 5;
+    const before = JSON.stringify(S.resources);
+    const bad = [-1000, -1, 0, 1.5, 0.1 + 0.2, NaN, Infinity, -Infinity, '5', null, undefined, [3], { n: 3 }];
+    const refused = [];
+    for (const n of bad) {
+      for (const c of ['coins', 'essence', 'relics']) {
+        if (W.grant(c, n, 'test')) refused.push(`grant ${c} ${n}`);
+        if (W.spend(c, n, 'test')) refused.push(`spend ${c} ${n}`);
+      }
+      if (n !== undefined) { // undefined means "1" (the default) for the shop's amount
+        if (Sh.buyEssence(n).ok) refused.push(`buyEssence(${n})`);
+        if (Sh.sellEssence(n).ok) refused.push(`sellEssence(${n})`);
+      }
+    }
+    if (W.grant('gold', 5, 'test') || W.spend('gold', 5, 'test')) refused.push('unknown currency');
+    if (W.spendCost({ coins: -5 }, 'test') || W.spendCost({ coins: 1.5 }, 'test') || W.spendCost({ essence: NaN }, 'test')) refused.push('spendCost with a bad part');
+    if (W.spend('relics', 6, 'test')) refused.push('spent more relics than held');
+    const after = JSON.stringify(S.resources);
+    // A good amount moves exactly that much, with its reason in the log.
+    const ok = W.grant('essence', 3, 'test grant') && W.spend('coins', 7, 'test spend');
+    const log = W.walletLog().slice(-2);
+    return { before, after, refused, ok, res: { ...S.resources }, log };
+  });
+  assert(out.refused.length === 0, 'these should have been refused: ' + out.refused.join(', '));
+  assert(out.before === out.after, `a refused call changed the purse: ${out.before} -> ${out.after}`);
+  assert(out.ok && out.res.essence === 1e4 + 3 && out.res.coins === 1e6 - 7, `a good amount: ${JSON.stringify(out.res)}`);
+  assert(out.log[0].reason === 'test grant' && out.log[0].amount === 3 && out.log[1].amount === -7, `the log keeps the reason: ${JSON.stringify(out.log)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 076: the 4-hour clock: 500 collects in one window give at most the allowance; buying essence and relics stops at the allowance; every limit and rate is CONFIG\'s (rates and limits pinned from the brief)', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const L = await import('/js/limits.js');
+    const { collectRevenue } = await import('/js/economy.js');
+    const Sh = await import('/js/shop.js');
+    const now = Date.now();
+    // A fresh allowance: one refill's worth, counted in the current window.
+    const fresh = Object.fromEntries(Object.keys(CONFIG.limits.allowances).map(k => [k, L.allowanceLeft(k, now)]));
+    const ess0 = S.resources.essence, coll0 = S.counters.collects;
+    for (let i = 0; i < 500; i++) { S.collectPool = 10; collectRevenue(); }
+    const collected = { essence: S.resources.essence - ess0, collects: S.counters.collects - coll0, left: L.allowanceLeft('collectEssence') };
+    S.resources.coins = 1e7;
+    let bought = 0; while (Sh.buyEssence(1).ok && bought < 1000) bought++;
+    const why = Sh.buyEssence(1).why;
+    let relics = 0; while (Sh.buyRelic().ok && relics < 100) relics++;
+    return { fresh, collected, bought, why, relics, cfg: { L: CONFIG.limits, shop: CONFIG.shop, clock: CONFIG.clock, rewards: CONFIG.battle.rewards, mult: CONFIG.battle.tap.multipliers },
+      text: L.allowanceText('buyEssence', now), cap: L.allowanceCap('buyEssence') };
+  });
+  const A = out.cfg.L.allowances;
+  // Pinned from brief 076's table (Eugene's yes, 10 Dec): change these only with a new decision.
+  assert(out.cfg.L.windowSeconds === 14400 && out.cfg.L.maxStoredRefills === 2 && out.cfg.clock.backwardsToleranceSec === 600, `clock knobs: ${JSON.stringify([out.cfg.L, out.cfg.clock])}`);
+  assert(canon(A) === canon({ buyEssence: { refill: 10, periodSeconds: 14400, maxStoredRefills: 2 }, collectEssence: { refill: 2, periodSeconds: 14400, maxStoredRefills: 2 },
+    paidWins: { refill: 1, periodSeconds: 14400, maxStoredRefills: 2 }, buyRelic: { refill: 1, periodSeconds: 43200, maxStoredRefills: 1 } }), `allowances: ${JSON.stringify(A)}`);
+  assert(out.cfg.shop.essenceCostCoins === 100 && out.cfg.shop.coinsPerEssence === 25 && out.cfg.shop.relicCostEssence === 120 && out.cfg.shop.essencePerRelic === 40 && out.cfg.shop.relicCostCoins === 12000,
+    `rates: ${JSON.stringify(out.cfg.shop)}`);
+  assert(canon(out.cfg.shop.tapCharges) === canon({ tapX5: { essence: 10 } }) && canon(out.cfg.mult) === canon({ tapX5: 5 }), `one charge, ×5 for 10: ${JSON.stringify([out.cfg.shop.tapCharges, out.cfg.mult])}`);
+  assert(!('dailyRewardedWins' in out.cfg.rewards), 'dailyRewardedWins is replaced by limits.allowances.paidWins');
+  for (const k of Object.keys(A)) assert(out.fresh[k] === A[k].refill, `${k} should start with one refill (${A[k].refill}): ${out.fresh[k]}`);
+  assert(out.collected.collects === 500 && out.collected.essence === A.collectEssence.refill && out.collected.left === 0,
+    `500 collects in one window: ${JSON.stringify(out.collected)} (allowance ${A.collectEssence.refill})`);
+  assert(out.bought === A.buyEssence.refill && /refill/.test(out.why), `essence buys in one window: ${out.bought}, then "${out.why}"`);
+  assert(out.relics === A.buyRelic.refill, `relic buys in one 12-hour period: ${out.relics}`);
+  // After every buy of the window: none left of the 20 it can hold, refilling at the next window.
+  assert(/^0 of 20 left · refills in (\d+h )?\d+m$|^0 of 20 left · refills in under 1m$/.test(out.text) && out.cap === 20, `the limit text: "${out.text}"`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 076: the clock guard: moving the clock back 1 hour, 1 day or 7 days starts no new window or day and pays no offline time; moving it forward refills at most 2; back and forward again refills nothing more', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: SHIFT_CLOCK, arg: null } });
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const L = await import('/js/limits.js');
+    const O = await import('/js/objectives.js');
+    const Sp = await import('/js/sparring.js');
+    const H = 3600e3, D = 24 * H;
+    const set = ms => { window.__shift = ms; };
+    const res = {};
+    set(0);
+    L.noteClock();
+    const keys = Object.keys(CONFIG.limits.allowances);
+    for (const k of keys) { L.allowanceLeft(k); S.limits[k].left = 0; }
+    O.ensureDailies();
+    const day = S.objectives.dailyDate, dailies = JSON.stringify(S.objectives.daily);
+    Sp.paidWinsLeft(); S.battle.xpFights = 7; // the Ring's day is today; 7 XP fights used
+    for (const [name, back] of [['1h', H], ['1d', D], ['7d', 7 * D]]) {
+      set(-back);
+      res[name] = { behind: L.clockBehind(), left: keys.map(k => L.allowanceLeft(k)), day: (O.ensureDailies(), S.objectives.dailyDate),
+        same: JSON.stringify(S.objectives.daily) === dailies, xp: (Sp.paidWinsLeft(), S.battle.xpFights) };
+    }
+    // Within the tolerance (5 minutes back) is not "behind".
+    set(-5 * 60e3); res.within = L.clockBehind();
+    // Forward 7 days: each allowance refills, but never past its cap (2 refills; the relic 1).
+    set(7 * D); L.noteClock();
+    res.fwd = Object.fromEntries(keys.map(k => [k, L.allowanceLeft(k)]));
+    res.caps = Object.fromEntries(keys.map(k => [k, L.allowanceCap(k)]));
+    for (const k of keys) S.limits[k].left = 0;
+    // Back to the real time, then forward to the same moment again: no second refill (w only moves forward).
+    set(0); res.backNow = keys.map(k => L.allowanceLeft(k));
+    set(7 * D); res.again = keys.map(k => L.allowanceLeft(k));
+    return { res, day, refill: Object.fromEntries(keys.map(k => [k, CONFIG.limits.allowances[k].refill])) };
+  });
+  const { res } = out;
+  for (const name of ['1h', '1d', '7d']) {
+    const r = res[name];
+    assert(r.behind, `${name} back should count as behind`);
+    assert(r.left.every(n => n === 0), `${name} back refilled an allowance: ${r.left}`);
+    assert(r.day === out.day && r.same, `${name} back re-rolled the dailies: ${r.day} vs ${out.day}`);
+    assert(r.xp === 7, `${name} back reset the day's XP fights: ${r.xp}`);
+  }
+  assert(!res.within, '5 minutes back is within the tolerance');
+  for (const [k, n] of Object.entries(res.fwd)) assert(n === res.caps[k] && n <= 2 * out.refill[k], `7 days forward: ${k} ${n}, cap ${res.caps[k]}`);
+  assert(res.backNow.every(n => n === 0) && res.again.every(n => n === 0), `stepping back and forward again refilled: ${res.backNow} / ${res.again}`);
+  // Offline time: a save whose maxSeen is a day ahead of the device clock pays nothing; one seen an hour ago pays the hour.
+  const off = await page.evaluate(async () => {
+    const save = await import('/js/save.js');
+    const { S } = await import('/js/state.js');
+    window.__shift = 0;
+    const now = Date.now();
+    const at = (lastSeen, maxSeen) => { const s = JSON.parse(JSON.stringify(S)); s.lastSeen = lastSeen; s.clock = { maxSeen }; localStorage.setItem('mft_save', JSON.stringify(s)); return save.loadGame(); };
+    return { ahead: at(now - 3600e3, now + 24 * 3600e3), normal: at(now - 3600e3, now - 3600e3), wroteBack: at(now - 24 * 3600e3, now - 3600e3) };
+  });
+  assert(off.ahead === 0, `a clock a day behind maxSeen paid ${off.ahead} s offline`);
+  assert(Math.abs(off.normal - 3600) < 30, `an hour away should pay about 3600 s: ${off.normal}`);
+  assert(Math.abs(off.wroteBack - 3600) < 30, `a save written with the clock back counts from maxSeen, not its old lastSeen: ${off.wroteBack}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 076: every round trip loses value (coins → essence → coins; essence → relic → essence; coins → relic → essence → coins), played through the Shop', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Sh = await import('/js/shop.js');
+    const SH = CONFIG.shop;
+    const r = {};
+    S.resources.coins = 1e6; S.resources.essence = 0; S.resources.relics = 0;
+    let c0 = S.resources.coins; Sh.buyEssence(1); Sh.sellEssence(1); r.coinEss = S.resources.coins - c0;
+    S.resources.essence = SH.relicCostEssence; Sh.forgeRelic(); Sh.breakRelic(); r.essRelic = S.resources.essence - SH.relicCostEssence;
+    S.resources.essence = 0; c0 = S.resources.coins; Sh.buyRelic(); Sh.breakRelic(); Sh.sellEssence(S.resources.essence); r.coinRelic = S.resources.coins - c0;
+    r.formula = { coinEss: SH.coinsPerEssence - SH.essenceCostCoins, essRelic: SH.essencePerRelic - SH.relicCostEssence,
+      coinRelic: SH.essencePerRelic * SH.coinsPerEssence - SH.relicCostCoins, essViaCoins: SH.relicCostCoins - SH.relicCostEssence * SH.essenceCostCoins };
+    return r;
+  });
+  assert(out.coinEss < 0 && out.coinEss === out.formula.coinEss, `coins → essence → coins should lose: ${out.coinEss}`);
+  assert(out.essRelic < 0 && out.essRelic === out.formula.essRelic, `essence → relic → essence should lose: ${out.essRelic}`);
+  assert(out.coinRelic < 0 && out.coinRelic === out.formula.coinRelic, `coins → relic → essence → coins should lose: ${out.coinRelic}`);
+  // Buying a relic with coins costs no less than buying its forge essence with coins would (no cheap route to relics).
+  assert(out.formula.essViaCoins <= 0, `a coin relic should not be cheaper than 120 essence at the coin price: ${out.formula.essViaCoins}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 076: the radiant egg shows its odds from the function that rolls it (70/25/5); changing the weights changes both', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Sh = await import('/js/shop.js');
+    const { switchTab } = await import('/js/ui.js');
+    S.counters.fusions = CONFIG.shop.radiantEggUnlockFusions; S.resources.relics = 1e5;
+    switchTab('shop');
+    const text = document.getElementById('radiant-odds').textContent;
+    const counts = {};
+    for (let i = 0; i < 3000; i++) { const r = Sh.buyRadiantEgg(); counts[r.creature.rarity] = (counts[r.creature.rarity] || 0) + 1; delete S.creatures[r.creature.id]; }
+    const saved = CONFIG.shop.radiantEggWeights;
+    CONFIG.shop.radiantEggWeights = { common: 0, uncommon: 0, rare: 0, epic: 100, legendary: 0, mythic: 0 };
+    switchTab('menagerie'); switchTab('shop');
+    const text2 = document.getElementById('radiant-odds').textContent;
+    const all = new Set(); for (let i = 0; i < 50; i++) { const r = Sh.buyRadiantEgg(); all.add(r.creature.rarity); delete S.creatures[r.creature.id]; }
+    CONFIG.shop.radiantEggWeights = saved;
+    return { text, counts, text2, all: [...all], odds: Sh.radiantEggOdds().odds };
+  });
+  assert(canon(out.odds) === canon([{ rarity: 'rare', pct: 70 }, { rarity: 'epic', pct: 25 }, { rarity: 'legendary', pct: 5 }]), `odds: ${JSON.stringify(out.odds)}`);
+  assert(out.text.includes('rare 70%, epic 25% or legendary 5%'), `the Shop should show the odds: ${out.text}`);
+  for (const o of out.odds) assert(Math.abs(100 * (out.counts[o.rarity] || 0) / 3000 - o.pct) < 4, `rolled ${o.rarity} ${out.counts[o.rarity]} of 3000 against ${o.pct}%`);
+  assert(out.text2.includes('epic 100%') && out.all.join() === 'epic', `a changed weight should change the text and the roll: ${out.text2} ${out.all}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 076 UI: the Shop shows "N of M left · refills in …" for essence and relic buys, the Ring for paid wins, the Menagerie for Collect essence; the money cards and the exchange table read CONFIG; 390px', async () => {
+  const { page, ctx, errors } = await openPage();
+  const st = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const L = await import('/js/limits.js');
+    S.resources.coins = 1e6;
+    return { ess: L.allowanceText('buyEssence'), relic: L.allowanceText('buyRelic'), collect: L.allowanceText('collectEssence'), wins: L.allowanceText('paidWins') };
+  });
+  const LINE = /^\d+ of \d+ left · (refills in (\d+h )?\d+m|refills in under 1m|full)$/;
+  for (const [k, t] of Object.entries(st)) assert(LINE.test(t), `${k} limit text: "${t}"`);
+  await page.click('.tab[data-tab="shop"]');
+  await page.evaluate(() => { document.querySelector('#tab-shop details.section').open = true; });
+  const shop = await page.$$eval('[data-limit]', ns => Object.fromEntries(ns.map(n => [n.dataset.limit, n.textContent.trim()])));
+  assert(shop.buyEssence === st.ess && shop.buyRelic === st.relic, `the Shop's limit lines: ${JSON.stringify(shop)} vs ${JSON.stringify(st)}`);
+  await page.click('#buy-essence');
+  await page.waitForTimeout(100);
+  const after = await page.$eval('[data-limit="buyEssence"]', n => n.textContent.trim());
+  assert(after.startsWith(`${Number(st.ess.split(' ')[0]) - 1} of`), `after one buy: "${after}" (was "${st.ess}")`);
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `the Shop overflows by ${overflow}px at 390px`);
+  await page.click('.tab[data-tab="ring"]');
+  const ring = await page.$eval('#ring-paid', n => n.textContent);
+  assert(ring.includes(st.wins), `the Ring should show the paid wins line: ${ring}`);
+  await page.click('.tab[data-tab="menagerie"]');
+  const coll = await page.$eval('[data-limit="collectEssence"]', n => n.textContent);
+  assert(coll.includes(st.collect), `the Menagerie should show Collect's essence line: ${coll}`);
+  // Help: the exchange table, one row per exchange, every number from CONFIG.
+  await page.click('#btn-menu'); await page.click('#btn-help');
+  await page.click('#help-money > summary');
+  const tbl = await page.$$eval('#help-money .exchange-table tr', rs => rs.slice(1).map(r => [...r.children].map(td => td.textContent.trim())));
+  const C = await page.evaluate(async () => (await import('/js/config.js')).CONFIG);
+  const f = n => n.toLocaleString('en-US');
+  assert(canon(tbl) === canon([
+    ['🪙 → 💠', `${f(C.shop.essenceCostCoins)} 🪙`, '1 💠', '10 every 4 hours, up to 20 saved up'],
+    ['💠 → 🪙', '1 💠', `${f(C.shop.coinsPerEssence)} 🪙`, 'none'],
+    ['💠 → 🏺', `${f(C.shop.relicCostEssence)} 💠`, '1 🏺', 'none'],
+    ['🏺 → 💠', '1 🏺', `${f(C.shop.essencePerRelic)} 💠`, 'none'],
+    ['🪙 → 🏺', `${f(C.shop.relicCostCoins)} 🪙`, '1 🏺', '1 every 12 hours']]), `the exchange table: ${JSON.stringify(tbl)}`);
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `Help overflows by ${overflow}px at 390px`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 076 migration: the frozen v11 save boots as v12 with every field (allowances, one ×5 charge per charge held, rev, deviceId, grantsApplied); backed up first; nothing else changes; a reload changes nothing; a v99 save is left untouched', async () => {
+  const raw = dexV11Raw();
+  const v11 = JSON.parse(raw);
+  assert(v11.version === 11 && canon(v11.items) === canon({ tapX3: 2, tapX5: 1, tapX10: 3 }) && v11.battle.dailyWins === 3, 'the fixture is the v11 save it says it is');
+  const { page, ctx, errors } = await openPage(BASE, { init: seedOnce(raw) });
+  const read = () => page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js');
+    const { S } = await import('/js/state.js');
+    const save = await import('/js/save.js');
+    return { live: JSON.parse(JSON.stringify(S)), stored: JSON.parse(localStorage.getItem('mft_save')), schema: CONFIG.save.schemaVersion, off: save.savingOffReason(), now: Date.now() };
+  });
+  const a = await read();
+  assert(a.schema === 12, `the save schema should be 12 (brief 076 pins this): ${a.schema}`);
+  assert(a.live.version === 12 && a.stored.version === 12 && a.off === null, `the v11 save should load and be stored as v12 with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
+  const s = a.stored;
+  // The v12 fields.
+  assert(canon(s.items) === canon({ tapX5: 6 }), `2 + 1 + 3 charges held should become 6 ×5 charges: ${JSON.stringify(s.items)}`);
+  assert(!('dailyWins' in s.battle), 'battle.dailyWins should be gone (paid wins are an allowance)');
+  const W = (ms, sec) => Math.floor(ms / 1000 / sec);
+  const want = { buyEssence: [10, 14400], collectEssence: [2, 14400], paidWins: [1, 14400], buyRelic: [1, 43200] };
+  assert(Object.keys(s.limits).sort().join() === Object.keys(want).sort().join(), `limits keys: ${Object.keys(s.limits)}`);
+  for (const [k, [left, sec]] of Object.entries(want))
+    assert(s.limits[k].left <= left && Math.abs(s.limits[k].w - W(a.now, sec)) <= 1, `limits.${k}: ${JSON.stringify(s.limits[k])} (want ${left} left, window ${W(a.now, sec)})`);
+  assert(s.limits.buyEssence.left === 10 && s.limits.buyRelic.left === 1 && s.limits.paidWins.left === 1, `allowances start with one refill: ${JSON.stringify(s.limits)}`);
+  assert(Number.isInteger(s.rev) && s.rev >= 1, `rev should count the saves since the step: ${s.rev}`);
+  assert(/^[0-9a-f]{32}$/.test(s.deviceId), `deviceId: ${s.deviceId}`);
+  assert(Array.isArray(s.grantsApplied) && s.grantsApplied.length === 0, `grantsApplied: ${JSON.stringify(s.grantsApplied)}`);
+  assert(s.clock.maxSeen >= v11.clock.maxSeen, `clock.maxSeen kept or later: ${s.clock.maxSeen} vs ${v11.clock.maxSeen}`);
+  // Nothing else changes: creatures, lineage, Dex, habitats, the pending fusion, essence and relics.
+  for (const k of Object.keys(v11)) {
+    if (['version', 'lastSeen', 'items', 'battle', 'clock', 'resources', 'collectPool', 'counters', 'objectives'].includes(k)) continue;
+    assert(canon(s[k]) === canon(v11[k]), `the step changed "${k}"`);
+  }
+  const { dailyWins, ...bat } = v11.battle;
+  assert(canon({ ...s.battle, tour: bat.tour }) === canon(bat), `battle changed beyond dailyWins: ${JSON.stringify(s.battle)}`);
+  assert(Object.keys(s).sort().join() === [...Object.keys(v11), 'limits', 'rev', 'deviceId', 'grantsApplied'].sort().join(), `the stored save's fields: ${Object.keys(s).sort()}`);
+  assert(s.resources.essence === v11.resources.essence && s.resources.relics === v11.resources.relics, 'the step must pay or take nothing');
+  // Backed up first: one backup, the v11 save exactly as stored.
+  let b = await backupsOf(page);
+  assert(b.length === 1 && b[0].v === raw, `expected one backup holding the v11 save byte for byte, got ${b.length}`);
+  // A reload reads the v12 save as it is.
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  const c = await read();
+  for (const k of Object.keys(s)) {
+    if (['lastSeen', 'resources', 'collectPool', 'counters', 'rev', 'clock', 'battle', 'moneyHints', 'objectives'].includes(k)) continue; // ticks, saves and openPage move these
+    assert(canon(c.stored[k]) === canon(s[k]), `loading the v12 save again changed "${k}"`);
+  }
+  // The test page marks Cinder's Ring tour seen (openPage); the rest of the battle record must stay as stepped.
+  assert(canon({ ...c.stored.battle, tour: null }) === canon({ ...s.battle, tour: null }), `loading the v12 save again changed the battle record: ${JSON.stringify(c.stored.battle)}`);
+  assert(c.stored.rev > s.rev && c.stored.deviceId === s.deviceId, `rev goes up, deviceId stays: ${s.rev} -> ${c.stored.rev}`);
+  b = await backupsOf(page);
+  assert(b.length === 1, `loading the v12 save again wrote another backup: ${b.length}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  // v99: left exactly as stored, no backup, saving off.
+  const raw99 = dexV11Raw(x => { x.version = 99; });
+  const p2 = await openPage(BASE, { init: seedEachLoad(raw99) });
+  await p2.page.waitForTimeout(800);
+  const o = await p2.page.evaluate(async () => ({ stored: localStorage.getItem('mft_save'), off: (await import('/js/save.js')).savingOffReason(),
+    backups: Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup')).length }));
+  assert(o.stored === raw99 && o.off === 'newer' && o.backups === 0, `a v99 save should be untouched: ${JSON.stringify({ same: o.stored === raw99, off: o.off, backups: o.backups })}`);
+  await p2.ctx.close();
+});
+
+await test('brief 076: paid Ring wins come from the 4-hour allowance (1 a window, 2 saved up); a win with none left pays nothing; one ×5 charge for 10 essence', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: SHIFT_CLOCK, arg: null } });
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Sp = await import('/js/sparring.js');
+    const Bt = await import('/js/battle.js');
+    const { grown } = await import('/js/creature.js');
+    const L = await import('/js/limits.js');
+    const f = Object.values(S.creatures)[0];
+    const win = s => Bt.simulateBattle(grown(f), Bt.makeOpponent(grown(f), s), s, {}, null).winner === 'you';
+    const seeds = []; for (let s = 1; s < 2000 && seeds.length < 4; s++) if (win(s)) seeds.push(s);
+    const r = { left0: Sp.paidWinsLeft(), cap: Sp.paidWinsCap(), pays: [] };
+    for (const s of seeds.slice(0, 2)) {
+      const c0 = S.resources.coins, e0 = S.resources.essence;
+      const sp = Sp.beginSpar(f.id, s); const res = Sp.finishSpar(sp.spar.id, {});
+      r.pays.push({ reward: !!res.reward, capped: res.capped, coins: S.resources.coins - c0, essence: S.resources.essence - e0 });
+    }
+    window.__shift = 3 * 4 * 3600e3; // three windows later: refills 2 at most (the cap)
+    r.later = Sp.paidWinsLeft();
+    S.resources.essence = 25;
+    r.charge = { buy: Sp.buyTapCharge('tapX5').ok, ess: S.resources.essence, held: S.items.tapX5, x3: Sp.buyTapCharge('tapX3').ok, keys: Sp.tapChargeKeys() };
+    return r;
+  });
+  assert(out.left0 === 1 && out.cap === 2, `a fresh keeper has 1 paid win, up to 2: ${out.left0} / ${out.cap}`);
+  assert(out.pays[0].reward && out.pays[0].coins > 0 && out.pays[0].essence > 0, `the first win pays: ${JSON.stringify(out.pays[0])}`);
+  assert(!out.pays[1].reward && out.pays[1].capped && out.pays[1].coins === 0 && out.pays[1].essence === 0, `the second win in the window pays nothing: ${JSON.stringify(out.pays[1])}`);
+  assert(out.later === 2, `three windows later the allowance holds its cap of 2: ${out.later}`);
+  assert(out.charge.buy && out.charge.ess === 15 && out.charge.held === 1 && !out.charge.x3 && out.charge.keys.join() === 'tapX5', `one ×5 charge for 10: ${JSON.stringify(out.charge)}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

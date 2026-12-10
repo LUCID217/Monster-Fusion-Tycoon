@@ -6,7 +6,8 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, setState, freshState } from './state.js';
+import { S, setState, freshState, newDeviceId } from './state.js';
+import { noteClock, clockBehind } from './limits.js';
 import { syncIdCounter, speciesName, speciesSignature, pairOfTypes } from './creature.js';
 import { remapCreatureShape, remapElement } from './legacy.js';
 import { biomeName } from './economy.js';
@@ -18,7 +19,20 @@ import { applyDexRebuild } from './dex.js';
 // The discovery milestone steps up to save v9 (brief 046: CONFIG's steps were scaled for the 375-species Dex).
 const DISCOVERY_STEPS_V9 = [3, 8, 20, 50, 120];
 // Steps that re-file data a keeper can see: the save as stored is copied to a timestamped backup before they run.
-const BACKUP_BEFORE_STEPS = [9, 10];
+// Brief 076: the 11 -> 12 step converts tap charges (paid for with essence), so it backs up first too.
+const BACKUP_BEFORE_STEPS = [9, 10, 11];
+
+// The v11 -> v12 allowances (brief 076), frozen here like TIER_LEVEL_V11: each starts with one refill's worth,
+// counted in its own period from the load time. Never read from CONFIG.limits, so a later change can't change
+// what this old step does.
+const LIMITS_V12 = {
+  buyEssence: { left: 10, periodSeconds: 14400 },
+  collectEssence: { left: 2, periodSeconds: 14400 },
+  paidWins: { left: 1, periodSeconds: 14400 },
+  buyRelic: { left: 1, periodSeconds: 43200 },
+};
+// The v11 charge keys; every charge held becomes one ×5 charge (brief 076, report 093 F5).
+const CHARGES_V11 = ['tapX3', 'tapX5', 'tapX10'];
 
 // The v10 -> v11 starting level by fusion tier (brief 058, Eugene's E1): the level that keeps the picture each
 // creature showed under v10 (tiers 1-3 baby, 4-6 kid, 7+ teen). Frozen here, never read from STAGE_TIERS or
@@ -203,6 +217,32 @@ const MIGRATIONS = {
     save.version = 11;
     return save;
   },
+  // v11 -> v12: the economy floor (brief 076, report 093 F2, F3, F5). Adds the 4-hour allowances (`limits`, one
+  // refill's worth each, LIMITS_V12), converts tap charges to the one ×5 charge (every ×3, ×5 and ×10 held becomes one
+  // ×5: `items` is then { tapX5: n }), and drops battle.dailyWins (paid wins are the paidWins allowance now). A fight
+  // on at migration keeps its boost as the ×5 charge (boot walks away from it anyway). Also, unused for now, so the
+  // format changes once (report 093 Part 1 b): `rev` 0 (+1 on every save), a random `deviceId` and `grantsApplied`
+  // []. `clock.maxSeen` is kept (the moved-clock guard reads it from now on). Creatures, the lineage ledger, the Dex
+  // and every balance are untouched: no currency is paid or taken.
+  11: (save) => {
+    const items = isPlainObject(save.items) ? save.items : {};
+    const held = CHARGES_V11.reduce((n, k) => n + (Number.isInteger(items[k]) && items[k] > 0 ? items[k] : 0), 0);
+    save.items = { tapX5: held };
+    if (isPlainObject(save.battle)) {
+      delete save.battle.dailyWins;
+      const active = save.battle.active;
+      if (isPlainObject(active) && isPlainObject(active.boost)) active.boost = { charge: 'tapX5' };
+    }
+    const now = Date.now();
+    save.limits = {};
+    for (const [k, a] of Object.entries(LIMITS_V12)) save.limits[k] = { left: a.left, w: Math.floor(now / 1000 / a.periodSeconds) };
+    if (!isPlainObject(save.clock) || !Number.isFinite(save.clock.maxSeen)) save.clock = { maxSeen: now };
+    save.rev = 0;
+    save.deviceId = newDeviceId();
+    save.grantsApplied = [];
+    save.version = 12;
+    return save;
+  },
 };
 
 /** True if localStorage is actually usable (private mode / quota can kill it). */
@@ -316,6 +356,8 @@ export function saveGame() {
   if (lockIfNewerStored(saveKey())) return false;
   try {
     S.lastSeen = Date.now();
+    noteClock(S.lastSeen);
+    S.rev = (Number.isInteger(S.rev) && S.rev >= 0 ? S.rev : 0) + 1; // v12: one more each save (report 093 Part 1 b)
     localStorage.setItem(saveKey(), JSON.stringify(S));
     return true;
   } catch (e) {
@@ -453,6 +495,8 @@ function adoptSave(save, raw) {
     migrationBackupKey = writeBackup(key, raw);
     if (!migrationBackupKey) console.warn(`MFT: the backup before migrating ${key} could not be written; migrating anyway`);
   }
+  // The moved-clock guard reads the latest time this save had seen as stored, not one a migration step stamps now.
+  const seenAtLoad = isPlainObject(save.clock) && Number.isFinite(save.clock.maxSeen) ? save.clock.maxSeen : null;
   // Run migrations forward one version at a time.
   while (save.version < CONFIG.save.schemaVersion) {
     const step = MIGRATIONS[save.version];
@@ -477,7 +521,20 @@ function adoptSave(save, raw) {
   setState(merged);
   syncIdCounter(merged.counters.creatureId ?? 1);
   if (backsUp) persistMigrated(key, migrationBackupKey);
-  return Math.max(0, (Date.now() - (merged.lastSeen || Date.now())) / 1000);
+  return offlineSeconds(merged.lastSeen, seenAtLoad);
+}
+
+/**
+ * Seconds away since the save was last seen, for offline progress (brief 076, report 093 F3). A clock moved back past
+ * clock.maxSeen pays nothing, and time is counted from the later of lastSeen and maxSeen, so a save written while the
+ * clock was back can't pay the gap again once the clock is put right. A forward jump can't be told from real time
+ * offline: it is paid up to CONFIG.economy.offlineCapSeconds, as before.
+ */
+function offlineSeconds(lastSeen, seenAtLoad) {
+  const now = Date.now();
+  if (clockBehind(now)) return 0;
+  const last = Number.isFinite(lastSeen) ? lastSeen : now;
+  return Math.max(0, (now - Math.max(last, seenAtLoad === null ? 0 : seenAtLoad)) / 1000);
 }
 
 /**

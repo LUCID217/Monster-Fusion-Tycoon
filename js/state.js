@@ -5,6 +5,7 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
+import { freshSeed } from './rng.js';
 
 /** Build a brand-new game state (fresh save). Shape == CONFIG.save.schemaVersion. */
 export function freshState() {
@@ -64,8 +65,7 @@ export function freshState() {
       wins: 0, losses: 0,
       streak: 0,          // current win streak
       bestStreak: 0,
-      dailyDate: null,    // 'YYYY-MM-DD' that dailyWins counts for
-      dailyWins: 0,       // rewarded wins today (capped by CONFIG.battle.rewards.dailyRewardedWins)
+      dailyDate: null,    // 'YYYY-MM-DD' that xpFights counts for (paid wins: limits.paidWins since v12)
       xpFights: 0,        // v11: fights today that gave XP (capped by CONFIG.battle.xp.fullFightsPerDay)
       active: null,       // { id, creatureId, seed, startedAt, boost } while a fight is on; that creature earns nothing
       tour: { done: false, step: 0, base: null }, // Cinder's Ring tour (v9+): shown on the first Ring visit
@@ -76,10 +76,23 @@ export function freshState() {
       relics: false,
     },
     xpPool: 0,            // v11 (brief 058): the keeper's XP pool; fills from fusion refunds (spent from build C)
-    items: { tapX3: 0, tapX5: 0, tapX10: 0 }, // v11: tap-multiplier charges (build B)
-    clock: { maxSeen: Date.now() },           // v11: latest time seen (build B's moved-clock guard)
+    items: { tapX5: 0 },                      // v11: tap-multiplier charges (build B); one ×5 charge since v12
+    clock: { maxSeen: Date.now() },           // v11: latest time seen (the moved-clock guard, limits.js, since v12)
+    // v12 (brief 076): the 4-hour allowances, key -> { left, w } (limits.js); each starts with one refill's worth.
+    limits: Object.fromEntries(Object.entries(CONFIG.limits.allowances).map(([k, a]) =>
+      [k, { left: a.refill, w: Math.floor(Date.now() / 1000 / a.periodSeconds) }])),
+    rev: 0,               // v12: +1 on every save (saveGame); unused until cloud saves
+    deviceId: newDeviceId(), // v12: a random id for this save's device; unused until cloud saves
+    grantsApplied: [],    // v12: ids of purchase grants already paid; unused until the store
     lastSeen: Date.now(), // for offline progress on load
   };
+}
+
+/** A random 32-hex-digit id (v12 `deviceId`). Not game logic: nothing about play depends on it. */
+export function newDeviceId() {
+  const bytes = new Uint8Array(16);
+  try { crypto.getRandomValues(bytes); } catch { for (let i = 0; i < 16; i++) bytes[i] = freshSeed() & 0xff; }
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** The live state. Replaced wholesale by load/wipe via setState(). */
@@ -108,25 +121,7 @@ export function habitatCapacity(h) {
   return CONFIG.habitats.baseCapacity + (h.level - 1) * CONFIG.habitats.capacityPerLevel;
 }
 
-export function canAfford(cost) {
-  return (cost.coins ?? 0) <= S.resources.coins
-    && (cost.essence ?? 0) <= S.resources.essence
-    && (cost.relics ?? 0) <= S.resources.relics;
-}
-
-/** Deduct a {coins?, essence?, relics?} cost. Returns false (no-op) if unaffordable. */
-export function spend(cost) {
-  if (!canAfford(cost)) return false;
-  S.resources.coins -= cost.coins ?? 0;
-  S.resources.essence -= cost.essence ?? 0;
-  S.resources.relics -= cost.relics ?? 0;
-  return true;
-}
-
-export function earnCoins(n) {
-  S.resources.coins += n;
-  S.counters.coinsEarned += n;
-}
+// Currencies change only in wallet.js (grant / spend, brief 076).
 
 /** True while the first-run tutorial's free egg is still on offer. */
 export function tutorialFreeEgg() {
@@ -136,13 +131,4 @@ export function tutorialFreeEgg() {
 /** True while the first-run tutorial's free, quick fusion is still on offer. */
 export function tutorialFreeFusion() {
   return !!S.tutorial && !S.tutorial.done && !S.tutorial.freeFusionUsed;
-}
-
-/** Cinder's farewell gift: pays CONFIG.tutorial.farewellGiftCoins once per save.
- *  Returns true if it paid just now (false if it was already given). */
-export function payFarewellGift() {
-  if (S.tutorial.giftGiven) return false;
-  S.tutorial.giftGiven = true;
-  S.resources.coins += CONFIG.tutorial.farewellGiftCoins;
-  return true;
 }

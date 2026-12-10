@@ -22,6 +22,7 @@ import { computeChild, childSeedFor, fusionOdds, registerDiscovery } from './fus
 import { recordFusion } from './lineage.js';
 import { economyTick, totalPerSec, makeHabitat } from './economy.js';
 import { hashStr } from './rng.js';
+import { allowanceCap, windowNo } from './limits.js';
 import { artOptions, artStatus, intendedArtKey, resolveCreatureArt, stageOf, artImage, hybridPairOf, shownCode, creatureArtUrl } from './art.js';
 import {
   openModal, closeModal, confirmModal, toast, renderResources, renderActiveTab, currentTab,
@@ -47,7 +48,7 @@ export function tickEconomy(dt) {
 }
 
 /** Jump the game clock forward: economy, the pending fusion timer and (for a day or more) the
- *  daily objectives and paid Ring wins. Eggs hatch instantly, so there is no hatch timer. */
+ *  daily objectives and the 4-hour allowances. Eggs hatch instantly, so there is no hatch timer. */
 export function fastForward(sec) {
   tickEconomy(sec);
   if (S.pendingFusion) {
@@ -57,6 +58,10 @@ export function fastForward(sec) {
   if (sec >= D.fastForwardSec[D.fastForwardSec.length - 1]) {
     S.objectives.dailyDate = null;      // re-rolled on the next tick (still seeded by today's date)
     if (S.battle) S.battle.dailyDate = null;
+    // Brief 076: the 4-hour allowances (paid wins, essence and relic buys, Collect essence) refill to their caps.
+    for (const k of Object.keys(CONFIG.limits.allowances)) {
+      S.limits[k] = { left: allowanceCap(k), w: windowNo(Date.now(), CONFIG.limits.allowances[k].periodSeconds) };
+    }
   }
 }
 

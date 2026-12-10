@@ -11,7 +11,9 @@
 // ============================================================================
 
 import { CONFIG, ELEMENTS, ELEMENT_CYCLE, overcomesTarget } from './config.js';
-import { S, reserveCreatures, creaturesInHabitat, habitatCapacity, tutorialFreeEgg, tutorialFreeFusion, payFarewellGift } from './state.js';
+import { S, reserveCreatures, creaturesInHabitat, habitatCapacity, tutorialFreeEgg, tutorialFreeFusion } from './state.js';
+import { payFarewellGift } from './wallet.js';
+import { allowanceRefillText } from './limits.js';
 import { nextHabitatCost } from './economy.js';
 import { saveGame } from './save.js';
 import { generateCreatureArt } from './art.js';
@@ -272,8 +274,7 @@ const RING_STEPS = [
   },
   {
     id: 'ring-rewards', rewind: backToStart,
-    say: () => `<b>Win</b> and you earn 🪙 coins and 💠 essence (for your first
-      ${CONFIG.battle.rewards.dailyRewardedWins} wins each day). <b>Don't win?</b> No problem at all:
+    say: () => `<b>Win</b> and you earn 🪙 coins and 💠 essence (${allowanceRefillText('paidWins')}). <b>Don't win?</b> No problem at all:
       it costs nothing, so just tap <b>Rematch</b> and try again!`,
     next: 'Good to know!',
   },

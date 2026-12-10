@@ -93,8 +93,9 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   price creeps up; free when you're down to <2 creatures — the anti-softlock
   mercy rule), element eggs (pick the element for +50%,
   `CONFIG.shop.elementEggSurcharge`), radiant eggs (guaranteed rare+, locked
-  until 15 fusions), lossy
-  resource exchange (coins ⇄ essence ⇄ relics), and permanent staff hires
+  until 15 fusions; the Shop shows their odds, rare 70%, epic 25%, legendary 5%,
+  from `radiantEggOdds()`, the function that rolls them), lossy
+  resource exchange (coins ⇄ essence ⇄ relics, below), and permanent staff hires
   gated behind progression. Habitats can be upgraded, decorated, re-biomed,
   and expanded; creatures can be sold/retired for coins.
 - **Collection** — the storybook Dex: 375 species, 75 an element. Each
@@ -104,8 +105,45 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   found. Undiscovered species show as "?". (Hidden secret recipes are a
   planned later pass.)
 - **Objectives** — date-seeded dailies + lifetime milestones. Milestones pay
-  relics (premium material); the Shop can also forge one from
-  `CONFIG.shop.relicCostEssence` essence (a steep, lossy trade).
+  relics; the Shop can also forge one from `CONFIG.shop.relicCostEssence`
+  essence or sell one for `relicCostCoins` coins (1 every 12 hours).
+- **The economy floor** (brief 076, save v12; Eugene 10 Dec). Each currency
+  has one job: **coins run the menagerie** (eggs, fusions, habitats, upkeep),
+  **essence is time and fusions** (fusions, the tap charge), **relics are
+  rare** (staff, radiant eggs). Every coin, essence and relic change goes
+  through `grant()` / `spend()` in `wallet.js` with a reason; they refuse a
+  negative, zero, fractional or NaN amount, and a test fails if any other
+  module writes `S.resources` (upkeep, which bills fractions of a coin, goes
+  through `drainUpkeep()`; Collect pays the pool's whole coins and keeps the
+  fraction). **The 4-hour clock:** window `w = floor(UTC seconds / 14,400)`
+  (`CONFIG.limits.windowSeconds`, the same rotation the shop will use). Each
+  allowance refills by one refill at each new window and holds at most 2
+  refills (`maxStoredRefills`); the relic buy has its own 12-hour period,
+  holding 1. Daily objectives, the daily reward and `fullFightsPerDay` stay
+  daily.
+
+  | What | Rate | Limit |
+  |---|---|---|
+  | Coins → essence | 100 coins each (`essenceCostCoins`) | 10 per window, holds 20 |
+  | Essence → coins | 25 coins each (`coinsPerEssence`) | none |
+  | Forge relic | 120 essence (`relicCostEssence`) | none |
+  | Break relic | 40 essence (`essencePerRelic`) | none |
+  | Coins → relic | 12,000 coins (`relicCostCoins`) | 1 per 12 hours, holds 1 |
+  | Collect essence | 1 a press (`essenceTricklePerCollect`) | 2 per window, holds 4 |
+  | Ring paid wins | as before | 1 per window, holds 2 |
+  | Tap charge | one charge, ×5, 10 essence | none |
+
+  Every round trip loses value (tests). The Shop, the Ring and the
+  Menagerie show each limit as "7 of 20 left · refills in 2h 14m"; Help's
+  "How money works" ends with the exchange table, drawn from `CONFIG`.
+  **The clock guard** (report 093 F3): `S.clock.maxSeen` is the latest time
+  the game has seen (each tick, boot and save). A clock more than
+  `CONFIG.clock.backwardsToleranceSec` (600 s) behind it starts no new window
+  or day and pays no offline time, and offline time counts from the later of
+  `lastSeen` and `maxSeen`; an allowance's window number only moves forward,
+  so stepping the clock back and forth can't refill twice. A forward jump
+  can't be caught offline: it gets at most 2 refills of each allowance, one
+  day's dailies and 2 hours of offline income (login will settle it).
 - **Lineage** — every fusion is recorded in an append-only ancestry ledger
   (`S.lineage`, childId → parent snapshots, ~0.4 KB of JSON per fusion — a
   1000-fusion save spends ~400 KB of the ~5 MB localStorage budget). The 🌳
@@ -129,7 +167,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   **taps the energy bar** to fill it: each tap adds 4 × the fight's charge
   multiplier toward the fighter's next move, only the first 4 taps of a move
   count and taps add at most 25 a move, so an auto-clicker gets nothing a keen
-  player can't. **Tap charges** (×3, ×5, ×10 for 5, 12, 30 essence) are bought
+  player can't. **Tap charges** (one charge since brief 076: ×5 for 10 essence) are bought
   in the Ring before a fight; one is chosen per fight, sealed into the fight
   when it starts (`S.battle.active.boost`) and used up then, win, lose or walk
   away. Bar taps count on **basic turns only** (brief 069): the move is
@@ -155,8 +193,8 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   is resisted ×0.8. Traits become ring passives (Prodigy +damage, Fragile
   −HP…; biome traits stay habitat-only), so legendaries carry a real
   trade-off. A **win** pays coins (`coinsBase` + `coinsPerTier` per tier) and
-  essence, for the first `dailyRewardedWins` (5) wins a day; losing costs
-  nothing. The fighter **earns nothing** in its habitat while it fights.
+  essence while a paid win is left (the `paidWins` allowance: 1 every 4 hours,
+  up to 2 saved up; brief 076, was 5 a day); losing costs nothing. The fighter **earns nothing** in its habitat while it fights.
   Fights are seeded: the same seed, specials, bar taps and charge replay the
   same fight (ADR 0009); the payout re-runs the simulation from the stored
   seed + taps, with the multiplier read from the sealed boost, never the page. Leaving
@@ -234,13 +272,15 @@ monster-fusion-tycoon/
     art_creatures.js — GENERATED: manifest (key -> source, hash) of the creature pictures in assets/creatures/{256,128}/ (tools/art/build_creature_art.py)
     fusion.js        — deterministic fusion + discovery log registration
     economy.js       — habitats, happiness, revenue/maintenance tick, offline
-    shop.js          — eggs, resource exchange, staff logic
+    shop.js          — eggs, resource exchange (limited per window), radiant odds, staff logic
+    wallet.js        — the one place currencies change: grant(), spend(), spendCost(), drainUpkeep() (brief 076)
+    limits.js        — the 4-hour clock: window numbers, allowances, the moved-clock guard (brief 076)
     feeding.js       — feeding duplicates: a same-species copy moves a creature one rarity step up (brief 067)
     growth.js        — creature levels 1-15 from XP, growth stage and stat boost (brief 058)
     lineage.js       — the append-only ancestry ledger (S.lineage)
     objectives.js    — dailies + milestones logic
     battle.js        — Sparring Ring simulation: pure, seeded (moves, rivals, one action per step)
-    sparring.js      — Sparring Ring state: start/settle a fight, rewards once, daily cap, record
+    sparring.js      — Sparring Ring state: start/settle a fight, rewards once, paid-win allowance, record
     save.js          — schema-versioned localStorage + migrations
     legacy.js        — pre-v5 → 5/5/5 remap (shared by save migration + MFT1 import)
     share.js         — share-string encode/decode (view-only imports)
@@ -283,9 +323,11 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
-| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 067: ×3 5, ×5 12, ×10 30 essence) |
+| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence) |
+| `CONFIG.limits` | the 4-hour clock (brief 076): `windowSeconds` 14,400, `maxStoredRefills` 2, and `allowances` (each `refill`, `periodSeconds`, `maxStoredRefills`): `buyEssence` 10, `collectEssence` 2, `paidWins` 1, `buyRelic` 1 per 43,200 s holding 1 |
+| `CONFIG.clock` | the moved-clock guard: `backwardsToleranceSec` 600 |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
-| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, `windup` (brief 073: `chance` 0.75 the rival picks its big move when it can pay, `powerMult` 2.3, `exposed` ×2 for 3) and each class answer as `moves.*.answer`, UI pacing `stepMs`/`fireMs`/`signalSteps`, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards + daily cap, `rivalBuilderGain` 25 and `tap` (brief 067: `energy` 4 a tap, `perActionCap` 4 taps, `energyCapPerAction` 25 (brief 070; was 40), `multipliers` ×3/×5/×10 by charge; the fighter's builders give their `moves.*.gain` 10), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
+| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, `windup` (brief 073: `chance` 0.75 the rival picks its big move when it can pay, `powerMult` 2.3, `exposed` ×2 for 3) and each class answer as `moves.*.answer`, UI pacing `stepMs`/`fireMs`/`signalSteps`, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards (paid wins: `CONFIG.limits.allowances.paidWins`), `rivalBuilderGain` 25 and `tap` (brief 067: `energy` 4 a tap, `perActionCap` 4 taps, `energyCapPerAction` 25 (brief 070; was 40), `multipliers` (one since brief 076: `tapX5` ×5); the fighter's builders give their `moves.*.gain` 10), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
 | `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool), `feedXpRefund` 0.25 (the same for a fed duplicate, brief 067) |
 | `CONFIG.rarityUp` | feeding duplicates (brief 067): `copiesPerStep` (common 2, uncommon 3, rare 4, epic 5) and `maxRarity` (legendary); a step adds `creatures.baseStatPerRarity` to each stored stat |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
@@ -341,7 +383,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 11**.
+- Key: `mft_save`; current **schemaVersion: 12**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -358,7 +400,8 @@ source sheets are kept in `assets/_reference/`.
   tour: `done`, `step`, `base`), pending for every keeper so existing players
   meet it on their next Ring visit. v9→v10 (brief 046) gives hybrid species
   their own Dex slots (below). v10→v11 (brief 058) adds creature levels and
-  every field the Ring and growth builds need (below).
+  every field the Ring and growth builds need (below). v11→v12 (brief 076) is
+  the economy floor (below).
 - **v9→v10: the Dex rebuild** (brief 046, ADR 0013). The Dex (`discovered`) is
   keyed by `speciesSignature()`: `element|type|cls` for a base species,
   `element|hybrid:<pair>|cls` for a hybrid species (the pair is the two body
@@ -416,8 +459,23 @@ source sheets are kept in `assets/_reference/`.
   tier's stage. Lineage records written from v11 on keep each parent's
   `level` when it was fused away (report 080 E3); older records are never
   rewritten. Before the step the save as stored is copied to
-  `mft_save.backup.<stamp>` once (`BACKUP_BEFORE_STEPS` is `[9, 10]`), as for
+  `mft_save.backup.<stamp>` once (`BACKUP_BEFORE_STEPS` was `[9, 10]`), as for
   v9→v10. Once v11 is live the production rollback floor moves to that release.
+- **v11→v12: the economy floor** (brief 076). New fields: `limits` (the
+  4-hour allowances, key → `{ left, w }`: what is left and the window it was
+  last refilled for; each starts with one refill's worth, from a table frozen
+  in `save.js`, `LIMITS_V12`: `buyEssence` 10, `collectEssence` 2, `paidWins`
+  1, `buyRelic` 1, never read from `CONFIG.limits`); `rev` (0, +1 on every
+  save), `deviceId` (32 random hex digits) and `grantsApplied` (`[]`), the
+  last three unused until cloud saves and the store, added now so the format
+  changes once (report 093 Part 1 b). `items` becomes `{ tapX5: n }`: **every
+  charge held carries over as one ×5 charge** (×3, ×5 and ×10 alike; a fight
+  on at migration keeps its boost as `tapX5`). `battle.dailyWins` is dropped
+  (paid wins are the `paidWins` allowance). `clock.maxSeen` is kept and read
+  from now on. Creatures, the ledger, the Dex and every balance are untouched.
+  The save as stored is backed up first (`BACKUP_BEFORE_STEPS` is
+  `[9, 10, 11]`). Once v12 is live the production rollback floor moves to that
+  release.
 - **A save the game can't use is never overwritten** (brief 035). A save
   from a newer version switches saving off for the session and stays
   untouched. An unreadable or unmigratable save is copied to a new

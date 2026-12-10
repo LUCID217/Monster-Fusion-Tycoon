@@ -10,52 +10,81 @@ import {
 } from './config.js';
 import { openModal, closeModal, fmt, currencyIcon } from './ui.js';
 import { TRAITS } from './traits.js';
+import { allowanceRefillText } from './limits.js';
+import { radiantEggOdds } from './shop.js';
 
 /**
  * Brief 053: what each currency is for, one card each. Every number is read from CONFIG here, so the text can
  * never drift from the balance. `key` is the resource name in S.resources and the hint's name in S.moneyHints.
+ * Brief 076: each currency has one job (coins run the menagerie, essence is time and fusions, relics are rare),
+ * and the exchanges and their 4-hour limits are one table below the cards (exchangeTableHtml).
  */
 export const MONEY = [
   {
     key: 'coins', icon: 'coin', emoji: '🪙', name: 'Coins',
     get: () => `Monsters living in a habitat earn coins every second; tap <b>Collect</b> to bank them.
-      A daily objective pays ${fmt(CONFIG.objectives.dailyRewardCoins)}, a Ring win from ${fmt(CONFIG.battle.rewards.coinsBase)},
+      A daily objective pays ${fmt(CONFIG.objectives.dailyRewardCoins)}, a paid Ring win from ${fmt(CONFIG.battle.rewards.coinsBase)},
       and selling a monster pays coins too.`,
-    use: () => `Eggs (from ${fmt(CONFIG.shop.eggCostCoins)}, free while you own fewer than ${CONFIG.shop.mercyMinCreatures} monsters),
-      fusions (${fmt(CONFIG.fusion.baseCostCoins)} for two freshly hatched monsters, less with 🌱 Fertile parents),
-      new habitats (from ${fmt(CONFIG.habitats.newHabitatBaseCost)}), upgrades and decorations
+    use: () => `Running your menagerie: eggs (from ${fmt(CONFIG.shop.eggCostCoins)}, free while you own fewer than
+      ${CONFIG.shop.mercyMinCreatures} monsters), fusions (${fmt(CONFIG.fusion.baseCostCoins)} for two freshly hatched monsters,
+      less with 🌱 Fertile parents), new habitats (from ${fmt(CONFIG.habitats.newHabitatBaseCost)}), upgrades and decorations
       (${fmt(CONFIG.habitats.decorationCost)} each). Upkeep is paid in coins too.`,
     tip: () => 'Meadows charge no upkeep, so they can never drain your coins.',
   },
   {
     key: 'essence', icon: 'essence', emoji: '💠', name: 'Essence',
-    get: () => `+${CONFIG.economy.essenceTricklePerCollect} every time you tap Collect,
-      +${CONFIG.economy.discoveryEssenceBonus} for each new species, +${CONFIG.objectives.dailyRewardEssence} per daily objective
-      and +${CONFIG.battle.rewards.essence} per paid Ring win.`,
-    use: () => `Every fusion costs essence as well as coins: ${CONFIG.fusion.baseCostEssence} 💠 for two freshly hatched monsters,
-      less with 🌱 Fertile parents, more for deeper fusions.`,
-    tip: () => `New species pay essence back, so keep fusing new mixes. Running short? Buy 1 for
-      ${fmt(CONFIG.shop.essenceCostCoins)} 🪙 in the Shop.`,
+    get: () => `+${CONFIG.economy.essenceTricklePerCollect} each time you tap Collect
+      (${allowanceRefillText('collectEssence')}), +${CONFIG.economy.discoveryEssenceBonus} for each new species,
+      +${CONFIG.objectives.dailyRewardEssence} per daily objective and +${CONFIG.battle.rewards.essence} per paid Ring win.`,
+    use: () => `Fusions cost essence as well as coins: ${CONFIG.fusion.baseCostEssence} 💠 for two freshly hatched monsters,
+      less with 🌱 Fertile parents, more for deeper fusions. A ⚡ tap charge for the Ring costs
+      ${fmt(CONFIG.shop.tapCharges.tapX5.essence)} 💠.`,
+    tip: () => 'New species pay essence back, so keep fusing new mixes. The Shop trades it for coins (table below).',
   },
   {
     key: 'relics', icon: 'relic', emoji: '🏺', name: 'Relics',
-    get: () => `Each milestone in the <b>Objectives</b> tab pays ${CONFIG.objectives.milestoneRelics} 🏺.
-      You can also forge one from ${fmt(CONFIG.shop.relicCostEssence)} 💠 in the Shop.`,
+    get: () => `Each milestone in the <b>Objectives</b> tab pays ${CONFIG.objectives.milestoneRelics} 🏺. The Shop forges one
+      from ${fmt(CONFIG.shop.relicCostEssence)} 💠, or sells one for ${whole(CONFIG.shop.relicCostCoins)} 🪙
+      (${allowanceRefillText('buyRelic')}).`,
     use: () => `Staff who work for you forever: 🧑‍🌾 Groundskeeper (${CONFIG.shop.groundskeeperCost} 🏺) and
       🧙 Fusion Ritualist (${CONFIG.shop.fusionRitualistCost} 🏺). After ${CONFIG.shop.radiantEggUnlockFusions} fusions,
-      a ✨ Radiant egg (${CONFIG.shop.radiantEggRelics} 🏺) hatches rare or better.`,
-    tip: () => `Relics are precious: breaking one only gives ${fmt(CONFIG.shop.essencePerRelic)} 💠. Save them for staff.`,
+      a ✨ Radiant egg (${CONFIG.shop.radiantEggRelics} 🏺) hatches ${radiantOddsText()}.`,
+    tip: () => `Relics are rare: breaking one only gives ${fmt(CONFIG.shop.essencePerRelic)} 💠. Save them for staff.`,
   },
 ];
 
-/** The "How money works" cards (brief 053). */
+/** A price written out in full ("12,000", never "12.0k"): the exchange prices are read, not glanced at. */
+const whole = n => n.toLocaleString('en-US');
+
+/** The radiant egg's odds in words, from radiantEggOdds() (the function that rolls it): "rare 70%, epic 25% or legendary 5%". */
+export function radiantOddsText() {
+  const parts = radiantEggOdds().odds.map(o => `${o.rarity} ${o.pct}%`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} or ${parts[parts.length - 1]}` : parts.join('');
+}
+
+/** Brief 076: every exchange in one table a keeper can read, from CONFIG: what it costs, what you get, its limit. */
+export function exchangeTableHtml() {
+  const SH = CONFIG.shop;
+  const row = (what, give, get, limit) => `<tr><td>${what}</td><td>${give}</td><td>${get}</td><td>${limit}</td></tr>`;
+  return `<table class="exchange-table" aria-label="Currency exchange">
+    <tr><th>Exchange</th><th>Pay</th><th>Get</th><th>Limit</th></tr>
+    ${row('🪙 → 💠', `${whole(SH.essenceCostCoins)} 🪙`, '1 💠', allowanceRefillText('buyEssence'))}
+    ${row('💠 → 🪙', '1 💠', `${whole(SH.coinsPerEssence)} 🪙`, 'none')}
+    ${row('💠 → 🏺', `${whole(SH.relicCostEssence)} 💠`, '1 🏺', 'none')}
+    ${row('🏺 → 💠', '1 🏺', `${whole(SH.essencePerRelic)} 💠`, 'none')}
+    ${row('🪙 → 🏺', `${whole(SH.relicCostCoins)} 🪙`, '1 🏺', allowanceRefillText('buyRelic'))}
+  </table>
+  <div class="dim" style="font-size:.74rem">Every trade back loses value, so trade only what you need.</div>`;
+}
+
+/** The "How money works" cards (brief 053), then the exchange table (brief 076). */
 export function moneyCardsHtml() {
   return MONEY.map(m => `<div class="money-card" data-money="${m.key}">
       <div class="money-head">${currencyIcon(m.icon, m.emoji)} <b>${m.name}</b></div>
       <p><b>Get it:</b> ${m.get()}</p>
       <p><b>Spend it on:</b> ${m.use()}</p>
       <p class="money-tip">💡 ${m.tip()}</p>
-    </div>`).join('');
+    </div>`).join('') + exchangeTableHtml();
 }
 
 /** The element cycle as a compact two-line reference. */
@@ -132,7 +161,7 @@ export function showHelp({ money = null } = {}) {
       the ⚡ energy bar. <b>Tap a special</b> to fire it on your next move.</p>
       <p>Every creature has 4 moves: two from its element, two from its class (tap it to see them).
       An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
-      <p>Your first ${CONFIG.battle.rewards.dailyRewardedWins} wins each day pay 🪙 and 💠. Losing costs nothing.
+      <p>Wins pay 🪙 and 💠 while you have a paid win: ${allowanceRefillText('paidWins')}. Losing costs nothing.
       A creature earns nothing in its habitat while it fights.</p>`)}
     ${sec('📤 Sharing', `
       <p>Tap a creature, then 📤 Share, to send it to a friend. Import a friend's creature at the bottom of the Dex.</p>`)}

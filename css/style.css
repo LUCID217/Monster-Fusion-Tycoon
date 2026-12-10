@@ -304,6 +304,12 @@ h3 { font-size: 1rem; }
 .recipe-table { border-collapse: collapse; margin: 6px auto; font-size: 1rem; }
 .recipe-table th, .recipe-table td { width: 34px; height: 30px; text-align: center; border: 1px solid var(--border); }
 .recipe-table th { background: var(--bg-card); }
+/* Brief 076: the exchange table in Help's "How money works" */
+.exchange-table { border-collapse: collapse; width: 100%; margin: 8px 0 4px; font-size: .78rem; table-layout: fixed; }
+.exchange-table th, .exchange-table td { border: 1px solid var(--border); padding: 4px 5px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.exchange-table th { background: var(--bg-card); }
+.exchange-table th:first-child, .exchange-table td:first-child { width: 62px; }
+.limit-line { font-size: .74rem; margin-top: 4px; }
 
 /* --- v6 UI revamp: guide strip, habitats, den, dex, onboarding ------------ */
 .hidden { display: none !important; }

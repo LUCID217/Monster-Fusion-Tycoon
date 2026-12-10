@@ -12,6 +12,7 @@ import {
 } from './save.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
+import { noteClock } from './limits.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
   wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
@@ -118,7 +119,8 @@ onSavingSwitchedOff(showSavingOff);
 // --- Boot --------------------------------------------------------------------
 
 function boot() {
-  const offlineSec = loadGame();
+  const offlineSec = loadGame(); // 0 when the clock was moved back past the save's maxSeen (brief 076)
+  noteClock();
   // A fight can't survive a reload: walk away from it (no reward, no penalty)
   // so the fighter earns again, offline time included.
   abandonSpar();
@@ -230,8 +232,9 @@ let lastBrokeWarn = 0; // throttle the bankruptcy warning toast
 function startLoop() {
   setInterval(() => {
     const now = Date.now();
-    const dt = Math.min(CONFIG.economy.maxTickGapSeconds, (now - lastTick) / 1000); // clamp huge gaps (tab slept)
+    const dt = Math.min(CONFIG.economy.maxTickGapSeconds, Math.max(0, (now - lastTick) / 1000)); // clamp huge gaps (tab slept); a clock moved back runs no time
     lastTick = now;
+    noteClock(now); // brief 076: the latest time seen, for the moved-clock guard
 
     tickEconomy(dt); // economyTick, plus the dev kit's "pause upkeep" when that is on
 

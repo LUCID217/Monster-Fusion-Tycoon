@@ -11,7 +11,9 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, creaturesInHabitat, habitatCapacity, earnCoins, spend, ownedCreatureCount } from './state.js';
+import { S, creaturesInHabitat, habitatCapacity, ownedCreatureCount } from './state.js';
+import { earnCoins, grant, spendCost, drainUpkeep } from './wallet.js';
+import { useAllowance } from './limits.js';
 import { baseRevenuePerSec, maintenancePerSec, grownStats } from './creature.js';
 import { ownMults, auraOn } from './traits.js';
 const CL = CONFIG.classes;
@@ -60,7 +62,7 @@ export function nextHabitatCost() {
 export function buyHabitat(biome) {
   if (S.habitatOrder.length >= H.maxHabitats) return { ok: false, why: 'Menagerie is at maximum size.' };
   const cost = { coins: nextHabitatCost() };
-  if (!spend(cost)) return { ok: false, why: 'Not enough coins.' };
+  if (!spendCost(cost, 'new habitat')) return { ok: false, why: 'Not enough coins.' };
   const h = makeHabitat(biome);
   S.habitats[h.id] = h;
   S.habitatOrder.push(h.id);
@@ -74,7 +76,7 @@ export function upgradeCost(h) {
 
 export function upgradeHabitat(h) {
   if (h.level >= H.maxLevel) return { ok: false, why: 'Already at max level.' };
-  if (!spend({ coins: upgradeCost(h) })) return { ok: false, why: 'Not enough coins.' };
+  if (!spendCost({ coins: upgradeCost(h) }, 'habitat upgrade')) return { ok: false, why: 'Not enough coins.' };
   h.level++;
   S.counters.habitatUpgrades++;
   return { ok: true };
@@ -88,7 +90,7 @@ export function rebiomeCost(h) {
 export function rebiomeHabitat(h, biome) {
   if (!H.biomes.includes(biome)) return { ok: false, why: 'Unknown biome.' };
   if (biome === h.biome) return { ok: false, why: 'Already that biome.' };
-  if (!spend({ coins: rebiomeCost(h) })) return { ok: false, why: 'Not enough coins.' };
+  if (!spendCost({ coins: rebiomeCost(h) }, 'habitat biome')) return { ok: false, why: 'Not enough coins.' };
   h.biome = biome;
   h.name = BIOME_NAMES[biome] || biome;
   return { ok: true };
@@ -96,7 +98,7 @@ export function rebiomeHabitat(h, biome) {
 
 export function addDecoration(h) {
   if (h.decorations >= H.maxDecorations) return { ok: false, why: 'No decoration slots left.' };
-  if (!spend({ coins: H.decorationCost })) return { ok: false, why: 'Not enough coins.' };
+  if (!spendCost({ coins: H.decorationCost }, 'decoration')) return { ok: false, why: 'Not enough coins.' };
   h.decorations++;
   return { ok: true };
 }
@@ -174,7 +176,7 @@ export function sellCreature(c) {
   }
   const value = sellValue(c);
   delete S.creatures[c.id];
-  earnCoins(value);
+  earnCoins(value, 'sold a creature');
   return { ok: true, value };
 }
 
@@ -311,18 +313,22 @@ export function totalPerSec() {
 export function economyTick(dt) {
   const { revenue, maintenance } = totalPerSec();
   S.collectPool = Math.min(S.collectPool + revenue * dt, revenue * E.collectCapSeconds);
-  S.resources.coins = Math.max(0, S.resources.coins - maintenance * dt);
-  if (S.upgrades.autoCollector && S.collectPool > 0) collectRevenue(true);
+  drainUpkeep(maintenance * dt);
+  if (S.upgrades.autoCollector && S.collectPool >= 1) collectRevenue(true);
 }
 
-/** Manual collect: pool → coins, plus an essence trickle (the grind loop). */
+/**
+ * Collect: the pool's whole coins → the purse (the fraction of a coin stays in the pool, brief 076: currencies move
+ * in whole amounts). A manual collect also pays the essence trickle while the 4-hour collectEssence allowance lasts
+ * (report 093 F2). Returns the coins collected.
+ */
 export function collectRevenue(auto = false) {
-  const amount = S.collectPool;
+  const amount = Math.floor(S.collectPool);
   if (amount <= 0) return 0;
-  S.collectPool = 0;
-  earnCoins(amount);
+  S.collectPool -= amount;
+  earnCoins(amount, auto ? 'auto-collect' : 'collect');
   if (!auto) {
-    S.resources.essence += E.essenceTricklePerCollect;
+    if (useAllowance('collectEssence', E.essenceTricklePerCollect)) grant('essence', E.essenceTricklePerCollect, 'collect');
     S.counters.collects++;
   }
   return amount;
