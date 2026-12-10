@@ -1,6 +1,6 @@
 # 014: Fix the flaky tutorial test
 
-**Status:** open (logged 2026-12-03 with Eugene). Do it after the art session (brief 009), not before.
+**Status:** done (closed 2026-12-10 on Eugene's yes to report 094 E3, recorded in report 097: the cause, the tick rebuilding under a press, was fixed in brief 072, and the tutorial test stayed green through review 074, report 096). Logged 2026-12-03 with Eugene.
 
 **Why:** `tests/run.mjs` test "tutorial: a new keeper is walked through every core action by doing it" fails some of the time with no code change: 2 of 7 runs of `tools/check.sh` on 2026-12-03, while ComfyUI was generating on the same machine. The test walks the tour with fixed `page.waitForTimeout(...)` sleeps (120 to 500 ms) between clicks, so a slow machine can click before the game has caught up.
 

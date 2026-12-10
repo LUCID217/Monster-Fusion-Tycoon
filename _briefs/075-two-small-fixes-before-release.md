@@ -1,6 +1,6 @@
 # 075: Two small fixes before the taps-and-ring release
 
-**Status:** open
+**Status:** done (report 097, 2026-12-10)
 **Written:** 2026-12-10 by Claude (chat), from review 096. Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 
 ## Goal
