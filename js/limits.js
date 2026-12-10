@@ -97,10 +97,10 @@ const MAX_ZONE_AHEAD_MS = 14 * 3600 * 1000;
 /** True when 'YYYY-MM-DD' `date` (a local date the game stored) is later than any time zone's date at maxSeen: it
  *  was stored by a clock the game no longer accepts (a hold that has come down), or it can't be read. */
 function dayStranded(date) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (!m) return true;
+  const day = typeof date === 'string' ? Date.parse(date) : NaN; // a date-only ISO string parses as UTC midnight
+  if (!Number.isFinite(day)) return true;
   const seen = isPlainObject(S.clock) && Number.isFinite(S.clock.maxSeen) ? S.clock.maxSeen : Date.now();
-  return Date.UTC(+m[1], +m[2] - 1, +m[3]) > seen + MAX_ZONE_AHEAD_MS;
+  return day > seen + MAX_ZONE_AHEAD_MS;
 }
 
 /**

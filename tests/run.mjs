@@ -2993,7 +2993,7 @@ await test('N3: balance numbers live in CONFIG (static scan of logic modules, tr
     'battle.js': ['0.5'],              // fair coin flip for who moves first on a charm tie
     'legacy.js': ['5'],                // pre-v5 remap picks from the 5 types / 5 classes
     'state.js': ['16'],                // brief 076: deviceId is 16 random bytes, written in hex (radix 16)
-    'limits.js': ['3600', '60000', '60'], // brief 076: seconds -> hours, ms -> minutes, minutes -> hours in the refill text
+    'limits.js': ['3600', '60000', '60', '14'], // brief 076: seconds -> hours, ms -> minutes, minutes -> hours in the refill text; brief 079: UTC+14, the most a local date runs ahead of UTC (a calendar fact)
     'wallet.js': ['50'],               // brief 076: how many recent changes the in-memory log keeps (not saved, not balance)
   };
   const files = ['creature.js', 'economy.js', 'fusion.js', 'shop.js', 'objectives.js', 'traits.js', 'main.js',
