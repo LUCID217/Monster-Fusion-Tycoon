@@ -1,6 +1,6 @@
 # 080: Release review of brief 079 (scheduled cloud session)
 
-**Status:** open
+**Status:** done (report 103, 2026-12-11; run by chat after the scheduled session hung)
 **Written:** 2026-12-10 by Claude (chat). It runs as a one-off scheduled cloud session that chat set up on Eugene's standing yes (10 Dec, playbook 3a, unattended runs).
 
 ## Goal
