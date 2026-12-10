@@ -1,6 +1,6 @@
 # 079: Clock guard fixes (time zones, a clock set forward) and the flaky two-tab test
 
-**Status:** open
+**Status:** done (report 101, 2026-12-10)
 **Written:** 2026-12-10 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 **Eugene's answers (10 Dec, "yes" to every recommendation):**
 - review 099 E1: yes
