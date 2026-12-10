@@ -6202,13 +6202,6 @@ await test('brief 073 UI: a tap moves the bar at once; a queued special fires wi
   assert(st.signal && !st.windHidden && /Winding up/.test(st.wind), `the rival's signal should show on its card: ${JSON.stringify(st)}`);
   assert(st.glow.join() === 'bulwark', `only Bulwark should glow: ${st.glow}`);
   if (shots) await page.screenshot({ path: join(shots, 'ring-signal-390.png') });
-  // A tap on a basic turn moves the bar and its number at once (the step is 3 s away). Spend energy first so there's
-  // room, keeping enough for Bulwark.
-  await page.evaluate(async () => { const { fightRecord } = await import('/js/ui_battle.js'); fightRecord().b.you.energy = 60; });
-  await page.click('#tap-energy');
-  st = await info();
-  const tapE = await page.evaluate(async () => { const Bt = await import('/js/battle.js'); return Bt.tapGain(1, 1); });
-  assert(st.en === `${60 + tapE}⚡` && parseFloat(st.pend) > 0 && st.actions === 0, `the bar should fill on the tap: ${JSON.stringify(st)}`);
   // Wait for the keeper's turn, then queue the answer: it fires within a beat, not at the next 3 s step.
   for (let i = 0; i < 80 && (await info()).next !== 'you'; i++) await page.waitForTimeout(100);
   st = await info();
@@ -6216,10 +6209,19 @@ await test('brief 073 UI: a tap moves the bar at once; a queued special fires wi
   const before = st.actions;
   const t0 = Date.now();
   await page.click('#specials button.answer');
-  await page.waitForFunction(async n => { const { fightRecord } = await import('/js/ui_battle.js'); return fightRecord().b.actions > n; }, before, { timeout: 2500 });
+  // (A loop, not waitForFunction: an async predicate returns a Promise, which is truthy, so it never waited.)
+  while ((await info()).actions <= before && Date.now() - t0 < 2500) await page.waitForTimeout(20);
   const fired = Date.now() - t0;
+  assert((await info()).actions > before, 'the queued answer never fired');
   const beat = await page.evaluate(async () => { const { CONFIG } = await import('/js/config.js'); return Math.min(CONFIG.battle.fireMs, CONFIG.battle.stepMs); });
   assert(fired < beat + 700, `a queued special should fire within a beat (${beat} ms), took ${fired} ms`);
+  // A tap for the next basic turn moves the bar and its number at once (the rival's step is 3 s away). Bulwark spent
+  // energy, so there is room. Review 096 F1: the test never edits the live fight; it taps from the fight's own energy.
+  await page.click('#tap-energy');
+  st = await info();
+  const tapE = await page.evaluate(async () => { const Bt = await import('/js/battle.js'); return Bt.tapGain(1, 1); });
+  assert(st.youE < 100 && st.en === `${st.youE + Math.min(100 - st.youE, tapE)}⚡` && parseFloat(st.pend) > 0 && st.actions === before + 1,
+    `the bar should fill on the tap: ${JSON.stringify(st)}`);
   // The rival's signalled move meets the brace: "Blocked!" floats (Bulwark's shield may soak the rest: "blocked").
   await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 400; });
   await page.waitForSelector('.fighter .fl-counter', { timeout: 6000 });
@@ -6273,6 +6275,14 @@ await browser.close();
 server.close();
 // Brief 072: a list entry that matches no test, or several, would silently skip or forgive the wrong test.
 if (!process.env.TEST_GREP) for (const [m, n] of listed) if (n !== 1) { failures++; results.push(`✗ runner: the release-only or quarantine entry "${m}" matches ${n} tests (it must match exactly 1)`); }
+// Review 096 F1 (brief 075): a test that compares a replay never edits the live fight. Any assignment into
+// fightRecord().b in this file fails the run, whatever TEST_GREP picked.
+{
+  const editsLive = readFileSync(join(ROOT, 'tests', 'run.mjs'), 'utf8').split('\n')
+    .map((line, i) => [i + 1, line])
+    .filter(([, line]) => /fightRecord\(\)\.b\.[\w.$[\]'"]+\s*(?:[-+*/%]?=(?!=)|\+\+|--)/.test(line));
+  for (const [n] of editsLive) { failures++; results.push(`✗ runner: tests/run.mjs line ${n} assigns into fightRecord().b (a test must never edit the live fight it later replays; review 096 F1)`); }
+}
 console.log('\n--- summary ---');
 console.log(results.filter(r => /^(✗|QUARANTINED FAIL)/.test(r)).join('\n') || 'Every test that ran passed.');
 if (skippedForRelease.length) console.log(`Skipped ${skippedForRelease.length} release-only picture-download tests (MFT_RELEASE=1 runs them; a release must).`);
