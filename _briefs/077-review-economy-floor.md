@@ -1,6 +1,6 @@
 # 077: Release review of brief 076 (economy floor, schema 12)
 
-**Status:** open
+**Status:** done (report 099, 2026-12-10: safe to release, nothing Critical or High; `feat/economy-floor` pushed, no PR)
 **Written:** 2026-12-10 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 
 ## Goal
