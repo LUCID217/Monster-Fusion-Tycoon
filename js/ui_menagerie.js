@@ -17,6 +17,7 @@ import {
   showCreatureModal, closeModal, confirmModal, renderResources,
 } from './ui.js';
 import { saveGame } from './save.js';
+import { allowanceText } from './limits.js';
 import { artImage } from './art.js';
 import { showShareModal } from './ui_share.js';
 import { displayName } from './creature.js';
@@ -37,6 +38,7 @@ function render(panel) {
         <div class="dim">Earning</div>
         <div class="big num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}<span class="dim" style="font-size:.85rem"> 🪙/s</span></div>
         ${maintenance > 0 ? `<div class="dim num" style="font-size:.76rem">+${fmt(revenue)} earned · −${fmt(maintenance)} upkeep</div>` : ''}
+        <div class="dim limit-line" data-limit="collectEssence">💠 from Collect: ${allowanceText('collectEssence')}</div>
       </div>
       <button id="btn-collect" class="primary" ${S.collectPool < 1 ? 'disabled' : ''}>
         🪙 Collect ${fmt(S.collectPool)}
@@ -93,8 +95,10 @@ function render(panel) {
 
   // -- wire: collect
   panel.querySelector('#btn-collect')?.addEventListener('click', () => {
+    const ess0 = S.resources.essence;
     const got = collectRevenue();
-    if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> 🪙 (+${CONFIG.economy.essenceTricklePerCollect} 💠)`, 'gold');
+    const ess = S.resources.essence - ess0; // 0 once the 4-hour collectEssence allowance is used (brief 076)
+    if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> 🪙${ess > 0 ? ` (+${ess} 💠)` : ''}`, 'gold');
     renderResources(); render(panel);
   });
 

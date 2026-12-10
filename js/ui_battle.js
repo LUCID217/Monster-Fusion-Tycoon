@@ -21,6 +21,10 @@ import { S } from './state.js';
 import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText } from './ui.js';
 import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf, tapEnergy, isAnswer } from './battle.js';
 import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, tapChargeKeys, tapChargesOwned, buyTapCharge } from './sparring.js';
+import { allowanceText, refillsInMs, spanText } from './limits.js';
+
+/** When the next paid win comes (brief 076: the 4-hour clock). */
+const refillText = () => `in ${spanText(refillsInMs('paidWins'))}`;
 import { saveGame } from './save.js';
 import { displayName } from './creature.js';
 import { xpFightsLeft } from './growth.js';
@@ -55,9 +59,8 @@ function render(panel) {
         <span>💪 <b class="num">${rec.losses}</b> close call${rec.losses === 1 ? '' : 's'}</span>
         <span>🔥 streak <b class="num">${rec.streak}</b> (best ${rec.bestStreak})</span>
       </div>
-      <div class="dim" style="font-size:.8rem" id="ring-paid">${left > 0
-        ? `Paid wins left today: <b>${left}/${B.rewards.dailyRewardedWins}</b>`
-        : `All ${B.rewards.dailyRewardedWins} paid wins used today. Spar for fun, rewards return tomorrow.`}</div>
+      <div class="dim" style="font-size:.8rem" id="ring-paid">Paid wins: <b>${allowanceText('paidWins')}</b>${left > 0
+        ? '' : '. Spar for fun until then.'}</div>
       <div class="dim" style="font-size:.8rem" id="ring-xp">${xpFightsLeft() > 0
         ? `Fights that give XP today: <b>${xpFightsLeft()}/${B.xp.fullFightsPerDay}</b> (a win +${B.xp.win} XP, a close call +${B.xp.loss})`
         : `All ${B.xp.fullFightsPerDay} XP fights used today. XP comes back tomorrow.`}</div>
@@ -337,7 +340,7 @@ function winBanner(b, res) {
     <div class="fb-title">VICTORY!</div>
     <div class="fb-sub">${esc(displayName(b.you.c))} wins!</div>
     ${r ? `<div class="fb-reward"><span>+${fmt(r.coins)} 🪙</span><span>+${r.essence} 💠</span></div>`
-      : `<div class="fb-sub">Bragging rights! Paid wins come back tomorrow.</div>`}
+      : `<div class="fb-sub">Bragging rights! Next paid win: ${refillText()}.</div>`}
     ${S.battle.streak > 1 ? `<div class="fb-streak">🔥 ${S.battle.streak} wins in a row!</div>` : ''}
     ${xpLine(res.xp)}
     <div class="fb-actions"><button id="fight-again" class="primary">🥊 Fight again</button><button id="fight-leave">Back to the ring</button></div>

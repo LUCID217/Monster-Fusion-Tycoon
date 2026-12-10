@@ -1,13 +1,15 @@
 // ============================================================================
 // sparring.js — the Sparring Ring's game-state side (brief 006): starting a
-// fight, settling it, paying rewards once, the daily cap and the W/L record.
+// fight, settling it, paying rewards once (the 4-hour paidWins allowance) and the W/L record.
 // The fight itself is simulated by battle.js (pure). Settling re-runs the
 // simulation from the stored seed + the keeper's taps, so the result the
 // ring pays out is always the one the seed and taps produce.
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, earnCoins, spend } from './state.js';
+import { S } from './state.js';
+import { earnCoins, grant, spend } from './wallet.js';
+import { allowanceLeft, allowanceCap, useAllowance, clockBehind } from './limits.js';
 import { freshSeed } from './rng.js';
 import { makeOpponent, simulateBattle } from './battle.js';
 import { todayStr } from './objectives.js';
@@ -17,19 +19,27 @@ import { payFightXp } from './growth.js';
 const R = CONFIG.battle.rewards;
 
 function record() {
-  if (!S.battle) S.battle = { wins: 0, losses: 0, streak: 0, bestStreak: 0, dailyDate: null, dailyWins: 0, xpFights: 0, active: null };
-  if (S.battle.dailyDate !== todayStr()) { S.battle.dailyDate = todayStr(); S.battle.dailyWins = 0; S.battle.xpFights = 0; }
+  if (!S.battle) S.battle = { wins: 0, losses: 0, streak: 0, bestStreak: 0, dailyDate: null, xpFights: 0, active: null };
+  // A new day resets the XP fights, unless the clock was moved back past maxSeen (brief 076, report 093 F3).
+  if (S.battle.dailyDate !== todayStr() && !(S.battle.dailyDate && clockBehind())) { S.battle.dailyDate = todayStr(); S.battle.xpFights = 0; }
   return S.battle;
 }
 
-/** Coins + essence a win pays for this fighter (before the daily cap). */
+/** Coins + essence a win pays for this fighter (while a paid win is left). */
 export function winReward(c) {
   return { coins: R.coinsBase + R.coinsPerTier * (c.tier - 1), essence: R.essence };
 }
 
-/** Rewarded wins left today. */
+/** Paid wins left now: the 4-hour paidWins allowance (brief 076; was 5 a day). Also brings the Ring's day up to
+ *  date (its XP fights), as the Ring screen reads this first. */
 export function paidWinsLeft() {
-  return Math.max(0, R.dailyRewardedWins - record().dailyWins);
+  record();
+  return allowanceLeft('paidWins');
+}
+
+/** The most paid wins that can be stored. */
+export function paidWinsCap() {
+  return allowanceCap('paidWins');
 }
 
 /** The fight in progress, or null. */
@@ -39,7 +49,7 @@ export function activeSpar() { return S.battle?.active || null; }
 // A charge multiplies what tapping the energy bar adds, for one fight. Bought with essence before a fight, one
 // chosen per fight, sealed into S.battle.active.boost at beginSpar() and used up then, win, lose or walk away.
 
-/** The charge keys, in price order ('tapX3', 'tapX5', 'tapX10'). */
+/** The charge keys, in price order (one since brief 076: 'tapX5'). */
 export function tapChargeKeys() { return Object.keys(CONFIG.shop.tapCharges); }
 
 /** Charges of `key` the keeper holds. */
@@ -51,7 +61,7 @@ export function tapChargesOwned(key) {
 /** Buy one charge of `key` with essence. Returns { ok } or { ok:false, why }. Never spends what it can't cover. */
 export function buyTapCharge(key) {
   if (!Object.prototype.hasOwnProperty.call(CONFIG.shop.tapCharges, key)) return { ok: false, why: 'No such charge.' };
-  if (!spend({ essence: CONFIG.shop.tapCharges[key].essence })) return { ok: false, why: 'Not enough essence.' };
+  if (!spend('essence', CONFIG.shop.tapCharges[key].essence, 'tap charge')) return { ok: false, why: 'Not enough essence.' };
   if (!S.items || typeof S.items !== 'object') S.items = {};
   S.items[key] = tapChargesOwned(key) + 1;
   return { ok: true };
@@ -80,7 +90,7 @@ export function beginSpar(creatureId, seed = freshSeed(), charge = null) {
 
 /**
  * Settle the active fight `sparId` with the keeper's taps (specials and energy-bar taps, battle.js). Pays a win once
- * (and only while today's paid wins last). Losing costs nothing.
+ * (and only while a paid win is left, limits.js). Losing costs nothing.
  * Win or lose, the fighter gets fight XP for one of today's full-XP fights (brief 058).
  * Returns { ok, winner, reward: {coins, essence} | null, capped, xp }.
  */
@@ -99,11 +109,10 @@ export function finishSpar(sparId, taps = {}) {
     rec.wins++;
     rec.streak++;
     rec.bestStreak = Math.max(rec.bestStreak, rec.streak);
-    if (rec.dailyWins < R.dailyRewardedWins) {
+    if (useAllowance('paidWins')) {
       reward = winReward(fighter);
-      rec.dailyWins++;
-      earnCoins(reward.coins);
-      S.resources.essence += reward.essence;
+      earnCoins(reward.coins, 'Ring win');
+      grant('essence', reward.essence, 'Ring win');
     } else capped = true;
   } else {
     rec.losses++;

@@ -22,6 +22,7 @@ import {
   CONFIG, ELEMENT_CYCLE, CLASS_RECIPES, feedsTarget, overcomesTarget, BODY_ENABLED, activeTypeKeys,
 } from './config.js';
 import { S, tutorialFreeFusion } from './state.js';
+import { grant, spendCost } from './wallet.js';
 import { mulberry32, hashStr, pick } from './rng.js';
 import { nextCreatureId, creatureName, pairOfTypes, speciesSignature, growthFields, levelOf } from './creature.js';
 import { rollTraits, fusionMods } from './traits.js';
@@ -260,7 +261,7 @@ export function childSeedFor(a, b) {
  * timer. Returns { ok, why? }. Child is computed at resolve time (but its
  * seed is fixed NOW, so the outcome is already sealed — no save-scumming).
  */
-export function startFusion(aId, bId, spendFn) {
+export function startFusion(aId, bId, spendFn = cost => spendCost(cost, 'fusion')) {
   const a = S.creatures[aId], b = S.creatures[bId];
   const check = canFuse(a, b);
   if (!check.ok) return check;
@@ -331,7 +332,7 @@ export function registerDiscovery(c) {
   };
   if (pair) S.discovered[sig].pair = pair;
   // New species pay an essence bounty — exploration feeds the breeding loop.
-  S.resources.essence += CONFIG.economy.discoveryEssenceBonus;
+  grant('essence', CONFIG.economy.discoveryEssenceBonus, 'new species');
   S.counters.discoveries++;
   return true; // new discovery!
 }

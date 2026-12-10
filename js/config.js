@@ -84,7 +84,7 @@ export const CONFIG = {
     startingCoins: 500,         // Cinder greets new keepers with this (was 250)
     startingEssence: 20,
     startingRelics: 0,
-    essenceTricklePerCollect: 1, // small essence gain each manual collect (grind loop beyond fusion)
+    essenceTricklePerCollect: 1, // essence each manual collect, while CONFIG.limits.allowances.collectEssence lasts (brief 076, report 093 F2)
 
     // Selling/retiring creatures (also the anti-softlock valve — you can
     // always liquidate a money-losing monster):
@@ -213,20 +213,24 @@ export const CONFIG = {
     // as one) eggs are free so the game can't softlock. Selling is refused
     // at or below the same count, which closes the free-egg → sell farm.
     mercyMinCreatures: 2,
-    // Exchange rates (all conversions are lossy — relics are precious):
-    coinsPerEssence: 15,        // sell 1 essence for this many coins
-    essenceCostCoins: 25,       // buy 1 essence for this many coins (worse than selling — intended)
-    essencePerRelic: 40,        // break 1 relic into essence
-    relicCostEssence: 120,      // trade essence up into 1 relic (steep!)
+    // Exchange rates (brief 076, Eugene 10 Dec: "100 coins to buy 1 essence"; "a relic is worth 120 essence").
+    // Each currency has one job: coins run the menagerie, essence is time and fusions, relics are rare.
+    // Every round trip loses value (tests: "every round trip loses value"). How many a keeper may buy is in
+    // CONFIG.limits.allowances (buyEssence, buyRelic); selling, forging and breaking have no limit.
+    coinsPerEssence: 25,        // sell 1 essence for this many coins (was 15)
+    essenceCostCoins: 100,      // buy 1 essence for this many coins (was 25; 4× the sell price, so the loop loses)
+    essencePerRelic: 40,        // break 1 relic into this much essence (a third of its forge price)
+    relicCostEssence: 120,      // forge 1 relic from this much essence: the anchor every other price is set from
+    relicCostCoins: 12000,      // buy 1 relic with coins (brief 076): 1 per 12 hours (CONFIG.limits.allowances.buyRelic)
     // Radiant egg — a relic sink that guarantees a high-rarity base creature.
     // GATED: locked until the player has fused enough to understand upkeep —
     // early milestone relics must not buy a money-pit on day one.
     // Tap charges (brief 067, design ring-and-growth 4, Eugene's E6 A): one-fight multipliers on tapping the
     // Ring's energy bar, bought with essence before a fight (in the Ring until the Meadow store arrives in build C).
+    // Brief 076 (report 093 F5): one charge, ×5 for 10 essence. The ×3 / ×5 / ×10 tiers (5 / 12 / 30) won the same
+    // share of fights, so dearer ones bought nothing; charges a save held were converted one for one (save v12).
     tapCharges: {
-      tapX3:  { essence: 5 },
-      tapX5:  { essence: 12 },
-      tapX10: { essence: 30 },
+      tapX5: { essence: 10 },
     },
     radiantEggRelics: 1,
     radiantEggUnlockFusions: 15,
@@ -298,12 +302,11 @@ export const CONFIG = {
     fireMs: 250,                // UI pacing (brief 073): a special queued for your turn fires within this (or stepMs)
     signalSteps: 2,             // UI pacing (brief 073): after the rival signals, your turn waits this many stepMs
     closeCallHp: 0.35,          // UI: a fight ending with the rival at or below this HP share gets a "So close!" banner
-    rewards: {                  // paid once per WIN, for at most dailyRewardedWins wins a day
+    rewards: {                  // paid once per WIN, while a paid win is left (CONFIG.limits.allowances.paidWins)
       coinsBase: 25,            // coins per win at tier 1...
       coinsPerTier: 10,         // ...+ this per tier above 1
       essence: 3,               // essence per win
-      dailyRewardedWins: 5,     // after this many paid wins today, sparring is just for fun
-    },                          // losing costs nothing
+    },                          // losing costs nothing; with no paid win left, sparring is just for fun
     // Tap to fill (brief 067, design ring-and-growth 4, Eugene's E6 A): the fighter's builders give
     // moves.<builder>.gain (10) on their own; tapping the energy bar adds the rest. The rival never taps and its
     // builders give rivalBuilderGain. Taps are recorded per fighter action (taps.charge), so a fight replays exactly.
@@ -322,7 +325,7 @@ export const CONFIG = {
       energy: 4,                // energy one counted tap adds, × the fight's sealed charge multiplier
       perActionCap: 4,          // only the first this many taps of a fighter action count
       energyCapPerAction: 25,   // taps add at most this much energy in one action
-      multipliers: { tapX3: 3, tapX5: 5, tapX10: 10 }, // a charge's multiplier (bought: CONFIG.shop.tapCharges)
+      multipliers: { tapX5: 5 }, // a charge's multiplier (bought: CONFIG.shop.tapCharges; one charge since brief 076)
     },
     xp: {                       // brief 058 (design ring-and-growth 2b): XP a settled fight gives the fighter
       win: 30,
@@ -416,11 +419,36 @@ export const CONFIG = {
   },
 
   // --------------------------------------------------------------------------
+  // LIMITS — the 4-hour clock (brief 076, Eugene 10 Dec: "gate all this stuff at 3 or 4 hours giving players multiple
+  // reasons to come back each day"). Window number w = floor(UTC seconds / windowSeconds), the same rotation the
+  // shop will use (design store-and-ads 4a). Each allowance refills by `refill` at every new window of its period
+  // and holds at most `refill` × maxStoredRefills, so a keeper who skips a window keeps one window's worth.
+  // Daily objectives, the daily reward and battle.xp.fullFightsPerDay stay daily (local date).
+  // --------------------------------------------------------------------------
+  limits: {
+    windowSeconds: 14400,       // 4 hours: the window every allowance below but buyRelic counts in
+    maxStoredRefills: 2,        // an allowance on the 4-hour window holds at most this many refills
+    // Each allowance: `refill` added at each new period, `periodSeconds` long, holding `maxStoredRefills` refills.
+    allowances: {
+      buyEssence:     { refill: 10, periodSeconds: 14400, maxStoredRefills: 2 }, // coins → essence per window (holds 20)
+      collectEssence: { refill: 2,  periodSeconds: 14400, maxStoredRefills: 2 }, // Collect's essence, 1 a press (holds 4)
+      paidWins:       { refill: 1,  periodSeconds: 14400, maxStoredRefills: 2 }, // Ring wins that pay (holds 2; was 5 a day)
+      buyRelic:       { refill: 1,  periodSeconds: 43200, maxStoredRefills: 1 }, // coins → relic: 1 per 12 hours, holds 1
+    },
+  },
+  // CLOCK — the moved-clock guard (report 093 F3, design ring-and-growth section 4). S.clock.maxSeen is the latest
+  // time the game has seen. A device clock more than backwardsToleranceSec behind it starts no new window or day
+  // and pays no offline time. A forward jump can't be caught offline (login will settle it).
+  clock: {
+    backwardsToleranceSec: 600,
+  },
+
+  // --------------------------------------------------------------------------
   // SAVE — persistence
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 11,         // bump + add a migration in save.js when shape changes
+    schemaVersion: 12,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -433,6 +461,8 @@ export const CONFIG = {
                                 //      `dexV9` keeps the v9 discovery log (brief 046, ADR 0013)
                                 // v11: creature level, xp, xpTotal, copies, skills; habitat fixture; xpPool, items,
                                 //      clock; battle.xpFights; Dex bestLevel; growth counters (brief 058)
+                                // v12: `limits` (4-hour allowances), items as one ×5 charge, `rev`, `deviceId`,
+                                //      `grantsApplied`; battle.dailyWins gone (brief 076)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)

@@ -6,6 +6,8 @@
 
 import { CONFIG } from './config.js';
 import { S } from './state.js';
+import { grant } from './wallet.js';
+import { clockBehind } from './limits.js';
 import { mulberry32, hashStr } from './rng.js';
 
 const O = CONFIG.objectives;
@@ -23,7 +25,7 @@ const DAILY_POOL = [
 ];
 
 export function todayStr() {
-  const d = new Date();
+  const d = new Date(Date.now()); // read through Date.now(), like every clock read the guard compares (brief 076)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -31,6 +33,8 @@ export function todayStr() {
 export function ensureDailies() {
   const today = todayStr();
   if (S.objectives.dailyDate === today) return;
+  // Brief 076 (report 093 F3): a clock moved back past maxSeen starts no new day; today's dailies stay.
+  if (S.objectives.dailyDate && clockBehind()) return;
   const rng = mulberry32(hashStr('daily' + today));
   // Pick dailyCount distinct templates for today.
   const pool = [...DAILY_POOL];
@@ -60,8 +64,8 @@ export function dailyProgress(d) {
 export function claimDaily(d) {
   if (d.claimed || dailyProgress(d) < d.target) return { ok: false, why: 'Not complete yet.' };
   d.claimed = true;
-  S.resources.essence += O.dailyRewardEssence;
-  S.resources.coins += O.dailyRewardCoins;
+  grant('essence', O.dailyRewardEssence, 'daily objective');
+  grant('coins', O.dailyRewardCoins, 'daily objective');
   return { ok: true, essence: O.dailyRewardEssence, coins: O.dailyRewardCoins };
 }
 
@@ -101,7 +105,7 @@ export function claimMilestone(id) {
   if (!m || !m.done || m.claimed) return { ok: false, why: 'Not ready.' };
   S.objectives.milestonesClaimed[id] = true;
   if (S.objectives.milestonesOwed) delete S.objectives.milestonesOwed[id];
-  S.resources.relics += O.milestoneRelics;
+  grant('relics', O.milestoneRelics, `milestone ${id}`);
   return { ok: true, relics: O.milestoneRelics };
 }
 
