@@ -320,6 +320,10 @@ export const CONFIG = {
       chance: 0.75,             // when the rival can pay for its big move, it picks (and signals) it with this chance
       powerMult: 2.3,           // a signalled big move hits this much harder than the same move unsignalled
       exposed: { mult: 2, turns: 3 }, // a countered rival takes this much more damage for this many of its actions
+      // Brief 081 (Fable's option A, Eugene's pick): timing the answer move matters, so pressing it whenever it's
+      // affordable is worse than waiting for the wind-up.
+      timedBonus: 1.5,          // an answer move used on the signal hits or heals this much more ("Perfect timing!")
+      firedUp: 0.7,             // an answer move used with no signal: the rival gains this share of the move's cost as energy
     },
     tap: {
       energy: 4,                // energy one counted tap adds, × the fight's sealed charge multiplier

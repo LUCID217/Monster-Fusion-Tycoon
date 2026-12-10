@@ -53,7 +53,8 @@ function render(panel) {
       <h2 style="margin-bottom:2px">🥊 Sparring Ring</h2>
       <div class="dim" style="font-size:.8rem">Pick a creature and fight a wild rival. Basic moves fire on their own:
         <b>tap the ⚡ bar</b> on basic turns to fill it. When the rival is <b>winding up</b> a big move,
-        <b>answer it</b> with your glowing class move. Losing costs nothing.</div>
+        <b>answer it</b> with your glowing class move: perfect timing makes it stronger, but used with nothing to
+        answer, it fires the rival up. Losing costs nothing.</div>
       <div class="ring-stats">
         <span>🏆 <b class="num">${rec.wins}</b> won</span>
         <span>💪 <b class="num">${rec.losses}</b> close call${rec.losses === 1 ? '' : 's'}</span>
@@ -281,7 +282,7 @@ function startFight(fighter) {
 
 // --- Hit feedback (brief 073): from the events the engine already emits -------
 
-const COUNTER_WORDS = { block: 'Blocked!', break: 'Broken!', ward: 'Warded!', fizzle: 'Fizzled!' };
+const COUNTER_WORDS = { block: 'Blocked!', break: 'Broken!', ward: 'Warded!', fizzle: 'Fizzled!', timed: 'Perfect timing!' };
 
 /** Shake the creature that's hit, flash a critical, float damage and heal numbers, "miss" / "blocked" words. */
 function hitFeedback(root, events) {
@@ -371,7 +372,7 @@ function closeBanner(b, res = {}) {
       : `${esc(displayName(b.you.c))} gave it everything. Next one's yours!`}</div>
     ${xpLine(res.xp)}
     <div class="fb-tip">Tip: watch the rival's card. When it's <b>winding up</b>, tap your glowing class move to answer it,
-      and keep enough ⚡ for that answer. Tap the bar on basic turns. Rematches are free!</div>
+      and keep enough ⚡ for that answer. Used with nothing to answer, it fires the rival up. Rematches are free!</div>
     <div class="fb-actions"><button id="fight-again" class="primary">🥊 Rematch</button><button id="fight-leave">Back to the ring</button></div>
   </div>`;
 }

@@ -6136,12 +6136,15 @@ await test('brief 073: the rival signals its big move only when it can afford it
       while (!b.over && !(b.foe.signal && b.next === 'you')) Bt.stepBattle(b);
       return b.over ? null : b;
     };
-    const play = (cls, element, s, answerId, bar = 0) => {
+    const play = (cls, element, s, answerId, bar = 0, sturdy = false) => {
       const f = { ...makeBaseCreature({ element: 'stone', rarity: 'rare', seed: s * 17 }), cls, traits: [] };
       const rival = rivalOf(f, s, element);
       const b = toSignal(f, rival, s);
       if (!b) return null;
       b.you.energy = CB.maxEnergy;
+      // Brief 081: a timed Heavy Slam hits windup.timedBonus harder and usually knocks a rare's rival out, leaving
+      // nothing to break; a sturdier rival (HP only) keeps the break rule under test.
+      if (sturdy) { b.foe.maxHp *= 5; b.foe.hp = b.foe.maxHp; }
       const sig = b.foe.signal, foeEnergy = b.foe.energy;
       const mine = Bt.stepBattle(b, answerId, bar);
       if (b.over) return null; // the keeper's move knocked the rival out: nothing left to answer
@@ -6165,7 +6168,7 @@ await test('brief 073: the rival signals its big move only when it can afford it
         }
       }
       // Brute Heavy Slam: lands first and breaks the wind-up: the move is lost, so is its cost; the rival uses its basic.
-      const br = play('brute', 'ember', s, 'heavySlam');
+      const br = play('brute', 'ember', s, 'heavySlam', 0, true);
       if (br && br.mine.some(e => e.kind === 'counter' && e.how === 'break')) {
         counted.break++;
         const cost = Bt.moveCostOf(br.rival, br.sig);
@@ -6277,11 +6280,43 @@ await test('brief 073: the Ring win-rate table, in bands, with brief 081\'s spam
   assert(r.only4 <= 70, `only button 4: ${t.only4}% (band at most 70, target 65)`);
   assert(r.answer >= 75 && r.answer >= r.only4 + 10, `answering signals: ${t.answer}% (at least 75 and 10 above only button 4, ${t.only4}%)`);
   for (const k of ['brute', 'guardian', 'tender', 'seer', 'trickster']) assert(r[k] >= r.nothing + 10, `${k} answering: ${t[k]}% should beat doing nothing (${t.nothing}%) by 10`);
-  // Brief 081: answering on signals should beat pressing the answer whenever it's affordable, by 5 for every class.
-  // Reported, not asserted yet: Brute and Tender miss it with Heavy Slam at 65/44 and Cleanse at cost 25, which Eugene
-  // keeps (report 102 E1, E3: no); a rule change is waiting for his pick (report 102).
-  const spamGaps = ['brute', 'guardian', 'tender', 'seer', 'trickster'].map(k => `${k} ${(r[k] - r['spam_' + k]).toFixed(1)}`);
-  console.log(`  (081 answer minus spam, target 5+: ${spamGaps.join(', ')})`);
+  // Brief 081: answering on signals beats pressing the answer whenever it's affordable, by 5 for every class
+  // (windup.timedBonus and windup.firedUp; Heavy Slam and Cleanse keep their numbers, Eugene's report 102 E1, E3).
+  for (const k of ['brute', 'guardian', 'tender', 'seer', 'trickster']) assert(r[k] >= r['spam_' + k] + 5, `${k} answering: ${t[k]}% should beat its spam line (${t['spam_' + k]}%) by 5`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 081: an answer move on a wind-up hits windup.timedBonus harder ("Perfect timing!"); with no wind-up the rival gains windup.firedUp of its cost; the move text says so', async () => {
+  const { page, ctx, errors } = await openPage();
+  const r = await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const Bt = await import('/js/battle.js');
+    const W = CONFIG.battle.windup;
+    // A Brute with full energy against a rival, Heavy Slam (power) once with a wind-up and once without, same seed.
+    const play = (signal) => {
+      const f = { ...makeBaseCreature({ rarity: 'common', seed: 7 }), cls: 'brute' };
+      const b = Bt.startBattle(f, Bt.makeOpponent(f, 7), 7);
+      while (b.next !== 'you') Bt.stepBattle(b);
+      b.you.energy = CONFIG.battle.maxEnergy;
+      b.foe.energy = 0;
+      if (signal) { b.foe.signal = b.foe.plan = b.foe.moves[1]; b.foe.energy = Bt.moveCostOf(b.foe.c, b.foe.moves[1]); }
+      else b.foe.signal = null;
+      const foeE = b.foe.energy;
+      const ev = Bt.stepBattle(b, 'heavySlam', 0);
+      const dmg = ev.filter(e => e.kind === 'damage' && e.side === 'foe').reduce((a, e) => a + (e.amount || 0), 0);
+      return { dmg, timed: ev.some(e => e.kind === 'counter' && e.how === 'timed'), fired: ev.some(e => /fired up/.test(e.text || '')),
+        foeGain: b.foe.energy - foeE, cost: Bt.moveCostOf(b.you.c, 'heavySlam') };
+    };
+    return { on: play(true), off: play(false), W, desc: Bt.moveDesc('heavySlam') };
+  });
+  assert(r.on.timed && !r.on.fired, `a timed answer should say "Perfect timing!" and not fire the rival up: ${JSON.stringify(r.on)}`);
+  assert(!r.off.timed && r.off.fired, `with no wind-up the rival should be fired up: ${JSON.stringify(r.off)}`);
+  assert(r.off.foeGain === Math.round(r.off.cost * r.W.firedUp), `fired up adds ${Math.round(r.off.cost * r.W.firedUp)} energy, got ${r.off.foeGain}`);
+  const ratio = r.on.dmg / r.off.dmg;
+  assert(Math.abs(ratio - r.W.timedBonus) < 0.06, `a timed Heavy Slam should hit ×${r.W.timedBonus}: ${r.on.dmg} vs ${r.off.dmg}`);
+  assert(/fires the rival up/.test(r.desc) && r.desc.includes(`×${r.W.timedBonus}`), `Heavy Slam's text should explain timing: ${r.desc}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

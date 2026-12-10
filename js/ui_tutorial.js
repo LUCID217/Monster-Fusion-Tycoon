@@ -269,7 +269,8 @@ const RING_STEPS = [
       <b>2 and 3</b> are your class moves, <b>4</b> your element special. A special <b>lights up</b> once your energy
       bar ⚡ is full enough; tap it and it fires on your turn (tap <b>1 Basic</b> to change your mind).
       The trick: watch the wild monster. When it's <b>winding up</b> a big move, the class move that answers it
-      <b>glows</b>. Tap it! Keep energy for that answer, and fire <b>4</b> when you have some to spare.`,
+      <b>glows</b>. Tap it for perfect timing! Used with nothing to answer, it fires the rival up, so keep energy
+      for that answer and fire <b>4</b> when you have some to spare.`,
     next: 'Got it',
   },
   {
