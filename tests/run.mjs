@@ -781,13 +781,17 @@ await test('brief 072 (report 093 F4): two tabs: tab B buys 2 eggs; tab A reload
   const { page: a, ctx, errors } = await openPage();
   await a.addInitScript(BACKGROUND_TAB_STUB);
   const read = p => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('mft_save') || 'null'); return s && { n: Object.keys(s.creatures).length, coins: Math.round(s.resources.coins) }; });
-  await a.evaluate(async () => { (await import('/js/save.js')).saveGame(); window.__tabA = 'not reloaded'; });
+  // Brief 079 (report 099 F4, report 100 R10): one tab in use at a time, as on a phone. With both headless tabs
+  // focused, B's boot save started a reload ping-pong (A reloads and saves, B reloads and saves, ...) that ran into
+  // this test's page reads ("Execution context was destroyed", 3 runs in 8 in the cloud). So A goes to the
+  // background while the keeper opens and uses B, and the test waits for each reload it expects before reading.
+  await a.evaluate(BACKGROUND_TAB_STUB); // this page loaded before the init script: stub it now too
+  await a.evaluate(async () => { (await import('/js/save.js')).saveGame(); window.__tabA = 'not reloaded'; sessionStorage.setItem('__t_bg', '1'); });
   const b = await ctx.newPage();
   await b.addInitScript(BACKGROUND_TAB_STUB);
   const bErrors = [];
   b.on('pageerror', e => bErrors.push(e.message));
   await b.goto(BASE); await b.waitForSelector('#tabs .tab'); await b.waitForTimeout(300);
-  const aReloaded = a.waitForEvent('load', { timeout: 8000 }).then(() => true, () => false);
   const stored = await b.evaluate(async () => {
     const { buyEgg } = await import('/js/shop.js');
     const { saveGame } = await import('/js/save.js');
@@ -798,7 +802,15 @@ await test('brief 072 (report 093 F4): two tabs: tab B buys 2 eggs; tab A reload
   });
   assert(stored.every(Boolean), 'tab B could not buy 2 eggs');
   const afterB = await read(b);
-  await aReloaded;
+  // A, stale in the background, refuses to save: its older game never lands over B's.
+  const staleA = await a.evaluate(async () => ({ saved: (await import('/js/save.js')).saveGame(), reloaded: window.__tabA === undefined }));
+  assert(!staleA.reloaded, 'tab A reloaded while in the background');
+  assert(staleA.saved === false, 'tab A, stale in the background, still saved');
+  assert((await read(a)).n === afterB.n, 'tab A wrote its older save over B\'s while in the background');
+  // The keeper switches to A: it is shown and focused, so it reloads and plays the stored save.
+  const aReloaded = a.waitForEvent('load', { timeout: 8000 }).then(() => true, () => false);
+  await a.evaluate(() => { sessionStorage.removeItem('__t_bg'); window.dispatchEvent(new Event('focus')); });
+  assert(await aReloaded, 'tab A did not reload when it got focus');
   await a.waitForSelector('#tabs .tab'); await a.waitForTimeout(500);
   // Tab A saves on its own (autosave, hide) and by hand: the stored save must still be B's.
   await a.evaluate(async () => { (await import('/js/save.js')).saveGame(); });
@@ -6023,7 +6035,10 @@ await test('brief 069 UI: four move buttons in a fixed order (1 basic, 2-3 class
   assert(order.length === 0, order.join('\n'));
   await page.evaluate(async () => {
     const { CONFIG } = await import('/js/config.js');
-    CONFIG.battle.stepMs = 4000;      // slow: nothing moves while the test taps
+    // Nothing moves while the test taps. Brief 079 (report 100 R10): fireMs too, or a special queued on the fighter's
+    // turn fires within the 250 ms beat (brief 073) and a slow run's taps then land on a live bar (2 runs in 10).
+    CONFIG.battle.stepMs = 60000;
+    CONFIG.battle.fireMs = 60000;
     CONFIG.battle.startEnergy = 100;  // every special lit from the start
   });
   await page.click('#tabs .tab[data-tab="ring"]');
