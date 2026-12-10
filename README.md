@@ -194,9 +194,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   and its cost are lost), Seer Foresight dodges it and shows the rival's next
   2 moves, Tender Cleanse stops its after-effect, Trickster Energy Drain takes
   the energy it needs so it fizzles. A countered rival is **exposed** (×2
-  damage for 3 of its actions). Answering on the signal beats pressing the
-  answer whenever it's affordable (brief 081: Heavy Slam costs 70 at power 20,
-  Cleanse costs 35 and heals 20%). Element specials cost ×1.5 (75, Rockslide 90)
+  damage for 3 of its actions). Cleanse heals 20% (brief 081). Element specials cost ×1.5 (75, Rockslide 90)
   and rivals copy stats × 0.65. Hits shake the card, crits flash, damage and
   heal numbers float, and the bar shows a tap the moment it lands. Stats:
   vitality → HP, power → damage, charm → energy gain + crit. The element

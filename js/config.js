@@ -378,12 +378,12 @@ export const CONFIG = {
       undertow:    { name: 'Undertow',     icon: '🌊', cost: 75, power: 26, lifesteal: 0.5 },
       brambleWall: { name: 'Bramble Wall', icon: '🌵', cost: 68, power: 18, thorns: { reflect: 0.4, turns: 3 } },
       // Class specials.
-      heavySlam:   { name: 'Heavy Slam',   icon: '🪓', cost: 70, power: 20, answer: { breaks: 1 } }, // brief 081: 65/44 → 70/20, so spamming it loses to timing it
+      heavySlam:   { name: 'Heavy Slam',   icon: '🪓', cost: 65, power: 44, answer: { breaks: 1 } },
       armourBreak: { name: 'Armour Break', icon: '🔨', cost: 35, power: 12, vulnerable: { mult: 1.3, turns: 3 } },
       bulwark:     { name: 'Bulwark',      icon: '🛡️', cost: 40, power: 0, shieldPct: 0.25, answer: { block: 0.8 } },
       taunt:       { name: 'Taunt',        icon: '📣', cost: 30, power: 6, taunted: { turns: 2 } },
       mend:        { name: 'Mend',         icon: '💚', cost: 45, power: 0, healPct: 0.30 },
-      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 35, power: 0, healPct: 0.20, cleanse: true, answer: { ward: true } }, // brief 081: 25/35% → 35/20%
+      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 0, healPct: 0.20, cleanse: true, answer: { ward: true } }, // brief 081: heals 35% → 20%
       weaken:      { name: 'Weaken',       icon: '🌀', cost: 35, power: 8, weakened: { mult: 0.7, turns: 3 } },
       foresight:   { name: 'Foresight',    icon: '👁️', cost: 30, power: 0, foresight: { turns: 4 }, answer: { reveal: 2 } },
       energyDrain: { name: 'Energy Drain', icon: '🔋', cost: 20, power: 6, drain: 35, answer: { fizzle: true } },
