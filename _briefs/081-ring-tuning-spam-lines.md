@@ -1,6 +1,6 @@
 # 081: Ring tuning: answers beat spamming
 
-**Status:** open
+**Status:** done (report 102, 2026-12-10)
 **Written:** 2026-12-10 by Claude (chat). It runs as a one-off scheduled cloud session (Eugene, 10 Dec: "yes E1-E3" to plan report 100, E1 = tonight's chain). Earlier yes: review 096 E3, "next tuning brief".
 
 ## Goal
