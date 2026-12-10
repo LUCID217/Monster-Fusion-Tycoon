@@ -46,8 +46,12 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Revenue** | Earnings per second | `revenuePerSec()` |
 | **Happiness** | Scales revenue; boosted by biome match, Guardians, decorations | `happinessOf()`, `happinessBreakdown()` |
 | **Keeper's Advisor** | UI that names every money-loser and why | `moneyIssueOf()` |
-| **Coins / Essence / Relics** | Soft currency / fusion currency / premium material (from milestones, or forged in the Shop from `CONFIG.shop.relicCostEssence` essence) | `coins`, `essence`, `relics`, `forgeRelic()` |
-| **Egg / Radiant egg** | Shop hatch, common/uncommon only / guaranteed rare+, locked until enough fusions | `buyEgg()`, `buyRadiantEgg()`, `radiantEggUnlocked()` |
+| **Coins / Essence / Relics** | One job each (brief 076): coins run the menagerie / essence is time and fusions / relics are rare. Relics come from milestones, and the Shop forges them from `CONFIG.shop.relicCostEssence` essence or sells them for `relicCostCoins` coins (1 every 12 hours) | `coins`, `essence`, `relics`, `forgeRelic()`, `buyRelic()` |
+| **Grant / spend** | The only way a currency changes: a whole amount above zero, with a reason; anything else is refused (brief 076) | `wallet.js`: `grant()`, `spend()`, `spendCost()`, `earnCoins()`, `drainUpkeep()` (upkeep only) |
+| **Window** | A 4-hour slice of UTC time, numbered `floor(UTC seconds / 14,400)`; limits refill at each new one (brief 076) | `windowNo()`, `CONFIG.limits.windowSeconds` |
+| **Allowance** | How much of a limited thing is left (essence buys, Collect essence, paid wins, the relic buy); refills by one refill each window (the relic: each 12 hours), holding at most 2 refills (the relic: 1) | `S.limits`, `allowanceLeft()`, `useAllowance()`, `CONFIG.limits.allowances` |
+| **Clock guard** | A device clock more than 10 minutes behind the latest time seen starts no new window or day and pays no offline time (report 093 F3) | `S.clock.maxSeen`, `noteClock()`, `clockBehind()` |
+| **Egg / Radiant egg** | Shop hatch, common/uncommon only / guaranteed rare+ (odds shown, 70/25/5), locked until enough fusions | `buyEgg()`, `buyRadiantEgg()`, `radiantEggUnlocked()`, `radiantEggOdds()` |
 | **Mercy rule** | Eggs are free when the player owns fewer than `mercyMinCreatures` (2), a pending fusion's child counting as one | `eggPrice()`, `ownedCreatureCount()` |
 | **Sell floor** | Selling (and feeding) is refused at or below `mercyMinCreatures` owned, so mercy eggs can't be farmed (ADR 0008) | `sellCreature()`, `ownedCreatureCount()` |
 | **Element egg** | An egg whose element you pick, +50% (`CONFIG.shop.elementEggSurcharge`) | `eggPrice(element)`, `buyEgg(element)` |
@@ -82,9 +86,9 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Energy** | 0..`maxEnergy` bar; builders fill it (charm speeds it up), specials spend it | `energy`, `energyGainOf()` |
 | **Tap** | The keeper firing a special; recorded per fighter action so a fight replays exactly | `taps` |
 | **Bar tap / tap to fill** | The keeper tapping the energy bar (brief 067): the first 4 taps of a fighter action add 4 × the charge multiplier each, at most 25 an action (brief 070; was 40); recorded per action next to the specials. Basic turns only (brief 069): on an action where a special fires they add nothing and aren't recorded | `taps.charge`, `tapGain()`, `tapEnergy()`, `CONFIG.battle.tap` |
-| **Tap charge** | A one-fight ×3 / ×5 / ×10 multiplier on bar taps, bought with essence, sealed into the fight's boost at the start and used up | `S.items`, `buyTapCharge()`, `S.battle.active.boost`, `tapMultOf()` |
+| **Tap charge** | A one-fight ×5 multiplier on bar taps, bought for 10 essence (one charge since brief 076; was ×3 / ×5 / ×10), sealed into the fight's boost at the start and used up | `S.items`, `buyTapCharge()`, `S.battle.active.boost`, `tapMultOf()` |
 | **Feed / duplicate** | Feeding a creature of the same species (not rarer) into another; it is used up, and enough of them move the target one rarity step up, to legendary (brief 067) | `feeding.js` (`feedDuplicate()`), `creature.copies`, `CONFIG.rarityUp` |
-| **Paid win** | A win that pays coins + essence; `dailyRewardedWins` a day | `paidWinsLeft()`, `S.battle.dailyWins` |
+| **Paid win** | A win that pays coins + essence, while the `paidWins` allowance lasts (1 every 4 hours, up to 2; brief 076) | `paidWinsLeft()`, `S.limits.paidWins` |
 
 ## Art
 | Term | Meaning | In code |
