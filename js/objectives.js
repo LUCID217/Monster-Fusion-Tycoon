@@ -7,7 +7,7 @@
 import { CONFIG } from './config.js';
 import { S } from './state.js';
 import { grant } from './wallet.js';
-import { clockBehind } from './limits.js';
+import { dayMayTurn } from './limits.js';
 import { mulberry32, hashStr } from './rng.js';
 
 const O = CONFIG.objectives;
@@ -32,9 +32,9 @@ export function todayStr() {
 /** Roll (or keep) today's dailies. Call every tick — cheap when date matches. */
 export function ensureDailies() {
   const today = todayStr();
-  if (S.objectives.dailyDate === today) return;
   // Brief 076 (report 093 F3): a clock moved back past maxSeen starts no new day; today's dailies stay.
-  if (S.objectives.dailyDate && clockBehind()) return;
+  // Brief 079 (review 099 F1): nor does a time-zone change to an earlier local date. A day only moves forward.
+  if (!dayMayTurn(S.objectives.dailyDate, today)) return;
   const rng = mulberry32(hashStr('daily' + today));
   // Pick dailyCount distinct templates for today.
   const pool = [...DAILY_POOL];

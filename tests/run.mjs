@@ -94,8 +94,8 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale });
+async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1, timezoneId = null } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale, ...(timezoneId ? { timezoneId } : {}) });
   // devBuild: serve js/config.js with DEV_KIT_BUILD on, as a test build would ship it (the release config has it off).
   if (devBuild) await ctx.route(/\/js\/config\.js(\?.*)?$/, async route => route.fulfill({ contentType: 'text/javascript',
     body: (await readFile(join(ROOT, 'js', 'config.js'), 'utf8')).replace(/^export const DEV_KIT_BUILD = (true|false);/m, 'export const DEV_KIT_BUILD = true;') }));
@@ -781,13 +781,17 @@ await test('brief 072 (report 093 F4): two tabs: tab B buys 2 eggs; tab A reload
   const { page: a, ctx, errors } = await openPage();
   await a.addInitScript(BACKGROUND_TAB_STUB);
   const read = p => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('mft_save') || 'null'); return s && { n: Object.keys(s.creatures).length, coins: Math.round(s.resources.coins) }; });
-  await a.evaluate(async () => { (await import('/js/save.js')).saveGame(); window.__tabA = 'not reloaded'; });
+  // Brief 079 (report 099 F4, report 100 R10): one tab in use at a time, as on a phone. With both headless tabs
+  // focused, B's boot save started a reload ping-pong (A reloads and saves, B reloads and saves, ...) that ran into
+  // this test's page reads ("Execution context was destroyed", 3 runs in 8 in the cloud). So A goes to the
+  // background while the keeper opens and uses B, and the test waits for each reload it expects before reading.
+  await a.evaluate(BACKGROUND_TAB_STUB); // this page loaded before the init script: stub it now too
+  await a.evaluate(async () => { (await import('/js/save.js')).saveGame(); window.__tabA = 'not reloaded'; sessionStorage.setItem('__t_bg', '1'); });
   const b = await ctx.newPage();
   await b.addInitScript(BACKGROUND_TAB_STUB);
   const bErrors = [];
   b.on('pageerror', e => bErrors.push(e.message));
   await b.goto(BASE); await b.waitForSelector('#tabs .tab'); await b.waitForTimeout(300);
-  const aReloaded = a.waitForEvent('load', { timeout: 8000 }).then(() => true, () => false);
   const stored = await b.evaluate(async () => {
     const { buyEgg } = await import('/js/shop.js');
     const { saveGame } = await import('/js/save.js');
@@ -798,7 +802,15 @@ await test('brief 072 (report 093 F4): two tabs: tab B buys 2 eggs; tab A reload
   });
   assert(stored.every(Boolean), 'tab B could not buy 2 eggs');
   const afterB = await read(b);
-  await aReloaded;
+  // A, stale in the background, refuses to save: its older game never lands over B's.
+  const staleA = await a.evaluate(async () => ({ saved: (await import('/js/save.js')).saveGame(), reloaded: window.__tabA === undefined }));
+  assert(!staleA.reloaded, 'tab A reloaded while in the background');
+  assert(staleA.saved === false, 'tab A, stale in the background, still saved');
+  assert((await read(a)).n === afterB.n, 'tab A wrote its older save over B\'s while in the background');
+  // The keeper switches to A: it is shown and focused, so it reloads and plays the stored save.
+  const aReloaded = a.waitForEvent('load', { timeout: 8000 }).then(() => true, () => false);
+  await a.evaluate(() => { sessionStorage.removeItem('__t_bg'); window.dispatchEvent(new Event('focus')); });
+  assert(await aReloaded, 'tab A did not reload when it got focus');
   await a.waitForSelector('#tabs .tab'); await a.waitForTimeout(500);
   // Tab A saves on its own (autosave, hide) and by hand: the stored save must still be B's.
   await a.evaluate(async () => { (await import('/js/save.js')).saveGame(); });
@@ -2981,7 +2993,7 @@ await test('N3: balance numbers live in CONFIG (static scan of logic modules, tr
     'battle.js': ['0.5'],              // fair coin flip for who moves first on a charm tie
     'legacy.js': ['5'],                // pre-v5 remap picks from the 5 types / 5 classes
     'state.js': ['16'],                // brief 076: deviceId is 16 random bytes, written in hex (radix 16)
-    'limits.js': ['3600', '60000', '60'], // brief 076: seconds -> hours, ms -> minutes, minutes -> hours in the refill text
+    'limits.js': ['3600', '60000', '60', '14'], // brief 076: seconds -> hours, ms -> minutes, minutes -> hours in the refill text; brief 079: UTC+14, the most a local date runs ahead of UTC (a calendar fact)
     'wallet.js': ['50'],               // brief 076: how many recent changes the in-memory log keeps (not saved, not balance)
   };
   const files = ['creature.js', 'economy.js', 'fusion.js', 'shop.js', 'objectives.js', 'traits.js', 'main.js',
@@ -6023,7 +6035,10 @@ await test('brief 069 UI: four move buttons in a fixed order (1 basic, 2-3 class
   assert(order.length === 0, order.join('\n'));
   await page.evaluate(async () => {
     const { CONFIG } = await import('/js/config.js');
-    CONFIG.battle.stepMs = 4000;      // slow: nothing moves while the test taps
+    // Nothing moves while the test taps. Brief 079 (report 100 R10): fireMs too, or a special queued on the fighter's
+    // turn fires within the 250 ms beat (brief 073) and a slow run's taps then land on a live bar (2 runs in 10).
+    CONFIG.battle.stepMs = 60000;
+    CONFIG.battle.fireMs = 60000;
     CONFIG.battle.startEnergy = 100;  // every special lit from the start
   });
   await page.click('#tabs .tab[data-tab="ring"]');
@@ -6121,12 +6136,15 @@ await test('brief 073: the rival signals its big move only when it can afford it
       while (!b.over && !(b.foe.signal && b.next === 'you')) Bt.stepBattle(b);
       return b.over ? null : b;
     };
-    const play = (cls, element, s, answerId, bar = 0) => {
+    const play = (cls, element, s, answerId, bar = 0, sturdy = false) => {
       const f = { ...makeBaseCreature({ element: 'stone', rarity: 'rare', seed: s * 17 }), cls, traits: [] };
       const rival = rivalOf(f, s, element);
       const b = toSignal(f, rival, s);
       if (!b) return null;
       b.you.energy = CB.maxEnergy;
+      // Brief 081: a timed Heavy Slam hits windup.timedBonus harder and usually knocks a rare's rival out, leaving
+      // nothing to break; a sturdier rival (HP only) keeps the break rule under test.
+      if (sturdy) { b.foe.maxHp *= 5; b.foe.hp = b.foe.maxHp; }
       const sig = b.foe.signal, foeEnergy = b.foe.energy;
       const mine = Bt.stepBattle(b, answerId, bar);
       if (b.over) return null; // the keeper's move knocked the rival out: nothing left to answer
@@ -6150,7 +6168,7 @@ await test('brief 073: the rival signals its big move only when it can afford it
         }
       }
       // Brute Heavy Slam: lands first and breaks the wind-up: the move is lost, so is its cost; the rival uses its basic.
-      const br = play('brute', 'ember', s, 'heavySlam');
+      const br = play('brute', 'ember', s, 'heavySlam', 0, true);
       if (br && br.mine.some(e => e.kind === 'counter' && e.how === 'break')) {
         counted.break++;
         const cost = Bt.moveCostOf(br.rival, br.sig);
@@ -6219,7 +6237,7 @@ await test('brief 073: the rival signals its big move only when it can afford it
   await ctx.close();
 });
 
-await test('brief 073: the Ring win-rate table, in bands (2,000 simulated fights a line, commons at level 1, numbers from CONFIG)', async () => {
+await test('brief 073: the Ring win-rate table, in bands, with brief 081\'s spam line per class (2,000 simulated fights a line, commons at level 1, numbers from CONFIG)', async () => {
   const { page, ctx, errors } = await openPage();
   const r = await page.evaluate(async () => {
     const C = await import('/js/config.js');
@@ -6233,6 +6251,8 @@ await test('brief 073: the Ring win-rate table, in bands (2,000 simulated fights
       tapsOnly: () => [null, T],
       only4: b => [can(b, b.you.moves[1]) ? b.you.moves[1] : null, T],
       answer: b => { const a = answerOf(b); return [b.foe.signal && can(b, a) ? a : null, T]; },
+      // Brief 081: the class answer whenever it's affordable, signal or not.
+      spam: b => { const a = answerOf(b); return [can(b, a) ? a : null, T]; },
     };
     const N = 2000;
     const rate = (line, cls) => {
@@ -6248,7 +6268,7 @@ await test('brief 073: the Ring win-rate table, in bands (2,000 simulated fights
     };
     const out = {};
     for (const k of Object.keys(lines)) out[k] = rate(lines[k]);
-    for (const k of C.CLASS_KEYS) out[k] = rate(lines.answer, k);
+    for (const k of C.CLASS_KEYS) { out[k] = rate(lines.answer, k); out['spam_' + k] = rate(lines.spam, k); }
     return out;
   });
   const t = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.toFixed(1)]));
@@ -6260,6 +6280,43 @@ await test('brief 073: the Ring win-rate table, in bands (2,000 simulated fights
   assert(r.only4 <= 70, `only button 4: ${t.only4}% (band at most 70, target 65)`);
   assert(r.answer >= 75 && r.answer >= r.only4 + 10, `answering signals: ${t.answer}% (at least 75 and 10 above only button 4, ${t.only4}%)`);
   for (const k of ['brute', 'guardian', 'tender', 'seer', 'trickster']) assert(r[k] >= r.nothing + 10, `${k} answering: ${t[k]}% should beat doing nothing (${t.nothing}%) by 10`);
+  // Brief 081: answering on signals beats pressing the answer whenever it's affordable, by 5 for every class
+  // (windup.timedBonus and windup.firedUp; Heavy Slam and Cleanse keep their numbers, Eugene's report 102 E1, E3).
+  for (const k of ['brute', 'guardian', 'tender', 'seer', 'trickster']) assert(r[k] >= r['spam_' + k] + 5, `${k} answering: ${t[k]}% should beat its spam line (${t['spam_' + k]}%) by 5`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 081: an answer move on a wind-up hits windup.timedBonus harder ("Perfect timing!"); with no wind-up the rival gains windup.firedUp of its cost; the move text says so', async () => {
+  const { page, ctx, errors } = await openPage();
+  const r = await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const Bt = await import('/js/battle.js');
+    const W = CONFIG.battle.windup;
+    // A Brute with full energy against a rival, Heavy Slam (power) once with a wind-up and once without, same seed.
+    const play = (signal) => {
+      const f = { ...makeBaseCreature({ rarity: 'common', seed: 7 }), cls: 'brute' };
+      const b = Bt.startBattle(f, Bt.makeOpponent(f, 7), 7);
+      while (b.next !== 'you') Bt.stepBattle(b);
+      b.you.energy = CONFIG.battle.maxEnergy;
+      b.foe.energy = 0;
+      if (signal) { b.foe.signal = b.foe.plan = b.foe.moves[1]; b.foe.energy = Bt.moveCostOf(b.foe.c, b.foe.moves[1]); }
+      else b.foe.signal = null;
+      const foeE = b.foe.energy;
+      const ev = Bt.stepBattle(b, 'heavySlam', 0);
+      const dmg = ev.filter(e => e.kind === 'damage' && e.side === 'foe').reduce((a, e) => a + (e.amount || 0), 0);
+      return { dmg, timed: ev.some(e => e.kind === 'counter' && e.how === 'timed'), fired: ev.some(e => /fired up/.test(e.text || '')),
+        foeGain: b.foe.energy - foeE, cost: Bt.moveCostOf(b.you.c, 'heavySlam') };
+    };
+    return { on: play(true), off: play(false), W, desc: Bt.moveDesc('heavySlam') };
+  });
+  assert(r.on.timed && !r.on.fired, `a timed answer should say "Perfect timing!" and not fire the rival up: ${JSON.stringify(r.on)}`);
+  assert(!r.off.timed && r.off.fired, `with no wind-up the rival should be fired up: ${JSON.stringify(r.off)}`);
+  assert(r.off.foeGain === Math.round(r.off.cost * r.W.firedUp), `fired up adds ${Math.round(r.off.cost * r.W.firedUp)} energy, got ${r.off.foeGain}`);
+  const ratio = r.on.dmg / r.off.dmg;
+  assert(Math.abs(ratio - r.W.timedBonus) < 0.06, `a timed Heavy Slam should hit ×${r.W.timedBonus}: ${r.on.dmg} vs ${r.off.dmg}`);
+  assert(/fires the rival up/.test(r.desc) && r.desc.includes(`×${r.W.timedBonus}`), `Heavy Slam's text should explain timing: ${r.desc}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -6522,6 +6579,106 @@ await test('brief 076: the clock guard: moving the clock back 1 hour, 1 day or 7
   assert(off.ahead === 0, `a clock a day behind maxSeen paid ${off.ahead} s offline`);
   assert(Math.abs(off.normal - 3600) < 30, `an hour away should pay about 3600 s: ${off.normal}`);
   assert(Math.abs(off.wroteBack - 3600) < 30, `a save written with the clock back counts from maxSeen, not its old lastSeen: ${off.wroteBack}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// Brief 079 (review 099 F1): a time-zone change moves the local date without moving Date.now(). One save booted in
+// Kiritimati (UTC+14), then Pago Pago (UTC-11, always an earlier date), then Kiritimati again gets one set of dailies
+// and one day of XP fights: a day only moves forward.
+await test('brief 079 (review 099 F1): a save booted in Pacific/Kiritimati, then Pacific/Pago_Pago, then Kiritimati keeps one set of dailies and one day of XP fights', async () => {
+  let save = null;
+  const seen = [];
+  for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago', 'Pacific/Kiritimati']) {
+    const { page, ctx, errors } = await openPage(BASE, save ? { timezoneId: zone, init: { fn: s => { if (!sessionStorage.getItem('__t_loaded')) { sessionStorage.setItem('__t_loaded', '1'); localStorage.setItem('mft_save', s); } }, arg: save } } : { timezoneId: zone });
+    await page.waitForTimeout(1500); // a few ticks: ensureDailies runs every tick
+    const r = await page.evaluate(async first => {
+      const { S } = await import('/js/state.js');
+      const O = await import('/js/objectives.js');
+      const Sp = await import('/js/sparring.js');
+      const { saveGame } = await import('/js/save.js');
+      O.ensureDailies(); Sp.paidWinsLeft(); // the day checks the tick and the Ring make
+      if (first) { // day one: every daily claimed, 7 XP fights used
+        for (const d of S.objectives.daily) d.claimed = true;
+        S.battle.xpFights = 7;
+      }
+      const out = { today: O.todayStr(), date: S.objectives.dailyDate, ids: S.objectives.daily.map(d => d.id).join(), claimed: S.objectives.daily.every(d => d.claimed),
+        battleDate: S.battle.dailyDate, xp: S.battle.xpFights, coins: Math.round(S.resources.coins), essence: S.resources.essence };
+      saveGame();
+      out.save = localStorage.getItem('mft_save');
+      return out;
+    }, save === null);
+    save = r.save; delete r.save;
+    seen.push({ zone, ...r });
+    assert(errors.length === 0, `${zone}: console errors: ` + errors.join(' | '));
+    await ctx.close();
+  }
+  const [k1, pp, k2] = seen;
+  assert(pp.today < k1.today, `Pago Pago's date should sort before Kiritimati's: ${pp.today} vs ${k1.today}`);
+  for (const r of [pp, k2]) {
+    assert(r.date === k1.date && r.ids === k1.ids && r.claimed, `${r.zone} rolled a new set of dailies: ${JSON.stringify(r)} after ${JSON.stringify(k1)}`);
+    assert(r.battleDate === k1.battleDate && r.xp === 7, `${r.zone} reset the day's XP fights: ${JSON.stringify(r)}`);
+    assert(r.essence <= k1.essence + 1, `${r.zone} paid essence again: ${r.essence} after ${k1.essence}`);
+  }
+  // The rule itself: a day turns forward, never back, and a first day always starts.
+  const rule = await (async () => {
+    const { page, ctx } = await openPage();
+    const out = await page.evaluate(async () => {
+      const L = await import('/js/limits.js');
+      return [L.dayMayTurn(null, '2026-12-10'), L.dayMayTurn('2026-12-10', '2026-12-10'), L.dayMayTurn('2026-12-09', '2026-12-10'), L.dayMayTurn('2026-12-10', '2026-12-09'), L.dayMayTurn('junk', '2026-12-09')];
+    });
+    await ctx.close();
+    return out;
+  })();
+  assert(rule.join() === 'true,false,true,false,true', `dayMayTurn: ${rule}`);
+});
+
+// Brief 079 (review 099 F2): a clock set a year ahead and put right holds refills for CONFIG.clock.holdMaxSec, not a
+// year. While it holds, the limit lines say the clock moved back; then the device clock is accepted: the allowances
+// refill, a new day starts, and the 4-hour windows turn as usual after that.
+await test('brief 079 (review 099 F2): a clock a year ahead, then back, then 25 hours on: the guard holds with "your clock moved back", then refills and the day come back', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: SHIFT_CLOCK, arg: null } });
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const L = await import('/js/limits.js');
+    const O = await import('/js/objectives.js');
+    const Sp = await import('/js/sparring.js');
+    const H = 3600e3, D = 24 * H;
+    const set = ms => { window.__shift = ms; L.noteClock(); };
+    const keys = Object.keys(CONFIG.limits.allowances);
+    const snap = name => ({ name, behind: L.clockBehind(), left: keys.map(k => L.allowanceLeft(k)), text: keys.map(k => L.allowanceText(k)),
+      day: (O.ensureDailies(), S.objectives.dailyDate), today: O.todayStr(), xp: (Sp.paidWinsLeft(), S.battle.xpFights) });
+    set(0);
+    // A year ahead: the allowances refill (a forward jump can't be caught offline) and a new day starts. All used.
+    set(365 * D);
+    O.ensureDailies(); Sp.paidWinsLeft();
+    for (const k of keys) { L.allowanceLeft(k); S.limits[k].left = 0; }
+    S.battle.xpFights = 7;
+    const ahead = { day: S.objectives.dailyDate };
+    // Put right, then 12 hours on: the guard holds.
+    set(0); const back = snap('back');
+    set(12 * H); const held = snap('12h');
+    // 25 hours on: past holdMaxSec, the device clock is accepted.
+    set(25 * H); const after = snap('25h');
+    for (const k of keys) S.limits[k].left = 0;
+    // 12 hours and a minute later every window has turned (the relic's 12 hours included): refills come back.
+    set(37 * H + 60e3); const later = snap('later');
+    return { hold: CONFIG.clock.holdMaxSec, ahead, back, held, after, later, refill: keys.map(k => CONFIG.limits.allowances[k].refill) };
+  });
+  assert(out.hold === 86400, `CONFIG.clock.holdMaxSec should be 86400 (24 hours): ${out.hold}`);
+  for (const r of [out.back, out.held]) {
+    assert(r.behind, `${r.name}: the guard should hold`);
+    assert(r.left.every(n => n === 0), `${r.name}: refilled while the guard holds: ${r.left}`);
+    assert(r.text.every(t => /your clock moved back/.test(t) && !/refills in/.test(t)), `${r.name}: the limit line should say the clock moved back: ${r.text.join(' | ')}`);
+    assert(r.day === out.ahead.day && r.xp === 7, `${r.name}: a new day started while the guard holds: ${r.day} (${r.xp} XP fights)`);
+  }
+  const a = out.after;
+  assert(!a.behind, '25 hours on: the guard should have let go');
+  assert(a.left.every((n, i) => n === out.refill[i]), `25 hours on: each allowance should refill once: ${a.left} (refill ${out.refill})`);
+  assert(a.text.every(t => !/your clock moved back/.test(t)), `25 hours on: the limit line still says the clock moved back: ${a.text.join(' | ')}`);
+  assert(a.day === a.today && a.xp === 0, `25 hours on: a new day should start: ${a.day} (today ${a.today}), ${a.xp} XP fights`);
+  assert(out.later.left.every(n => n > 0) && out.later.text.every(t => !/your clock moved back/.test(t)), `later windows should refill as usual: ${out.later.left}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

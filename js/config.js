@@ -320,6 +320,10 @@ export const CONFIG = {
       chance: 0.75,             // when the rival can pay for its big move, it picks (and signals) it with this chance
       powerMult: 2.3,           // a signalled big move hits this much harder than the same move unsignalled
       exposed: { mult: 2, turns: 3 }, // a countered rival takes this much more damage for this many of its actions
+      // Brief 081 (Fable's option A, Eugene's pick): timing the answer move matters, so pressing it whenever it's
+      // affordable is worse than waiting for the wind-up.
+      timedBonus: 1.5,          // an answer move used on the signal hits or heals this much more ("Perfect timing!")
+      firedUp: 0.7,             // an answer move used with no signal: the rival gains this share of the move's cost as energy
     },
     tap: {
       energy: 4,                // energy one counted tap adds, × the fight's sealed charge multiplier
@@ -383,7 +387,7 @@ export const CONFIG = {
       bulwark:     { name: 'Bulwark',      icon: '🛡️', cost: 40, power: 0, shieldPct: 0.25, answer: { block: 0.8 } },
       taunt:       { name: 'Taunt',        icon: '📣', cost: 30, power: 6, taunted: { turns: 2 } },
       mend:        { name: 'Mend',         icon: '💚', cost: 45, power: 0, healPct: 0.30 },
-      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 0, healPct: 0.35, cleanse: true, answer: { ward: true } },
+      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 0, healPct: 0.20, cleanse: true, answer: { ward: true } }, // brief 081: heals 35% → 20%
       weaken:      { name: 'Weaken',       icon: '🌀', cost: 35, power: 8, weakened: { mult: 0.7, turns: 3 } },
       foresight:   { name: 'Foresight',    icon: '👁️', cost: 30, power: 0, foresight: { turns: 4 }, answer: { reveal: 2 } },
       energyDrain: { name: 'Energy Drain', icon: '🔋', cost: 20, power: 6, drain: 35, answer: { fizzle: true } },
@@ -439,8 +443,11 @@ export const CONFIG = {
   // CLOCK — the moved-clock guard (report 093 F3, design ring-and-growth section 4). S.clock.maxSeen is the latest
   // time the game has seen. A device clock more than backwardsToleranceSec behind it starts no new window or day
   // and pays no offline time. A forward jump can't be caught offline (login will settle it).
+  // Brief 079 (review 099 F2): the guard holds for at most holdMaxSec of the device clock from when the game first
+  // sees it behind; then the device clock is accepted (maxSeen and every stored window or day come back to now).
   clock: {
     backwardsToleranceSec: 600,
+    holdMaxSec: 86400,          // 24 hours
   },
 
   // --------------------------------------------------------------------------

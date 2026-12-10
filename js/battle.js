@@ -71,7 +71,8 @@ export function moveDesc(id) {
   if (m.drain) bits.push(`steals ${m.drain} energy`);
   if (m.swap) bits.push('swaps your debuffs for the rival\'s buffs');
   const line = answerText(id);
-  if (line) bits.push(`answer to a wind-up: ${line}`);
+  if (line) bits.push(`answer to a wind-up: ${line}, ×${B.windup.timedBonus} power and healing`,
+    'used with no wind-up, it fires the rival up');
   return bits.join(', ');
 }
 
@@ -283,7 +284,7 @@ function chooseRivalMove(b, f, o) {
 
 /** One move's hit. `signalled` = the rival's signalled big move landing (brief 073). Returns the damage dealt,
  *  or -1 when the hit was dodged (nothing lands: no damage and no effect on the defender). */
-function hit(b, atk, def, m, events, signalled = false) {
+function hit(b, atk, def, m, events, signalled = false, bonus = 1) {
   const variance = 1 + (b.rng() * 2 - 1) * B.damageVariance;
   const crit = b.rng() < critChanceOf(atk.c);
   if (!m.power) return 0;
@@ -297,7 +298,7 @@ function hit(b, atk, def, m, events, signalled = false) {
   let dmg = m.power * (1 + atk.c.stats.power / B.damagePowerRef) * variance * matchup
     * (crit ? B.critMult : 1) * atk.passives.damageMult
     * (atk.status.weakened?.mult ?? 1) * (def.status.vulnerable?.mult ?? 1)
-    * (signalled ? B.windup.powerMult : 1);
+    * (signalled ? B.windup.powerMult : 1) * bonus;
   if (signalled && def.status.braced) {
     const block = def.status.braced.block;
     delete def.status.braced;
@@ -383,7 +384,13 @@ export function stepBattle(b, tap = null, barTaps = 0) {
     const warded = signalled && !!o.status.ward;
     if (warded) { events.push({ kind: 'counter', side: o.side, how: 'ward', text: `${displayName(o.c)}'s cleanse wards off the after-effect!` }); exposeRival(f, events); }
 
-    const dealtRaw = hit(b, f, o, m, events, signalled);
+    // The keeper's answer move on the signal: its hit or heal is windup.timedBonus bigger.
+    const answering = f.side === 'you' && !!m.answer;
+    const bonus = answering && o.signal ? B.windup.timedBonus : 1;
+    if (bonus !== 1 && (m.power || m.healPct)) events.push({ kind: 'counter', side: f.side, how: 'timed', text: `Perfect timing! ${m.name} is ×${bonus}.` });
+    // Off the signal the rival is fired up: it gains windup.firedUp of the move's cost as energy (after the move's effects).
+    const firedUp = answering && !o.signal ? Math.round(moveCostOf(f.c, id) * B.windup.firedUp) : 0;
+    const dealtRaw = hit(b, f, o, m, events, signalled, bonus);
     const dodged = dealtRaw < 0;
     const dealt = Math.max(0, dealtRaw);
     const effects = !warded;
@@ -397,7 +404,7 @@ export function stepBattle(b, tap = null, barTaps = 0) {
       if (h > 0) { f.hp += h; events.push({ kind: 'heal', side: f.side, amount: h, text: `${displayName(f.c)} drinks back ${h} HP.` }); }
     }
     if (m.healPct) {
-      const h = Math.min(f.maxHp - f.hp, Math.round(f.maxHp * m.healPct));
+      const h = Math.min(f.maxHp - f.hp, Math.round(f.maxHp * m.healPct * bonus));
       f.hp += h;
       events.push({ kind: 'heal', side: f.side, amount: h, text: `${displayName(f.c)} heals ${h} HP.` });
     }
@@ -432,6 +439,10 @@ export function stepBattle(b, tap = null, barTaps = 0) {
         if (o.shield) { f.shield += o.shield; o.shield = 0; }
         events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} swaps fortunes!` });
       }
+    }
+    if (firedUp && o.hp > 0) {
+      o.energy = clampEnergy(o.energy + firedUp);
+      events.push({ kind: 'status', side: o.side, text: `No wind-up to answer: ${displayName(o.c)} is fired up (+${firedUp} energy)!` });
     }
     if (f.side === 'you' && o.hp > 0) answerSignal(b, f, o, m, dealt, dodged, events);
   }
