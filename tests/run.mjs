@@ -703,11 +703,15 @@ await test('brief 053: each currency hint shows once, never during Cinder\'s tou
 await test('brief 053: a keeper who finishes Cinder\'s tour needs no coin hint; an older save gets coins counted as explained only if its tour was done', async () => {
   // Tour finished all the way through (not skipped): coins are explained.
   const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true, keepMoneyHints: true });
-  await page.evaluate(async () => {
-    const { S } = await import('/js/state.js');
-    const { saveGame } = await import('/js/save.js');
-    S.tutorial.step = 999; // resumes at the last step (Cinder's gift)
-    saveGame();
+  // Brief 082 (NOTES "watch", failed again in its release check): step 999 used to be set in the live game, where the
+  // tour's 200 ms poll found no such step and finished the tour (and saved) before the reload landed. It is now set in
+  // the stored save as the next page starts, after the old page's last write, so the reload resumes at the last step.
+  await ctx.addInitScript(() => {
+    if (sessionStorage.getItem('step999')) return;
+    sessionStorage.setItem('step999', '1');
+    const s = JSON.parse(localStorage.getItem('mft_save'));
+    s.tutorial.step = 999; // resumes at the last step (Cinder's gift)
+    localStorage.setItem('mft_save', JSON.stringify(s));
   });
   await page.reload(); await page.waitForSelector('#tut-next');
   await page.click('#tut-next'); // "Thanks Cinder!": the tour ends without a skip

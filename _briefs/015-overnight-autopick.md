@@ -1,6 +1,6 @@
 # 015: Overnight auto-pick chain (Beast, Wyrm, Construct, Crawler, hybrids)
 
-**Status:** open (written 2026-12-03 with Eugene). Runs unattended overnight. Eugene reviews in the morning.
+**Status:** closed 2026-12-11, superseded (Eugene, plan report 100 E9); was open (written 2026-12-03 with Eugene). Runs unattended overnight. Eugene reviews in the morning.
 
 **Why:** Avian taught us the method (see `_prompts/LEARNINGS.md`). Each stage needs the previous stage's pick, so overnight the **runner picks automatically**. Eugene reviews finished sets in the morning, and any reject reruns only its own branch. Every seed is kept, so a re-pick only needs a style pass and the stages after it.
 

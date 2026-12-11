@@ -1,6 +1,6 @@
 # 082: Save transfer: export, import, restore from backup
 
-**Status:** open
+**Status:** done 2026-12-11 (report 104, `feat/save-transfer`, pushed, no PR)
 **Written:** 2026-12-10 by Claude (chat), amended 2026-12-11 (starts from main after PR #27; step 0 added). It runs as a one-off scheduled cloud session.
 **Eugene's answers (10 Dec, "yes E1-E3" to plan report 100):**
 - E1: tonight's chain
