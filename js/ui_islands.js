@@ -18,7 +18,7 @@ import { CONFIG, ELEMENTS } from './config.js';
 import { S, creaturesInHabitat, habitatCapacity } from './state.js';
 import { artImage, stageOf } from './art.js';
 import { mountArt, esc } from './ui.js';
-import { storageOk } from './save.js';
+import { storeGet, storeSet } from './save.js';
 import { displayName } from './creature.js';
 
 /** The view setting's own key: a UI preference, never part of mft_save (brief 092 "Done when"). */
@@ -39,8 +39,7 @@ export function islandsOn() { return CONFIG.ui.islands === true; }
 
 export function islandView() {
   if (view) return view;
-  let v = null;
-  if (storageOk()) { try { v = localStorage.getItem(ISLAND_VIEW_KEY); } catch { v = null; } }
+  const v = storeGet(ISLAND_VIEW_KEY); // storage stays in save.js; null without storage
   view = ISLAND_VIEWS.includes(v) ? v : U().islandViewDefault;
   return view;
 }
@@ -48,7 +47,7 @@ export function islandView() {
 export function setIslandView(v) {
   if (!ISLAND_VIEWS.includes(v)) return;
   view = v;
-  if (storageOk()) { try { localStorage.setItem(ISLAND_VIEW_KEY, v); } catch { /* the view just isn't remembered */ } }
+  storeSet(ISLAND_VIEW_KEY, v); // never throws; without storage the view just isn't remembered
   if (stage) rebuild();
 }
 

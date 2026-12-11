@@ -4609,12 +4609,14 @@ async function shippedReloadHeld(page) {
   await page.click('#tabs .tab[data-tab="menagerie"]');
   await page.evaluate(() => { window.__noReload = true; });
 }
-/** The creature art boxes of the active screen. dead: picture nodes (anywhere on the screen) for a file the server
+/** The creature art boxes of the active screen (cards and the middle island's creatures). dead: picture nodes (anywhere on the screen) for a file the server
  *  never sent; on screen: loading (loading shape), nosignal, drawn (a picture the server sent), blank (neither). */
 const artLook = (page, st) => page.evaluate(sent => {
   sent = new Set(sent);
   const out = { onScreen: 0, loading: 0, nosignal: 0, drawn: 0, blank: 0, dead: 0, broken: 0, deadExample: null };
-  for (const el of document.querySelectorAll('#main .panel.active .creature-card .art')) {
+  // Brief 092: the creatures standing on the middle island are art boxes of the screen too (islands at the sides
+  // draw only when they come near the screen, so they are left out).
+  for (const el of document.querySelectorAll('#main .panel.active .creature-card .art, #main .panel.active .isl-slide.cur .isl-mon .art')) {
     const pics = [...el.querySelectorAll('image, img')].map(n => n.getAttribute('href') || n.getAttribute('src') || '').filter(h => h.includes('assets/creatures/'));
     const dead = pics.filter(h => !sent.has(h));
     out.dead += dead.length; if (dead.length && !out.deadExample) out.deadExample = dead[0];
