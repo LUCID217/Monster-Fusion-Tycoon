@@ -1,0 +1,46 @@
+{
+ "code": "store_relic",
+ "revision": "t01",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-11",
+ "stage": "item",
+ "batch": "non-creature-style-test",
+ "parent": "none (first non-creature test)",
+ "changes": [
+  "First non-creature prompt: a single game item, no creature words, no face"
+ ],
+ "why": "Eugene, 11 Dec: yes to a non-creature style test before store art (8 pieces) and the library remake. Tests whether style v2's two passes suit objects.",
+ "positive": "2D game item icon of a single ancient carved stone relic tablet with one glowing teal rune, chunky rounded shapes, bold simple silhouette, flat 2-tone colours, glossy highlight, centred, three-quarter view, white background",
+ "negative": "multiple objects, character, creature, face, eyes, person, hands, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, blurry, lowres, watermark, text, letters, signature, logo, cropped, scenery, ground, floor, table, cast shadow, background pattern, frame, border",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [],
+  "weight": 0,
+  "weight_type": "none",
+  "greyscale": false,
+  "note": "no ref: style test for objects"
+ },
+ "style_pass": {
+  "positive": "2D game item icon of a single ancient carved stone relic tablet with one glowing teal rune, chunky rounded shapes, cel shaded, flat colours, clean inner lines, centred, white background",
+  "negative": "multiple objects, character, creature, face, eyes, person, hands, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, blurry, lowres, watermark, text, letters, signature, logo, cropped, scenery, ground, floor, table, cast shadow, background pattern, frame, border, 3d render, plastic toy, product photo, toy photography, studio lighting, specular highlights, octane render",
+  "denoise": [
+   0.55,
+   0.65
+  ],
+  "seed": 1111,
+  "init_image": "each design seed in turn (style test: no pick)"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ }
+}
