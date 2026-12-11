@@ -495,7 +495,8 @@ await test('tutorial: a new keeper is walked through every core action by doing 
   await tab('menagerie'); await page.waitForTimeout(300);
   if (await page.$('#btn-autoplace')) { await page.click('#btn-autoplace'); await page.waitForTimeout(300); }
   await tab('den'); await page.waitForTimeout(300);
-  for (const i of [0, 1]) { await (await page.$$('#den-roster .creature-card'))[i].click(); await page.waitForTimeout(250); }
+  // Brief 082 step 0 (report 103 F1): locators, never a stored element handle, so a card the tick redraws is found again.
+  for (const i of [0, 1]) { await page.locator('#den-roster .creature-card').nth(i).click(); await page.waitForTimeout(250); }
   const fusions0 = await page.evaluate(async () => (await import('/js/state.js')).S.counters.fusions);
   const coinsBeforeFuse = (await st()).coins;
   await page.click('#btn-fuse'); await page.waitForTimeout(300);
@@ -525,9 +526,9 @@ await test('tutorial: a new keeper is walked through every core action by doing 
   const c1 = (await st()).coins;
   await page.click('#btn-menu'); await page.click('#btn-tutorial'); await page.waitForTimeout(300);
   for (let i = 0; i < 40 && await page.$('#tut'); i++) {
-    const b = await page.$('#tut-next') || await page.$('#tut-go');
-    if (!b) break;
-    await b.click(); await page.waitForTimeout(250);
+    const sel = await page.$('#tut-next') ? '#tut-next' : await page.$('#tut-go') ? '#tut-go' : null;
+    if (!sel) break;
+    await page.locator(sel).click(); await page.waitForTimeout(250);   // a locator re-finds the button if the tick redrew it
   }
   assert(!(await page.$('#tut')), 'replay tour did not finish with Next alone');
   assert((await st()).coins - c1 < C.gift, 'replay paid the gift again');
@@ -4546,12 +4547,16 @@ await test('shipped build over http (039): offline with the worker, a never-show
       return true;
     }).catch(e => e.message);
     assert(mounted === true, 'could not mount a box in the shipped page: ' + mounted);
-    const nosig = await until(() => o.page.$eval('#never-box', el => el.classList.contains('art-nosignal') && el.classList.contains('art-loading') && !el.querySelector('image')), 6000);
+    // Brief 082 step 0 (report 103 F2): under load (4 checks at once) the fixed 6/8/5 s waits raced the art pipeline.
+    // Each wait now polls a read that never throws (a box read mid-redraw returns false, not an error) for up to
+    // 20 s and ends as soon as its condition holds; every condition is unchanged.
+    const box = fn => o.page.$eval('#never-box', fn).catch(() => false);
+    const nosig = await until(() => box(el => el.classList.contains('art-nosignal') && el.classList.contains('art-loading') && !el.querySelector('image')), 20000);
     assert(nosig, 'offline with the worker, a never-shown creature should show the no-signal shape (no picture node)');
     await o.ctx.setOffline(false);
-    const href = await until(() => o.page.$eval('#never-box', el => !el.classList.contains('art-loading') && el.querySelector('image[data-key]')?.getAttribute('href')), 8000);
+    const href = await until(() => box(el => !el.classList.contains('art-loading') && el.querySelector('image[data-key]')?.getAttribute('href')), 20000);
     assert(href && href.includes('assets/creatures/'), 'back online, the picture was not drawn');
-    assert(await until(() => picturesCached(o.page, [href]), 5000), 'the picture drawn back online is not in mft-art: ' + href);
+    assert(await until(() => picturesCached(o.page, [href]).catch(() => false), 20000), 'the picture drawn back online is not in mft-art: ' + href);
     const real = o.errors.filter(e => !/Failed to load resource|net::ERR_|FetchEvent/.test(e));
     assert(real.length === 0, 'console errors: ' + real.join(' | '));
   } finally { await o.ctx.close(); stop(); }
