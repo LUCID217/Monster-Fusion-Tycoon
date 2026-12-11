@@ -1,0 +1,46 @@
+{
+ "code": "mft_cover_v5",
+ "revision": "r02",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-12",
+ "stage": "marketing",
+ "batch": "store-cover polish (brief 095)",
+ "parent": "r01, picked: denoise 0.55 seed 1111 (sheet #10)",
+ "changes": [
+  "init is the r01 pick (d55) instead of the layout of finals",
+  "denoise up from 0.45/0.55 to 0.62/0.72",
+  "expression words moved to the front of the prompt; 'calm face, closed mouth, small smile' added to the negative",
+  "3 seeds instead of 1"
+ ],
+ "why": "Eugene picked #10 but the faces stayed calm at r01 strengths: only the snow leopard grinned. Starting from the pick keeps the layout; stronger denoise and front-loaded expression words should open the mouths. Risk: designs drift further from the approved finals, so check each still looks like itself.",
+ "element": "grove",
+ "positive": "2D game character art of three cartoon animals cheering side by side, wide open grinning mouths, happy squinting eyes, chubby orange red panda bear, green parrot with red crest, white snow leopard cub, cel shaded, flat colours, clean inner lines, full body, white background",
+ "negative": "neutral expression, calm face, closed mouth, small smile, frowning, sad, angry, scary, evil, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, glossy, blurry, lowres, watermark, text, letters, logo, signature, deformed, extra limbs, extra heads, two faces, merged bodies, cropped, scenery, ground, floor, cast shadow, clothing, hat, purple, violet",
+ "seeds": [
+  1111,
+  2222,
+  3333
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/creatures/beast/beast_seer_ember_teen_raw.png",
+   "_final_art/creatures/avian/avian_tender_grove_teen_raw.png",
+   "_final_art/creatures/pouncer/pouncer_guardian_frost_teen_raw.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "img2img": {
+  "init_image": "output/monster-fusion/brief009/mft_cover_v5_r01/mft_cover_v5_grove_s1111_d55_raw.png",
+  "denoise": [
+   0.62,
+   0.72
+  ]
+ },
+ "review": {},
+ "tokens": {
+  "design": 54,
+  "note": "estimated (words + punctuation)"
+ }
+}
