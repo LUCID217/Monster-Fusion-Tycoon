@@ -836,3 +836,76 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
   .faux3d button.primary, .faux3d .tab { transition: none; }
 }
 /* faux3d:end */
+
+/* ==========================================================================
+   HABITAT ISLANDS (brief 092). The Habitats tab under CONFIG.ui.islands: one floating island per habitat on a swipe
+   strip (js/ui_islands.js). The island itself is drawn by islandArt() (placeholder until the island art exists); it
+   uses the 091 light (lit lip top left, shade bottom right, a soft plum shadow below). Only transform and opacity
+   move: the idle bob, its shadow breathing, the slide to the next island and the side islands stepping back.
+   No blur, no backdrop-filter, no color-mix, no will-change. Reduced motion: nothing moves.
+   ========================================================================== */
+/* islands:start */
+.isl-stage {
+  padding: 10px 0 8px; overflow: hidden; scroll-margin-top: 64px;
+  background: linear-gradient(180deg, #ffe7d3 0%, #fff3ea 45%, #d8f2ee 100%);
+}
+.isl-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font-size: .82rem; }
+.isl-views { display: inline-flex; gap: 4px; }
+.isl-views button { padding: 3px 10px; min-height: 30px; font-size: .78rem; }
+.isl-views button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.isl-viewport { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; padding: 4px 0 2px; }
+.isl-track { display: flex; width: 72%; margin-left: 14%; transition: transform var(--isl-turn-ms, 280ms) ease-out; }
+.isl-track.still { transition: none; }
+.isl-slide { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+.isl-body {
+  position: relative; width: 100%; max-width: 290px; aspect-ratio: 1 / 1.08;
+  transform: scale(.84); opacity: .72; transition: transform var(--isl-turn-ms, 280ms) ease-out, opacity var(--isl-turn-ms, 280ms) ease-out;
+}
+.isl-slide.cur .isl-body { transform: none; opacity: 1; }
+.isl-float { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; animation: isl-bob var(--isl-bob-ms, 3600ms) ease-in-out infinite alternate; }
+.isl-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.isl-shadow {
+  position: absolute; left: 20%; right: 20%; bottom: 0; height: 8%; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(var(--depth-shadow-rgb), .30) 0%, rgba(var(--depth-shadow-rgb), 0) 70%);
+  animation: isl-shadow var(--isl-bob-ms, 3600ms) ease-in-out infinite alternate;
+}
+.isl-figs { position: absolute; inset: 0; pointer-events: none; }
+.isl-spot { position: absolute; left: var(--x); top: var(--y); width: 24%; height: 0; }
+.isl-mon {
+  position: absolute; left: 0; bottom: 0; width: 100%; aspect-ratio: 1; pointer-events: auto; cursor: pointer;
+  transform: translateX(-50%) scale(var(--s, 1)); transform-origin: 50% 100%;
+}
+.isl-mon .art { position: relative; width: 100%; height: 100%; }
+.isl-mon .art svg, .isl-mon .art img { width: 100%; height: 100%; display: block; }
+.isl-foot {
+  position: absolute; left: 14%; right: 14%; bottom: -5%; height: 16%; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(var(--depth-shadow-rgb), .38) 0%, rgba(var(--depth-shadow-rgb), 0) 70%);
+}
+.isl-pad {
+  position: absolute; left: 0; top: 0; width: 78%; height: 0; padding-bottom: 26%; border-radius: 50%;
+  border: 2px dashed rgba(var(--depth-shadow-rgb), .55); background: rgba(255, 255, 255, .55);
+  transform: translate(-50%, -50%) scale(var(--s, 1));
+}
+.isl-chip {
+  display: inline-flex; gap: 8px; align-items: center; max-width: 100%; margin-top: 2px; padding: 3px 10px;
+  border-radius: 999px; background: var(--bg-panel); border: 1px solid var(--border); font-size: .78rem; white-space: nowrap; overflow: hidden;
+  box-shadow: var(--depth-edge-x) var(--depth-edge-sm) 0 var(--depth-edge-color), var(--depth-shadow), inset 0 1px 0 var(--light-hi);
+}
+.isl-chip > span:first-child { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.isl-nav { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
+.isl-nav > button { min-width: 36px; min-height: 32px; padding: 2px 8px; }
+.isl-dots { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.isl-dot { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; position: relative; }
+.isl-dot::after {
+  content: ''; position: absolute; left: 7px; top: 7px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--border); transform: scale(.8); transition: transform var(--isl-turn-ms, 280ms) ease-out;
+}
+.isl-dot.on::after { background: var(--accent); transform: none; }
+.isl-detail { scroll-margin-top: 64px; }
+@keyframes isl-bob { from { transform: translateY(0); } to { transform: translateY(calc(-1 * var(--isl-bob-px, 5px))); } }
+@keyframes isl-shadow { from { transform: scale(1); opacity: 1; } to { transform: scale(.86); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) {
+  .isl-float, .isl-shadow { animation: none; }
+  .isl-track, .isl-body, .isl-dot::after { transition: none; }
+}
+/* islands:end */

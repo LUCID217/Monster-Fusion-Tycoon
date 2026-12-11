@@ -14,7 +14,7 @@ import {
 } from './economy.js';
 import {
   registerTab, creatureCard, fmt, fmtSigned, esc, toast, switchTab, openModal,
-  showCreatureModal, closeModal, confirmModal, renderResources,
+  showCreatureModal, closeModal, confirmModal, renderResources, renderActiveTab,
 } from './ui.js';
 import { saveGame } from './save.js';
 import { allowanceText } from './limits.js';
@@ -22,6 +22,7 @@ import { artImage } from './art.js';
 import { showShareModal } from './ui_share.js';
 import { displayName } from './creature.js';
 import { feedCandidates, feedDuplicate, feedProgress, cantFeed, canStillClimb, nextRarity } from './feeding.js';
+import { islandsOn, mountIslands, currentHabitatId, setCurrentHabitat, showIslandDetail } from './ui_islands.js';
 
 registerTab('menagerie', render);
 
@@ -63,8 +64,13 @@ function render(panel) {
     </div>`;
   }
 
-  // 4. Habitats: creatures first, settings behind "Manage".
-  for (const hid of S.habitatOrder) html += habitatHtml(S.habitats[hid]);
+  // 4. Habitats: creatures first, settings behind "Manage". Brief 092: with islands on, the islands sit here
+  // (a stage that persists across ticks) and only the middle island's habitat is shown, as its detail.
+  const islands = islandsOn();
+  const top = html;
+  html = '';
+  const shown = islands ? [currentHabitatId()].filter(Boolean) : S.habitatOrder;
+  for (const hid of shown) html += habitatHtml(S.habitats[hid], islands);
 
   // 5. Expansion: right under the habitats so it's easy to find.
   html += `
@@ -91,7 +97,23 @@ function render(panel) {
     </div>`;
   }
 
-  panel.innerHTML = html; // open <details> survive the tick via renderActiveTab()
+  if (islands) {
+    // The stage is kept, never rebuilt by the tick: only the parts above and below it are.
+    let topEl = panel.querySelector(':scope > #hab-top'), botEl = panel.querySelector(':scope > #hab-bottom');
+    if (!topEl || !botEl || !panel.querySelector(':scope > #isl-host')) {
+      panel.innerHTML = '<div id="hab-top"></div><div id="isl-host"></div><div id="hab-bottom"></div>';
+      topEl = panel.querySelector('#hab-top'); botEl = panel.querySelector('#hab-bottom');
+    }
+    topEl.innerHTML = top;
+    mountIslands(panel.querySelector('#isl-host'), {
+      onOpen: () => { renderActiveTab(); showIslandDetail(); },
+      onCreature: openCreature,
+      onChange: renderActiveTab,
+    });
+    botEl.innerHTML = html;
+  } else {
+    panel.innerHTML = top + html; // open <details> survive the tick via renderActiveTab()
+  }
 
   // -- wire: collect
   panel.querySelector('#btn-collect')?.addEventListener('click', () => {
@@ -111,7 +133,7 @@ function render(panel) {
   });
 
   // -- wire: habitats
-  for (const hid of S.habitatOrder) wireHabitat(panel, S.habitats[hid]);
+  for (const hid of shown) wireHabitat(panel, S.habitats[hid]);
 
   // -- wire: expansion
   panel.querySelector('#biome-buttons')?.querySelectorAll('button').forEach(btn =>
@@ -119,6 +141,7 @@ function render(panel) {
       const res = buyHabitat(btn.dataset.biome);
       if (!res.ok) return toast(res.why, 'bad');
       toast(`Built <b>${esc(res.habitat.name)}</b>!`);
+      setCurrentHabitat(res.habitat.id); // brief 092: the new island comes to the middle
       saveGame(); renderResources(); render(panel);
     }));
 
@@ -169,13 +192,13 @@ function guideHtml(reserve) {
     ${go ? `<button id="guide-go" class="primary" data-go="${go}">${label}</button>` : ''}</div>`;
 }
 
-function habitatHtml(h) {
+function habitatHtml(h, detail = false) {
   const residents = creaturesInHabitat(h.id);
   const cap = habitatCapacity(h);
   const biomeCol = ELEMENTS[h.biome]?.color || '#7a8a5a';
   const themed = themedExhibitElement(h.id);
   return `
-    <div class="habitat${artImage('habitat', h.biome) ? ' has-art' : ''}" style="--biome:${biomeCol}${artImage('habitat', h.biome) ? `;--habitat-art:url('${artImage('habitat', h.biome)}')` : ''}" data-habitat="${h.id}">
+    <div class="habitat${detail ? ' isl-detail' : ''}${artImage('habitat', h.biome) ? ' has-art' : ''}" style="--biome:${biomeCol}${artImage('habitat', h.biome) ? `;--habitat-art:url('${artImage('habitat', h.biome)}')` : ''}" data-habitat="${h.id}">
       <div class="habitat-head">
         <span class="hname">${ELEMENTS[h.biome]?.icon || '🌾'} ${esc(h.name)}</span>
         <span class="htag num">${residents.length}/${cap}</span>

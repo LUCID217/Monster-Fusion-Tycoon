@@ -506,7 +506,17 @@ export const CONFIG = {
     // Faux 3D menus (brief 091, docs/design/faux-3d.md): raised panels, windows, tab bar, currency bar, shop and Ring
     // frame, and primary buttons that press down. Presentation, not balance. `false` puts the flat look back everywhere.
     faux3d: true,
-    revealPops: 3,              // times the newborn reveal card pops in, then it sits still
+    // Habitat islands (brief 092): the Habitats tab shows each habitat as a faux 3D floating island (swipe between
+    // them, tap one for its detail). Presentation, not balance. `false` brings back the old list of habitats.
+    islands: true,
+    islandViewDefault: '34',    // '34' (3/4, from above at an angle) or '55' (straight on); the keeper's toggle wins
+    islandBobMs: 3600,          // one idle bob up or down (none under prefers-reduced-motion)
+    islandBobPx: 5,             // how far an island bobs
+    islandTurnMs: 280,          // the slide to the next island
+    islandSwipeFraction: 0.18,  // a swipe past this share of an island's width moves to the next; less springs back
+    islandTapSlopPx: 8,         // a press that moves less than this is a tap, not a swipe
+    islandEdgeDrag: 0.3,        // how far the first and last island follow a swipe that has nowhere to go
+    revealPops: 3,             // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
     moneyHintMs: 15000,         // brief 053: Cinder's one-time currency hint stays this long unless tapped away
