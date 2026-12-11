@@ -1,0 +1,41 @@
+{
+ "code": "mft_cover_v1",
+ "revision": "r01",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-12",
+ "stage": "marketing",
+ "batch": "store-cover (brief 094)",
+ "parent": "none: init is assets/_reference/marketing/cover_init_v1.png, a layout of three approved finals",
+ "changes": [
+  "First cover run: the approved trio redrawn with 'oh yeah!' faces"
+ ],
+ "why": "Site card and store cover for Monster Fusion Tycoon. Img2img keeps the approved designs; the prompt only adds the happy open-mouth expressions. Background and wordmark are added after, in code (tools/art/compose_cover.py), because the model can't draw lettering.",
+ "element": "grove",
+ "positive": "2D game character art of three chubby cartoon bear cubs side by side, orange red panda bear, green and white panda, pale icy blue polar bear, all grinning with big open happy mouths, excited cheering faces, cel shaded, flat colours, clean inner lines, full body, white background",
+ "negative": "character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, glossy, octane render, scary, evil, angry, sad, crying, frowning, closed mouth, blurry, lowres, watermark, text, letters, logo, signature, deformed, extra limbs, extra heads, two faces, merged bodies, cropped, scenery, ground, floor, cast shadow, clothing, hat, purple, violet",
+ "seeds": [
+  1111
+ ],
+ "ipadapter": {
+  "refs": [
+   "_final_art/creatures/beast/beast_seer_ember_teen_raw.png",
+   "_final_art/creatures/beast/beast_seer_grove_teen_raw.png",
+   "_final_art/creatures/beast/beast_seer_frost_teen_raw.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "img2img": {
+  "init_image": "assets/_reference/marketing/cover_init_v1.png",
+  "denoise": [
+   0.45,
+   0.55
+  ]
+ },
+ "review": {},
+ "tokens": {
+  "design": 57,
+  "note": "estimated (words + punctuation)"
+ }
+}
