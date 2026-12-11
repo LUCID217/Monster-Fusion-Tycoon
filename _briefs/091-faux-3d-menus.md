@@ -1,6 +1,6 @@
 # 091: Faux-3D look for menus and screens
 
-**Status:** open
+**Status:** done (report 111, 2026-12-11)
 **Written:** 2026-12-11 by Claude (chat). Scheduled cloud run.
 **Eugene, 11 Dec:** "we also have to make the menus and habitats faux 3d as well", and build it now, refine or cut later.
 
