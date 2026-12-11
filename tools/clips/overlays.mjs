@@ -1,13 +1,13 @@
 // ============================================================================
-// tools/clips/overlays.mjs: the logo hook, the CTA pill, the studio watermark and the end
-// card as transparent PNGs, one set per language, from strings.json (briefs 060, 066).
-// Drawn by overlay.html in Chromium, so á, ã, ñ and the rest come out clean.
+// tools/clips/overlays.mjs: the hook lines, the rarity pops, the CTA pill, the studio
+// watermark and the end card as transparent PNGs, one set per language, from strings.json
+// (briefs 060, 066, 087). Drawn by overlay.html in Chromium, so á, ã, ñ and the rest come out clean.
 //
 //   node tools/clips/overlays.mjs [--out <dir>]
-//     → <dir>/<LANG>_logo.png, <LANG>_pill.png, <LANG>_watermark.png, <LANG>_end.png
-//       and boxes.json (where each one draws, for the self-check)
-// The logo and the watermark (brief 066: tools/clips/brand/) are the same in every
-// language but drawn per language so every file has its own set.
+//     → <dir>/<LANG>_hook_<moment>.png, <LANG>_pop_<kind>[_new]_<step>.png, <LANG>_pill.png,
+//       <LANG>_watermark.png, <LANG>_end.png and boxes.json (where each draws, for the self-check)
+// Brief 087: the 2C logo is only on the end card. A pop is drawn at POP_STEPS scales, so
+// burn.mjs can make it pop in (big for a frame, then settling).
 // ============================================================================
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,10 +15,15 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HERE, CLIP, playwright, args, isMain } from './lib.mjs';
 
-export const KINDS = ['logo', 'pill', 'watermark', 'end'];
+export const MOMENTS = ['hatch', 'fusion', 'dex'];
+/** The pops a reveal can earn (recipes.mjs popFor): the rarity line, with or without the new-species line. */
+export const POPS = ['uncommon', 'rare', 'new', 'uncommon_new', 'rare_new'];
+/** A pop's scales, frame by frame as it lands (the last one holds). */
+export const POP_STEPS = [1.45, 1.18, 1.0];
+export const KINDS = [...MOMENTS.map(m => `hook_${m}`), ...POPS.flatMap(p => POP_STEPS.map((_, i) => `pop_${p}_${i}`)), 'pill', 'watermark', 'end'];
 
-/** Where the logo and the watermark go, from config.json (brief 066). */
-export const LAYOUT = { logoBox: CLIP.logo.box, watermark: CLIP.watermark };
+/** Where the hook, the pop and the watermark go, from config.json (brief 087). */
+export const LAYOUT = { hook: CLIP.hook, pop: CLIP.pop, watermark: CLIP.watermark };
 
 /** A drawn rectangle as whole pixels. */
 const rect = b => ({ x: Math.floor(b.left), y: Math.floor(b.top), w: Math.ceil(b.right - b.left), h: Math.ceil(b.bottom - b.top) });
@@ -28,12 +33,27 @@ export function loadStrings() {
   for (const lang of CLIP.langs) {
     const row = s.langs[lang];
     if (!row || !row.pill || !row.bio || !row.sub) throw new Error(`strings.json: ${lang} is missing pill, bio or sub`);
+    for (const m of MOMENTS) if (!row.hook?.[m]) throw new Error(`strings.json: ${lang} is missing hook.${m}`);
+    for (const k of ['uncommon', 'rare', 'new']) if (!row.pop?.[k]) throw new Error(`strings.json: ${lang} is missing pop.${k}`);
   }
   return s;
 }
 
+/** The text a kind draws with (pure). */
+export function textFor(kind, row, strings) {
+  const t = { ...row, game: strings.game, studio: strings.studio };
+  const m = /^hook_(\w+)$/.exec(kind);
+  if (m) return { ...t, hook: row.hook[m[1]], draw: 'hook' };
+  const p = /^pop_(uncommon|rare|new)(_new)?_(\d)$/.exec(kind);
+  if (p) {
+    const k = p[1], color = k === 'new' ? '#FFD23F' : CLIP.rarity.colors[k];
+    return { ...t, draw: 'pop', popText: row.pop[k], popNew: p[2] ? row.pop.new : null, popColor: color, popScale: POP_STEPS[Number(p[3])] };
+  }
+  return { ...t, draw: kind };
+}
+
 /**
- * Render every language's overlays into outDir. Returns { [lang]: { logo, pill, watermark, end } } (file paths).
+ * Render every language's overlays into outDir. Returns { [lang]: { [kind]: file } }.
  * Also writes boxes.json: { [lang]: { [kind]: { x, y, w, h }, endLogo, endBio } }, the drawn area of each
  * (an image's drawn area is the picture itself, not its empty margin).
  * Pass a launched browser to reuse it.
@@ -50,10 +70,10 @@ export async function renderOverlays(outDir, browser = null) {
   const out = {}, boxes = {};
   for (const lang of CLIP.langs) {
     boxes[lang] = {};
-    const t = { ...strings.langs[lang], game: strings.game, studio: strings.studio };
     out[lang] = {};
     for (const kind of KINDS) {
-      await page.evaluate(([k, text, layout]) => window.drawOverlay(k, text, layout), [kind, t, LAYOUT]);
+      const t = textFor(kind, strings.langs[lang], strings);
+      await page.evaluate(([k, text, layout]) => window.drawOverlay(k, text, layout), [t.draw, t, LAYOUT]);
       // Nothing may cross the safe zones (bottom 320 px, right 140 px).
       const parts = await page.evaluate(() => {
         // object-fit: contain draws the picture smaller than its element: measure what is drawn.
@@ -65,11 +85,12 @@ export async function renderOverlays(outDir, browser = null) {
           return { left, top, right: left + w, bottom: top + h };
         };
         const each = {};
-        document.querySelectorAll('.pill, .bio, .sub, img').forEach(n => { each[n.className] = drawn(n); });
+        document.querySelectorAll('.pill, .bio, .sub, img, .hook, .pop').forEach(n => { each[n.className] = drawn(n); });
         return each;
       });
       const all = Object.values(parts);
       const box = { left: Math.min(...all.map(b => b.left)), top: Math.min(...all.map(b => b.top)), right: Math.max(...all.map(b => b.right)), bottom: Math.max(...all.map(b => b.bottom)) };
+      // The hook's dark band is a backdrop, not a drawn box: only the text counts for the safe zones.
       if (box.right > CLIP.width - 140 || box.bottom > CLIP.height - 320) {
         throw new Error(`${lang} ${kind}: reaches ${Math.round(box.right)}×${Math.round(box.bottom)}, into the platform button zone`);
       }

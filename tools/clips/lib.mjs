@@ -21,19 +21,26 @@ export function playwright() {
 /** Clip shape and sound settings (brief 063): lengths and timings live in config.json, not in code. */
 export const CONFIG = JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8'));
 
-/** The pipeline's settings, in one place. */
+/** The pipeline's settings, in one place (brief 087: the shape, zoom, speed and beats are in config.json). */
 export const CLIP = {
   fps: 30,
   width: 1080,
   height: 1920,
   minSec: CONFIG.length.minSec,
   maxSec: CONFIG.length.maxSec,
-  logo: CONFIG.logo,                 // brief 066: the 2C logo 0 to ~2.2 s over gameplay already moving
-  watermark: CONFIG.watermark,       // brief 066: the studio watermark from the logo's fade-out to the end card
-  endCardSec: CONFIG.endCardSec,     // the last ~2 s: end card over the frozen last frame
-  pillFromSec: CONFIG.pillFromSec,   // the CTA pill from ~2.3 s (after the logo) until the end card
-  hatchPicture: CONFIG.hatchPicture, // brief 066: where the hatch card's creature picture is, to start the payoff hold on it
-  masterName: '_master-no-text.mp4', // brief 066: renamed from master.mp4 so nobody watches it as the finished clip
+  targetSec: CONFIG.length.targetSec,
+  endCardSec: CONFIG.endCardSec,     // the last ~1.5 s: the end card (2C logo, link in bio) over the frozen last frame
+  pillFromSec: CONFIG.pillFromSec,   // the CTA pill from ~2 s until the end card
+  hook: CONFIG.hook,                 // brief 087: the hook line from frame 0 (the logo is only on the end card)
+  watermark: CONFIG.watermark,       // the small studio watermark, from frame 0 to the end card
+  firstRevealBySec: CONFIG.firstRevealBySec,
+  zoom: CONFIG.zoom,
+  speed: CONFIG.speed,
+  beats: CONFIG.beats,
+  rarity: CONFIG.rarity,
+  pop: CONFIG.pop,
+  holdBeforeEndMaxSec: CONFIG.holdBeforeEndMaxSec,
+  masterName: '_master-no-text.mp4', // brief 066: so nobody watches it as the finished clip
   idle: CONFIG.idle,
   audio: CONFIG.audio,
   // ffmpeg encode for the master and every language file (brief 060 step 4).
@@ -42,7 +49,33 @@ export const CLIP = {
   encodeAudio: ['-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-ar', String(CONFIG.audio.sampleRate)],
   langs: ['EN', 'ES', 'PT-BR', 'ID', 'FIL'],
 };
+
+/** Rank of a rarity in the game's order (unknown: -1). */
+export const rarityRank = r => CONFIG.rarity.order.indexOf(String(r || '').toLowerCase());
 CLIP.encode = [...CLIP.encodeVideo, ...CLIP.encodeAudio];
+
+/**
+ * The week's moments from the mix (brief 087: about 60% hatch, 30% fusion, 10% Dex): whole
+ * clips by largest remainder (ties to the bigger share), spread out by smooth weighted turns
+ * so the same moment doesn't run three in a row. Pure.
+ */
+export function weekMix(n, mix) {
+  const keys = Object.keys(mix).filter(k => mix[k] > 0);
+  const sum = keys.reduce((s, k) => s + mix[k], 0);
+  const want = keys.map(k => ({ k, exact: n * mix[k] / sum }));
+  want.forEach(w => { w.n = Math.floor(w.exact); });
+  let left = n - want.reduce((s, w) => s + w.n, 0);
+  [...want].sort((x, y) => (y.exact - y.n) - (x.exact - x.n) || mix[y.k] - mix[x.k]).forEach(w => { if (left > 0) { w.n++; left--; } });
+  const cur = Object.fromEntries(keys.map(k => [k, 0])), out = [];
+  const total = want.reduce((s, w) => s + w.n, 0);
+  for (let i = 0; i < total; i++) {
+    for (const w of want) cur[w.k] += w.n;
+    const pick = want.filter(w => w.n > 0).sort((x, y) => cur[y.k] - cur[x.k])[0];
+    cur[pick.k] -= total;
+    out.push(pick.k);
+  }
+  return out;
+}
 
 /** Seeded PRNG (mulberry32), so a run with the same seed picks the same eggs, pairs and pages. */
 export function rngFrom(seed) {

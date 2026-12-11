@@ -1,48 +1,121 @@
 {
-  "_about": "Clip shape and sound settings for tools/clips (briefs 063, 066). Change lengths and timings here, not in code. Times in seconds; boxes in 1080x1920 clip pixels.",
+  "_about": "Clip shape, beats and sound settings for tools/clips (briefs 063, 066, 087). Change lengths, timings, zoom, speed and beats here, not in code. Times in seconds; boxes in 1080x1920 clip pixels unless they say CSS px.",
   "length": {
-    "minSec": 8,
-    "maxSec": 12
+    "minSec": 7,
+    "maxSec": 10,
+    "targetSec": 8.6
   },
-  "logo": {
-    "_about": "Brief 066: the 2C logo (tools/clips/brand/logo_2C.png) replaces the text title over gameplay already moving. It fades in from 0, is fully on screen and still from fadeInSec to fadeOutFromSec, fades out over fadeOutSec and is gone by goneBySec. box: where it is fitted (centred) in the top of the frame, inside the right-hand button strip.",
-    "fadeInSec": 0.1,
-    "fadeOutFromSec": 1.9,
-    "fadeOutSec": 0.25,
-    "goneBySec": 2.2,
-    "box": {
-      "x": 68,
-      "y": 96,
-      "w": 864,
-      "h": 720
-    }
+  "endCardSec": 1.5,
+  "capture": {
+    "_about": "Brief 087: the 390-wide phone layout (9:16) in real device pixels (390 x 4 = 1560 x 2772), so the ~1.6-2x crop around the action is close to 1080 px of real pixels. 5.54 (2160 wide, the brief's 2x) was tried: the live game then paints only ~16 frames a second (taps and wobbles look steppy); at 4 it paints ~29. reportDevicePixelRatio: what the page is told, as a phone would (the game then uses its 256 px creature pictures).",
+    "viewport": { "width": 390, "height": 693 },
+    "deviceScaleFactor": 4,
+    "jpegQuality": 88,
+    "reportDevicePixelRatio": 3
   },
-  "pillFromSec": 2.3,
+  "mix": {
+    "_about": "Brief 087: the share of each moment in a week (hatching is the angle that is working). make.mjs rounds these to whole clips and spreads them out.",
+    "hatch": 0.6,
+    "fusion": 0.3,
+    "dex": 0.1
+  },
+  "hook": {
+    "_about": "Brief 087: the hook line, big, in the top band, from frame 0. The title logo is only on the end card.",
+    "holdSec": 2.5,
+    "fadeOutSec": 0.2,
+    "top": 150,
+    "fontPx": 92
+  },
+  "firstRevealBySec": 1.5,
+  "zoom": {
+    "_about": "At each reveal the creature picture fills creatureShare of the frame width (the self-check wants at least minShare). creatureY: where the picture's centre sits (share of the frame height), clear of the hook band and the pill. maxCropFromSource: the crop is never smaller than 1080 / this many source pixels wide.",
+    "creatureShare": 0.62,
+    "minShare": 0.55,
+    "creatureY": 0.45,
+    "actionShare": 0.94
+  },
+  "speed": {
+    "_about": "Brief 087 (Eugene, 11 Dec): taps, cracks and reveal animations at 1.3x; holds at 1x; never faster than max. Counters, timers and odds are never sped up: those waits are cut.",
+    "action": 1.3,
+    "hold": 1.0,
+    "max": 1.3
+  },
+  "hatch": {
+    "_about": "Eggs kept in a hatch clip (best last) and how long each holds on its creature (output seconds, at 1x).",
+    "eggs": [3, 4],
+    "leadSec": 0.08,
+    "firstAfterTapSec": 0.03,
+    "holdMidSec": 0.35,
+    "holdLastSec": 0.9,
+    "afterArtActionSec": 0.3
+  },
+  "fusion": {
+    "_about": "Per fusion kept: the press (with both parents; stageTopCss puts the den stage that far down the screen, below the hook band), a short look at the timer at 1x, then the reveal. oddsSec: in later rounds, the parents and the odds before the press, at 1x (oddsWaitMs: how long the capture shows them before pressing). Odds, timer and mid holds stretch (flex) toward the target length; the timer only at 1x.",
+    "stageTopCss": 190,
+    "leadSec": 0.15,
+    "pressSec": 0.45,
+    "timerSec": 0.4,
+    "timerFlexSec": 0.6,
+    "oddsWaitMs": 2200,
+    "revealLeadSec": 0.12,
+    "oddsSec": 0.9,
+    "holdMidSec": 0.5,
+    "holdLastSec": 0.9,
+    "afterArtActionSec": 0.35
+  },
+  "dex": {
+    "_about": "A page turn, a species, the second turn (the silhouettes), then the species, best last. Turns and mid holds stretch (flex) toward the target length.",
+    "turnSec": 0.5,
+    "turnFlexSec": 0.4,
+    "holdFlexSec": 0.8,
+    "speciesLeadSec": 0.25,
+    "holdMidSec": 0.4,
+    "holdLastSec": 0.9,
+    "afterArtActionSec": 0.3
+  },
+  "holdBeforeEndMaxSec": 1.0,
+  "pillFromSec": 2.0,
+  "beats": {
+    "_about": "Brief 087 (Eugene, 11 Dec): attention beats. Every beat is a visual change with a new sound, on a real event in the capture. At least one in each window and never a gap longer than maxGapSec. Flashes at most maxPerSec a second (photosensitivity), counted on the clip's own clock (after the speed-up).",
+    "windows": [[0, 2], [2, 5], [5, 9]],
+    "maxGapSec": 3.0,
+    "allowed": ["punch", "rotate", "whip", "flash", "pop", "endcard"],
+    "punch": { "scale": 1.15, "frames": 6 },
+    "rotate": { "deg": 3, "frames": 5 },
+    "whip": { "frames": 6, "blurPx": 14 },
+    "flash": { "frames": 2, "opacity": 0.85, "maxPerSec": 3 },
+    "pop": { "frames": 12, "ringFrom": 0.7, "ringTo": 1.45, "textSec": 0.9 }
+  },
+  "rarity": {
+    "_about": "The game's own rarity order and colours (js/config.js CONFIG.rarity), for picking the best reveal and for the size of its beat. A pop only for uncommon and above, or a new species (honest-creative rule: it matches the game's own rarity and new-species flag).",
+    "order": ["common", "uncommon", "rare", "epic", "legendary", "mythic"],
+    "colors": { "common": "#8a94a3", "uncommon": "#2fa86a", "rare": "#2f7fd6", "epic": "#9a4fe0", "legendary": "#e3920f", "mythic": "#e83e68" }
+  },
   "watermark": {
-    "_about": "Brief 066: the studio watermark (tools/clips/brand/watermark_ets.png, white on a soft dark pill) from the logo's fade-out to the end card, small, top centre just below the game's top bar (which ends at about y 125).",
-    "fadeInSec": 0.25,
+    "_about": "The studio watermark (tools/clips/brand/watermark_ets.png, white on a soft dark pill), small, top centre above the hook line, from frame 0 to the end card.",
+    "fadeInSec": 0.0,
     "opacity": 0.6,
-    "widthShare": 0.28,
-    "top": 138
+    "widthShare": 0.24,
+    "top": 40
   },
-  "endCardSec": 2.0,
-  "hatchPicture": {
-    "_about": "Brief 066: in hatch clips the payoff hold starts on the first frame where the creature picture has appeared. box: the picture's place on the hatch card in the capture's own pixels (432x768); appeared = its ink (255 minus mean brightness) back to inkShare of the settled picture's, after the blank card between egg and creature.",
-    "box": {
-      "x": 141,
-      "y": 258,
-      "w": 150,
-      "h": 160
-    },
-    "inkShare": 0.7
+  "endLogo": {
+    "_about": "Brief 087: the 2C logo is only on the end card (never in the first seconds)."
+  },
+  "pop": {
+    "_about": "Where the rarity pop text sits: under the creature, above the pill.",
+    "top": 1215,
+    "fontPx": 84
+  },
+  "upload": {
+    "_about": "The flat _upload/ folder: the language files to post this week (W50 had EN, ES and PT-BR; ID and FIL wait for a native check).",
+    "langs": ["EN", "ES", "PT-BR"]
   },
   "idle": {
-    "_about": "A still stretch (no new screencast frames closer together than gapSec) longer than keepSec is cut down to keepSec, except in the payoff. That only drops waits; nothing is sped up.",
     "gapSec": 0.15,
     "keepSec": 0.7
   },
   "audio": {
-    "_about": "Sound effects are synthesised by tools/clips/sfx/synth.mjs (our own code, no samples). The mix is normalised to lufs with a true-peak ceiling.",
+    "_about": "Sound effects are synthesised by tools/clips/sfx/synth.mjs (our own code, no samples). The mix is normalised to lufs with a true-peak ceiling. Sounds stay on their real events after the speed-up and are never pitched up.",
     "lufs": -14,
     "lufsTolerance": 1.5,
     "truePeakDb": -1.5,

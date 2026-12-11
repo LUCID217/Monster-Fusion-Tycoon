@@ -5,8 +5,11 @@
 //
 //   node tools/clips/sfx/synth.mjs [--out <dir>]   → one preview WAV per sound
 //
-// Sounds: whoosh (under the title), tap, crack, pop (hatch), sparkle (each reveal),
+// Sounds: whoosh (transitions), tap, crack, pop (hatch), sparkle (each reveal),
 // rise (the fusion charging), flip (a Dex page), chime (the end card).
+// Brief 087 (attention beats): riser (into each reveal, ends on it), thump (a low hit on
+// the reveal), and a chime by rarity: chimeCommon < chimeUncommon < chimeRare (more notes,
+// higher, longer).
 // mixCues() lays them on a clip's timeline; cut.mjs then normalises the mix to
 // about -14 LUFS with ffmpeg's loudnorm.
 // ============================================================================
@@ -172,10 +175,52 @@ export const SOUNDS = {
     normStereo(L, R);
     return { L: edges(lowpass(L, sr, 9000), sr, 1, 60), R: edges(lowpass(R, sr, 9000), sr, 1, 60) };
   },
+  /** Into a reveal: noise and a tone sweeping up for RISER_SEC, swelling, cut clean at the end (the reveal hits there). */
+  riser(sr) {
+    const n = Math.round(sr * RISER_SEC);
+    const out = new Float32Array(n);
+    const sw = bandpass(noise(n, 'riser'), sr, i => 500 + 5200 * (i / n) ** 1.6, 1.8);
+    let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      ph += TAU * (220 * Math.pow(4, t)) / sr;
+      out[i] = (t ** 1.8) * (0.8 * sw[i] + 0.35 * Math.sin(ph) + 0.12 * Math.sin(2.01 * ph));
+    }
+    return mono(edges(peakTo(lowpass(out, sr, 9000), 1), sr, 20, 3));
+  },
+  /** A low hit on the reveal: a sine drop from 140 to 45 Hz with a soft click on top. */
+  thump(sr) {
+    const p = ping(sr, 0.32, 140, 45, 0.11, [[1, 1], [2, 0.12]]);
+    const click = lowpass(noise(p.length, 'thump'), sr, 1800);
+    for (let i = 0; i < p.length; i++) p[i] += 0.2 * click[i] * Math.exp(-i / (sr * 0.006));
+    return mono(edges(peakTo(p, 1), sr, 0.5, 30));
+  },
+  /** Reveal chimes by rarity: common two notes, uncommon three and higher, rare five, higher and longer. */
+  chimeCommon: sr => bell(sr, [783.99, 1046.5], 0.08, 0.6, 0.22),
+  chimeUncommon: sr => bell(sr, [1046.5, 1318.51, 1567.98], 0.065, 0.8, 0.3),
+  chimeRare: sr => bell(sr, [1046.5, 1318.51, 1567.98, 2093.0, 2637.02], 0.055, 1.1, 0.42),
 };
 
+/** How long the riser runs before the reveal it leads into (cut.mjs places it to end on the reveal). */
+export const RISER_SEC = 0.5;
+
+/** A bell arpeggio: notes `gap` s apart, `sec` long, each decaying over `decay` s, panned left and right. */
+function bell(sr, notes, gap, sec, decay) {
+  const n = Math.round(sr * sec);
+  const L = new Float32Array(n), R = new Float32Array(n);
+  notes.forEach((f, k) => {
+    const at = Math.round(sr * k * gap);
+    const p = ping(sr, sec, f, f, decay, [[1, 1], [2.0, 0.2], [3.01, 0.07]]);
+    const pan = (k % 2 ? 0.3 : -0.3) * (k === notes.length - 1 ? 0.3 : 1);
+    for (let i = 0; i < p.length && at + i < n; i++) { L[at + i] += p[i] * (1 - pan) * 0.5; R[at + i] += p[i] * (1 + pan) * 0.5; }
+  });
+  normStereo(L, R);
+  return { L: edges(lowpass(L, sr, 9000), sr, 1, 40), R: edges(lowpass(R, sr, 9000), sr, 1, 40) };
+}
+
 /** Each sound's level in the mix before normalisation (they are all made at peak 1). */
-export const LEVEL = { whoosh: 0.55, tap: 0.35, crack: 0.4, pop: 0.6, sparkle: 0.5, rise: 0.22, flip: 0.4, chime: 0.6 };
+export const LEVEL = { whoosh: 0.5, tap: 0.35, crack: 0.4, pop: 0.45, sparkle: 0.4, rise: 0.22, flip: 0.4, chime: 0.6,
+  riser: 0.3, thump: 0.75, chimeCommon: 0.4, chimeUncommon: 0.5, chimeRare: 0.6 };
 
 const cache = new Map();
 export function sound(name, sr) {

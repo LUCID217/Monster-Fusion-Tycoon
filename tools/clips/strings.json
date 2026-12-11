@@ -1,12 +1,32 @@
 {
-  "_source": "ets-marketing CTA table, word for word (brief 060 step 5). Do not change these strings from code; report a string that looks wrong.",
+  "_source": "ets-marketing CTA table, word for word (brief 060 step 5); hook lines and rarity pops from brief 087 step 4, word for word. Do not change these strings from code; report a string that looks wrong. ID and FIL are drafts until a native speaker checks them.",
   "game": "Monster Fusion Tycoon",
   "studio": "Ebon Tide Studios",
   "langs": {
-    "EN":    { "pill": "PLAY FREE",         "bio": "link in bio",         "sub": "in your browser · no download",   "draft": false },
-    "ES":    { "pill": "JUEGA GRATIS",      "bio": "enlace en el perfil", "sub": "en tu navegador · sin descargas", "draft": false },
-    "PT-BR": { "pill": "JOGUE GRÁTIS",      "bio": "link na bio",         "sub": "no navegador · sem download",     "draft": false },
-    "ID":    { "pill": "MAIN GRATIS",       "bio": "link di bio",         "sub": "di browser · tanpa unduhan",      "draft": true },
-    "FIL":   { "pill": "LARUIN NANG LIBRE", "bio": "link sa bio",         "sub": "sa browser · walang download",    "draft": true }
+    "EN": {
+      "pill": "PLAY FREE", "bio": "link in bio", "sub": "in your browser · no download", "draft": false,
+      "hook": { "hatch": "WHAT HATCHES FROM YOURS?", "fusion": "GUESS WHAT THESE TWO MAKE", "dex": "375 TO FIND. HOW MANY CAN YOU GET?" },
+      "pop": { "uncommon": "UNCOMMON!", "rare": "RARE!", "new": "NEW SPECIES!" }
+    },
+    "ES": {
+      "pill": "JUEGA GRATIS", "bio": "enlace en el perfil", "sub": "en tu navegador · sin descargas", "draft": false,
+      "hook": { "hatch": "¿QUÉ SALE DEL TUYO?", "fusion": "¿ADIVINA QUÉ CREAN ESTOS DOS?", "dex": "375 POR ENCONTRAR. ¿CUÁNTOS LOGRAS?" },
+      "pop": { "uncommon": "¡POCO COMÚN!", "rare": "¡RARO!", "new": "¡ESPECIE NUEVA!" }
+    },
+    "PT-BR": {
+      "pill": "JOGUE GRÁTIS", "bio": "link na bio", "sub": "no navegador · sem download", "draft": false,
+      "hook": { "hatch": "O QUE SAI DO SEU?", "fusion": "ADIVINHA O QUE ESSES DOIS CRIAM", "dex": "375 PARA ACHAR. QUANTOS VOCÊ PEGA?" },
+      "pop": { "uncommon": "INCOMUM!", "rare": "RARO!", "new": "ESPÉCIE NOVA!" }
+    },
+    "ID": {
+      "pill": "MAIN GRATIS", "bio": "link di bio", "sub": "di browser · tanpa unduhan", "draft": true,
+      "hook": { "hatch": "APA YANG MENETAS DARI PUNYAMU?", "fusion": "TEBAK, JADI APA MEREKA BERDUA?", "dex": "375 UNTUK DITEMUKAN. BERAPA YANG KAMU DAPAT?" },
+      "pop": { "uncommon": "TAK BIASA!", "rare": "LANGKA!", "new": "SPESIES BARU!" }
+    },
+    "FIL": {
+      "pill": "LARUIN NANG LIBRE", "bio": "link sa bio", "sub": "sa browser · walang download", "draft": true,
+      "hook": { "hatch": "ANO ANG LALABAS SA IYO?", "fusion": "HULAAN MO KUNG ANO ANG MABUBUO", "dex": "375 ANG HAHANAPIN. ILAN ANG MAKUKUHA MO?" },
+      "pop": { "uncommon": "DI-KARANIWAN!", "rare": "BIHIRA!", "new": "BAGONG URI!" }
+    }
   }
 }

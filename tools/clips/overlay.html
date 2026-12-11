@@ -1,10 +1,12 @@
 <!doctype html>
 <!--
-  tools/clips/overlay.html: the CTA pill and the end card, drawn at 1080×1920 on a
-  transparent page and screenshotted to PNG by overlays.mjs (brief 060 step 5).
-  overlays.mjs calls window.drawOverlay(kind, text, layout): kind 'logo', 'pill', 'watermark' or 'end'.
-  Brief 066: the logo and the end card use the 2C logo (brand/logo_2C.png), and the studio
-  watermark (brand/watermark_ets.png) sits top centre, just below the game's top bar.
+  tools/clips/overlay.html: the hook line, the rarity pops, the CTA pill, the studio watermark
+  and the end card, drawn at 1080×1920 on a transparent page and screenshotted to PNG by
+  overlays.mjs (briefs 060, 066, 087).
+  overlays.mjs calls window.drawOverlay(kind, text, layout): kind 'hook', 'pop', 'pill', 'watermark' or 'end'.
+  Brief 087: the 2C logo (brand/logo_2C.png) is only on the end card; the hook line is the
+  opener, big, in the top band; the pop (rarity, new species) sits under the creature.
+  The studio watermark (brand/watermark_ets.png) sits small, top centre, above the hook.
   Safe zones: nothing in the bottom 320 px or the right 140 px (TikTok / Reels buttons).
   Fonts are the system's own (no external fetches): Windows has Segoe UI and Arial Black.
 -->
@@ -22,8 +24,9 @@
   body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
   .stage { position: absolute; inset: 0; }
 
-  /* Pill: small, yellow, bottom third, centred in the area the platform buttons leave free. */
-  .pill-wrap { position: absolute; left: 0; right: var(--safe-right); bottom: calc(var(--safe-bottom) + 70px);
+  /* Pill: small, yellow, just above the bottom safe zone, centred in the area the platform buttons leave free
+     (brief 087: lower than before, so the rarity pop fits between the creature and the pill). */
+  .pill-wrap { position: absolute; left: 0; right: var(--safe-right); bottom: calc(var(--safe-bottom) + 16px);
     display: flex; justify-content: center; }
   .pill { background: var(--yellow); color: var(--plum); font-weight: 900; font-size: 50px; letter-spacing: 1.5px;
     padding: 20px 46px 22px; border-radius: 999px; border: 6px solid var(--plum);
@@ -43,8 +46,19 @@
     padding: 18px 54px 24px; border-radius: 999px; border: 6px solid var(--plum); box-shadow: 0 9px 0 rgba(0, 0, 0, .35);
     font-family: "Arial Black", "Segoe UI", Arial, sans-serif; white-space: nowrap; }
   .sub { margin-top: 34px; font-size: 44px; font-weight: 600; opacity: .92; }
-  /* Logo hook (brief 066): the 2C logo fitted into config.json's logo.box, over gameplay. */
-  .hook-logo { position: absolute; object-fit: contain; }
+  /* Hook line (brief 087): big, white with a plum outline, on a soft dark band at the top. */
+  .hook-band { position: absolute; left: 0; right: 0; top: 0; height: 520px;
+    background: linear-gradient(rgba(20, 14, 30, .62), rgba(20, 14, 30, .38) 70%, rgba(20, 14, 30, 0)); }
+  .hook { position: absolute; left: 60px; right: var(--safe-right); text-align: center; color: #fff;
+    font-family: "Arial Black", "Segoe UI", Arial, sans-serif; font-weight: 900; line-height: 1.04; letter-spacing: .5px;
+    -webkit-text-stroke: 12px var(--plum); paint-order: stroke fill; text-shadow: 0 7px 0 var(--plum), 0 0 30px rgba(0, 0, 0, .5); }
+  .hook > div { white-space: nowrap; }
+  .hook .l2 { color: var(--yellow); }
+  /* Rarity pop (brief 087): under the creature, in the rarity's colour, a smaller "new species" line under it. */
+  .pop-wrap { position: absolute; left: 0; right: var(--safe-right); display: flex; flex-direction: column; align-items: center; }
+  .pop { font-family: "Arial Black", "Segoe UI", Arial, sans-serif; font-weight: 900; color: #fff; line-height: 1.05;
+    -webkit-text-stroke: 12px var(--plum); paint-order: stroke fill; text-shadow: 0 6px 0 var(--plum); white-space: nowrap; }
+  .pop.sub2 { color: var(--yellow); }
   /* Studio watermark (brief 066): white on a soft dark pill, small, top centre below the game's top bar. */
   .wm { position: absolute; height: auto; }
 </style>
@@ -55,15 +69,26 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const loaded = () => Promise.all([...document.images].map(i => (i.complete ? (i.naturalWidth ? null : Promise.reject(new Error('image failed: ' + i.src))) : new Promise((ok, bad) => { i.onload = ok; i.onerror = () => bad(new Error('image failed: ' + i.src)); }))));
   /**
-   * kind 'logo' | 'pill' | 'watermark' | 'end'; text { pill, bio, sub, game, studio };
-   * layout { logoBox: { x, y, w, h }, watermark: { opacity, widthShare, top } } from config.json.
+   * kind 'hook' | 'pop' | 'pill' | 'watermark' | 'end'; text { pill, bio, sub, game, studio, hook, popText, popNew, popColor, popScale };
+   * layout { hook: { top, fontPx }, pop: { top, fontPx }, watermark: { opacity, widthShare, top } } from config.json.
    */
   window.drawOverlay = (kind, t, layout) => {
     const stage = document.getElementById('stage');
+    stage.style.cssText = '';
     const alt = esc(`${t.game} ${t.studio ? '· ' + t.studio : ''}`);
-    if (kind === 'logo') {
-      const b = layout.logoBox;
-      stage.innerHTML = `<img class="hook-logo" src="brand/logo_2C.png" alt="${alt}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">`;
+    if (kind === 'hook') {
+      // Two lines when the line has a natural break (". " or "?"), else the browser wraps it.
+      const words = String(t.hook).split(' ');
+      const cut = String(t.hook).indexOf('. ');
+      const lines = cut > 0 ? [t.hook.slice(0, cut + 1), t.hook.slice(cut + 2)]
+        : words.length > 2 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [t.hook];
+      stage.innerHTML = `<div class="hook-band"></div><div class="hook" style="top:${layout.hook.top}px;font-size:${layout.hook.fontPx}px">`
+        + lines.map((l, i) => `<div class="${i ? 'l2' : 'l1'}">${esc(l)}</div>`).join('') + `</div>`;
+    } else if (kind === 'pop') {
+      const s = t.popScale || 1;
+      stage.innerHTML = `<div class="pop-wrap" style="top:${layout.pop.top}px;transform:scale(${s});transform-origin:50% 40%">
+        <div class="pop" style="font-size:${layout.pop.fontPx}px;color:${t.popColor}">${esc(t.popText)}</div>
+        ${t.popNew ? `<div class="pop sub2" style="font-size:${Math.round(layout.pop.fontPx * 0.66)}px">${esc(t.popNew)}</div>` : ''}</div>`;
     } else if (kind === 'pill') {
       stage.innerHTML = `<div class="pill-wrap"><div class="pill">${esc(t.pill)}</div></div>`;
     } else if (kind === 'watermark') {
@@ -81,7 +106,15 @@
       let size = parseFloat(getComputedStyle(n).fontSize);
       while (n.getBoundingClientRect().width > maxW && size > 20) { size -= 2; n.style.fontSize = size + 'px'; }
     };
-    return Promise.all([document.fonts.ready, loaded()]).then(() => { fit('.pill', 760); fit('.bio', 760); fit('.sub', 760); return true; });
+    // The hook: each line shrinks to the free width, then the block to at most 3 lines' height.
+    const fitHook = () => {
+      const h = stage.querySelector('.hook'); if (!h) return;
+      let size = parseFloat(getComputedStyle(h).fontSize);
+      const maxW = 1080 - 60 - 140, maxH = 360;
+      const over = () => [...h.children].some(l => l.scrollWidth > maxW + 1) || h.getBoundingClientRect().height > maxH;
+      while (over() && size > 40) { size -= 2; h.style.fontSize = size + 'px'; }
+    };
+    return Promise.all([document.fonts.ready, loaded()]).then(() => { fit('.pill', 760); fit('.bio', 760); fit('.sub', 760); fitHook(); fit('.pop', 820); return true; });
   };
 </script>
 </body>
