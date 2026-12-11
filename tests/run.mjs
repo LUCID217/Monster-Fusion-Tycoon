@@ -7896,6 +7896,123 @@ await test('brief 090: the card is in the creature window, the hatch reveal, the
   await ctx.close();
 });
 
+// ---------- Brief 091: faux 3D menus (CONFIG.ui.faux3d) ----------
+// SHOT_091=<folder> saves 390px before (flat) and after (faux 3D) screenshots of every main tab and one window.
+const SHOT_091 = process.env.SHOT_091 || null;
+const MAIN_TABS = ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives'];
+const setLook = (page, on) => page.evaluate(async on => {
+  const { CONFIG } = await import('/js/config.js'); const { applyLook } = await import('/js/ui.js');
+  CONFIG.ui.faux3d = on; applyLook();
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+}, on);
+const shot091 = async (page, file) => {
+  if (!SHOT_091) return;
+  mkdirSync(SHOT_091, { recursive: true });
+  await page.mouse.move(1, 1); await page.waitForTimeout(300);
+  await page.screenshot({ path: join(SHOT_091, file) });
+};
+// Waits until no transition or animation is running on the tab bar, top bar or window (reads then see the end state).
+const depthSettled = page => page.waitForFunction(() => document.getAnimations()
+  .every(a => a.playState !== 'running' || !a.effect?.target?.closest?.('#tabs, #topbar, #modal-backdrop')), null, { timeout: 5000, polling: 50 });
+// One step in the page (the Shop tab rebuilds itself every second, so a handle taken first can be detached by the read).
+const depthOf = (page, sel) => page.evaluate(sel => { const n = document.querySelector(sel); if (!n) return null; const c = getComputedStyle(n); return { shadow: c.boxShadow, transform: c.transform, backdrop: c.backdropFilter, anim: c.animationName,
+  tprop: c.transitionProperty, tdur: c.transitionDuration, borderTop: c.borderTopWidth, bottom: c.bottom }; }, sel);
+
+await test('brief 091: faux 3D on every main tab and a window (raised panels, tab bar, currency bar, shop, Ring frame; the card shares the light); 390px, no overflow, zero console errors; CONFIG.ui.faux3d off gives the flat look back', async () => {
+  const { page, ctx, errors } = await openPage();
+  assert(await page.evaluate(() => document.documentElement.classList.contains('faux3d')), 'CONFIG.ui.faux3d is on, so html.faux3d is set at boot');
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  for (const t of MAIN_TABS) {
+    await page.click(`#tabs .tab[data-tab="${t}"]`);
+    await page.waitForTimeout(300);
+    for (const on of [false, true]) {
+      await setLook(page, on);
+      const o = await overflow();
+      assert(o <= 1, `tab ${t} overflows by ${o}px at 390px (faux 3D ${on ? 'on' : 'off'})`);
+      await shot091(page, `${t}-${on ? 'after' : 'before'}-390.png`);
+    }
+    const sec = await depthOf(page, `#tab-${t} .section`);
+    if (sec) assert(/inset/.test(sec.shadow) && (sec.shadow.match(/rgb/g) || []).length >= 3, `tab ${t}: a panel is raised (edge, shadow, lit lip): ${sec.shadow}`);
+  }
+  // The tab bar, the open tab, the currency bar and its chips.
+  await page.waitForTimeout(200); await depthSettled(page); // the open tab's rise (--depth-lift-ms) has settled
+  const bar = await depthOf(page, '#tabs'), act = await depthOf(page, '#tabs .tab.active'), top = await depthOf(page, '#topbar'), res = await depthOf(page, '#resource-bar .res');
+  assert(bar.shadow !== 'none' && act.shadow !== 'none' && /matrix\(1, 0, 0, 1, 0, -3\)/.test(act.transform), `the tab bar is raised and the open tab stands up: ${JSON.stringify({ bar, act })}`);
+  assert(top.shadow !== 'none' && (top.backdrop === 'none' || !top.backdrop) && res.shadow !== 'none', `the currency bar is raised with no blur behind it: ${JSON.stringify({ top, res })}`);
+  // The shop's items and the Ring's frame.
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(250);
+  assert((await depthOf(page, '#tab-shop .shop-item')).shadow !== 'none', 'shop items are raised');
+  await page.click('#tabs .tab[data-tab="ring"]'); await page.waitForTimeout(250);
+  assert((await depthOf(page, '#tab-ring > .section')).borderTop === '3px', 'the Ring screen has its rope edge');
+  const fight = await page.evaluate(() => {
+    const f = document.createElement('div'); f.className = 'fight'; f.innerHTML = '<div class="fighter"></div><div class="fight-log"></div>';
+    document.querySelector('#tab-ring').append(f);
+    const out = { floor: getComputedStyle(f).boxShadow, fighter: getComputedStyle(f.firstChild).boxShadow }; f.remove(); return out;
+  });
+  assert(/inset/.test(fight.floor) && fight.fighter !== 'none', `the fight sits on a sunken, framed floor with raised fighters: ${JSON.stringify(fight)}`);
+  // One window: the creature window, raised and rising in; the card's edge rests below it, as the light says.
+  await page.click('#tabs .tab[data-tab="menagerie"]'); await page.waitForTimeout(250);
+  await page.click('#tab-menagerie .creature-card');
+  await page.waitForSelector('#modal .show-card');
+  const modal = await depthOf(page, '#modal'), edge = await depthOf(page, '#modal .sc-edge');
+  assert(modal.anim === 'depth-rise' && /inset/.test(modal.shadow), `the window is raised and rises in: ${JSON.stringify(modal)}`);
+  assert(edge.bottom === '-4px', `the card's edge rests below it (--depth-edge): ${edge.bottom}`);
+  await page.waitForTimeout(600);
+  assert(await overflow() <= 1, 'the creature window overflows at 390px');
+  await shot091(page, 'creature-window-after-390.png');
+  await setLook(page, false);
+  await shot091(page, 'creature-window-before-390.png');
+  await page.waitForTimeout(200); await depthSettled(page); // the plain button's own transform transition (.06s) has settled, even under load
+  // Off: the flat look is back (one line in CONFIG).
+  const flat = { bar: (await depthOf(page, '#tabs')).shadow, act: (await depthOf(page, '#tabs .tab.active')).transform, modal: (await depthOf(page, '#modal')).anim,
+    edge: (await depthOf(page, '#modal .sc-edge')).bottom, top: (await depthOf(page, '#topbar')).backdrop };
+  assert(flat.bar === 'none' && flat.act === 'none' && flat.modal === 'none' && flat.edge === '0px' && /blur/.test(flat.top), `CONFIG.ui.faux3d off gives the flat look: ${JSON.stringify(flat)}`);
+  await page.click('#modal-close');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 091: faux 3D moves only by transform and opacity (no blur, no backdrop-filter, no color-mix); a primary button presses down onto its edge; reduced motion animates nothing', async () => {
+  // The faux 3D block of the stylesheet, read as written.
+  const css = readFileSync(join(ROOT, 'css', 'style.css'), 'utf8');
+  const blk = css.slice(css.indexOf('/* faux3d:start */'), css.indexOf('/* faux3d:end */'));
+  assert(blk.length > 500, 'the faux 3D block is marked in css/style.css');
+  const body = blk.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert(!/blur\(/.test(body) && !/backdrop-filter:(?!\s*none)/.test(body), 'no blur and no backdrop-filter (other than switching the top bar\'s off)');
+  assert(!/color-mix/.test(body), 'no color-mix in the faux 3D block (above the Chrome 89 floor)');
+  assert(!/will-change/.test(body), 'no static layer promotion');
+  for (const m of body.matchAll(/transition(?:-property)?:\s*([^;]+);/g)) {
+    const props = m[1].split(',').map(p => p.trim().split(/\s+/)[0]);
+    assert(props.every(p => p === 'transform' || p === 'opacity' || p === 'none'), `a faux 3D transition animates only transform/opacity: ${m[0]}`);
+  }
+  for (const m of body.matchAll(/@keyframes\s+[\w-]+\s*\{([\s\S]*?\})\s*\}/g)) {
+    const props = [...m[1].matchAll(/([\w-]+)\s*:/g)].map(x => x[1]);
+    assert(props.every(p => p === 'transform' || p === 'opacity'), `faux 3D keyframes touch only transform/opacity: ${props}`);
+  }
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(() => { const b = document.createElement('button'); b.className = 'primary'; b.id = 't091'; b.textContent = 'Press me'; b.style.margin = '40px'; document.querySelector('#main').prepend(b); });
+  const btn = await depthOf(page, '#t091'), tab = await depthOf(page, '#tabs .tab');
+  assert(btn.tprop === 'transform' && tab.tprop === 'transform', `buttons and tabs animate their depth by transform only: ${JSON.stringify({ btn: btn.tprop, tab: tab.tprop })}`);
+  const box = await page.$eval('#t091', n => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.waitForTimeout(250);
+  const pressed = await depthOf(page, '#t091');
+  await page.mouse.up(); await page.waitForTimeout(250);
+  const up = await depthOf(page, '#t091');
+  assert(/matrix\(1, 0, 0, 1, 1, 3\)/.test(pressed.transform) && /^rgb\([^)]*\) 0px 0px 0px/.test(pressed.shadow), `pressed, the button goes down onto its edge: ${JSON.stringify(pressed)}`);
+  assert(up.transform === 'none' && /3px 0px/.test(up.shadow), `released, it comes back up on its edge: ${JSON.stringify(up)}`);
+  // Reduced motion: still depth, nothing animates.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const rb = await depthOf(page, '#t091'), rt = await depthOf(page, '#tabs .tab');
+  assert(/^0s/.test(rb.tdur) && /^0s/.test(rt.tdur) || rb.tprop === 'none' && rt.tprop === 'none', `reduced motion: no transitions: ${JSON.stringify({ rb, rt })}`);
+  await page.click('#tab-menagerie .creature-card');
+  await page.waitForSelector('#modal .show-card');
+  const rm = await depthOf(page, '#modal');
+  assert(rm.anim === 'none' && rm.shadow !== 'none', `reduced motion: the window is raised but does not rise in: ${JSON.stringify(rm)}`);
+  await page.click('#modal-close');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 rmSync(SHIP_TMP, { recursive: true, force: true });
 
 await browser.close();
