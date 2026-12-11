@@ -1,6 +1,6 @@
 # 094: Login and cloud saves, built behind a switch (batch 5)
 
-**Status:** open
+**Status:** done (report 114, 2026-12-11)
 **Written:** 2026-12-11 by Claude (chat). Scheduled cloud run.
 **Eugene's answers:** plan report 100 E5 and sheet Q10 yes (11 Dec): Supabase login and cloud saves, Netlify Functions, one network module (report 093 E5). **11 Dec:** build everything now, refine later. Eugene hasn't created the Supabase project yet, so this ships **off** and is proved against a local fake.
 
