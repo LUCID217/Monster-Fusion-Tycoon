@@ -69,7 +69,8 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Dex rebuild** | What the save's 9 → 10 step does once: works out from a v9 save's creatures, ledger and discovery log which hybrid species the keeper has made and which base slots only a hybrid filled. A sold hybrid is found by replaying its sealed fusion | `rebuildDex()`, `applyDexRebuild()` (`dex.js`) |
 | **v9 Dex log** | The discovery log as it was before the Dex rebuild, kept unchanged inside the save so a later version can run a corrected rule | `S.dexV9` |
 | **Share string** | Offline export of one creature (MFT2; MFT1 legacy). Imports are **view-only** (ADR 0007) | `share.js` |
-| **Save backup** | A save kept as `mft_save.backup.<stamp>` (the last `CONFIG.save.maxBackups` written; stamps rise in write order): an unreadable save, or a save as it was before the 9 → 10 step (brief 046). A newer-version save switches saving off instead | `save.js` |
+| **Save transfer** | Export save (a `.json` file or an `MFTS1.` code) and Import save / Restore backup, which **replace** the save: always asked first, the current save always backed up first (ADR 0014, brief 082). Not a share string | `transfer.js`, `ui_transfer.js` |
+| **Save backup** | A save kept as `mft_save.backup.<stamp>` (the last `CONFIG.save.maxBackups` written; stamps rise in write order): an unreadable save, a save as it was before a re-filing migration step (brief 046), or the save an import or restore replaced (brief 082). A newer-version save switches saving off instead | `save.js` |
 | **Objectives** | Date-seeded dailies and lifetime milestones | `objectives.js` |
 | **Schema version / Migration** | Save format version and its forward upgrade steps | `CONFIG.save.schemaVersion`, `MIGRATIONS` |
 | **Dev kit** | In-game testing tools, only with `?dev=1` in a `DEV_KIT_BUILD` (brief 027, `DEVKIT.md`) | `devkit.js`, `devKitOn()` |

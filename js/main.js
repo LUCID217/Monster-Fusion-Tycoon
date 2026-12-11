@@ -8,8 +8,9 @@ import { CONFIG, ART_ALLOW_PROVISIONAL } from './config.js';
 import { S } from './state.js';
 import {
   loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey, lockedSaveText, discardLockedSave,
-  onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab,
+  onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab, takeTransferDone,
 } from './save.js';
+import { showExportModal, showImportModal, showRestoreModal, sayTransferDone } from './ui_transfer.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
 import { noteClock } from './limits.js';
@@ -120,6 +121,7 @@ onSavingSwitchedOff(showSavingOff);
 
 function boot() {
   const offlineSec = loadGame(); // 0 when the clock was moved back past the save's maxSeen (brief 076)
+  const transferDone = takeTransferDone(); // brief 082: this load follows an import or a restore
   noteClock();
   // A fight can't survive a reload: walk away from it (no reward, no penalty)
   // so the fighter earns again, offline time included.
@@ -175,6 +177,10 @@ function boot() {
       startOver();
     }, '🗑️ Wipe save');
   });
+  // Brief 082: save transfer (export, import, restore from backup; ADR 0014).
+  document.getElementById('btn-export').addEventListener('click', () => { showExportModal(); });
+  document.getElementById('btn-import').addEventListener('click', showImportModal);
+  document.getElementById('btn-restore').addEventListener('click', showRestoreModal);
   document.getElementById('btn-ring-tour').addEventListener('click', () => {
     if (!tutorialRunning()) startRingTour(); // also walks the keeper to the Ring tab
   });
@@ -204,6 +210,8 @@ function boot() {
   } else if (savingOffReason()) {
     // Brief 035: the save here can't be used by this page, so it is kept untouched and nothing saves.
     showSavingOff();
+  } else if (transferDone) {
+    sayTransferDone(transferDone);
   } else if (savedBackupKey()) {
     toast('⚠️ Your old save couldn\'t be read, so a fresh game has started. ' +
       'A copy of the old save is kept safely in this browser.', 'bad');
