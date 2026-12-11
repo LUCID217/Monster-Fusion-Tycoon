@@ -1,6 +1,6 @@
 # 086: Release review of brief 085, address move (scheduled cloud session)
 
-**Status:** open
+**Status:** done (report 107, 2026-12-11)
 **Written:** 2026-12-11 by Claude (chat). It runs as a one-off scheduled cloud session that chat set up on Eugene's standing yes (10 Dec, playbook 3a, unattended runs).
 
 ## Goal
