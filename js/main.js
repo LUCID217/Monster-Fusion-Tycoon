@@ -16,7 +16,7 @@ import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec 
 import { noteClock } from './limits.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
-  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
+  applyLook, wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
 } from './ui.js';
 
 // Tab modules self-register with the ui.js registry on import.
@@ -121,6 +121,7 @@ onSavingSwitchedOff(showSavingOff);
 // --- Boot --------------------------------------------------------------------
 
 function boot() {
+  applyLook(); // brief 091: faux 3D menus on or off (CONFIG.ui.faux3d)
   const offlineSec = loadGame(); // 0 when the clock was moved back past the save's maxSeen (brief 076)
   const transferDone = takeTransferDone(); // brief 082: this load follows an import or a restore
   noteClock();

@@ -89,6 +89,11 @@ export function renderActiveTab() {
   for (const i of openIdx) if (after[i]) after[i].open = true;
 }
 
+/** Brief 091: the faux 3D menus are CSS scoped to html.faux3d; CONFIG.ui.faux3d decides whether it is set. */
+export function applyLook() {
+  document.documentElement.classList.toggle('faux3d', CONFIG.ui.faux3d === true);
+}
+
 export function wireTabs() {
   document.querySelectorAll('#tabs .tab').forEach(btn =>
     btn.addEventListener('click', () => switchTab(btn.dataset.tab)));

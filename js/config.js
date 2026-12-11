@@ -503,6 +503,9 @@ export const CONFIG = {
   },
 
   ui: {
+    // Faux 3D menus (brief 091, docs/design/faux-3d.md): raised panels, windows, tab bar, currency bar, shop and Ring
+    // frame, and primary buttons that press down. Presentation, not balance. `false` puts the flat look back everywhere.
+    faux3d: true,
     revealPops: 3,              // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
