@@ -29,6 +29,7 @@ import { dirname, join, extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { buildDexTestSave } from './dex_seed.mjs'; // brief 046: the seeded Dex test save (runs in the page)
+import { createFakeSupabase, FAKE_URL, FAKE_ANON } from './fake_supabase.mjs'; // brief 094: accounts against a local fake
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -94,8 +95,9 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1, timezoneId = null } = {}) {
+async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1, timezoneId = null, setup = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale, ...(timezoneId ? { timezoneId } : {}) });
+  if (setup) await setup(ctx); // brief 094: routes (the fake Supabase, accounts switched on) before the page loads
   // devBuild: serve js/config.js with DEV_KIT_BUILD on, as a test build would ship it (the release config has it off).
   if (devBuild) await ctx.route(/\/js\/config\.js(\?.*)?$/, async route => route.fulfill({ contentType: 'text/javascript',
     body: (await readFile(join(ROOT, 'js', 'config.js'), 'utf8')).replace(/^export const DEV_KIT_BUILD = (true|false);/m, 'export const DEV_KIT_BUILD = true;') }));
@@ -410,7 +412,10 @@ await test('hard rules: static source scan (CLAUDE.md rules 1, 6, 7)', async () 
     if (f !== 'rng.js' && /Math\.random/.test(src)) fails.push(`${f}: Math.random outside rng.js`);
     if (/\b(window\.)?(confirm|alert|prompt)\s*\(/.test(src.replace(/confirmModal\s*\(/g, ''))) fails.push(`${f}: native dialog (use confirmModal)`);
     if (/location\.origin/.test(src)) fails.push(`${f}: location.origin (use location.href)`);
-    if (/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(src)) fails.push(`${f}: network call`);
+    // Brief 094 (ADR 0017): net.js is the one network module, and only accounts.js may import it (never game logic).
+    if (f !== 'net.js' && /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(src)) fails.push(`${f}: network call outside net.js`);
+    if (f !== 'accounts.js' && /from\s+['"]\.\/net\.js['"]|import\(\s*['"]\.\/net\.js/.test(src)) fails.push(`${f}: imports net.js (only accounts.js may)`);
+    if (f === 'net.js' && /XMLHttpRequest|WebSocket|sendBeacon/.test(src)) fails.push(`${f}: network call other than fetch`);
     for (const u of raw.match(/https?:\/\/[^\s'"`)]+/g) || []) if (!u.startsWith('http://www.w3.org/')) fails.push(`${f}: external URL ${u}`);
     if (f !== 'save.js' && /localStorage|sessionStorage/.test(src)) fails.push(`${f}: storage outside save.js (guard with storageOk())`);
     if (/(api[_-]?key|secret|bearer)\s*[:=]/i.test(src)) fails.push(`${f}: looks like a secret`);
@@ -8212,6 +8217,257 @@ await test('brief 092: islands move only by transform and opacity (no blur, back
   await page.click('#isl-next'); await page.waitForTimeout(100);
   assert(await page.$eval('#isl-track', n => n.classList.contains('still')), 'reduced motion: the next island jumps into place');
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+// --- Brief 094: sign-in and cloud saves, against a local fake of the Supabase API (tests/fake_supabase.mjs) ---------
+/** A context setup that serves js/config.js with accounts switched on and pointing at the fake, and routes the fake. */
+function accountsOn(fake, uploadEvery = 120) {
+  return async ctx => {
+    const src = await readFile(join(ROOT, 'js', 'config.js'), 'utf8');
+    const on = src.replace("    enabled: false,\n    supabaseUrl: '',", `    enabled: true,\n    supabaseUrl: '${FAKE_URL}',`)
+      .replace("    anonKey: '',", `    anonKey: '${FAKE_ANON}',`).replace('    uploadEverySeconds: 120,', `    uploadEverySeconds: ${uploadEvery},`);
+    if (on === src || !on.includes(FAKE_ANON) || !on.includes(`uploadEverySeconds: ${uploadEvery},`)) throw new Error('accounts block in config.js not found');
+    await ctx.route(/\/js\/config\.js(\?.*)?$/, route => route.fulfill({ contentType: 'text/javascript', body: on }));
+    await fake.attach(ctx);
+  };
+}
+const EMAIL = 'keeper@example.com';
+async function acctUntil(fn, ms = 5000, what = 'condition') {
+  const end = Date.now() + ms;
+  for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await new Promise(r => setTimeout(r, 100)); }
+}
+/** Sign in the page through the account window and the emailed link (the fake builds it as Supabase would). */
+async function signIn(page, fake, email = EMAIL) {
+  await page.click('#btn-menu'); await page.click('#btn-account');
+  await page.fill('#acct-email', email);
+  await page.click('#acct-send');
+  await page.waitForFunction(() => /Check your email/.test(document.getElementById('acct-out')?.textContent || ''));
+  const otp = fake.otps[fake.otps.length - 1];
+  await page.click('#acct-skip');
+  await page.goto('about:blank'); // the emailed link opens a fresh page load (a same-page fragment change wouldn't boot)
+  await page.goto(fake.linkFor(email, otp.redirectTo));
+  await page.waitForSelector('#tabs .tab');
+  return otp;
+}
+/** The game in memory as a save (for a cloud row), with changes. */
+const saveFrom = (page, coins, deviceId) => page.evaluate(([coins, deviceId]) => import('/js/state.js').then(({ S }) => {
+  const s = JSON.parse(JSON.stringify(S)); s.resources.coins = coins; s.deviceId = deviceId; return s;
+}), [coins, deviceId]);
+const rowOf = (save, stamp) => ({ save, version: save.version, rev: save.rev || 0, creatures: Object.keys(save.creatures).length,
+  coins: save.resources.coins, last_played: new Date(save.lastSeen).toISOString(), device_id: save.deviceId, stamp });
+const setCoins = (page, n) => page.evaluate(n => Promise.all([import('/js/state.js'), import('/js/save.js')]).then(([{ S }, { saveGame }]) => { S.resources.coins = n; saveGame(); }), n);
+const backupsHolding = (page, coins) => page.evaluate(coins => {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^mft_save\.backup\.\d+$/.test(k)) { try { if (JSON.parse(localStorage.getItem(k)).resources.coins === coins) out.push(k); } catch { /* not this one */ } } }
+  return out;
+}, coins);
+
+await test('brief 094: accounts switched off = today\'s game: no Account button, no request outside the page, no sign-in key, a sign-in fragment left alone (dev page and shipped bundle); only accounts.js imports net.js, only ui_account.js imports accounts.js', async () => {
+  const ship = await shippedServer(); // the shipped bundle as players load it
+  for (const url of [BASE, ship.base]) {
+    const outside = [];
+    const { page, ctx, errors } = url === BASE
+      ? await openPage(url, { setup: c => c.on('request', r => { if (/^https?:/.test(r.url()) && !r.url().startsWith(url)) outside.push(r.url()); }) })
+      : await (async () => {
+        const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        ctx.on('request', r => { if (/^https?:/.test(r.url()) && !r.url().startsWith(url)) outside.push(r.url()); });
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+        await page.goto(url);
+        await shippedBoot(page);
+        return { page, ctx, errors };
+      })();
+    assert(await page.$eval('#btn-account', n => n.classList.contains('hidden')), `${url}: the Account button shows while accounts are off`);
+    await page.goto('about:blank');
+    await page.goto(url + '#access_token=x&refresh_token=y&expires_in=3600');
+    await page.waitForSelector('#tabs .tab');
+    await page.waitForTimeout(1500);
+    const st = await page.evaluate(() => ({ keys: Object.keys(localStorage), hash: location.hash }));
+    assert(!st.keys.includes('mft_account'), `${url}: a sign-in was kept while accounts are off`);
+    assert(st.hash.startsWith('#access_token'), `${url}: the fragment was handled while accounts are off`);
+    assert(outside.length === 0, `${url}: requests outside the page: ${outside.join(', ')}`);
+    assert(errors.length === 0, `${url}: console errors: ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+  ship.stop();
+  const importers = {};
+  for (const f of (await readdir(join(ROOT, 'js'))).filter(f => f.endsWith('.js'))) {
+    const src = await readFile(join(ROOT, 'js', f), 'utf8');
+    for (const m of ['net', 'accounts']) if (new RegExp(`from '\\./${m}\\.js'`).test(src)) (importers[m] ||= []).push(f);
+  }
+  assert(JSON.stringify(importers) === JSON.stringify({ net: ['accounts.js'], accounts: ['ui_account.js'] }), `importers: ${JSON.stringify(importers)}`);
+  const main = await readFile(join(ROOT, 'js', 'main.js'), 'utf8');
+  const loop = main.slice(main.indexOf('function startLoop'), main.indexOf('// Save when the tab is hidden'));
+  assert(loop.length > 100 && !/upload|account/i.test(loop), 'the game tick must never upload');
+});
+
+await test('brief 094: sign in by emailed link, then the first upload; "continue without an account" sends nothing; uploads on the timer only when the save changed, and as the page hides', async () => {
+  const fake = createFakeSupabase();
+  const { page, ctx, errors } = await openPage(BASE, { setup: accountsOn(fake, 2) });
+  assert(/sign in/.test(await page.textContent('#btn-account')), 'Settings shows signed out');
+  await page.click('#btn-menu'); await page.click('#btn-account');
+  await page.click('#acct-skip');
+  await page.waitForTimeout(300);
+  assert(fake.log.length === 0, `"continue without an account" made requests: ${JSON.stringify(fake.log)}`);
+  const otp = await signIn(page, fake);
+  assert(otp.email === EMAIL && otp.redirectTo === BASE, `the link asks to come back here: ${JSON.stringify(otp)}`);
+  assert(!(await page.evaluate(() => location.hash)), 'the sign-in fragment is cleared from the address');
+  const id = fake.userId(EMAIL);
+  await acctUntil(() => fake.rows.get(id), 5000, 'the first upload');
+  const me = await page.evaluate(() => import('/js/state.js').then(({ S }) => ({ n: Object.keys(S.creatures).length, d: S.deviceId, v: S.version })));
+  const row = fake.rows.get(id);
+  assert(row.version === 13 && me.v === 13 && row.creatures === me.n && row.save.deviceId === me.d && row.device_id === me.d && row.user_id === id, `first upload: ${JSON.stringify({ ...row, save: undefined })}`);
+  assert(!(await page.isVisible('#acct-conflict')), 'no choice when the cloud had no save');
+  assert(/signed in/.test(await page.textContent('#btn-account')), 'Settings shows signed in');
+  await page.click('#btn-menu'); await page.click('#btn-account');
+  assert((await page.textContent('#acct-state')).includes(EMAIL), 'the account window names the keeper');
+  const ov1 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(ov1 <= 1, `the account window overflows by ${ov1}px at 390px`);
+  if (process.env.MFT_SHOTS) await page.screenshot({ path: join(ROOT, '_reports', '2026-12-11-114-brief-094', 'account-signed-in-390.png') });
+  await page.click('#acct-close');
+  const patches = () => fake.log.filter(r => r.method === 'PATCH').length;
+  await setCoins(page, 4321);
+  await acctUntil(() => fake.rows.get(id).coins === 4321, 4000, 'the timer upload');
+  const p0 = patches();
+  await page.waitForTimeout(2600);
+  assert(patches() === p0, 'an unchanged save is not uploaded again');
+  await page.evaluate(() => import('/js/state.js').then(({ S }) => { S.resources.coins = 5555; })); // not saved yet: hiding saves it
+  const t0 = Date.now();
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+  await acctUntil(() => fake.rows.get(id).coins === 5555, 3000, 'the upload as the page hides');
+  assert(Date.now() - t0 < 1500, 'the hide upload went at once, not on the next timer');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 094: both saves shown when the cloud has another; "keep the cloud save" backs this browser\'s up first, loads the cloud save and uploads it back with this device\'s id; nothing uploads while the keeper chooses', async () => {
+  const fake = createFakeSupabase();
+  const { page, ctx, errors } = await openPage(BASE, { setup: accountsOn(fake, 1) });
+  await setCoins(page, 4321);
+  const cloudSave = await saveFrom(page, 777777, 'other-device');
+  fake.seed(EMAIL, rowOf(cloudSave, 'other-stamp'));
+  await signIn(page, fake);
+  await page.waitForSelector('#acct-conflict');
+  const local = await page.textContent('#acct-local'), cloud = await page.textContent('#acct-cloud');
+  assert(/4321 coins/.test(local) && /777\.8k coins/.test(cloud) && /creatures/.test(local) && /Last played/.test(cloud), `both saves shown: ${local} | ${cloud}`);
+  const ov2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(ov2 <= 1, `the save choice overflows by ${ov2}px at 390px`);
+  if (process.env.MFT_SHOTS) await page.screenshot({ path: join(ROOT, '_reports', '2026-12-11-114-brief-094', 'save-choice-390.png') });
+  await page.waitForTimeout(1500);
+  const id = fake.userId(EMAIL);
+  assert(fake.rows.get(id).stamp === 'other-stamp' && fake.rows.get(id).coins === 777777, 'something was uploaded while the keeper was choosing');
+  await Promise.all([page.waitForNavigation(), page.click('#acct-keep-cloud')]);
+  await page.waitForSelector('#tabs .tab');
+  const after = await page.evaluate(() => import('/js/state.js').then(({ S }) => ({ coins: S.resources.coins, d: S.deviceId })));
+  assert(after.coins === 777777 && after.d !== 'other-device', `the cloud save is loaded with a new device id: ${JSON.stringify(after)}`);
+  assert((await backupsHolding(page, 4321)).length === 1, 'this browser\'s save was backed up before the cloud save replaced it');
+  assert(/Cloud save loaded/.test(await page.textContent('#toast-stack, body')), 'the keeper is told the cloud save loaded');
+  await acctUntil(() => fake.rows.get(id).device_id === after.d, 4000, 'the adopted save uploaded back');
+  assert(!(await page.isVisible('#acct-conflict')), 'no second choice after keeping the cloud save');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 094: "keep this device\'s" backs the cloud save up here first, then writes over it; a second device that writes later is never written over: the first is asked again', async () => {
+  const fake = createFakeSupabase();
+  const A = await openPage(BASE, { setup: accountsOn(fake, 1) });
+  await setCoins(A.page, 4321);
+  fake.seed(EMAIL, rowOf(await saveFrom(A.page, 777777, 'other-device'), 'other-stamp'));
+  await signIn(A.page, fake);
+  await A.page.waitForSelector('#acct-conflict');
+  await A.page.click('#acct-keep-local');
+  const id = fake.userId(EMAIL);
+  await acctUntil(() => fake.rows.get(id).coins === 4321, 4000, 'this device\'s save written over the cloud');
+  assert((await backupsHolding(A.page, 777777)).length === 1, 'the cloud save was not backed up here first');
+  assert(!(await A.page.isVisible('#acct-conflict')), 'the choice closes');
+  // A second device signs in, keeps its own save, and writes it.
+  const B = await openPage(BASE, { setup: accountsOn(fake, 120) });
+  await setCoins(B.page, 999);
+  await signIn(B.page, fake);
+  await B.page.waitForSelector('#acct-conflict');
+  await B.page.click('#acct-keep-local');
+  await acctUntil(() => fake.rows.get(id).coins === 999, 4000, 'device B\'s save');
+  // A's next timer upload finds a stamp it never saw: it writes nothing and asks again.
+  await setCoins(A.page, 4444);
+  await A.page.waitForSelector('#acct-conflict', { timeout: 5000 });
+  await A.page.waitForTimeout(1500);
+  assert(fake.rows.get(id).coins === 999, 'device A wrote over device B\'s newer save');
+  for (const o of [A, B]) { assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | ')); await o.ctx.close(); }
+});
+
+await test('brief 094: a cloud save from a newer version is never overwritten nor loaded (at sign-in, and when one appears while playing); the fake\'s trigger refuses an older write too', async () => {
+  const fake = createFakeSupabase();
+  const { page, ctx, errors } = await openPage(BASE, { setup: accountsOn(fake, 1) });
+  const v99 = await saveFrom(page, 777777, 'future-device'); v99.version = 99;
+  fake.seed(EMAIL, { ...rowOf(v99, 'future-stamp'), version: 99 });
+  await signIn(page, fake);
+  await page.waitForFunction(() => /newer version/.test(document.body.textContent));
+  await page.waitForTimeout(2500);
+  const id = fake.userId(EMAIL);
+  assert(fake.rows.get(id).stamp === 'future-stamp' && fake.rows.get(id).version === 99, 'the v99 cloud save was overwritten');
+  assert(!(await page.isVisible('#acct-conflict')), 'a newer cloud save is never offered to load here');
+  const coins = await page.evaluate(() => import('/js/state.js').then(({ S }) => S.resources.coins));
+  assert(coins !== 777777, 'the newer cloud save was loaded');
+  await page.click('#btn-menu'); await page.click('#btn-account');
+  assert(/newer version/.test(await page.textContent('#acct-out')) && await page.$eval('#acct-up', b => b.disabled), 'the account window says why nothing uploads');
+  await page.click('#acct-close');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  // Playing and uploading, then a newer version writes the cloud save: the next upload writes nothing.
+  const fake2 = createFakeSupabase();
+  const P = await openPage(BASE, { setup: accountsOn(fake2, 1) });
+  await signIn(P.page, fake2);
+  const id2 = fake2.userId(EMAIL);
+  await acctUntil(() => fake2.rows.get(id2), 4000, 'the first upload');
+  fake2.rows.set(id2, { ...fake2.rows.get(id2), version: 99, stamp: 'future', save: { ...fake2.rows.get(id2).save, version: 99 } });
+  await setCoins(P.page, 2468);
+  await P.page.waitForFunction(() => /newer version/.test(document.body.textContent), null, { timeout: 5000 });
+  await P.page.waitForTimeout(1500);
+  assert(fake2.rows.get(id2).version === 99 && fake2.rows.get(id2).stamp === 'future', 'an older game wrote over a newer cloud save');
+  const refused = await P.page.evaluate(([u, k]) => fetch(u + '/rest/v1/cloud_saves?user_id=eq.' + 'x', { method: 'PATCH' }).then(r => r.status).catch(() => 0), [FAKE_URL, FAKE_ANON]);
+  assert(refused === 401, `the fake refuses a request without the anon key: ${refused}`);
+  assert(P.errors.filter(e => !/401/.test(e)).length === 0, 'console errors: ' + P.errors.join(' | '));
+  await P.ctx.close();
+});
+
+await test('brief 094: offline the game plays and saves exactly as without an account; uploads wait and go when back online; a bad sign-in link says so', async () => {
+  const fake = createFakeSupabase();
+  const { page, ctx, errors } = await openPage(BASE, { setup: accountsOn(fake, 1) });
+  await signIn(page, fake);
+  const id = fake.userId(EMAIL);
+  await acctUntil(() => fake.rows.get(id), 4000, 'the first upload');
+  fake.offline = true;
+  const played = await page.evaluate(async () => {
+    const { S, spend } = await import('/js/state.js');
+    const { startFusion, tryResolveFusion } = await import('/js/fusion.js');
+    const { saveGame } = await import('/js/save.js');
+    S.resources.coins = 1e6; S.resources.essence = 1e4;
+    const [a, b] = Object.keys(S.creatures);
+    const ok = startFusion(a, b, spend).ok;
+    S.pendingFusion.resolveAt = 0;
+    const child = tryResolveFusion();
+    S.resources.coins = 13579;
+    return { ok, child: !!child, saved: saveGame(), rev: JSON.parse(localStorage.getItem('mft_save')).rev };
+  });
+  assert(played.ok && played.child && played.saved, `offline play: ${JSON.stringify(played)}`);
+  await page.waitForTimeout(2500);
+  assert(fake.rows.get(id).coins !== 13579, 'nothing reaches the cloud while offline');
+  await page.click('#btn-menu'); await page.click('#btn-account');
+  assert(/Offline/.test(await page.textContent('#acct-out')), 'the account window says offline');
+  await page.click('#acct-close');
+  fake.offline = false;
+  await acctUntil(() => fake.rows.get(id).coins === 13579, 4000, 'the upload when back online');
+  assert(fake.rows.get(id).rev >= played.rev, 'the latest save went up');
+  await page.goto('about:blank');
+  await page.goto(BASE + '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
+  await page.waitForSelector('#tabs .tab');
+  await page.waitForFunction(() => /didn.t work/.test(document.body.textContent));
+  assert(!(await page.evaluate(() => location.hash)), 'the failed link\'s fragment is cleared');
+  const real = errors.filter(e => !/Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(e));
+  assert(real.length === 0, 'console errors: ' + real.join(' | '));
   await ctx.close();
 });
 
