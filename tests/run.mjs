@@ -495,7 +495,8 @@ await test('tutorial: a new keeper is walked through every core action by doing 
   await tab('menagerie'); await page.waitForTimeout(300);
   if (await page.$('#btn-autoplace')) { await page.click('#btn-autoplace'); await page.waitForTimeout(300); }
   await tab('den'); await page.waitForTimeout(300);
-  for (const i of [0, 1]) { await (await page.$$('#den-roster .creature-card'))[i].click(); await page.waitForTimeout(250); }
+  // Brief 082 step 0 (report 103 F1): locators, never a stored element handle, so a card the tick redraws is found again.
+  for (const i of [0, 1]) { await page.locator('#den-roster .creature-card').nth(i).click(); await page.waitForTimeout(250); }
   const fusions0 = await page.evaluate(async () => (await import('/js/state.js')).S.counters.fusions);
   const coinsBeforeFuse = (await st()).coins;
   await page.click('#btn-fuse'); await page.waitForTimeout(300);
@@ -525,9 +526,9 @@ await test('tutorial: a new keeper is walked through every core action by doing 
   const c1 = (await st()).coins;
   await page.click('#btn-menu'); await page.click('#btn-tutorial'); await page.waitForTimeout(300);
   for (let i = 0; i < 40 && await page.$('#tut'); i++) {
-    const b = await page.$('#tut-next') || await page.$('#tut-go');
-    if (!b) break;
-    await b.click(); await page.waitForTimeout(250);
+    const sel = await page.$('#tut-next') ? '#tut-next' : await page.$('#tut-go') ? '#tut-go' : null;
+    if (!sel) break;
+    await page.locator(sel).click(); await page.waitForTimeout(250);   // a locator re-finds the button if the tick redrew it
   }
   assert(!(await page.$('#tut')), 'replay tour did not finish with Next alone');
   assert((await st()).coins - c1 < C.gift, 'replay paid the gift again');
@@ -702,11 +703,15 @@ await test('brief 053: each currency hint shows once, never during Cinder\'s tou
 await test('brief 053: a keeper who finishes Cinder\'s tour needs no coin hint; an older save gets coins counted as explained only if its tour was done', async () => {
   // Tour finished all the way through (not skipped): coins are explained.
   const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true, keepMoneyHints: true });
-  await page.evaluate(async () => {
-    const { S } = await import('/js/state.js');
-    const { saveGame } = await import('/js/save.js');
-    S.tutorial.step = 999; // resumes at the last step (Cinder's gift)
-    saveGame();
+  // Brief 082 (NOTES "watch", failed again in its release check): step 999 used to be set in the live game, where the
+  // tour's 200 ms poll found no such step and finished the tour (and saved) before the reload landed. It is now set in
+  // the stored save as the next page starts, after the old page's last write, so the reload resumes at the last step.
+  await ctx.addInitScript(() => {
+    if (sessionStorage.getItem('step999')) return;
+    sessionStorage.setItem('step999', '1');
+    const s = JSON.parse(localStorage.getItem('mft_save'));
+    s.tutorial.step = 999; // resumes at the last step (Cinder's gift)
+    localStorage.setItem('mft_save', JSON.stringify(s));
   });
   await page.reload(); await page.waitForSelector('#tut-next');
   await page.click('#tut-next'); // "Thanks Cinder!": the tour ends without a skip
@@ -4546,12 +4551,16 @@ await test('shipped build over http (039): offline with the worker, a never-show
       return true;
     }).catch(e => e.message);
     assert(mounted === true, 'could not mount a box in the shipped page: ' + mounted);
-    const nosig = await until(() => o.page.$eval('#never-box', el => el.classList.contains('art-nosignal') && el.classList.contains('art-loading') && !el.querySelector('image')), 6000);
+    // Brief 082 step 0 (report 103 F2): under load (4 checks at once) the fixed 6/8/5 s waits raced the art pipeline.
+    // Each wait now polls a read that never throws (a box read mid-redraw returns false, not an error) for up to
+    // 20 s and ends as soon as its condition holds; every condition is unchanged.
+    const box = fn => o.page.$eval('#never-box', fn).catch(() => false);
+    const nosig = await until(() => box(el => el.classList.contains('art-nosignal') && el.classList.contains('art-loading') && !el.querySelector('image')), 20000);
     assert(nosig, 'offline with the worker, a never-shown creature should show the no-signal shape (no picture node)');
     await o.ctx.setOffline(false);
-    const href = await until(() => o.page.$eval('#never-box', el => !el.classList.contains('art-loading') && el.querySelector('image[data-key]')?.getAttribute('href')), 8000);
+    const href = await until(() => box(el => !el.classList.contains('art-loading') && el.querySelector('image[data-key]')?.getAttribute('href')), 20000);
     assert(href && href.includes('assets/creatures/'), 'back online, the picture was not drawn');
-    assert(await until(() => picturesCached(o.page, [href]), 5000), 'the picture drawn back online is not in mft-art: ' + href);
+    assert(await until(() => picturesCached(o.page, [href]).catch(() => false), 20000), 'the picture drawn back online is not in mft-art: ' + href);
     const real = o.errors.filter(e => !/Failed to load resource|net::ERR_|FetchEvent/.test(e));
     assert(real.length === 0, 'console errors: ' + real.join(' | '));
   } finally { await o.ctx.close(); stop(); }
@@ -6875,6 +6884,215 @@ await test('brief 076: paid Ring wins come from the 4-hour allowance (1 a window
   assert(out.charge.buy && out.charge.ess === 15 && out.charge.held === 1 && !out.charge.x3 && out.charge.keys.join() === 'tapX5', `one ×5 charge for 10: ${JSON.stringify(out.charge)}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+// --- Brief 082: save transfer (export, import, restore from backup; ADR 0014) and the two bad-save boot bugs -------
+// A v12 save to move: the frozen v11 test save, booted once by this game (so stored as v12), with a marker.
+async function v12Page(marker) {
+  const o = await openPage(BASE, { init: seedOnce(dexV11Raw()) });
+  await o.page.evaluate(async m => {
+    const { S } = await import('/js/state.js'); const { saveGame } = await import('/js/save.js');
+    S.counters.eggsBought = m; saveGame();
+  }, marker);
+  return o;
+}
+/** Every localStorage key and value, to prove a refusal changed nothing. */
+const storeSnapshot = page => page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])));
+/** Record the last text written under mft_save in sessionStorage (it survives the reload an import triggers). */
+const recordSaveWrites = page => page.evaluate(() => {
+  const set = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k, v) { set.call(this, k, v); if (this === localStorage && k === 'mft_save') set.call(sessionStorage, 'test_last_save_write', v); };
+});
+const openMenuItem = async (page, id) => { await page.click('#btn-menu'); await page.click(id); await page.waitForTimeout(200); };
+const SHOT_082 = process.env.SHOT_082 || null;
+
+await test('brief 082: export then import round-trips a v12 save exactly (apart from deviceId), by code and by file; the import backs up the save it replaces first', async () => {
+  const { page, ctx, errors } = await v12Page(4242);
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { saveGame } = await import('/js/save.js');
+    const t = await import('/js/transfer.js');
+    saveGame();
+    const stored = localStorage.getItem('mft_save');
+    const code = await t.exportCode(), file = t.exportFileText();
+    const fromCode = await t.readTransfer(code), fromFile = await t.readTransfer(file);
+    const written = JSON.parse(t.importSaveText(fromCode.save, 'new-device'));
+    return { stored, code, file, fromCode, fromFile, written, version: S.version, oldId: S.deviceId };
+  });
+  assert(out.version === 12, 'the test save should be v12: ' + out.version);
+  assert(/^MFTS1\.[\w-]+\.[0-9a-z]+$/.test(out.code), 'the code should be MFTS1.<payload>.<checksum>: ' + out.code.slice(0, 40));
+  assert(out.code.length < out.stored.length, `the code should be compressed (${out.code.length} vs save ${out.stored.length})`);
+  const want = JSON.parse(out.stored);
+  for (const [how, r] of [['code', out.fromCode], ['file', out.fromFile]]) {
+    assert(r.ok, `the ${how} did not read back: ${r.message}`);
+    assert(canon(r.save) === canon(want), `the ${how} does not carry the save exactly`);
+    assert(r.summary.version === 12 && r.summary.creatures === Object.keys(want.creatures).length && r.summary.coins === want.resources.coins && Number.isFinite(r.summary.exportedAt), `${how} summary: ${JSON.stringify(r.summary)}`);
+  }
+  assert(JSON.parse(out.file).version === 12 && JSON.parse(out.file).save.version === 12, 'the file should carry the version');
+  assert(out.written.deviceId === 'new-device' && canon({ ...out.written, deviceId: 0 }) === canon({ ...want, deviceId: 0 }), 'the import text should be the save exactly, apart from deviceId');
+  // Change the game, then import the code through the real UI.
+  const replaced = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { saveGame } = await import('/js/save.js');
+    S.counters.eggsBought = 777; saveGame(); return Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup.')).length;
+  });
+  await recordSaveWrites(page);
+  await openMenuItem(page, '#btn-import');
+  await page.fill('#imp-code', out.code);
+  await page.click('#imp-check');
+  await page.waitForSelector('#imp-summary');
+  const summary = await page.$eval('#modal', m => m.innerText);
+  assert(/Replace your current save\?/.test(summary) && summary.includes(String(Object.keys(want.creatures).length)) && /version 12/.test(summary) && /exported/.test(summary), 'the summary should show what the save holds and ask: ' + summary);
+  if (SHOT_082) await page.screenshot({ path: join(SHOT_082, 'import-summary-390.png') });
+  await Promise.all([page.waitForEvent('load'), page.click('#cfm-yes')]);
+  await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  const after = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const backups = Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup.')).sort();
+    return { written: sessionStorage.getItem('test_last_save_write'), S: JSON.parse(JSON.stringify(S)), backups,
+      newest: JSON.parse(localStorage.getItem(backups[backups.length - 1])), toast: document.body.innerText.includes('Save imported') };
+  });
+  const w = JSON.parse(after.written);
+  assert(canon({ ...w, deviceId: 0 }) === canon({ ...want, deviceId: 0 }) && w.deviceId !== out.oldId && /^[0-9a-f]{32}$/.test(w.deviceId), 'the text written under the save key is the export exactly, with a new deviceId');
+  assert(after.S.counters.eggsBought === 4242 && after.S.deviceId === w.deviceId, `the game loaded the import: eggsBought ${after.S.counters.eggsBought}`);
+  assert(canon(after.S.creatures) === canon(want.creatures) && canon(after.S.lineage) === canon(want.lineage) && canon(after.S.discovered) === canon(want.discovered), 'creatures, ledger and Dex came across exactly');
+  assert(after.backups.length === replaced + 1 && after.newest.counters.eggsBought === 777, `the save it replaced (eggsBought 777) was backed up first: ${after.backups.length} backups, newest ${after.newest.counters?.eggsBought}`);
+  assert(after.toast, 'the reload should say the save was imported');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 082: a v99 import, a corrupt code, a bad checksum and a non-save are each refused with a message and change nothing', async () => {
+  const { page, ctx, errors } = await v12Page(4242);
+  const bad = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const t = await import('/js/transfer.js'); const { hashStr } = await import('/js/rng.js');
+    const v = S.version; S.version = 99;
+    const v99code = await t.exportCode(), v99file = t.exportFileText();
+    S.version = v;
+    const code = await t.exportCode();
+    const [tag, payload] = code.split('.');
+    const flipped = payload.slice(0, 40) + (payload[40] === 'A' ? 'B' : 'A') + payload.slice(41);
+    const notGzip = 'bm90IGd6aXAgYXQgYWxs';
+    const file = JSON.parse(t.exportFileText()); file.save.resources.coins += 1;
+    return {
+      v99code, v99file,
+      checksum: `${tag}.${flipped}.${code.split('.')[2]}`,
+      corrupt: `${tag}.${notGzip}.${hashStr(notGzip).toString(36)}`,
+      cut: code.slice(0, Math.floor(code.length / 2)),
+      tamperedFile: JSON.stringify(file),
+      notSave: '{"hello":"world"}', words: 'hello keeper', array: '[1,2,3]',
+    };
+  });
+  const expect = { v99code: /newer version.*v99/, v99file: /newer version.*v99/, checksum: /checksum/, corrupt: /damaged/, cut: /checksum|damaged/, tamperedFile: /checksum/, notSave: /isn't a Monster Fusion save/, words: /isn't a Monster Fusion save/, array: /isn't a Monster Fusion save/ };
+  await page.evaluate(() => { window.__stillHere = true; });
+  const before = await storeSnapshot(page);
+  await openMenuItem(page, '#btn-import');
+  for (const [k, re] of Object.entries(expect)) {
+    await page.fill('#imp-code', bad[k]);
+    await page.click('#imp-check');
+    await page.waitForSelector('#imp-refused');
+    const msg = await page.$eval('#imp-refused', e => e.innerText);
+    assert(re.test(msg), `${k} should be refused with ${re}: ${msg}`);
+    assert(!(await page.$('#imp-summary')), `${k} must never reach "Replace your current save?"`);
+    if (k === 'v99code' && SHOT_082) await page.screenshot({ path: join(SHOT_082, 'import-refused-390.png') });
+    await page.$eval('#imp-refused', e => e.remove());
+  }
+  // A refused file through the file picker too.
+  await page.setInputFiles('#imp-file', { name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(bad.v99file) });
+  await page.waitForSelector('#imp-refused');
+  assert(/newer version/.test(await page.$eval('#imp-refused', e => e.innerText)), 'a v99 file should be refused');
+  assert(await page.evaluate(() => window.__stillHere === true), 'a refused import must not reload the page');
+  assert(await storeSnapshot(page) === before, 'a refused import changed storage');
+  assert(await page.evaluate(async () => (await import('/js/state.js')).S.counters.eggsBought) === 4242, 'a refused import changed the game');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 082: restore from backup lists the kept backups (date, creatures), asks first, backs up the current save, and restores', async () => {
+  const { page, ctx, errors } = await v12Page(1111);
+  // Back up game 1111 the real way: import a code of the same save carrying 2222 (the import backs up 1111 first).
+  const code = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const t = await import('/js/transfer.js');
+    S.counters.eggsBought = 2222; const c = await t.exportCode(); S.counters.eggsBought = 1111; return c;
+  });
+  await openMenuItem(page, '#btn-import');
+  await page.fill('#imp-code', code); await page.click('#imp-check'); await page.waitForSelector('#imp-summary');
+  await Promise.all([page.waitForEvent('load'), page.click('#cfm-yes')]);
+  await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  assert(await page.evaluate(async () => (await import('/js/state.js')).S.counters.eggsBought) === 2222, 'the import did not load');
+  const n0 = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup.')).length);
+  await openMenuItem(page, '#btn-restore');
+  const rows = await page.$$eval('.backup-row', rs => rs.map(r => r.innerText));
+  const creatures = await page.evaluate(async () => Object.keys((await import('/js/state.js')).S.creatures).length);
+  assert(rows.length === n0 && rows.length >= 1, `every kept backup is listed: ${rows.length} rows, ${n0} backups`);
+  assert(rows.every(r => /\d/.test(r) && r.includes(`${creatures} creatures`)), 'each row shows a date and a creature count: ' + rows.join(' | '));
+  if (SHOT_082) await page.screenshot({ path: join(SHOT_082, 'restore-list-390.png') });
+  // The newest backup is game 1111 (first row). Restore asks first: Cancel changes nothing.
+  await page.click('.restore-btn[data-i="0"]');
+  await page.waitForSelector('#cfm-yes');
+  assert(/Restore the backup from/.test(await page.$eval('#modal', m => m.innerText)), 'restore must ask first');
+  const before = await storeSnapshot(page);
+  await page.click('#cfm-no');
+  assert(await storeSnapshot(page) === before, 'Cancel changed storage');
+  await openMenuItem(page, '#btn-restore');
+  await page.click('.restore-btn[data-i="0"]'); await page.waitForSelector('#cfm-yes');
+  await Promise.all([page.waitForEvent('load'), page.click('#cfm-yes')]);
+  await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  const after = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const backups = Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup.')).sort();
+    return { eggs: S.counters.eggsBought, n: backups.length, newest: JSON.parse(localStorage.getItem(backups[backups.length - 1])).counters.eggsBought,
+      toast: document.body.innerText.includes('Backup restored') };
+  });
+  assert(after.eggs === 1111, 'the backup was not restored: eggsBought ' + after.eggs);
+  assert(after.newest === 2222, 'the save it replaced (2222) was not backed up first: newest backup ' + after.newest);
+  assert(after.toast, 'the reload should say the backup was restored');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 082: export screen at 390 px (file and code), no overflow', async () => {
+  const { page, ctx, errors } = await openPage();
+  await openMenuItem(page, '#btn-export');
+  await page.waitForFunction(() => /^MFTS1\./.test(document.getElementById('xfer-code')?.value || ''));
+  const dl = page.waitForEvent('download');
+  await page.click('#xfer-download');
+  const file = await dl;
+  assert(/^monster-fusion-save-[\d-]+\.json$/.test(file.suggestedFilename()), 'file name: ' + file.suggestedFilename());
+  const text = readFileSync(await file.path(), 'utf8');
+  const back = await page.evaluate(async t => (await (await import('/js/transfer.js')).readTransfer(t)).ok, text);
+  assert(back, 'the downloaded file should import');
+  const over = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  assert(!over, 'the export screen overflows at 390 px');
+  if (SHOT_082) await page.screenshot({ path: join(SHOT_082, 'export-390.png') });
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 082 (reviews 067, 070): a save with a null creature entry boots; a version written as "12" or "9" is that version and never re-runs every step', async () => {
+  // A null creature entry used to stop the game at boot ("reading 'habitatId'").
+  const nullRaw = dexV11Raw(s => { s.creatures['9999'] = null; s.version = 12; Object.assign(s, { limits: {}, rev: 3, deviceId: 'd'.repeat(32), grantsApplied: [] }); s.battle.wins = 9; });
+  let o = await openPage(BASE, { init: seedOnce(nullRaw) });
+  let st = await o.page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: Object.keys(S.creatures).length, has: '9999' in S.creatures, wins: S.battle.wins, v: S.version }; });
+  const want = Object.keys(JSON.parse(nullRaw).creatures).length - 1;
+  assert(!st.has && st.n === want && st.wins === 9 && st.v === 12, 'a null creature entry should be dropped and the rest kept: ' + JSON.stringify(st));
+  assert(o.errors.length === 0, 'console errors with a null creature entry: ' + o.errors.join(' | '));
+  await o.ctx.close();
+  // A v12 save whose version is the string "12": no step runs again (v7 -> v8 used to zero the Ring record).
+  o = await openPage(BASE, { init: seedOnce(dexV11Raw(s => { s.version = '12'; Object.assign(s, { limits: {}, rev: 3, deviceId: 'e'.repeat(32), grantsApplied: [], items: { tapX5: 4 } }); s.battle.wins = 9; })) });
+  st = await o.page.evaluate(async () => { const { S } = await import('/js/state.js'); return { wins: S.battle.wins, v: S.version, id: S.deviceId, x5: S.items.tapX5 }; });
+  assert(st.v === 12 && st.wins === 9 && st.id === 'e'.repeat(32) && st.x5 === 4, 'version "12" re-ran migration steps: ' + JSON.stringify(st));
+  assert(o.errors.length === 0, 'console errors with version "12": ' + o.errors.join(' | '));
+  await o.ctx.close();
+  // The frozen v11 save with version "11" runs only v11 -> v12 (its charges become ×5s; its Ring record stays).
+  o = await openPage(BASE, { init: seedOnce(dexV11Raw(s => { s.version = '11'; s.battle.wins = 9; })) });
+  st = await o.page.evaluate(async () => { const { S } = await import('/js/state.js'); return { wins: S.battle.wins, v: S.version, x5: S.items.tapX5 }; });
+  assert(st.v === 12 && st.wins === 9 && st.x5 === 6, 'version "11" should run only the v11 -> v12 step: ' + JSON.stringify(st));
+  await o.ctx.close();
+  // And the same through an import: a pasted save with version "9" reads as v9, not v1.
+  o = await openPage();
+  const v = await o.page.evaluate(async raw => { const r = await (await import('/js/transfer.js')).readTransfer(raw); return r.ok ? r.summary.version : r.message; },
+    dexV9Raw(s => { s.version = "9"; }));
+  assert(v === 9, 'a pasted save with version "9" should read as v9: ' + v);
+  await o.ctx.close();
 });
 
 rmSync(SHIP_TMP, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 # 009: Creature redesign, one monster at a time
 
-**Status:** open (written 2026-12-02 with Eugene, revised 2026-12-03). Design reference: the doc "MFT creature design flow chart" (https://claude.ai/artifact/47FZD3m4Up2Mpiwz7YZSEQ). Where the doc and this brief disagree, this brief wins.
+**Status:** closed 2026-12-11, superseded (Eugene, plan report 100 E9); was open (written 2026-12-02 with Eugene, revised 2026-12-03). Design reference: the doc "MFT creature design flow chart" (https://claude.ai/artifact/47FZD3m4Up2Mpiwz7YZSEQ). Where the doc and this brief disagree, this brief wins.
 
 **Goal:** generate the new creature art in order, top to bottom: 225 monsters. Work through the checklist below in batches of 5 and tick each monster off when it's approved. **Art only:** no game code, saves or `dist/` changes in this brief. Wiring the art into the game is a later brief.
 

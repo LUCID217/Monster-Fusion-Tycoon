@@ -297,6 +297,7 @@ monster-fusion-tycoon/
     save.js          — schema-versioned localStorage + migrations
     legacy.js        — pre-v5 → 5/5/5 remap (shared by save migration + MFT1 import)
     share.js         — share-string encode/decode (view-only imports)
+    transfer.js      — save transfer: export file and code, import checks (brief 082, ADR 0014)
     state.js         — single owner of mutable state (S) + shared helpers
     ui.js            — UI core: tab registry, cards, modal, toasts, formatting
     ui_menagerie.js  — Menagerie tab
@@ -307,6 +308,7 @@ monster-fusion-tycoon/
     dex.js           — storybook Dex (brief 046): the 375-species list and pages, and the Dex rebuild the save's 9 → 10 step runs once (ADR 0013)
     ui_objectives.js — Objectives tab (+ claimable badge)
     ui_share.js      — share/import modals, #c= URL handling
+    ui_transfer.js   — Settings: Export save, Import save, Restore backup
     ui_help.js       — "How to play" guide (⚙️ menu)
     ui_lineage.js    — the 🌳 family-tree view
     ui_money.js      — Cinder's one-time currency hints (brief 053)
@@ -553,6 +555,29 @@ MFT2.<payload>.<checksum>
 - **Future online gallery seam:** `share.js` is the module a gallery would
   build on — POST the same string to a server, list + import identically.
   Nothing in this build assumes a backend exists.
+
+## Save transfer (brief 082, ADR 0014)
+
+Settings (⚙️) has **Export save**, **Import save** and **Restore backup**. Unlike a share string (view-only), an
+import or a restore **replaces** the save: it always asks first and always backs the current save up first.
+
+- **File** (`.json`): `{ "mftSaveTransfer": 1, "exportedAt": <ms>, "version": <n>, "checksum": <base36>, "save": {…} }`;
+  `checksum` is FNV-1a of `JSON.stringify(save)`.
+- **Code**: `MFTS1.<payload>.<checksum>`; `<payload>` is base64url of the gzip (`CompressionStream`) of
+  `JSON.stringify({ exportedAt, save })`, `<checksum>` FNV-1a (base36) of `<payload>`, so a typo is caught.
+- A plain save file (the download offered before deleting an unreadable save, brief 036) imports too, with no date.
+- **Import:** the input is read and dry-run through the boot loader's own tidy, migration and backfill path
+  (`checkSaveObject()`, on a copy, no storage). Refused, changing nothing: a newer version (with a message), a bad
+  checksum, a damaged or cut-short code, anything that isn't a save. Otherwise it shows creatures, coins, essence,
+  relics, the save version and the export date and asks "Replace your current save?". On yes, `replaceSave()` saves
+  the game in memory, copies it to a new `mft_save.backup.<stamp>` (brief 035 path; nothing changes if that fails),
+  writes the import with a new `deviceId`, stops this page saving, and reloads: the boot loader adopts it (migrations
+  included).
+- **Restore backup** lists the kept backups (date written, creature count; one that can't be read can't be restored),
+  asks first, and restores through the same `replaceSave()` (so the current save is backed up first). A restore
+  keeps the backup's `deviceId` (same browser).
+- **Boot fixes** (reviews 067, 070): a creature entry that isn't a creature (`null`) is dropped at load, and a version
+  written as digits (`"9"`) counts as that number.
 
 ## Tests
 

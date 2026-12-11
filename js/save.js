@@ -291,11 +291,18 @@ function isLockedKey(key) {
   return !!saveLock && (key === saveLock.key || String(key).startsWith(saveLock.key + '.backup'));
 }
 
+/** Brief 082 (reviews 067, 070): a save's schema version as a whole number, or null. A version written as a string
+ *  of digits ("9", from a hand-edited or pasted save) counts as that number, so it no longer re-runs every step. */
+export function saveVersionOf(v) {
+  if (Number.isInteger(v)) return v;
+  if (typeof v === 'string' && /^\d{1,6}$/.test(v.trim())) return Number(v.trim());
+  return null;
+}
+
 /** The whole-number schema version of the save stored under `key`, or null (none, unreadable or no version). */
 function storedVersion(key) {
   try {
-    const v = JSON.parse(localStorage.getItem(key))?.version;
-    return Number.isInteger(v) ? v : null;
+    return saveVersionOf(JSON.parse(localStorage.getItem(key))?.version);
   } catch { return null; }
 }
 
@@ -351,8 +358,12 @@ export function takeReloadedForOtherTab() {
   } catch { return false; }
 }
 
+// Brief 082: set once an imported or restored save has been written under the live key; this page then reloads to
+// load it, and must never save its own (older) game over it meanwhile, not even on hide or unload. Session-only.
+let handedOver = false;
+
 export function saveGame() {
-  if (!HAS_STORAGE || saveLock || otherTabWrote) return false;
+  if (!HAS_STORAGE || saveLock || otherTabWrote || handedOver) return false;
   if (lockIfNewerStored(saveKey())) return false;
   try {
     S.lastSeen = Date.now();
@@ -478,29 +489,27 @@ function startFreshKeepingBackup(raw, why, already = null) {
   return 0;
 }
 
-function adoptSave(save, raw) {
-  if (!isPlainObject(save)) return startFreshKeepingBackup(raw, 'save is not an object');
-  // Saves from before versioning carried no version stamp: treat them as v1
-  // so every migration runs, instead of adopting them unmigrated.
-  if (!Number.isInteger(save.version)) save.version = 1;
-  if (save.version > CONFIG.save.schemaVersion) {
-    return startFreshSavingOff(`save from a newer version (v${save.version}, this game is v${CONFIG.save.schemaVersion})`);
+/**
+ * Brief 082 (reviews 067, 070): clean the two shapes that broke boot, before any migration step runs. A version
+ * written as a string of digits becomes that number (it used to re-run every step from v1), and a creature entry that
+ * is not a creature (null, a number) is dropped: it holds nothing, and it stopped the game at boot ("reading
+ * 'habitatId'"). Saves from before versioning carried no version stamp: they count as v1, so every step runs.
+ */
+function tidySave(save) {
+  save.version = saveVersionOf(save.version) ?? 1;
+  if (isPlainObject(save.creatures)) {
+    for (const [id, c] of Object.entries(save.creatures)) {
+      if (!isPlainObject(c)) { console.warn(`MFT: creature entry ${id} is not a creature (${c === null ? 'null' : typeof c}); dropped`); delete save.creatures[id]; }
+    }
   }
-  // Brief 046: before a step that re-files what the keeper sees, keep the save exactly as stored in a timestamped
-  // backup (brief 036 rules). If that copy can't be written the migration still runs (report 065 E4): the step
-  // keeps the old form inside the save.
-  const key = saveKey();
-  const backsUp = BACKUP_BEFORE_STEPS.some(v => v >= save.version && v < CONFIG.save.schemaVersion);
-  if (backsUp) {
-    migrationBackupKey = writeBackup(key, raw);
-    if (!migrationBackupKey) console.warn(`MFT: the backup before migrating ${key} could not be written; migrating anyway`);
-  }
-  // The moved-clock guard reads the latest time this save had seen as stored, not one a migration step stamps now.
-  const seenAtLoad = isPlainObject(save.clock) && Number.isFinite(save.clock.maxSeen) ? save.clock.maxSeen : null;
-  // Run migrations forward one version at a time.
+}
+
+/** Run a tidied save, at or below this game's version, through every migration step and the backfill. Returns the
+ *  game state, or null when a step is missing; a step may throw on a save it can't read. No storage, no setState. */
+function migrateAndFill(save) {
   while (save.version < CONFIG.save.schemaVersion) {
     const step = MIGRATIONS[save.version];
-    if (!step) return startFreshKeepingBackup(raw, `no migration from v${save.version}`, migrationBackupKey); // one copy, not two
+    if (!step) return null;
     save = step(save);
   }
   // Backfill: top-level fields, and one level down for nested objects
@@ -518,6 +527,30 @@ function adoptSave(save, raw) {
   if (!isPlainObject(save.moneyHints)) merged.moneyHints.coins = merged.tutorial?.done === true;
   if (!Array.isArray(merged.habitatOrder)) merged.habitatOrder = [];
   merged.habitatOrder = merged.habitatOrder.filter(id => merged.habitats[id]);
+  return merged;
+}
+
+function adoptSave(save, raw) {
+  if (!isPlainObject(save)) return startFreshKeepingBackup(raw, 'save is not an object');
+  tidySave(save);
+  if (save.version > CONFIG.save.schemaVersion) {
+    return startFreshSavingOff(`save from a newer version (v${save.version}, this game is v${CONFIG.save.schemaVersion})`);
+  }
+  // Brief 046: before a step that re-files what the keeper sees, keep the save exactly as stored in a timestamped
+  // backup (brief 036 rules). If that copy can't be written the migration still runs (report 065 E4): the step
+  // keeps the old form inside the save.
+  const key = saveKey();
+  const backsUp = BACKUP_BEFORE_STEPS.some(v => v >= save.version && v < CONFIG.save.schemaVersion);
+  if (backsUp) {
+    migrationBackupKey = writeBackup(key, raw);
+    if (!migrationBackupKey) console.warn(`MFT: the backup before migrating ${key} could not be written; migrating anyway`);
+  }
+  // The moved-clock guard reads the latest time this save had seen as stored, not one a migration step stamps now.
+  const seenAtLoad = isPlainObject(save.clock) && Number.isFinite(save.clock.maxSeen) ? save.clock.maxSeen : null;
+  // Run migrations forward one version at a time, then backfill.
+  const fromVersion = save.version;
+  const merged = migrateAndFill(save);
+  if (!merged) return startFreshKeepingBackup(raw, `no migration from v${fromVersion}`, migrationBackupKey); // one copy, not two
   setState(merged);
   syncIdCounter(merged.counters.creatureId ?? 1);
   if (backsUp) persistMigrated(key, migrationBackupKey);
@@ -597,4 +630,88 @@ export function wipeSave() {
   }
   setState(freshState());
   return true;
+}
+
+// --- Save transfer (brief 082, ADR 0014) ----------------------------------------
+// Export, import and restore from backup. Unlike a share string (ADR 0007, view-only), an import or a restore
+// REPLACES the save: the keeper is always asked first, the save it replaces is always backed up first (the brief 035
+// backup path), and the new save is then loaded by the normal boot loader (a reload), migrations included.
+
+/**
+ * Dry-run a save object through the same tidy and migration path the boot loader uses, on a deep copy, touching no
+ * storage and no game state. Returns { ok: true, version, state } (`version` as found, `state` the game it loads as),
+ * or { ok: false, why: 'not-save' | 'newer' | 'corrupt', version? }.
+ */
+export function checkSaveObject(obj) {
+  if (!isPlainObject(obj) || !isPlainObject(obj.creatures) || !isPlainObject(obj.resources)) return { ok: false, why: 'not-save' };
+  if (obj.version !== undefined && saveVersionOf(obj.version) === null) return { ok: false, why: 'not-save' };
+  let copy;
+  try { copy = JSON.parse(JSON.stringify(obj)); } catch { return { ok: false, why: 'corrupt' }; }
+  try {
+    tidySave(copy);
+    const version = copy.version;
+    if (version > CONFIG.save.schemaVersion) return { ok: false, why: 'newer', version };
+    const state = migrateAndFill(copy);
+    return state ? { ok: true, version, state } : { ok: false, why: 'corrupt', version };
+  } catch { return { ok: false, why: 'corrupt' }; }
+}
+
+/** Why an import or restore can't replace the save on this page right now, or null when it can. */
+export function transferBlocked() {
+  if (!HAS_STORAGE) return 'no-storage';
+  if (saveLock) return 'saving-off';
+  if (otherTabWrote) return 'other-tab';
+  if (handedOver) return 'handed-over';
+  if (lockIfNewerStored(saveKey())) return 'saving-off';
+  return null;
+}
+
+/** The kept backups of this game's save, newest first: [{ key, t, text }] (`t` the time it was written). */
+export function saveBackups() {
+  if (!HAS_STORAGE) return [];
+  try {
+    return listBackups(saveKey()).reverse().map(b => ({ ...b, text: localStorage.getItem(b.key) }))
+      .filter(b => typeof b.text === 'string');
+  } catch { return []; }
+}
+
+/**
+ * Replace the live save with `text` (a whole save as JSON, already checked by checkSaveObject and confirmed by the
+ * keeper). First the game in memory is saved and that stored save copied to a new timestamped backup (brief 035
+ * path); only once that copy is confirmed is `text` written under the live key, and from then on this page never
+ * saves again (the caller reloads, and the boot loader adopts the new save). Returns { ok, backupKey } or
+ * { ok: false, why }; on any refusal the stored save is as it was.
+ */
+export function replaceSave(text) {
+  const blocked = transferBlocked();
+  if (blocked) return { ok: false, why: blocked };
+  const key = saveKey();
+  if (!saveGame()) return { ok: false, why: otherTabWrote ? 'other-tab' : saveLock ? 'saving-off' : 'write-failed' };
+  let current;
+  try { current = localStorage.getItem(key); } catch { return { ok: false, why: 'write-failed' }; }
+  const backupKey = current === null ? null : writeBackup(key, current);
+  if (current !== null && !backupKey) return { ok: false, why: saveLock ? 'saving-off' : 'backup-failed' };
+  try {
+    localStorage.setItem(key, text);
+    if (localStorage.getItem(key) !== text) throw new Error('read back differs');
+  } catch {
+    try { if (current !== null) localStorage.setItem(key, current); } catch { /* the backup holds it */ }
+    return { ok: false, why: 'write-failed' };
+  }
+  handedOver = true;
+  return { ok: true, backupKey };
+}
+
+// After an import or restore this page reloads; the next load says what happened (sessionStorage: this tab only).
+const TRANSFER_DONE = 'mft_transfer_done';
+export function noteTransferDone(kind) {
+  try { sessionStorage.setItem(TRANSFER_DONE, kind); } catch { /* the reload still happens */ }
+}
+/** 'import' or 'restore' once, on the first load after noteTransferDone(); else null. */
+export function takeTransferDone() {
+  try {
+    const kind = sessionStorage.getItem(TRANSFER_DONE);
+    sessionStorage.removeItem(TRANSFER_DONE);
+    return kind === 'import' || kind === 'restore' ? kind : null;
+  } catch { return null; }
 }
