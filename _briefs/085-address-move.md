@@ -1,6 +1,6 @@
 # 085: Address move to monsterfusion.ebontidestudios.com (with save-transfer fixes)
 
-**Status:** open
+**Status:** done (report 106, 2026-12-11)
 **Written:** 2026-12-11 by Claude (chat). It runs as a one-off scheduled cloud session.
 **Eugene's answers:** plan report 100 E3 yes (10 Dec): the game moves to its own subdomain, `monsterfusion.ebontidestudios.com`, not a folder on the studio site (R3: saves are kept per site name). Report 105 E1, E2, E3 and report 104 E1-E2: **yes** (Eugene, 11 Dec: "E1-E4 Yes approved"). Record these in NOTES.
 

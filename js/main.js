@@ -10,7 +10,7 @@ import {
   loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey, lockedSaveText, discardLockedSave,
   onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab, takeTransferDone,
 } from './save.js';
-import { showExportModal, showImportModal, showRestoreModal, sayTransferDone } from './ui_transfer.js';
+import { showExportModal, showImportModal, showRestoreModal, sayTransferDone, handleImportHash } from './ui_transfer.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
 import { noteClock } from './limits.js';
@@ -179,7 +179,7 @@ function boot() {
   });
   // Brief 082: save transfer (export, import, restore from backup; ADR 0014).
   document.getElementById('btn-export').addEventListener('click', () => { showExportModal(); });
-  document.getElementById('btn-import').addEventListener('click', showImportModal);
+  document.getElementById('btn-import').addEventListener('click', () => { showImportModal(); });
   document.getElementById('btn-restore').addEventListener('click', showRestoreModal);
   document.getElementById('btn-ring-tour').addEventListener('click', () => {
     if (!tutorialRunning()) startRingTour(); // also walks the keeper to the Ring tab
@@ -227,8 +227,9 @@ function boot() {
   if (!takeReloadedForOtherTab()) saveGame();
   else saveOnceInUse(); // brief 072, review 096 F2: a reload for another tab's save writes back only once in use
   handleShareHash(); // a #c=… share URL opens the import viewer
-  // First visit (or a tour left half-way): Cinder walks the keeper through every core action.
-  if (!location.hash && !S.tutorial.done) startTutorial();
+  const importing = handleImportHash(); // brief 085: a #import=… save code from the old address opens Import save
+  // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import).
+  if (!location.hash && !importing && !S.tutorial.done) startTutorial();
 }
 
 // --- The loop ----------------------------------------------------------------

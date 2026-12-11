@@ -719,6 +719,12 @@ export function exportBlocked() {
   return null;
 }
 
+/** Brief 085: the save as stored under the live key, exactly (for the hand-over page at the old address), or null. */
+export function storedSaveText() {
+  if (!HAS_STORAGE) return null;
+  try { return localStorage.getItem(saveKey()); } catch { return null; }
+}
+
 /**
  * Replace the live save with `text` (a whole save as JSON, already checked by checkSaveObject and confirmed by the
  * keeper). First the game in memory is saved and that stored save copied to a new timestamped backup (brief 035

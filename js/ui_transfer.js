@@ -6,7 +6,7 @@
 
 import { newDeviceId } from './state.js';
 import { replaceSave, transferBlocked, saveBackups, noteTransferDone, exportBlocked, lockedSaveText, transferWouldRemove } from './save.js';
-import { exportFileText, exportFileName, exportCode, readTransfer, readBackupText, importSaveText } from './transfer.js';
+import { exportFileText, exportFileName, exportCode, readTransfer, readBackupText, importSaveText, importCodeFromHash } from './transfer.js';
 import { openModal, closeModal, esc, fmt, toast, downloadText, copyText } from './ui.js';
 
 const BLOCKED_TEXT = {
@@ -90,8 +90,9 @@ export async function showExportModal() {
   });
 }
 
-/** Settings → Import save: a file or a pasted code. Shows what it holds and asks before anything changes. */
-export function showImportModal() {
+/** Settings → Import save: a file or a pasted code. Shows what it holds and asks before anything changes.
+ *  `code` (brief 085): a save code that arrived in the address, filled in and checked at once. */
+export function showImportModal(code = '') {
   const blocked = transferBlocked();
   if (blocked) { toast('⚠️ ' + BLOCKED_TEXT[blocked], 'bad'); return; }
   const m = openModal(`
@@ -121,6 +122,25 @@ export function showImportModal() {
     try { text = await file.text(); } catch { out.innerHTML = '<div class="bad" id="imp-refused">⚠️ That file couldn\'t be read.</div>'; return; }
     check(text);
   });
+  if (typeof code === 'string' && code) {
+    m.querySelector('#imp-code').value = code;
+    check(code);
+  }
+}
+
+/**
+ * Brief 085: a `#import=<code>` address (from the old address's hand-over page) opens the import screen with that code:
+ * the same check, summary and "Replace your current save?" as a pasted code. The fragment is cleared from the address
+ * bar first, whatever happens next, so a reload or a shared link never carries the save again. True when it handled one.
+ */
+export function handleImportHash() {
+  const code = importCodeFromHash(location.hash);
+  if (code === null) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  const blocked = transferBlocked();
+  if (blocked) { toast('⚠️ ' + BLOCKED_TEXT[blocked], 'bad'); return true; }
+  showImportModal(code);
+  return true;
 }
 
 /** The import's summary and "Replace your current save?". */

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
+<title>Monster Fusion Tycoon has moved</title>
+<!-- Brief 085: the old address's only page after the address move (built into dist-moved/ by
+     `node tools/build-single.mjs --moved`). No game code runs here: it reads the stored save and hands it over.
+     mft-moved-to is the game's new address, the one place it is written (ADR 0015); the old address is
+     https://monster-fusion-0125bf.netlify.app/ (README "Deploy"). Kept out of js/ (CLAUDE.md rule 7's scan). -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AC%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="moved" style="max-width:480px;margin:0 auto;padding:24px 16px;box-sizing:border-box">
+    <h1 style="font-size:1.4rem;margin:0 0 12px">🧬 Monster Fusion Tycoon has moved</h1>
+    <div id="moved-body" class="dim">Checking for your save…</div>
+  </main>
+  <script type="module" src="js/moved.js"></script>
+</body>
+</html>

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # check_deploy.sh <base-url>: brief 040 (report 053 F1), brief 044 (report 059 F2, F8). Checks the cache headers a
 # real deploy sends.
-#   bash tools/check_deploy.sh https://deploy-preview-20--monster-fusion-0125bf.netlify.app
+#   bash tools/check_deploy.sh https://deploy-preview-<PR>--<new-site-name>.netlify.app   (a preview of the game's Netlify site)
+#   bash tools/check_deploy.sh https://monsterfusion.ebontidestudios.com                    (the live game, brief 085)
+# The old address (monster-fusion-0125bf.netlify.app) serves only dist-moved/ after the move: this check is not for it.
 # Fetches the page (/), /sw.js, one creature picture, one vinyl file and two /assets/ addresses that don't exist.
 # The picture URLs come from the deployed sw.js (its PRECACHE list and the creature manifest versions in
 # ART_VERSIONS), so the check works against any deploy. Passes only when:

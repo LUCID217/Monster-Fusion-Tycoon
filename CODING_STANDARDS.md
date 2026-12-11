@@ -24,6 +24,7 @@ Every agent reads this before writing code. The reviewer checks every change aga
 - Only `state.js` holds mutable state (`S`). Logic modules change `S`; UI modules render it and call logic.
 - Anything written to the save goes through `save.js` and the schema/migration rules (ADR 0004).
 - A save the code can't use is never overwritten. A save from a newer version switches saving off for the session (a cached older page can meet one once the service worker is live). An unreadable save is copied to a timestamped backup (newest few kept) before anything writes over it; if the backup fails, saving switches off. Old backups are pruned before the new one is written (so a full store makes room), in write order, never by the clock. Deleting a protected save means downloading it first and a plain confirm. Test it through boot plus autosave, not just the loader. (Briefs 035, 036.)
+- Anything that hands the keeper their save (Export, the hand-over page) reads the stored save or refuses; it never hands out `S` while saving is off or another tab has saved, because the game in memory isn't their save then. (Brief 085, report 105 F2.)
 
 ## Robustness
 - No `window.confirm/alert/prompt`, no `location.origin`, storage access only behind `storageOk()`, no external fetches or CDNs.

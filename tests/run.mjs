@@ -415,8 +415,12 @@ await test('hard rules: static source scan (CLAUDE.md rules 1, 6, 7)', async () 
     if (f !== 'save.js' && /localStorage|sessionStorage/.test(src)) fails.push(`${f}: storage outside save.js (guard with storageOk())`);
     if (/(api[_-]?key|secret|bearer)\s*[:=]/i.test(src)) fails.push(`${f}: looks like a secret`);
   }
-  for (const f of ['index.html', 'css/style.css']) {
-    const raw = await readFile(join(ROOT, f), 'utf8');
+  // Brief 085: moved.html (the old address's hand-over page) is scanned too. Its one allowed address is the new home it
+  // links to, in its mft-moved-to meta (a navigation, never a fetch); the comment naming the old address is stripped.
+  const MOVED_TO = '<meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">';
+  for (const f of ['index.html', 'css/style.css', 'moved.html']) {
+    let raw = await readFile(join(ROOT, f), 'utf8');
+    if (f === 'moved.html') raw = raw.replace(/<!--[\s\S]*?-->/g, '').replace(MOVED_TO, '');
     for (const u of raw.match(/https?:\/\/[^\s'"`)]+/g) || []) if (!u.startsWith('http://www.w3.org/')) fails.push(`${f}: external URL ${u}`);
   }
   assert(fails.length === 0, fails.join('\n'));
@@ -7095,7 +7099,7 @@ await test('brief 082 (reviews 067, 070): a save with a null creature entry boot
   await o.ctx.close();
 });
 
-// --- Brief 085: save-transfer fixes (report 105 E1-E3) ----------------------------------------------------------
+// --- Brief 085: save-transfer fixes (report 105 E1-E3) and the address move (hand-over page, #import= receiver) ------
 const SHOT_085 = process.env.SHOT_085 || null;
 const backupKeys = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup.')).sort((a, b) => Number(a.split('.').pop()) - Number(b.split('.').pop())));
 
@@ -7183,6 +7187,148 @@ await test('brief 085 (report 105 E3): an import carrying a {} creature entry dr
   assert(await page.$$eval('#tab-menagerie .card-grid > *', els => els.length) > 0, 'the Menagerie should show creatures');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+// The old address's hand-over build, made for real by `build-single.mjs --moved` into a temp folder, pointing at BASE
+// (the test server's game) as the new address. Its own server is a second port: a second site to the browser.
+let movedDir = null;
+function movedBuild() {
+  if (movedDir) return movedDir;
+  const dir = join(SHIP_TMP, 'moved');
+  execFileSync(process.execPath, [join(ROOT, 'tools', 'build-single.mjs'), '--moved', '--out', dir, '--moved-to', BASE], { stdio: 'pipe' });
+  return (movedDir = dir);
+}
+async function movedServer(dir) {
+  const srv = createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p === '/') p = '/index.html';
+    const f = join(dir, p);
+    if (!f.startsWith(dir) || !existsSync(f)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': SHIP_MIME[extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    res.end(readFileSync(f));
+  });
+  await new Promise(r => srv.listen(0, r));
+  return { base: `http://localhost:${srv.address().port}/`, port: String(srv.address().port), stop: () => { srv.closeAllConnections?.(); srv.close(); } };
+}
+async function movedContext(seed = null) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  if (seed) await ctx.addInitScript(a => { if (location.port === a.port && !localStorage.getItem('mft_save')) localStorage.setItem('mft_save', a.raw); }, seed);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(`${page.url().slice(0, 30)}: ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error') errors.push(`${page.url().slice(0, 30)}: ${m.text()}`); });
+  return { ctx, page, errors };
+}
+
+await test('brief 085: the hand-over page carries a v12 save to the new address (a second port) and the import round-trips it apart from deviceId; the old save stays untouched', async () => {
+  const v = await v12Page(5150);
+  const raw = await v.page.evaluate(() => localStorage.getItem('mft_save'));
+  await v.ctx.close();
+  const old = await movedServer(movedBuild());
+  const { ctx, page, errors } = await movedContext({ port: old.port, raw });
+  try {
+    await page.goto(old.base);
+    await page.waitForSelector('#moved-take:not([disabled])');
+    const shown = await page.textContent('#moved');
+    const want = JSON.parse(raw);
+    assert(/has moved/.test(shown) && shown.includes(`${Object.keys(want.creatures).length} creatures`), 'the hand-over screen should say the game moved and what the save holds: ' + shown);
+    assert(await page.getAttribute('#moved-link', 'href') === BASE, 'the plain link should go to the new address');
+    assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'the hand-over screen overflows at 390 px');
+    if (SHOT_085) await page.screenshot({ path: join(SHOT_085, 'handover-390.png') });
+    assert(!(await page.$('#tabs')), 'no game runs on the old address');
+    await page.click('#moved-take');
+    await page.waitForURL(u => u.href.startsWith(BASE));
+    await page.waitForSelector('#imp-summary');
+    assert(await page.evaluate(() => location.hash) === '', 'the #import= fragment should be cleared from the address bar on arrival');
+    const summary = await page.$eval('#modal', m => m.innerText);
+    assert(/Replace your current save\?/.test(summary) && summary.includes(`${Object.keys(want.creatures).length} creatures`) && /version 12/.test(summary), 'the import screen should show what the save holds and ask: ' + summary);
+    assert(!(await page.$('#tut-skip')), 'Cinder\'s tour must not open over the import');
+    assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'the import screen overflows at 390 px');
+    if (SHOT_085) await page.screenshot({ path: join(SHOT_085, 'import-arrival-390.png') });
+    await recordSaveWrites(page);
+    await Promise.all([page.waitForEvent('load'), page.click('#cfm-yes')]);
+    await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+    const after = await page.evaluate(async () => {
+      const { S } = await import('/js/state.js');
+      return { written: sessionStorage.getItem('test_last_save_write'), eggs: S.counters.eggsBought, id: S.deviceId, creatures: JSON.parse(JSON.stringify(S.creatures)) };
+    });
+    const w = JSON.parse(after.written);
+    assert(canon({ ...w, deviceId: 0 }) === canon({ ...want, deviceId: 0 }) && w.deviceId !== want.deviceId, 'the save written at the new address is the old one exactly, apart from deviceId');
+    assert(after.eggs === 5150 && canon(after.creatures) === canon(want.creatures), 'the new address loaded the carried save');
+    await page.goto(old.base);
+    await page.waitForSelector('#moved-take');
+    assert(await page.evaluate(() => localStorage.getItem('mft_save')) === raw, 'the old address\'s stored save must stay exactly as it was');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); old.stop(); }
+});
+
+await test('brief 085: with no save the hand-over page just links to the new address; the build carries no game code and ships the kill worker', async () => {
+  const dir = movedBuild();
+  const html = readFileSync(join(dir, 'index.html'), 'utf8');
+  const map = JSON.parse(/<script type="importmap">\n([\s\S]*?)\n<\/script>/.exec(html)[1]).imports;
+  assert(!('main' in map) && !('ui' in map) && !('ui_transfer' in map) && 'moved' in map, 'the hand-over build must not carry the game: ' + Object.keys(map).join());
+  assert(html.includes('data-no-sw') && readFileSync(join(dir, 'sw.js'), 'utf8') === readFileSync(join(ROOT, 'tools', 'sw.kill.js'), 'utf8'), 'the hand-over build ships the kill worker and never registers one');
+  assert(readFileSync(join(dir, 'monster-fusion-tycoon.html'), 'utf8') === html, 'the old page path serves the hand-over page too');
+  const committed = readFileSync(join(ROOT, 'dist-moved', 'index.html'), 'utf8');
+  assert(committed.includes('name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/"'), 'the committed dist-moved/ should point at the new address (spec: plan report 100 E3)');
+  const old = await movedServer(dir);
+  const { ctx, page, errors } = await movedContext();
+  try {
+    await page.goto(old.base);
+    await page.waitForSelector('#moved-link');
+    assert(!(await page.$('#moved-take')) && /nothing to bring/.test(await page.textContent('#moved')), 'with no save there is only the link');
+    assert(await page.getAttribute('#moved-link', 'href') === BASE, 'the link goes to the new address');
+    assert(await page.evaluate(() => localStorage.length) === 0, 'the hand-over page writes nothing');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); old.stop(); }
+});
+
+await test('brief 085: a refused #import= code (bad checksum, newer version) changes nothing on the new address and is cleared from the address bar', async () => {
+  const { page, ctx, errors } = await v12Page(4242);
+  const codes = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const t = await import('/js/transfer.js');
+    const save = JSON.parse(localStorage.getItem('mft_save'));
+    const good = await t.exportCode();
+    const [tag, payload, sum] = good.split('.');
+    save.version = 99;
+    return { checksum: `${tag}.${payload.slice(0, -1)}${payload.slice(-1) === 'A' ? 'B' : 'A'}.${sum}`, newer: await t.exportCode(Date.now(), save), id: S.deviceId };
+  });
+  const keysBefore = await backupKeys(page);
+  for (const [k, re] of [['checksum', /checksum/], ['newer', /newer version.*v99/]]) {
+    await page.goto(`${BASE}?visit=${k}#import=${codes[k]}`); // a new query, so a full load (a hash alone wouldn't boot)
+    await page.waitForSelector('#imp-refused');
+    assert(re.test(await page.$eval('#imp-refused', e => e.innerText)), `${k}: refused with ${re}`);
+    assert(await page.evaluate(() => location.hash) === '', `${k}: the fragment should be cleared after a refusal`);
+    assert(!(await page.$('#imp-summary')), `${k}: never reaches "Replace your current save?"`);
+    const st = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { eggs: S.counters.eggsBought, id: S.deviceId, v: S.version }; });
+    assert(st.eggs === 4242 && st.id === codes.id && st.v === 12, `${k}: the game changed: ${JSON.stringify(st)}`);
+    assert((await backupKeys(page)).join() === keysBefore.join(), `${k}: a refusal must not write a backup`);
+    if (k === 'newer' && SHOT_085) await page.screenshot({ path: join(SHOT_085, 'import-refused-390.png') });
+  }
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('shipped build over http (085 moved): a phone holding the game\'s worker gets the hand-over page after the move; the kill worker leaves no worker and no mft- caches, 0 console errors', async () => {
+  const dir = movedBuild();
+  const { st, stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  const state = () => o.page.evaluate(async () => ({
+    reg: !!(await navigator.serviceWorker.getRegistration()), mft: (await caches.keys()).filter(n => n.startsWith('mft-')),
+    moved: !!document.getElementById('moved'), take: !!document.getElementById('moved-take'),
+  })).catch(() => null);
+  try {
+    st.layers = [dir]; // the old site now serves dist-moved/: its monster-fusion-tycoon.html is the hand-over page
+    o.errors.length = 0;
+    await o.page.reload();
+    const done = await until(async () => { const s = await state(); return s && !s.reg && s.mft.length === 0 && s.moved ? s : null; }, 20000, 300);
+    assert(done, 'the old worker should go and the hand-over page show: ' + JSON.stringify(await state()));
+    await o.page.waitForSelector('#moved-take', { timeout: 10000 });
+    await o.page.reload();
+    const after = await state();
+    assert(after && !after.reg && after.mft.length === 0 && after.moved && after.take, 'after a second reload: the hand-over page from the network, no worker: ' + JSON.stringify(after));
+    assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
+  } finally { await o.ctx.close(); stop(); }
 });
 
 rmSync(SHIP_TMP, { recursive: true, force: true });

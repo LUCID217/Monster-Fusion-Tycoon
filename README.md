@@ -19,7 +19,9 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
 
 ## Deploy
 
-`netlify.toml` publishes `dist/` and serves the game page at `/`. The Netlify site is linked to this repo, so every merge to `main` goes live at https://monster-fusion-0125bf.netlify.app within a minute. Cache headers come from `dist/_headers`, written by the build (brief 040); `bash tools/check_deploy.sh <url>` checks what a deploy actually sends.
+`netlify.toml` publishes `dist/` and serves the game page at `/`. The game's address is **https://monsterfusion.ebontidestudios.com** (brief 085; plan report 100 E3; written once, in `moved.html`'s `mft-moved-to` meta). The Netlify site is linked to this repo, so every merge to `main` goes live there within a minute.
+
+**The old address (brief 085):** https://monster-fusion-0125bf.netlify.app is frozen after the move. Its site publishes `dist-moved/` (`node tools/build-single.mjs --moved`, committed and rebuilt by `check.sh`): the hand-over page (`moved.html` + `js/moved.js`, no game code) at `/` and at `/monster-fusion-tycoon.html`, `sw.js` = the kill worker (`tools/sw.kill.js`, ADR 0012, so a phone holding the old worker drops it and loads the hand-over page), `_headers` (all no-cache) and `_redirects` (any other path → the page). The page reads the stored save as the boot loader does and offers **Take my save**: it opens the new address with the save code in the fragment (`#import=MFTS1.…`, never sent to a server). It also links to the new address and offers Export (file or code). The stored save at the old address is never changed. Cache headers come from `dist/_headers`, written by the build (brief 040); `bash tools/check_deploy.sh <url>` checks what a deploy actually sends.
 
 **What ships (brief 028, ADR 0011):** `dist/monster-fusion-tycoon.html` (code, CSS and image tables; under 1 MB, enforced by `check.sh`), the picture files `dist/assets/creatures/{256,128}/<key>.webp` (each under 60 KB) and `dist/assets/game/` (the vinyl library), and `dist/sw.js` (offline cache). Creature pictures load only when their card nears the screen, and each is cached the first time it's shown, so the game works offline after the first play. `node tools/build-single.mjs --offline` makes the old everything-in-one file in `dist-offline/` (not committed) for emailing or archiving. If a shipped worker ever breaks, `node tools/build-single.mjs --kill-sw` builds the recovery release: its `sw.js` (`tools/sw.kill.js`) deletes the game's caches and unregisters itself, and the page never registers (brief 038, ADR 0012; deploying it needs Eugene's approval).
 
@@ -319,7 +321,8 @@ monster-fusion-tycoon/
     devkit.js        — the dev kit panel: gallery, spawn, fusion tester, time, saves (see DEVKIT.md)
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
   tests/dex_seed.mjs — the seeded Dex script (brief 046); tests/fixtures/dex_v9_save.json is the save it left on the v9 game (frozen)
-  tools/build-single.mjs — builds dist/: the page, picture files and sw.js (from tools/sw.template.js); --offline for one file; --kill-sw for the kill switch (tools/sw.kill.js, ADR 0012)
+  tools/build-single.mjs — builds dist/: the page, picture files and sw.js (from tools/sw.template.js); --offline for one file; --kill-sw for the kill switch (tools/sw.kill.js, ADR 0012); --moved for dist-moved/, the old address's hand-over build (brief 085)
+  moved.html, js/moved.js — the old address's hand-over page (brief 085; built only into dist-moved/)
 ```
 
 Module rule: `state.js` owns all mutable state; logic modules mutate it through
@@ -576,8 +579,20 @@ import or a restore **replaces** the save: it always asks first and always backs
 - **Restore backup** lists the kept backups (date written, creature count; one that can't be read can't be restored),
   asks first, and restores through the same `replaceSave()` (so the current save is backed up first). A restore
   keeps the backup's `deviceId` (same browser).
-- **Boot fixes** (reviews 067, 070): a creature entry that isn't a creature (`null`) is dropped at load, and a version
-  written as digits (`"9"`) counts as that number.
+- **Boot fixes** (reviews 067, 070): a creature entry that isn't a creature (`null`, or an object with no `stats` or
+  `rarity`: brief 085, report 105 E3) is dropped at load and in the import check, and a version written as digits
+  (`"9"`) counts as that number.
+- **Backups and transfers** (brief 085, report 105 E1): the backup pool (`CONFIG.save.maxBackups`) is shared by
+  unreadable saves, updates, imports and restores. An import or a restore never prunes a backup that can't be read
+  (the oldest readable one goes instead; the backups for an unreadable save or an update keep brief 036's oldest-first
+  rule, so a full store can make room), and when the pool is full the import and restore
+  confirms name the backup that will be removed (date, creatures).
+- **Export while saving is off** (brief 085, report 105 E2): Export refuses, saying why, when the save is from a newer
+  version or another tab has saved (the game in memory isn't the keeper's save then); when the save couldn't be read or
+  backed up it offers the stored save exactly as stored instead.
+- **Arriving from the old address** (brief 085): a `#import=<code>` fragment opens Import save with that code (same
+  check, summary and "Replace your current save?"); the fragment is cleared from the address bar at once, whether the
+  code is imported, refused or cancelled. Cinder's tour doesn't open over it.
 
 ## Tests
 

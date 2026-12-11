@@ -15,7 +15,7 @@
 import { CONFIG } from './config.js';
 import { S } from './state.js';
 import { hashStr } from './rng.js';
-import { checkSaveObject } from './save.js';
+import { checkSaveObject, storedSaveText } from './save.js';
 
 const CODE_TAG = 'MFTS1';       // format tag + version of the copy-paste code (not tuning)
 const FILE_MARK = 'mftSaveTransfer'; // the file's format field; its value is the file format version
@@ -133,3 +133,36 @@ function refuse(why, version) {
   return { ok: false, why, message: MESSAGES[why](version) };
 }
 
+// --- The address move (brief 085) ------------------------------------------------------------------------------
+// The old address's hand-over page sends the stored save to the new address in the URL fragment (`#import=<code>`),
+// which browsers never send to a server. The new address opens its import screen with it.
+const IMPORT_HASH = '#import=';
+
+/**
+ * The save stored in this browser, read as the boot loader reads it (the stored text, never the game in memory), and
+ * checked with the import's dry run. { ok: true, save, raw, summary } | { ok: false, why: 'none' } (no save here) |
+ * { ok: false, why, raw, message } (a save that can't be carried as it is; `raw` is the stored text).
+ */
+export function readStoredSave() {
+  const raw = storedSaveText();
+  if (raw === null) return { ok: false, why: 'none' };
+  let obj;
+  try { obj = JSON.parse(raw); } catch { return { ...refuse('corrupt'), raw }; }
+  const check = checkSaveObject(obj);
+  if (!check.ok) return { ...refuse(check.why, check.version), raw };
+  const st = check.state;
+  return { ok: true, save: obj, raw,
+    summary: { creatures: Object.keys(st.creatures).length, coins: st.resources.coins, version: check.version } };
+}
+
+/** The new address with a save code in its fragment. */
+export function handOverUrl(address, code) {
+  return address.split('#')[0] + IMPORT_HASH + code;
+}
+
+/** The save code carried by a `#import=` fragment, or null when the fragment is something else. */
+export function importCodeFromHash(hash) {
+  if (typeof hash !== 'string' || !hash.startsWith(IMPORT_HASH)) return null;
+  const code = hash.slice(IMPORT_HASH.length);
+  try { return decodeURIComponent(code); } catch { return code; }
+}

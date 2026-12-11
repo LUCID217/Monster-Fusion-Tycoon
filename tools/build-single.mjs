@@ -19,6 +19,12 @@
 //       game's caches and unregisters itself) and the page is stamped data-no-sw so it never registers a worker.
 //       Recovery from a broken worker only (brief 038, ADR 0012): deploying it needs Eugene's approval.
 //       check.sh rebuilds dist/ normally, and fails if a kill build was committed.
+//   node tools/build-single.mjs --moved  → dist-moved/ (brief 085): the OLD address's site after the address move.
+//       index.html and monster-fusion-tycoon.html are the hand-over page (moved.html + js/moved.js and only the modules
+//       it imports; no game code runs), sw.js is tools/sw.kill.js (ADR 0012: a phone holding the old worker drops it
+//       and loads the hand-over page from the network), _headers keeps everything no-cache and _redirects sends any
+//       other path to the hand-over page. The new address is moved.html's mft-moved-to meta; --moved-to <url>
+//       stamps another one (the tests use a second port). Committed; check.sh rebuilds it with dist/.
 //   --out <dir> writes the build to <dir> instead of dist/ (the tests build the kill switch into a temp folder).
 // The output runs from file:// or any static host (the service worker only on http(s)).
 // Source of truth stays the multi-file project; rebuild after changes.
@@ -32,8 +38,12 @@ import { createHash } from 'node:crypto';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OFFLINE = process.argv.includes('--offline');
 const KILL_SW = process.argv.includes('--kill-sw');
+const MOVED = process.argv.includes('--moved');
 const OUT_ARG = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : null;
+const MOVED_TO_ARG = process.argv.includes('--moved-to') ? process.argv[process.argv.indexOf('--moved-to') + 1] : null;
 if (KILL_SW && OFFLINE) throw new Error('--kill-sw is for the served build (dist/); the --offline file never registers a worker');
+if (MOVED && (KILL_SW || OFFLINE)) throw new Error('--moved is its own build (dist-moved/); it already ships the kill worker');
+if (process.argv.includes('--moved-to') && (!MOVED || !/^https?:\/\//.test(MOVED_TO_ARG || ''))) throw new Error('--moved-to needs --moved and an http(s) address');
 if (process.argv.includes('--out') && !OUT_ARG) throw new Error('--out needs a folder');
 const SIZES = [256, 128];
 const sha = (data, n = 8) => createHash('sha1').update(data).digest('hex').slice(0, n);
@@ -72,10 +82,52 @@ const HEADERS = `/assets/*
   Cache-Control: no-cache
 `;
 
-const outDir = OUT_ARG ? resolve(OUT_ARG) : join(root, OFFLINE ? 'dist-offline' : 'dist');
+const outDir = OUT_ARG ? resolve(OUT_ARG) : join(root, OFFLINE ? 'dist-offline' : MOVED ? 'dist-moved' : 'dist');
 const sources = {};
 for (const f of readdirSync(join(root, 'js')).filter(f => f.endsWith('.js'))) {
   sources[basename(f, '.js')] = readFileSync(join(root, 'js', f), 'utf8');
+}
+delete sources.moved; // the hand-over page's module is never part of the game build
+
+if (MOVED) {
+  await buildMoved();
+  process.exit(0);
+}
+
+/** Brief 085: the old address's hand-over build (see the header). Only the modules moved.js reaches are embedded. */
+async function buildMoved() {
+  const all = { ...sources, moved: readFileSync(join(root, 'js', 'moved.js'), 'utf8') };
+  const need = new Set(), todo = ['moved'];
+  while (todo.length) {
+    const name = todo.pop();
+    if (need.has(name)) continue;
+    if (!(name in all)) throw new Error(`moved.js reaches a module that isn't in js/: ${name}`);
+    need.add(name);
+    for (const m of all[name].matchAll(/(?:from|import) '\.\/([\w-]+)\.js'/g)) todo.push(m[1]);
+  }
+  // The vinyl library's pictures are never shown here: art_assets keeps its shape with no pictures in it.
+  if (need.has('art_assets')) all.art_assets = '// BUILT by tools/build-single.mjs --moved: the hand-over page shows no pictures.\nexport const ART = {};\n';
+  const imports = {};
+  for (const name of [...need].sort()) imports[name] = 'data:text/javascript;base64,' + Buffer.from(bareify(all[name]), 'utf8').toString('base64');
+  const css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
+  let html = readFileSync(join(root, 'moved.html'), 'utf8')
+    .replace('<link rel="stylesheet" href="css/style.css">', `<style>\n${css}\n</style>`);
+  const META = /<meta name="mft-moved-to" content="([^"]*)">/;
+  if (!META.test(html) || !/^https:\/\//.test(META.exec(html)[1])) throw new Error('moved.html needs <meta name="mft-moved-to" content="https://…">');
+  if (MOVED_TO_ARG) html = html.replace(META, `<meta name="mft-moved-to" content="${MOVED_TO_ARG.replace(/"/g, '&quot;')}">`);
+  const to = META.exec(html)[1];
+  const buildId = createHash('sha1').update(JSON.stringify(imports)).update(css).update(html).digest('hex').slice(0, 10);
+  html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta name="mft-build" content="${buildId}" data-no-sw="1" data-moved="1">`)
+    .replace('<script type="module" src="js/moved.js"></script>',
+      `<script type="importmap">\n${JSON.stringify({ imports }, null, 1)}\n</script>\n<script type="module">import 'moved';</script>`);
+  if (!html.includes("import 'moved'") || !html.includes('data-no-sw')) throw new Error('moved.html is missing its stylesheet, script or meta lines');
+  if (existsSync(outDir)) prune(outDir, new Set());
+  put(join(outDir, 'index.html'), html);
+  put(join(outDir, 'monster-fusion-tycoon.html'), html); // the old worker's page path and old bookmarks
+  put(join(outDir, 'sw.js'), readFileSync(join(root, 'tools', 'sw.kill.js'))); // ADR 0012, same /sw.js URL
+  put(join(outDir, '_headers'), '/*\n  Cache-Control: no-cache\n');
+  put(join(outDir, '_redirects'), '/*  /index.html  200\n'); // any other old path (a picture, ?dev=1 on a path) gets the page
+  console.log(`wrote ${outDir} (hand-over page, build ${buildId}, ${(Buffer.byteLength(html) / 1024).toFixed(0)} KiB, ${need.size} modules; moved to ${to}; sw.js is the kill worker)`);
 }
 
 // --- Pictures ------------------------------------------------------------------
