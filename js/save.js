@@ -31,6 +31,9 @@ const LIMITS_V12 = {
   paidWins: { left: 1, periodSeconds: 14400 },
   buyRelic: { left: 1, periodSeconds: 43200 },
 };
+// The v12 -> v13 rotating shop (brief 087), frozen here like LIMITS_V12: the 4-hour rotation and 2 slots, never read
+// from CONFIG, so a later change can't change what this old step does.
+const SHOP_V13 = { rotationSeconds: 14400, slots: 2 };
 // The v11 charge keys; every charge held becomes one ×5 charge (brief 076, report 093 F5).
 const CHARGES_V11 = ['tapX3', 'tapX5', 'tapX10'];
 
@@ -241,6 +244,14 @@ const MIGRATIONS = {
     save.deviceId = newDeviceId();
     save.grantsApplied = [];
     save.version = 12;
+    return save;
+  },
+  // v12 -> v13: the rotating shop (brief 087, ADR 0016). Adds `shop`: the rotation of the load time and no copies
+  // bought from either slot. Nothing else changes: no currency is paid or taken, and nothing is re-filed (so no
+  // backup first: the step only adds a field, and a backup would take a place in the shared pool, brief 085).
+  12: (save) => {
+    save.shop = { r: Math.floor(Date.now() / 1000 / SHOP_V13.rotationSeconds), bought: new Array(SHOP_V13.slots).fill(0) };
+    save.version = 13;
     return save;
   },
 };

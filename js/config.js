@@ -247,6 +247,20 @@ export const CONFIG = {
       groundskeeper:   { counter: 'discoveries', at: 8 },
       fusionRitualist: { counter: 'fusions', at: 10 },
     },
+    // Rotating monster shop (brief 087, design store-and-ads section 4, ADR 0016; Eugene 11 Dec, economy sheet Q7, Q8).
+    // Each 4-hour window (CONFIG.limits.windowSeconds, the same rotation number as windowNo()) shows `slots` base
+    // species from a seeded shuffle of all 125, each once per cycle; never a hybrid. A copy is `rarity`, tier 1,
+    // level 1, seeded from (rotation, slot, copy), and costs copyCoins OR copyEssence; at most copiesPerRotation per
+    // slot per rotation, coins and essence together. Feeding guard: copyCoins and copyEssence × coinsPerEssence stay
+    // above the most one fed copy can add to a sell value (test "shop copies can't be fed for profit").
+    rotating: {
+      slots: 2,
+      rarity: 'common',
+      copyCoins: 4000,
+      copyEssence: 40,
+      copiesPerRotation: 5,
+      scheduleRotations: 6,     // rotations the schedule lists after the current one (24 hours)
+    },
   },
 
   // --------------------------------------------------------------------------
@@ -455,7 +469,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 12,         // bump + add a migration in save.js when shape changes
+    schemaVersion: 13,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -470,6 +484,7 @@ export const CONFIG = {
                                 //      clock; battle.xpFights; Dex bestLevel; growth counters (brief 058)
                                 // v12: `limits` (4-hour allowances), items as one ×5 charge, `rev`, `deviceId`,
                                 //      `grantsApplied`; battle.dailyWins gone (brief 076)
+                                // v13: `shop` (the rotating shop's rotation number and copies bought per slot, brief 087)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)

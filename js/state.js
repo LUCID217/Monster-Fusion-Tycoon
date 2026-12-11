@@ -84,6 +84,9 @@ export function freshState() {
     rev: 0,               // v12: +1 on every save (saveGame); unused until cloud saves
     deviceId: newDeviceId(), // v12: a random id for this save's device; unused until cloud saves
     grantsApplied: [],    // v12: ids of purchase grants already paid; unused until the store
+    // v13 (brief 087): the rotating shop. `r` is the latest rotation the shop has seen (rotating_shop.js), `bought`
+    // the copies bought from each slot in it (CONFIG.shop.rotating.slots long).
+    shop: { r: Math.floor(Date.now() / 1000 / CONFIG.limits.windowSeconds), bought: new Array(CONFIG.shop.rotating.slots).fill(0) },
     lastSeen: Date.now(), // for offline progress on load
   };
 }

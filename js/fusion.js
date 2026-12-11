@@ -307,9 +307,10 @@ export function tryResolveFusion() {
  * Record a species in the Dex (eggs, starters and fusions). A creature fused from two different bodies
  * fills its hybrid species' slot, never a base slot (brief 046): its pair comes from the lineage ledger,
  * so a fusion must be recorded there first (tryResolveFusion does). A hybrid entry also holds its `pair`;
- * its `type` is the body the best specimen took after.
+ * its `type` is the body the best specimen took after. `bounty: false` logs a new species without the discovery
+ * essence (a rotating-shop copy, brief 087: the bounty is for hatching and breeding).
  */
-export function registerDiscovery(c) {
+export function registerDiscovery(c, { bounty = true } = {}) {
   const pair = hybridPairOf(c);
   const sig = speciesSignature(c, pair);
   const entry = S.discovered[sig];
@@ -332,7 +333,7 @@ export function registerDiscovery(c) {
   };
   if (pair) S.discovered[sig].pair = pair;
   // New species pay an essence bounty — exploration feeds the breeding loop.
-  grant('essence', CONFIG.economy.discoveryEssenceBonus, 'new species');
+  if (bounty) grant('essence', CONFIG.economy.discoveryEssenceBonus, 'new species');
   S.counters.discoveries++;
   return true; // new discovery!
 }
