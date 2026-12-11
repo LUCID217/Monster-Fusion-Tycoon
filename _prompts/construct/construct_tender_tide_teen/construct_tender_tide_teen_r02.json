@@ -1,0 +1,45 @@
+{
+ "code": "construct_tender_tide_teen",
+ "revision": "r02",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-11",
+ "stage": "teen",
+ "batch": "construct-teens-own-shapes",
+ "parent": "construct_tender_tide_teen r01 (came out as a generic humanoid bot)",
+ "changes": [
+  "Object named first as the creature itself (\"a living X creature\"); \"bot\", \"robot toy\", \"white faceplate\", \"head one quarter of body height\", \"young adult\" and \"standing\" removed",
+  "No kid reference (r01 used the humanoid construct kid at 0.15, which pulled every seed to the same bot)",
+  "Negative adds robot, android, mech, humanoid robot, faceplate, screen face"
+ ],
+ "why": "Eugene, 11 Dec: yes to r02 for the 16 Construct teens that missed. r01 hits came where the object read first (cuckoo clock, snow globe, lighthouse, log golem); the rest followed the humanoid kid ref and the word \"bot\".",
+ "positive": "vinyl toy figure of a living clawfoot bathtub creature, the clawfoot bathtub itself has a cute face, tub body on four clawfeet, shower-head arm, sponge hand, chunky stubby feet, teal and aqua, glossy plastic, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, animal, fur, feathers, scales, gundam, realistic robot, BB-8, baby, newborn, egg, orange, red-orange, robot, android, mech, humanoid robot, human body, human proportions, faceplate, screen face, arms and legs like a person",
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "ipadapter": {
+  "refs": [],
+  "weight": 0,
+  "weight_type": "none",
+  "greyscale": false,
+  "note": "no ref: r01's humanoid kid ref pulled every seed to the same bot"
+ },
+ "style_pass": {
+  "positive": "2D game character art of a living clawfoot bathtub creature, the clawfoot bathtub itself has a cute face, tub body on four clawfeet, shower-head arm, sponge hand, chunky stubby feet, teal and aqua, chibi proportions, cel shaded, flat colours, clean inner lines, three-quarter view, white background",
+  "negative": "multiple characters, two characters, character sheet, multiple views, collage, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, ice crystals, water splash, leaves around, purple, violet, lavender, helmet, goggles, visor, hat, hood, scarf, clothing, animal, fur, feathers, scales, gundam, realistic robot, BB-8, baby, newborn, egg, orange, red-orange, robot, android, mech, humanoid robot, human body, human proportions, faceplate, screen face, arms and legs like a person",
+  "denoise": 0.7,
+  "seed": 1111,
+  "init_image": "Eugene's pick from the design sheet, cut-out without outline, on white"
+ },
+ "review": {
+  "date": null,
+  "per_seed": {},
+  "verdict": null,
+  "pick": null,
+  "notes": null
+ }
+}
