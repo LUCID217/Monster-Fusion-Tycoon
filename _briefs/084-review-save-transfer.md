@@ -1,6 +1,6 @@
 # 084: Release review of brief 082, save transfer (scheduled cloud session)
 
-**Status:** open
+**Status:** done 2026-12-11 (report 105, report only; safe to release, nothing Critical or High)
 **Written:** 2026-12-11 by Claude (chat). It runs as a one-off scheduled cloud session that chat set up on Eugene's standing yes (10 Dec, playbook 3a, unattended runs).
 
 ## Goal
