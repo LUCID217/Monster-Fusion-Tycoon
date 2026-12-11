@@ -1,6 +1,6 @@
 # 088: Release review of brief 087, rotating shop (scheduled cloud session)
 
-**Status:** open
+**Status:** done (report 109, 2026-12-11)
 **Written:** 2026-12-11 by Claude (chat). One-off scheduled cloud session on Eugene's standing yes (10 Dec, playbook 3a).
 
 ## Before you start
