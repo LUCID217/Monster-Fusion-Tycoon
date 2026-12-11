@@ -323,6 +323,7 @@ monster-fusion-tycoon/
     ui_lineage.js    — the 🌳 family-tree view
     ui_money.js      — Cinder's one-time currency hints (brief 053)
     ui_hatch.js      — tap-to-hatch reveal for every egg
+    ui_card.js       — the showcase card (briefs 047, 090): a creature as a collectible card with a faux 3D tilt, in the creature window, hatch reveal, Dex window and shop copy preview; `mountShowcase()` in ui.js
     ui_tutorial.js   — Cinder's guided first run (spotlight + speech bubble)
     main.js          — bootstrap + 1s game loop + autosave
     devflags.js      — dev kit on/off (?dev=1) and which save slot is live (brief 027)
@@ -358,6 +359,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.rarityUp` | feeding duplicates (brief 067): `copiesPerStep` (common 2, uncommon 3, rare 4, epic 5) and `maxRarity` (legendary); a step adds `creatures.baseStatPerRarity` to each stored stat |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
 | `CONFIG.ui` | presentation timings (fusion reveal pops, how often the empty-treasury warning may show) |
+| `CONFIG.cards` | showcase cards (briefs 047, 090; presentation, not balance): `enabled` (true; false puts the plain picture back everywhere), the tilt (`maxTiltDeg`, `parallaxPx`, `edgePx`, `shadowPx`, `perspectivePx`, `spring`, `damping`), the glare and foil sheen (`glareTravelPct`, `glareMax`, `foilTravelPct`, `foilRest`, `foilMax`, `foilFrom` rare), and the blurb word lists (`blurb.element`, `blurb.body`, `blurb.cls`) |
 | `CONFIG.save` | localStorage key, **schemaVersion**, autosave interval |
 
 Identity data sits below CONFIG in the same file: `ELEMENT_CYCLE` +

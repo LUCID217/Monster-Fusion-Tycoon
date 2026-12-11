@@ -1,6 +1,6 @@
 # 090: Creature cards, faux 3D, everywhere (brief 047 parts A and B together)
 
-**Status:** open
+**Status:** done (report 110, 2026-12-11)
 **Written:** 2026-12-11 by Claude (chat). Scheduled cloud run.
 **Eugene, 11 Dec:** "I want all the work scheduled to run and be completed once it exists we can start refining or cutting it." So 047's two parts run as one: build the cards for every creature now; Eugene and Danni refine or cut after.
 
