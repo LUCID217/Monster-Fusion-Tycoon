@@ -30,6 +30,7 @@ import { wireHelpButton } from './ui_help.js';
 import { checkMoneyHints, resetMoneyHints } from './ui_money.js';
 import { startTutorial, replayTutorial, tutorialRunning, startRingTour } from './ui_tutorial.js';
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
+import './ui_card.js';    // registers the showcase card into ui.js (briefs 047, 090)
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js'; // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD

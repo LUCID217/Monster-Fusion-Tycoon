@@ -9,7 +9,7 @@ import { allowanceLeft, allowanceText, spanText, CLOCK_MOVED_BACK } from './limi
 import { BASE_SPECIES, shopRotation, slotOffer, cantBuy, buyShopCopy, copyPrice, msUntilRotation, shopSchedule, whenNext } from './rotating_shop.js';
 import { speciesName } from './creature.js';
 import { radiantOddsText } from './ui_help.js';
-import { registerTab, fmt, toast, renderResources, renderActiveTab, mountArt, esc, elementIcons } from './ui.js';
+import { registerTab, fmt, toast, renderResources, renderActiveTab, mountArt, mountShowcase, esc, elementIcons, openModal, closeModal } from './ui.js';
 import { saveGame } from './save.js';
 import { artImage } from './art.js';
 import { showHatch } from './ui_hatch.js';
@@ -136,6 +136,7 @@ function rotatingShopHtml() {
         <div class="shop-item rot-slot" data-slot="${slot}" style="--rarity:${CONFIG.rarity.colors[CONFIG.shop.rotating.rarity]}">
           <div class="art rot-art" style="width:72px;height:72px;margin:0 auto"></div>
           <h3 style="text-align:center">${esc(o.name)}</h3>
+          ${CONFIG.cards.enabled && o.copy ? `<button class="ghost rot-look" data-look="${slot}">🔍 See its card</button>` : ''}
           <div class="dim" style="font-size:.75rem;text-align:center">${elementIcons(o.species)} Lv 1 · ${CONFIG.shop.rotating.rarity}</div>
           <div class="desc rot-stats" style="text-align:center">${o.copy
             ? `Power ${o.copy.stats.power} · Charm ${o.copy.stats.charm} · Vitality ${o.copy.stats.vitality}`
@@ -183,11 +184,26 @@ function wireRotatingShop(panel) {
     saveGame(); renderResources(); renderActiveTab();
     toast(`${res.creature.name} joins your reserve pen${res.isNew ? ' (new in the Dex)' : ''}.`, 'gold');
   }));
+  panel.querySelectorAll('button[data-look]').forEach(b => b.addEventListener('click', () => showCopyCard(Number(b.dataset.look))));
   panel.querySelector('#rot-ask')?.addEventListener('change', e => {
     askedSpecies = e.target.value;
     e.target.blur();
     renderActiveTab();
   });
+}
+
+/** Brief 090: the copy for sale in a slot, shown as its showcase card (the same copy the slot shows and sells). */
+function showCopyCard(slot) {
+  const o = slotOffer(slot);
+  if (!o.copy) return;
+  const m = openModal(`
+    <div style="text-align:center">
+      <div class="showcase-host" id="shop-showcase"></div>
+      <div class="dim" style="font-size:.8rem;margin-top:6px">${esc(o.name)} · ${o.left} of ${CONFIG.shop.rotating.copiesPerRotation} left this rotation</div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button id="shop-card-close">Close</button></div>`);
+  mountShowcase(m.querySelector('#shop-showcase'), o.copy);
+  m.querySelector('#shop-card-close').addEventListener('click', closeModal);
 }
 
 function doEgg(element) {

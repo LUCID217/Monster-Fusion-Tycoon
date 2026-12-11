@@ -672,3 +672,56 @@ h3 { font-size: 1rem; }
 .dk-pairs td.missing { background: rgba(178,58,58,.3); }
 body.dk-codes .creature-card::after { content: attr(data-code); display: block; font: .56rem/1.1 monospace;
   word-break: break-all; color: var(--text-dim); margin-top: 3px; }
+
+/* ---------- Showcase card (briefs 047, 090): ETS's own collectible card, faux 3D ----------
+   Frame from the element colours, rarity on the edge, plum outline like the art. While it moves only transform and
+   opacity change (ui_card.js); nothing here animates or blurs. */
+.showcase-slot { display: flex; justify-content: center; margin: 0 auto 10px; }
+.show-card { position: relative; width: min(216px, 66vw); outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; text-align: left; }
+.show-card:focus-visible .sc-face { box-shadow: 0 0 0 2px var(--plum), 0 0 0 5px var(--accent); }
+.sc-tilt { position: relative; transform-origin: 50% 50%; will-change: transform; }
+.show-card[data-still] .sc-tilt { will-change: auto; }
+.sc-shadow { position: absolute; left: 8%; right: 8%; bottom: -6px; height: 22px; border-radius: 50%; background: rgba(42, 34, 56, .28); opacity: .8; }
+.sc-edge { position: absolute; inset: 0; border-radius: 16px; background: var(--el-dark); box-shadow: 0 0 0 2px var(--plum); }
+.sc-face {
+  position: relative; overflow: hidden; border-radius: 16px; padding: 8px 9px 9px;
+  border: 4px solid var(--rar); box-shadow: 0 0 0 2px var(--plum);
+  background: linear-gradient(165deg, var(--el-light) 0%, var(--el) 58%, var(--el-dark) 100%);
+  color: var(--plum);
+}
+.sc-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: rgba(255, 255, 255, .86);
+  border: 2px solid var(--plum); border-radius: 14px; padding: 3px 4px 3px 10px; }
+.sc-name { font-weight: 800; font-size: .82rem; line-height: 1.1; min-width: 0; overflow-wrap: anywhere; }
+.sc-cls { flex: none; font-size: .68rem; font-weight: 700; background: var(--el-dark); color: #fff; border-radius: 999px; padding: 2px 7px; }
+.sc-window { position: relative; overflow: hidden; margin: 7px 0 6px; aspect-ratio: 1; border-radius: 12px; border: 2px solid var(--plum);
+  background: radial-gradient(circle at 50% 40%, #fff 0%, var(--el-light) 45%, var(--el-accent) 100%); }
+.sc-layer { position: absolute; inset: 4%; will-change: transform; }
+.show-card[data-still] .sc-layer { will-change: auto; }
+#modal .show-card .sc-art, .hatch-result .show-card .sc-art, .show-card .sc-art { width: 100%; height: 100%; margin: 0; }
+.show-card .sc-art svg, .show-card .sc-art img { width: 100%; height: 100%; display: block; }
+.sc-meta { font-size: .74rem; font-weight: 700; text-align: center; background: rgba(255, 255, 255, .7); border-radius: 8px; padding: 2px 6px; }
+.sc-rarity { text-transform: capitalize; color: var(--rar); -webkit-text-stroke: .2px var(--plum); }
+.sc-bars { margin-top: 5px; display: grid; gap: 3px; }
+.sc-bar { display: grid; grid-template-columns: 54px 1fr 28px; align-items: center; gap: 5px; font-size: .68rem; font-weight: 700; }
+.sc-bar span { color: #fff; text-shadow: 0 1px 0 var(--plum); }
+.sc-bar i { display: block; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .55); border: 1.5px solid var(--plum); overflow: hidden; }
+.sc-bar b { display: block; height: 100%; background: var(--el-accent); transform-origin: 0 50%; }
+.sc-bar em { font-style: normal; text-align: right; color: #fff; text-shadow: 0 1px 0 var(--plum); }
+.sc-blurb { margin-top: 6px; font-size: .72rem; font-style: italic; line-height: 1.25; background: rgba(255, 255, 255, .8); border-radius: 8px; padding: 4px 7px; }
+.sc-glare, .sc-foil { position: absolute; inset: -50%; pointer-events: none; will-change: transform, opacity; }
+.sc-glare { opacity: 0; background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 32%); }
+.sc-foil { background: repeating-linear-gradient(115deg, transparent 0 14px, var(--el-light) 18px, transparent 22px 34px, var(--el-accent) 38px, transparent 42px 56px); }
+/* Small stage cards in the Dex window (brief 090): title, picture and the unlock hint. */
+.stage-card.as-card { background: none; border: 0; padding: 0; }
+.show-card.mini { width: 100%; }
+.show-card.mini .sc-face { padding: 5px; border-width: 3px; border-radius: 12px; }
+.show-card.mini .sc-edge { border-radius: 12px; }
+.show-card.mini .sc-head { padding: 1px 6px; justify-content: center; }
+.show-card.mini .sc-name { font-size: .74rem; }
+.show-card.mini .sc-window { margin: 5px 0 0; border-radius: 9px; }
+.show-card.mini .stage-hint { margin-top: 4px; font-size: .64rem; line-height: 1.2; background: rgba(255, 255, 255, .8); border-radius: 6px; padding: 2px 4px; text-align: center; color: var(--plum); }
+.show-card.locked .sc-face { background: linear-gradient(165deg, #cfc8d8, #8d84a0); border-color: #8d84a0; }
+.show-card.locked .sc-window { background: #efeaf4; }
+.hatch-result .showcase-slot { margin: 0 auto 6px; }
+.rot-look { font-size: .74rem; padding: 3px 8px; margin: 2px auto 4px; display: block; }
+@media (prefers-reduced-motion: reduce) { .sc-glare, .sc-foil { display: none; } .sc-tilt, .sc-layer { will-change: auto; } }

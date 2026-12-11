@@ -514,6 +514,38 @@ export const CONFIG = {
     dexTurnMs: 220,             // length of the page-turn slide (none under prefers-reduced-motion)
   },
 
+  // SHOWCASE CARDS (briefs 047, 090): the creature as a collectible card with a faux 3D tilt. Presentation, not balance.
+  // `enabled: false` puts the plain picture back everywhere (creature window, hatch reveal, Dex window, shop preview).
+  cards: {
+    enabled: true,
+    maxTiltDeg: 12,             // the most the card leans towards the finger, pointer or arrow key, each way
+    parallaxPx: 9,              // how far the creature layer slides against the frame at full tilt
+    edgePx: 5,                  // how far the card's thin edge peeks out at full tilt
+    shadowPx: 12,               // how far the shadow slides at full tilt
+    perspectivePx: 700,         // the viewing distance of the tilt (smaller: a stronger 3D look)
+    glareTravelPct: 25,         // how far the glare sweeps across the card at full tilt (share of the card)
+    glareMax: 0.55,             // the glare's opacity at full tilt (none when flat)
+    foilTravelPct: 30,          // how far the foil sheen slides at full tilt (share of the card)
+    foilRest: 0.18,             // the foil sheen's opacity when the card lies flat …
+    foilMax: 0.68,              // … and at full tilt
+    spring: 0.16,               // pull towards the target per 1/60 s step (springs back on release)
+    damping: 0.72,              // velocity kept per 1/60 s step (below 1: settles; lower settles sooner)
+    foilFrom: 'rare',           // this rarity and above get the moving foil sheen in their element colour
+    // Blurbs from data (brief 047 part A 4): "A <element word> <body or family> <class phrase>."
+    blurb: {
+      element: { ember: 'ember-hearted', stone: 'stone-shelled', frost: 'frost-tipped', tide: 'tide-born', grove: 'moss-wrapped' },
+      body: { beast: 'beast', wyrm: 'pouncer', avian: 'flier', crawler: 'crawler', construct: 'construct' },
+      cls: {
+        brute: 'that hits first and naps later',
+        guardian: 'that never leaves its post',
+        tender: 'that keeps the whole habitat calm and fed',
+        seer: 'that can spot a rare egg from across the island',
+        trickster: 'that never looks the same way twice',
+        none: 'with a warm word for every new keeper',
+      },
+    },
+  },
+
   // ART DELIVERY (brief 028): creature pictures are files loaded when their box nears the screen. Not balance.
   artDelivery: {
     thumbMaxDevicePx: 128,      // boxes up to this many device pixels wide get the 128px thumbnail, else 256px

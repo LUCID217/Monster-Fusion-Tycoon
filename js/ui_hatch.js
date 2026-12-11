@@ -8,7 +8,7 @@
 import { CONFIG } from './config.js';
 import { rarityColor, displayName } from './creature.js';
 import { artImage } from './art.js';
-import { esc, mountArt, warmSoon, levelText } from './ui.js';
+import { esc, mountShowcase, warmSoon, levelText } from './ui.js';
 
 let open = false;
 let resolveDone = null;
@@ -58,7 +58,7 @@ export function showHatch(creature, { eggKey = 'mystery', isNew = false } = {}) 
       </button>
       <div class="hatch-dots" id="hatch-dots">${Array.from({ length: taps }, () => '<span></span>').join('')}</div>
       <div class="hatch-result hidden" id="hatch-result">
-        <div class="art-big" id="hatch-art"></div>
+        <div class="hatch-art" id="hatch-art"></div>
         <h2 style="color:${rarityColor(creature)};margin:4px 0">${esc(displayName(creature))}</h2>
         <div class="dim">${levelText(creature)} · ${creature.rarity}${isNew ? ' · <span class="gold">✦ New species!</span>' : ''}</div>
         <div class="dim" style="font-size:.82rem;margin-top:4px">It's waiting in your Reserve pen.</div>
@@ -84,7 +84,7 @@ export function showHatch(creature, { eggKey = 'mystery', isNew = false } = {}) 
       eggBtn.classList.add('hidden');
       el.querySelector('#hatch-dots').classList.add('hidden');
       el.querySelector('#hatch-result').classList.remove('hidden');
-      mountArt(el.querySelector('#hatch-art'), creature);
+      mountShowcase(el.querySelector('#hatch-art'), creature);
     }, 280);
   });
 

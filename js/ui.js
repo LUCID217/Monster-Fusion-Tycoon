@@ -505,6 +505,30 @@ function keepImages(panel, before) {
   }
 }
 
+// --- Showcase card (briefs 047, 090) -------------------------------------------
+// ui_card.js registers its builder here on import (as ui_lineage.js does), so ui.js never imports a ui_* module.
+let showcaseBuilder = null;
+export function setShowcaseBuilder(fn) { showcaseBuilder = fn; }
+
+/**
+ * Show a creature in `host` (an empty box): a showcase card while CONFIG.cards.enabled is on, else the plain
+ * picture (the box becomes the old `.art-big`). Returns the card element, or null for the plain picture.
+ * opts go to the card (see ui_card.js): mini, locked, title, hint, meta, artClass, className.
+ */
+export function mountShowcase(host, c, opts = {}) {
+  if (CONFIG.cards.enabled && showcaseBuilder) {
+    const { card, art } = showcaseBuilder(c, opts);
+    host.classList.remove('art-big');
+    host.classList.add('showcase-slot');
+    host.replaceChildren(card);
+    mountArt(art, c);
+    return card;
+  }
+  host.classList.add(opts.artClass ?? 'art-big');
+  mountArt(host, c);
+  return null;
+}
+
 // --- Creature card widget ----------------------------------------------------
 
 /**
@@ -662,7 +686,7 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
       <span class="num">${v}</span></div>`;
   const m = openModal(`
     <div style="text-align:center">
-      <div class="art-big"></div>
+      <div class="showcase-host" id="creature-showcase"></div>
       <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
       <div class="cmeta dim">${elementIcons(c)} ${levelText(c)} ·
         <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> · ${depthText(c)}
@@ -718,7 +742,7 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button id="modal-close">Close</button>
     </div>`);
-  mountArt(m.querySelector('.art-big'), c);
+  mountShowcase(m.querySelector('#creature-showcase'), c);
   m.querySelector('#modal-close').addEventListener('click', closeModal);
   m.querySelector('#btn-lineage')?.addEventListener('click', () => lineageOpener(c));
   if (wireExtra) wireExtra(m);
