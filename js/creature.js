@@ -88,10 +88,11 @@ export function speciesSignature(c, pair = hybridPairOf(c)) {
 // --- Construction -----------------------------------------------------------
 
 /**
- * Create a brand-new base creature (starter or shop egg).
- * Tier 1, single element, stats rolled from seed.
+ * Create a brand-new base creature (starter, shop egg or rotating-shop copy).
+ * Tier 1, single element, stats rolled from seed. `type` and `cls` pick the body and class (the rotating shop sells
+ * one base species, brief 087); left out, they are rolled from the seed as before.
  */
-export function makeBaseCreature({ element = null, rarity = null, seed = null, rarityWeights = null } = {}) {
+export function makeBaseCreature({ element = null, rarity = null, seed = null, rarityWeights = null, type = null, cls = null } = {}) {
   const s = seed ?? freshSeed();
   const rng = mulberry32(s);
   const el = element ?? pick(rng, Object.keys(ELEMENTS));
@@ -105,8 +106,8 @@ export function makeBaseCreature({ element = null, rarity = null, seed = null, r
     id: nextCreatureId(),
     seed: s,
     element: el,
-    type: pick(rng, activeTypeKeys()),  // brief 025: disabled bodies are never made new
-    cls: pick(rng, CLASS_KEYS),
+    type: type ?? pick(rng, activeTypeKeys()),  // brief 025: disabled bodies are never made new
+    cls: cls ?? pick(rng, CLASS_KEYS),
     tier: 1,
     rarity: rar,
     stats,

@@ -1,5 +1,8 @@
 # Netlify: publish the single-file bundle. dist/ holds only the built game,
 # so linking this repo to the Netlify site deploys every merge to main.
+# Brief 085: the game's site serves https://monsterfusion.ebontidestudios.com (custom domain on the Netlify site).
+# The old site (monster-fusion-0125bf.netlify.app) publishes dist-moved/ instead (the hand-over page; README "Deploy"):
+# it sets its own base and publish directory to dist-moved in its Netlify settings, so this file doesn't apply to it.
 [build]
   publish = "dist"
   command = ""

@@ -19,7 +19,9 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
 
 ## Deploy
 
-`netlify.toml` publishes `dist/` and serves the game page at `/`. The Netlify site is linked to this repo, so every merge to `main` goes live at https://monster-fusion-0125bf.netlify.app within a minute. Cache headers come from `dist/_headers`, written by the build (brief 040); `bash tools/check_deploy.sh <url>` checks what a deploy actually sends.
+`netlify.toml` publishes `dist/` and serves the game page at `/`. The game's address is **https://monsterfusion.ebontidestudios.com** (brief 085; plan report 100 E3; written once, in `moved.html`'s `mft-moved-to` meta). The Netlify site is linked to this repo, so every merge to `main` goes live there within a minute.
+
+**The old address (brief 085):** https://monster-fusion-0125bf.netlify.app is frozen after the move. Its site publishes `dist-moved/` (`node tools/build-single.mjs --moved`, committed and rebuilt by `check.sh`): the hand-over page (`moved.html` + `js/moved.js`, no game code) at `/` and at `/monster-fusion-tycoon.html`, `sw.js` = the kill worker (`tools/sw.kill.js`, ADR 0012, so a phone holding the old worker drops it and loads the hand-over page), `_headers` (all no-cache) and `_redirects` (any other path → the page). The page reads the stored save as the boot loader does and offers **Take my save**: it opens the new address with the save code in the fragment (`#import=MFTS1.…`, never sent to a server). It also links to the new address and offers Export (file or code). The stored save at the old address is never changed. Cache headers come from `dist/_headers`, written by the build (brief 040); `bash tools/check_deploy.sh <url>` checks what a deploy actually sends.
 
 **What ships (brief 028, ADR 0011):** `dist/monster-fusion-tycoon.html` (code, CSS and image tables; under 1 MB, enforced by `check.sh`), the picture files `dist/assets/creatures/{256,128}/<key>.webp` (each under 60 KB) and `dist/assets/game/` (the vinyl library), and `dist/sw.js` (offline cache). Creature pictures load only when their card nears the screen, and each is cached the first time it's shown, so the game works offline after the first play. `node tools/build-single.mjs --offline` makes the old everything-in-one file in `dist-offline/` (not committed) for emailing or archiving. If a shipped worker ever breaks, `node tools/build-single.mjs --kill-sw` builds the recovery release: its `sw.js` (`tools/sw.kill.js`) deletes the game's caches and unregisters itself, and the page never registers (brief 038, ADR 0012; deploying it needs Eugene's approval).
 
@@ -96,7 +98,14 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   until 15 fusions; the Shop shows their odds, rare 70%, epic 25%, legendary 5%,
   from `radiantEggOdds()`, the function that rolls them), lossy
   resource exchange (coins ⇄ essence ⇄ relics, below), and permanent staff hires
-  gated behind progression. Habitats can be upgraded, decorated, re-biomed,
+  gated behind progression. The **monster shop** (brief 087, ADR 0016) sells
+  copies of two common base species a 4-hour rotation, to feed up a breed:
+  rotation `r` = the window number, the 125 base species in a seeded shuffle
+  per cycle (each once a cycle, never a hybrid, never twice in a row), each
+  copy seeded from (rotation, slot, copy) and shown before the buy;
+  `CONFIG.shop.rotating`: 4,000 coins or 40 essence a copy, at most 5 a slot a
+  rotation. It lists the next 6 rotations and answers "when is my species
+  next?". The clock guard holds: a clock moved back sells nothing new. Habitats can be upgraded, decorated, re-biomed,
   and expanded; creatures can be sold/retired for coins.
 - **Collection** — the storybook Dex: 375 species, 75 an element. Each
   element is a book of three pages (Base, Hybrids I, Hybrids II; five rows of
@@ -274,7 +283,7 @@ always starts from the top.
 ```
 monster-fusion-tycoon/
   index.html         — page shell, tab layout, modal/toast containers
-  css/style.css      — all styling (theme via CSS custom properties)
+  css/style.css      — all styling (theme via CSS custom properties; the shared depth tokens `--depth-*` / `--light-*` and the faux 3D menus block, brief 091, docs/design/faux-3d.md)
   js/
     config.js        — THE tuning file: every balance knob, grouped & commented
     rng.js           — seeded deterministic RNG (mulberry32, FNV-1a hashing)
@@ -286,6 +295,7 @@ monster-fusion-tycoon/
     fusion.js        — deterministic fusion + discovery log registration
     economy.js       — habitats, happiness, revenue/maintenance tick, offline
     shop.js          — eggs, resource exchange (limited per window), radiant odds, staff logic
+    rotating_shop.js — the rotating monster shop: seeded 4-hour rotation, copies, schedule (brief 087, ADR 0016)
     wallet.js        — the one place currencies change: grant(), spend(), spendCost(), drainUpkeep() (brief 076)
     limits.js        — the 4-hour clock: window numbers, allowances, the moved-clock guard (brief 076)
     feeding.js       — feeding duplicates: a same-species copy moves a creature one rarity step up (brief 067)
@@ -301,6 +311,7 @@ monster-fusion-tycoon/
     state.js         — single owner of mutable state (S) + shared helpers
     ui.js            — UI core: tab registry, cards, modal, toasts, formatting
     ui_menagerie.js  — Menagerie tab
+    ui_islands.js    — brief 092: the Habitats tab's habitats as faux 3D floating islands (swipe strip, 3/4 and 5/5 views, residents standing on each island); `islandArt()` is the one function island art replaces; under `CONFIG.ui.islands`
     ui_den.js        — Breeding Den tab
     ui_battle.js     — Sparring Ring tab + the fight screen (tap specials)
     ui_shop.js       — Shop tab
@@ -313,13 +324,17 @@ monster-fusion-tycoon/
     ui_lineage.js    — the 🌳 family-tree view
     ui_money.js      — Cinder's one-time currency hints (brief 053)
     ui_hatch.js      — tap-to-hatch reveal for every egg
+    ui_card.js       — the showcase card (briefs 047, 090): a creature as a collectible card with a faux 3D tilt, in the creature window, hatch reveal, Dex window and shop copy preview; `mountShowcase()` in ui.js
     ui_tutorial.js   — Cinder's guided first run (spotlight + speech bubble)
     main.js          — bootstrap + 1s game loop + autosave
     devflags.js      — dev kit on/off (?dev=1) and which save slot is live (brief 027)
     devkit.js        — the dev kit panel: gallery, spawn, fusion tester, time, saves (see DEVKIT.md)
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
   tests/dex_seed.mjs — the seeded Dex script (brief 046); tests/fixtures/dex_v9_save.json is the save it left on the v9 game (frozen)
-  tools/build-single.mjs — builds dist/: the page, picture files and sw.js (from tools/sw.template.js); --offline for one file; --kill-sw for the kill switch (tools/sw.kill.js, ADR 0012)
+  tools/build-single.mjs — builds dist/: the page, picture files and sw.js (from tools/sw.template.js); --offline for one file; --kill-sw for the kill switch (tools/sw.kill.js, ADR 0012); --moved for dist-moved/, the old address's hand-over build (brief 085)
+  tools/measure_islands.cjs — brief 092: frame times while swiping the islands (3/4 and 5/5), sitting on the Habitats tab and switching to it, islands on vs off, on the phone profile (shipped build)
+  tools/measure_menus.cjs — brief 091: tab-switch build and paint times and frame times while tapping through the tabs, faux 3D off vs on, on the phone profile (shipped build)
+  moved.html, js/moved.js — the old address's hand-over page (brief 085; built only into dist-moved/)
 ```
 
 Module rule: `state.js` owns all mutable state; logic modules mutate it through
@@ -338,7 +353,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
-| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence) |
+| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence), `rotating` (brief 087: the monster shop's slots, rarity, `copyCoins` 4,000, `copyEssence` 40, `copiesPerRotation` 5, `scheduleRotations` 6) |
 | `CONFIG.limits` | the 4-hour clock (brief 076): `windowSeconds` 14,400, `maxStoredRefills` 2, and `allowances` (each `refill`, `periodSeconds`, `maxStoredRefills`): `buyEssence` 10, `collectEssence` 2, `paidWins` 1, `buyRelic` 1 per 43,200 s holding 1 |
 | `CONFIG.clock` | the moved-clock guard: `backwardsToleranceSec` 600, `holdMaxSec` 86400 (the longest it holds) |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
@@ -346,7 +361,8 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool), `feedXpRefund` 0.25 (the same for a fed duplicate, brief 067) |
 | `CONFIG.rarityUp` | feeding duplicates (brief 067): `copiesPerStep` (common 2, uncommon 3, rare 4, epic 5) and `maxRarity` (legendary); a step adds `creatures.baseStatPerRarity` to each stored stat |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
-| `CONFIG.ui` | presentation timings (fusion reveal pops, how often the empty-treasury warning may show) |
+| `CONFIG.ui` | presentation: `faux3d` (true; brief 091: raised panels, windows, tab bar, currency bar, shop and Ring frame, press-down primary buttons; false puts the flat look back everywhere), `islands` (true; brief 092: the Habitats tab as floating islands; false brings the list back) with `islandViewDefault`, `islandBobMs`, `islandBobPx`, `islandTurnMs`, `islandSwipeFraction`, `islandTapSlopPx`, `islandEdgeDrag`, timings (fusion reveal pops, how often the empty-treasury warning may show) |
+| `CONFIG.cards` | showcase cards (briefs 047, 090; presentation, not balance): `enabled` (true; false puts the plain picture back everywhere), the tilt (`maxTiltDeg`, `parallaxPx`, `edgePx`, `shadowPx`, `perspectivePx`, `spring`, `damping`), the glare and foil sheen (`glareTravelPct`, `glareMax`, `foilTravelPct`, `foilRest`, `foilMax`, `foilFrom` rare), and the blurb word lists (`blurb.element`, `blurb.body`, `blurb.cls`) |
 | `CONFIG.save` | localStorage key, **schemaVersion**, autosave interval |
 
 Identity data sits below CONFIG in the same file: `ELEMENT_CYCLE` +
@@ -398,7 +414,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 12**.
+- Key: `mft_save`; current **schemaVersion: 13**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -416,7 +432,10 @@ source sheets are kept in `assets/_reference/`.
   meet it on their next Ring visit. v9→v10 (brief 046) gives hybrid species
   their own Dex slots (below). v10→v11 (brief 058) adds creature levels and
   every field the Ring and growth builds need (below). v11→v12 (brief 076) is
-  the economy floor (below).
+  the economy floor (below). v12→v13 (brief 087) adds `shop`, the rotating
+  shop's state: `r`, the latest rotation the shop has seen, and `bought`, the
+  copies bought from each slot in it (the step sets the rotation of the load
+  time and nothing bought; it re-files nothing, so it writes no backup).
 - **v9→v10: the Dex rebuild** (brief 046, ADR 0013). The Dex (`discovered`) is
   keyed by `speciesSignature()`: `element|type|cls` for a base species,
   `element|hybrid:<pair>|cls` for a hybrid species (the pair is the two body
@@ -576,8 +595,20 @@ import or a restore **replaces** the save: it always asks first and always backs
 - **Restore backup** lists the kept backups (date written, creature count; one that can't be read can't be restored),
   asks first, and restores through the same `replaceSave()` (so the current save is backed up first). A restore
   keeps the backup's `deviceId` (same browser).
-- **Boot fixes** (reviews 067, 070): a creature entry that isn't a creature (`null`) is dropped at load, and a version
-  written as digits (`"9"`) counts as that number.
+- **Boot fixes** (reviews 067, 070): a creature entry that isn't a creature (`null`, or an object with no `stats` or
+  `rarity`: brief 085, report 105 E3) is dropped at load and in the import check, and a version written as digits
+  (`"9"`) counts as that number.
+- **Backups and transfers** (brief 085, report 105 E1): the backup pool (`CONFIG.save.maxBackups`) is shared by
+  unreadable saves, updates, imports and restores. An import or a restore never prunes a backup that can't be read
+  (the oldest readable one goes instead; the backups for an unreadable save or an update keep brief 036's oldest-first
+  rule, so a full store can make room), and when the pool is full the import and restore
+  confirms name the backup that will be removed (date, creatures).
+- **Export while saving is off** (brief 085, report 105 E2): Export refuses, saying why, when the save is from a newer
+  version or another tab has saved (the game in memory isn't the keeper's save then); when the save couldn't be read or
+  backed up it offers the stored save exactly as stored instead.
+- **Arriving from the old address** (brief 085): a `#import=<code>` fragment opens Import save with that code (same
+  check, summary and "Replace your current save?"); the fragment is cleared from the address bar at once, whether the
+  code is imported, refused or cancelled. Cinder's tour doesn't open over it.
 
 ## Tests
 

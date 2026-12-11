@@ -247,6 +247,20 @@ export const CONFIG = {
       groundskeeper:   { counter: 'discoveries', at: 8 },
       fusionRitualist: { counter: 'fusions', at: 10 },
     },
+    // Rotating monster shop (brief 087, design store-and-ads section 4, ADR 0016; Eugene 11 Dec, economy sheet Q7, Q8).
+    // Each 4-hour window (CONFIG.limits.windowSeconds, the same rotation number as windowNo()) shows `slots` base
+    // species from a seeded shuffle of all 125, each once per cycle; never a hybrid. A copy is `rarity`, tier 1,
+    // level 1, seeded from (rotation, slot, copy), and costs copyCoins OR copyEssence; at most copiesPerRotation per
+    // slot per rotation, coins and essence together. Feeding guard: copyCoins and copyEssence × coinsPerEssence stay
+    // above the most one fed copy can add to a sell value (test "shop copies can't be fed for profit").
+    rotating: {
+      slots: 2,
+      rarity: 'common',
+      copyCoins: 4000,
+      copyEssence: 40,
+      copiesPerRotation: 5,
+      scheduleRotations: 6,     // rotations the schedule lists after the current one (24 hours)
+    },
   },
 
   // --------------------------------------------------------------------------
@@ -455,7 +469,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 12,         // bump + add a migration in save.js when shape changes
+    schemaVersion: 13,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -470,6 +484,7 @@ export const CONFIG = {
                                 //      clock; battle.xpFights; Dex bestLevel; growth counters (brief 058)
                                 // v12: `limits` (4-hour allowances), items as one ×5 charge, `rev`, `deviceId`,
                                 //      `grantsApplied`; battle.dailyWins gone (brief 076)
+                                // v13: `shop` (the rotating shop's rotation number and copies bought per slot, brief 087)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
@@ -488,7 +503,20 @@ export const CONFIG = {
   },
 
   ui: {
-    revealPops: 3,              // times the newborn reveal card pops in, then it sits still
+    // Faux 3D menus (brief 091, docs/design/faux-3d.md): raised panels, windows, tab bar, currency bar, shop and Ring
+    // frame, and primary buttons that press down. Presentation, not balance. `false` puts the flat look back everywhere.
+    faux3d: true,
+    // Habitat islands (brief 092): the Habitats tab shows each habitat as a faux 3D floating island (swipe between
+    // them, tap one for its detail). Presentation, not balance. `false` brings back the old list of habitats.
+    islands: true,
+    islandViewDefault: '34',    // '34' (3/4, from above at an angle) or '55' (straight on); the keeper's toggle wins
+    islandBobMs: 3600,          // one idle bob up or down (none under prefers-reduced-motion)
+    islandBobPx: 5,             // how far an island bobs
+    islandTurnMs: 280,          // the slide to the next island
+    islandSwipeFraction: 0.18,  // a swipe past this share of an island's width moves to the next; less springs back
+    islandTapSlopPx: 8,         // a press that moves less than this is a tap, not a swipe
+    islandEdgeDrag: 0.3,        // how far the first and last island follow a swipe that has nowhere to go
+    revealPops: 3,             // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
     moneyHintMs: 15000,         // brief 053: Cinder's one-time currency hint stays this long unless tapped away
@@ -497,6 +525,44 @@ export const CONFIG = {
     dexTapSlopPx: 8,            // a press that moves less than this is a tap, not a drag
     dexEdgeDrag: 0.3,           // how far the first and last page follow a drag that has nowhere to go (share of the drag)
     dexTurnMs: 220,             // length of the page-turn slide (none under prefers-reduced-motion)
+  },
+
+  // SHOWCASE CARDS (briefs 047, 090): the creature as a collectible card with a faux 3D tilt. Presentation, not balance.
+  // `enabled: false` puts the plain picture back everywhere (creature window, hatch reveal, Dex window, shop preview).
+  cards: {
+    enabled: true,
+    maxTiltDeg: 12,             // the most the card leans towards the finger, pointer or arrow key, each way
+    parallaxPx: 9,              // how far the creature layer slides against the frame at full tilt
+    edgePx: 5,                  // how far the card's thin edge peeks out at full tilt
+    shadowPx: 12,               // how far the shadow slides at full tilt
+    perspectivePx: 700,         // the viewing distance of the tilt (smaller: a stronger 3D look)
+    glareTravelPct: 25,         // how far the glare sweeps across the card at full tilt (share of the card)
+    glareMax: 0.55,             // the glare's opacity at full tilt (none when flat)
+    foilTravelPct: 30,          // how far the foil sheen slides at full tilt (share of the card)
+    foilRest: 0.18,             // the foil sheen's opacity when the card lies flat …
+    foilMax: 0.68,              // … and at full tilt
+    spring: 0.16,               // pull towards the target per 1/60 s step (springs back on release)
+    damping: 0.72,              // velocity kept per 1/60 s step (below 1: settles; lower settles sooner)
+    foilFrom: 'rare',           // this rarity and above get the moving foil sheen in their element colour
+    // Blurbs from data (brief 047 part A 4): "A <element word> <body or family> <class phrase>."
+    blurb: {
+      element: { ember: 'ember-hearted', stone: 'stone-shelled', frost: 'frost-tipped', tide: 'tide-born', grove: 'moss-wrapped' },
+      body: {                   // one key a line: `wyrm` is the Pouncer's internal key (ADR 0010); the word shown is the value
+        beast: 'beast',
+        wyrm: 'pouncer',
+        avian: 'flier',
+        crawler: 'crawler',
+        construct: 'construct',
+      },
+      cls: {
+        brute: 'that hits first and naps later',
+        guardian: 'that never leaves its post',
+        tender: 'that keeps the whole habitat calm and fed',
+        seer: 'that can spot a rare egg from across the island',
+        trickster: 'that never looks the same way twice',
+        none: 'with a warm word for every new keeper',
+      },
+    },
   },
 
   // ART DELIVERY (brief 028): creature pictures are files loaded when their box nears the screen. Not balance.

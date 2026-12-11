@@ -3,7 +3,7 @@
 In-game testing tools (brief 027). Use them to jump straight to any creature, stage, element or fusion instead of playing there.
 
 ## Opening it
-- Add `?dev=1` to the game's address, for example `https://deploy-preview-19--monster-fusion-0125bf.netlify.app/?dev=1`.
+- Add `?dev=1` to the game's address, for example `https://deploy-preview-<PR>--<game-site>.netlify.app/?dev=1` (a deploy preview of the game's Netlify site; release builds have the kit off).
 - Two round buttons appear on the right, above the tab bar:
   - **🛠️** opens the kit.
   - **🐞** is "Report this".

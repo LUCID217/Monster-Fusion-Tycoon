@@ -34,10 +34,17 @@ fi
 DIST=dist/monster-fusion-tycoon.html
 bash tools/release_guard.sh   # brief 026: no provisional art on main
 bash tools/browser_floor.sh   # briefs 056, 061: nothing newer than Chrome 89 / iOS 16.4 in js/ or the service worker; floor line vs import map
-SOURCES=(js css index.html tools/build-single.mjs tools/sw.template.js assets/creatures)
+SOURCES=(js css index.html moved.html tools/build-single.mjs tools/sw.template.js tools/sw.kill.js assets/creatures)
+MOVED=dist-moved/index.html   # brief 085: the old address's hand-over build, rebuilt and checked with dist/
 before=$(git hash-object "$DIST" 2>/dev/null || echo none)
+moved_before=$(git hash-object "$MOVED" 2>/dev/null || echo none)
 node tools/build-single.mjs >/dev/null
+node tools/build-single.mjs --moved >/dev/null
 after=$(git hash-object "$DIST")
+moved_after=$(git hash-object "$MOVED")
+if [ "$moved_before" != "$moved_after" ]; then
+  echo "NOTE: dist-moved/ (the hand-over build) was out of date and has been rebuilt; commit it with your change."
+fi
 if [ "$before" != "$after" ]; then
   echo "NOTE: dist bundle was out of date and has been rebuilt; commit it with your change."
 fi
@@ -49,6 +56,11 @@ if git rev-parse --verify -q HEAD >/dev/null \
   committed=$(git rev-parse -q "HEAD:./$DIST" 2>/dev/null || echo none)
   if [ "$committed" != "$after" ] || [ -n "$(git status --porcelain -- dist)" ]; then
     echo "FAIL: the committed dist/ does not match a fresh build of the committed sources. Commit the rebuilt dist/." >&2
+    exit 1
+  fi
+  moved_committed=$(git rev-parse -q "HEAD:./$MOVED" 2>/dev/null || echo none)
+  if [ "$moved_committed" != "$moved_after" ] || [ -n "$(git status --porcelain -- dist-moved)" ]; then
+    echo "FAIL: the committed dist-moved/ does not match a fresh --moved build of the committed sources. Commit the rebuilt dist-moved/." >&2
     exit 1
   fi
 fi

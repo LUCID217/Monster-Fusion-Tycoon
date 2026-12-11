@@ -10,13 +10,13 @@ import {
   loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey, lockedSaveText, discardLockedSave,
   onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab, takeTransferDone,
 } from './save.js';
-import { showExportModal, showImportModal, showRestoreModal, sayTransferDone } from './ui_transfer.js';
+import { showExportModal, showImportModal, showRestoreModal, sayTransferDone, handleImportHash } from './ui_transfer.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
 import { noteClock } from './limits.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
-  wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
+  applyLook, wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
 } from './ui.js';
 
 // Tab modules self-register with the ui.js registry on import.
@@ -30,6 +30,7 @@ import { wireHelpButton } from './ui_help.js';
 import { checkMoneyHints, resetMoneyHints } from './ui_money.js';
 import { startTutorial, replayTutorial, tutorialRunning, startRingTour } from './ui_tutorial.js';
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
+import './ui_card.js';    // registers the showcase card into ui.js (briefs 047, 090)
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js'; // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
@@ -120,6 +121,7 @@ onSavingSwitchedOff(showSavingOff);
 // --- Boot --------------------------------------------------------------------
 
 function boot() {
+  applyLook(); // brief 091: faux 3D menus on or off (CONFIG.ui.faux3d)
   const offlineSec = loadGame(); // 0 when the clock was moved back past the save's maxSeen (brief 076)
   const transferDone = takeTransferDone(); // brief 082: this load follows an import or a restore
   noteClock();
@@ -179,7 +181,7 @@ function boot() {
   });
   // Brief 082: save transfer (export, import, restore from backup; ADR 0014).
   document.getElementById('btn-export').addEventListener('click', () => { showExportModal(); });
-  document.getElementById('btn-import').addEventListener('click', showImportModal);
+  document.getElementById('btn-import').addEventListener('click', () => { showImportModal(); });
   document.getElementById('btn-restore').addEventListener('click', showRestoreModal);
   document.getElementById('btn-ring-tour').addEventListener('click', () => {
     if (!tutorialRunning()) startRingTour(); // also walks the keeper to the Ring tab
@@ -227,8 +229,9 @@ function boot() {
   if (!takeReloadedForOtherTab()) saveGame();
   else saveOnceInUse(); // brief 072, review 096 F2: a reload for another tab's save writes back only once in use
   handleShareHash(); // a #c=… share URL opens the import viewer
-  // First visit (or a tour left half-way): Cinder walks the keeper through every core action.
-  if (!location.hash && !S.tutorial.done) startTutorial();
+  const importing = handleImportHash(); // brief 085: a #import=… save code from the old address opens Import save
+  // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import).
+  if (!location.hash && !importing && !S.tutorial.done) startTutorial();
 }
 
 // --- The loop ----------------------------------------------------------------

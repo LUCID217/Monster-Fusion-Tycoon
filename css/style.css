@@ -21,6 +21,25 @@
   --relic: #d4509a;
   --shadow: 0 2px 8px rgba(122, 84, 60, .10);
   --radius: 12px;
+  /* One depth system (brief 091, docs/design/faux-3d.md), shared by the showcase cards and the menus: light from the
+     top left, an edge below (and a hair to the right), a soft shadow down and right. The menus use these only under
+     html.faux3d (CONFIG.ui.faux3d); the card always does, with the same values it had. */
+  --light-angle: 165deg;          /* gradients run from lit (top left) to shaded (bottom right) */
+  --light-hi: rgba(255, 255, 255, .9);   /* the lit top lip of a raised surface */
+  --light-lo: rgba(122, 84, 60, .07);    /* the shaded end of a raised surface's gradient */
+  --depth-edge: 4px;              /* edge thickness of panels, modals and the card */
+  --depth-edge-sm: 3px;           /* edge thickness of buttons, tabs and chips; also how far a button presses down */
+  --depth-edge-x: 1px;            /* the edge's lean to the right (light from the top left) */
+  --depth-edge-color: #e4cbb4;    /* the edge of a cream surface */
+  --depth-edge-accent: #6236cc;   /* the edge of a primary button */
+  --depth-edge-tab: #cbb6fb;      /* the edge of the open tab and the Ring's rope (accent, lightened) */
+  --surface-lo: #fbf5ee;          /* the shaded end of a white panel (plain colours: color-mix is above the Chrome 89 floor) */
+  --card-lo: #f8eee3;             /* the shaded end of a cream card */
+  --depth-shadow-rgb: 42, 34, 56; /* plum, as the art outline */
+  --depth-shadow: 2px 6px 14px rgba(42, 34, 56, .13);
+  --depth-shadow-lg: 4px 14px 30px rgba(42, 34, 56, .30);
+  --depth-press-ms: 90ms;         /* a button pressing down and back */
+  --depth-lift-ms: 160ms;         /* a tab rising, a window arriving */
 }
 
 * { box-sizing: border-box; }
@@ -672,3 +691,222 @@ h3 { font-size: 1rem; }
 .dk-pairs td.missing { background: rgba(178,58,58,.3); }
 body.dk-codes .creature-card::after { content: attr(data-code); display: block; font: .56rem/1.1 monospace;
   word-break: break-all; color: var(--text-dim); margin-top: 3px; }
+
+/* ---------- Showcase card (briefs 047, 090): ETS's own collectible card, faux 3D ----------
+   Frame from the element colours, rarity on the edge, plum outline like the art. While it moves only transform and
+   opacity change (ui_card.js); nothing here animates or blurs. */
+.showcase-slot { display: flex; justify-content: center; margin: 0 auto 10px; }
+.show-card { position: relative; width: min(216px, 66vw); outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; text-align: left; }
+.show-card:focus-visible .sc-face { box-shadow: 0 0 0 2px var(--plum), 0 0 0 5px var(--accent); }
+.sc-tilt { position: relative; transform-origin: 50% 50%; }
+/* Layers are promoted only while the card moves (ui_card.js sets .moving), so a still card costs one plain paint. */
+.show-card.moving .sc-glare { visibility: visible; }
+.show-card.moving .sc-tilt, .show-card.moving .sc-layer, .show-card.moving .sc-glare, .show-card.moving .sc-foil { will-change: transform, opacity; }
+.sc-shadow { position: absolute; left: 8%; right: 8%; bottom: -6px; height: 22px; border-radius: 50%; background: rgba(var(--depth-shadow-rgb), .28); opacity: .8; }
+.sc-edge { position: absolute; inset: 0; border-radius: 16px; background: var(--el-dark); box-shadow: 0 0 0 2px var(--plum); }
+.sc-face {
+  position: relative; overflow: hidden; border-radius: 16px; padding: 8px 9px 9px;
+  border: 4px solid var(--rar); box-shadow: 0 0 0 2px var(--plum);
+  background: linear-gradient(var(--light-angle), var(--el-light) 0%, var(--el) 58%, var(--el-dark) 100%);
+  color: var(--plum);
+}
+.sc-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: rgba(255, 255, 255, .86);
+  border: 2px solid var(--plum); border-radius: 14px; padding: 3px 4px 3px 10px; }
+.sc-name { font-weight: 800; font-size: .82rem; line-height: 1.1; min-width: 0; overflow-wrap: anywhere; }
+.sc-cls { flex: none; font-size: .68rem; font-weight: 700; background: var(--el-dark); color: #fff; border-radius: 999px; padding: 2px 7px; }
+.sc-window { position: relative; overflow: hidden; margin: 7px 0 6px; aspect-ratio: 1; border-radius: 12px; border: 2px solid var(--plum);
+  background: radial-gradient(circle at 50% 40%, #fff 0%, var(--el-light) 45%, var(--el-accent) 100%); }
+.sc-layer { position: absolute; inset: 4%; }
+#modal .show-card .sc-art, .hatch-result .show-card .sc-art, .show-card .sc-art { width: 100%; height: 100%; margin: 0; }
+.show-card .sc-art svg, .show-card .sc-art img { width: 100%; height: 100%; display: block; }
+.sc-meta { font-size: .74rem; font-weight: 700; text-align: center; background: rgba(255, 255, 255, .7); border-radius: 8px; padding: 2px 6px; }
+.sc-rarity { text-transform: capitalize; color: var(--rar); -webkit-text-stroke: .2px var(--plum); }
+.sc-bars { margin-top: 5px; display: grid; gap: 3px; }
+.sc-bar { display: grid; grid-template-columns: 54px 1fr 28px; align-items: center; gap: 5px; font-size: .68rem; font-weight: 700; }
+.sc-bar span { color: #fff; text-shadow: 0 1px 0 var(--plum); }
+.sc-bar i { display: block; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .55); border: 1.5px solid var(--plum); overflow: hidden; }
+.sc-bar b { display: block; height: 100%; background: var(--el-accent); transform-origin: 0 50%; }
+.sc-bar em { font-style: normal; text-align: right; color: #fff; text-shadow: 0 1px 0 var(--plum); }
+.sc-blurb { margin-top: 6px; font-size: .72rem; font-style: italic; line-height: 1.25; background: rgba(255, 255, 255, .8); border-radius: 8px; padding: 4px 7px; }
+.sc-glare, .sc-foil { position: absolute; inset: -50%; pointer-events: none; }
+.sc-glare { opacity: 0; visibility: hidden; background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 32%); }
+.sc-foil { background: repeating-linear-gradient(115deg, transparent 0 14px, var(--el-light) 18px, transparent 22px 34px, var(--el-accent) 38px, transparent 42px 56px); }
+/* Small stage cards in the Dex window (brief 090): title, picture and the unlock hint. */
+.stage-card.as-card { background: none; border: 0; padding: 0; }
+.show-card.mini { width: 100%; }
+.show-card.mini .sc-face { padding: 5px; border-width: 3px; border-radius: 12px; }
+.show-card.mini .sc-edge { border-radius: 12px; }
+.show-card.mini .sc-head { padding: 1px 6px; justify-content: center; }
+.show-card.mini .sc-name { font-size: .74rem; }
+.show-card.mini .sc-window { margin: 5px 0 0; border-radius: 9px; }
+.show-card.mini .stage-hint { margin-top: 4px; font-size: .64rem; line-height: 1.2; background: rgba(255, 255, 255, .8); border-radius: 6px; padding: 2px 4px; text-align: center; color: var(--plum); }
+.show-card.locked .sc-face { background: linear-gradient(var(--light-angle), #cfc8d8, #8d84a0); border-color: #8d84a0; }
+.show-card.locked .sc-window { background: #efeaf4; }
+.hatch-result .showcase-slot { margin: 0 auto 6px; }
+.rot-look { font-size: .74rem; padding: 3px 8px; margin: 2px auto 4px; display: block; }
+@media (prefers-reduced-motion: reduce) { .sc-glare, .sc-foil { display: none; } }
+
+/* ==========================================================================================================
+   FAUX 3D MENUS (brief 091, docs/design/faux-3d.md). Everything here is scoped to html.faux3d, which ui.js sets from
+   CONFIG.ui.faux3d: off, and the flat look above comes back. Flat 2D art throughout; depth comes only from gradients,
+   edges (a solid offset box-shadow) and soft shadows. Only transform and opacity ever animate; no blur, no
+   backdrop-filter; nothing changes per frame. Under prefers-reduced-motion nothing animates (the depth stays, still).
+   ========================================================================================================== */
+/* faux3d:start */
+/* Raised panels: a lit surface, a cream edge below, a soft shadow. */
+.faux3d .section, .faux3d .shop-item, .faux3d .objective, .faux3d #menu {
+  background: linear-gradient(var(--light-angle), var(--bg-panel) 0%, var(--bg-panel) 55%, var(--surface-lo) 100%), var(--bg-panel);
+  box-shadow: var(--depth-edge-x) var(--depth-edge) 0 var(--depth-edge-color), var(--depth-shadow), inset 0 1px 0 var(--light-hi);
+}
+.faux3d .shop-item, .faux3d .objective { background-color: var(--bg-card);
+  background-image: linear-gradient(var(--light-angle), #fffdf9 0%, var(--bg-card) 60%, var(--card-lo) 100%);
+  box-shadow: var(--depth-edge-x) var(--depth-edge-sm) 0 var(--depth-edge-color), 1px 4px 9px rgba(var(--depth-shadow-rgb), .10), inset 0 1px 0 var(--light-hi); }
+.faux3d .section { margin-bottom: calc(16px + var(--depth-edge)); }
+.faux3d .shop-grid { row-gap: calc(12px + var(--depth-edge-sm)); }
+.faux3d .objective { margin-bottom: calc(8px + var(--depth-edge-sm)); }
+.faux3d .objective.done { box-shadow: var(--depth-edge-x) var(--depth-edge-sm) 0 #84c9ac, 1px 4px 9px rgba(var(--depth-shadow-rgb), .10), inset 0 1px 0 var(--light-hi); }
+
+/* Windows: raised higher than panels, and they rise into place. */
+.faux3d #modal {
+  background: linear-gradient(var(--light-angle), var(--bg-panel) 0%, var(--bg-panel) 60%, var(--surface-lo) 100%), var(--bg-panel);
+  box-shadow: var(--depth-edge-x) var(--depth-edge) 0 var(--depth-edge-color), var(--depth-shadow-lg), inset 0 1px 0 var(--light-hi);
+  animation: depth-rise var(--depth-lift-ms) cubic-bezier(.2, .9, .3, 1.15);
+}
+@keyframes depth-rise { from { transform: translateY(14px) scale(.97); } to { transform: none; } }
+/* Panels inside a window sit flatter (one step down). */
+.faux3d #modal .section { box-shadow: var(--depth-edge-x) var(--depth-edge-sm) 0 var(--depth-edge-color), inset 0 1px 0 var(--light-hi); }
+
+/* Primary buttons: an edge below; a tap presses the button down onto it. */
+.faux3d button.primary {
+  background-image: linear-gradient(var(--light-angle), rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, 0) 60%);
+  box-shadow: var(--depth-edge-x) var(--depth-edge-sm) 0 var(--depth-edge-accent), 1px 4px 8px rgba(var(--depth-shadow-rgb), .18), inset 0 1px 0 rgba(255, 255, 255, .35);
+  transition: transform var(--depth-press-ms) ease-out;
+}
+.faux3d button.primary:active:not(:disabled) {
+  transform: translate(var(--depth-edge-x), var(--depth-edge-sm));
+  box-shadow: 0 0 0 var(--depth-edge-accent), inset 0 1px 0 rgba(255, 255, 255, .2);
+}
+.faux3d button.primary:disabled { box-shadow: none; background-image: none; }
+
+/* Currency bar: an opaque raised strip (no blur behind it) holding raised coin, essence and relic chips. */
+.faux3d #topbar {
+  background: linear-gradient(180deg, var(--bg-panel) 0%, var(--surface-lo) 100%);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 var(--depth-edge-sm) 0 var(--depth-edge-color), 0 6px 14px rgba(var(--depth-shadow-rgb), .10), inset 0 1px 0 var(--light-hi);
+}
+.faux3d .res {
+  background: linear-gradient(var(--light-angle), #fff 0%, var(--bg-card) 70%);
+  box-shadow: var(--depth-edge-x) 2px 0 var(--depth-edge-color), inset 0 1px 0 var(--light-hi);
+}
+
+/* Bottom tab bar: lit from above, so its lip is on top and its shadow falls up onto the page; the open tab is a
+   raised key, and a pressed tab goes down. */
+.faux3d #tabs {
+  background: linear-gradient(180deg, var(--bg-panel) 0%, var(--surface-lo) 100%);
+  box-shadow: 0 -6px 16px rgba(var(--depth-shadow-rgb), .10), inset 0 1px 0 var(--light-hi);
+}
+.faux3d .tab { transition: transform var(--depth-lift-ms) ease-out; }
+.faux3d .tab.active {
+  background: linear-gradient(var(--light-angle), #f1ebfe 0%, #e3d8fd 100%);
+  box-shadow: var(--depth-edge-x) var(--depth-edge-sm) 0 var(--depth-edge-tab), inset 0 1px 0 var(--light-hi);
+  transform: translateY(calc(-1 * var(--depth-edge-sm)));
+}
+.faux3d .tab:active { transform: translateY(1px); transition-duration: var(--depth-press-ms); }
+
+/* The Ring: the fight sits on a sunken floor framed by a raised rope edge; fighters stand raised on it. */
+.faux3d .fight {
+  padding: 8px; border-radius: var(--radius);
+  background: linear-gradient(var(--light-angle), #f5eadf 0%, var(--bg) 100%);
+  box-shadow: inset 2px 3px 6px rgba(var(--depth-shadow-rgb), .14), 0 0 0 3px #dccefc,
+    var(--depth-edge-x) calc(3px + var(--depth-edge)) 0 var(--depth-edge-tab);
+}
+.faux3d .fighter {
+  background: linear-gradient(var(--light-angle), #fff 0%, var(--bg-card) 70%);
+  box-shadow: var(--depth-edge-x) var(--depth-edge-sm) 0 var(--depth-edge-color), 1px 4px 9px rgba(var(--depth-shadow-rgb), .10), inset 0 1px 0 var(--light-hi);
+}
+.faux3d .fight-log { box-shadow: inset 1px 2px 4px rgba(var(--depth-shadow-rgb), .12); background: var(--bg-panel); }
+.faux3d #tab-ring > .section:first-child { border-top: 3px solid var(--depth-edge-tab); }
+
+/* The card shares the light: its edge shows below and a hair to the right when it lies still. */
+.faux3d .sc-edge { inset: 0 calc(-1 * var(--depth-edge-x)) calc(-1 * var(--depth-edge)) 0; }
+.faux3d .show-card.mini .sc-edge { inset: 0 calc(-1 * var(--depth-edge-x)) calc(-1 * var(--depth-edge-sm)) 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .faux3d #modal { animation: none; }
+  .faux3d button.primary, .faux3d .tab { transition: none; }
+}
+/* faux3d:end */
+
+/* ==========================================================================
+   HABITAT ISLANDS (brief 092). The Habitats tab under CONFIG.ui.islands: one floating island per habitat on a swipe
+   strip (js/ui_islands.js). The island itself is drawn by islandArt() (placeholder until the island art exists); it
+   uses the 091 light (lit lip top left, shade bottom right, a soft plum shadow below). Only transform and opacity
+   move: the idle bob, its shadow breathing, the slide to the next island and the side islands stepping back.
+   No blur, no backdrop-filter, no color-mix, no will-change. Reduced motion: nothing moves.
+   ========================================================================== */
+/* islands:start */
+.isl-stage {
+  --isl-turn-ms: 280ms; --isl-bob-ms: 3600ms; --isl-bob-px: 5px; /* set from CONFIG.ui by js/ui_islands.js */
+  padding: 10px 0 8px; overflow: hidden; scroll-margin-top: 64px;
+  background: linear-gradient(180deg, #ffe7d3 0%, #fff3ea 45%, #d8f2ee 100%);
+}
+.isl-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font-size: .82rem; }
+.isl-views { display: inline-flex; gap: 4px; }
+.isl-views button { padding: 3px 10px; min-height: 30px; font-size: .78rem; }
+.isl-views button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.isl-viewport { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; padding: 4px 0 2px; }
+.isl-track { display: flex; width: 72%; margin-left: 14%; transition: transform var(--isl-turn-ms) ease-out; }
+.isl-track.still { transition: none; }
+.isl-slide { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+.isl-body {
+  position: relative; width: 100%; max-width: 290px; aspect-ratio: 1 / 1.08;
+  transform: scale(.84); opacity: .72; transition: transform var(--isl-turn-ms) ease-out, opacity var(--isl-turn-ms) ease-out;
+}
+.isl-slide.cur .isl-body { transform: none; opacity: 1; }
+.isl-float { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; animation: isl-bob var(--isl-bob-ms) ease-in-out infinite alternate; }
+.isl-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.isl-shadow {
+  position: absolute; left: 20%; right: 20%; bottom: 0; height: 8%; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(var(--depth-shadow-rgb), .30) 0%, rgba(var(--depth-shadow-rgb), 0) 70%);
+  animation: isl-shadow var(--isl-bob-ms) ease-in-out infinite alternate;
+}
+.isl-figs { position: absolute; inset: 0; pointer-events: none; }
+.isl-spot { position: absolute; left: var(--x); top: var(--y); width: 24%; height: 0; }
+.isl-mon {
+  position: absolute; left: 0; bottom: 0; width: 100%; aspect-ratio: 1; pointer-events: auto; cursor: pointer;
+  transform: translateX(-50%) scale(var(--s, 1)); transform-origin: 50% 100%;
+}
+.isl-mon .art { position: relative; width: 100%; height: 100%; }
+.isl-mon .art svg, .isl-mon .art img { width: 100%; height: 100%; display: block; }
+.isl-foot {
+  position: absolute; left: 14%; right: 14%; bottom: -5%; height: 16%; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(var(--depth-shadow-rgb), .38) 0%, rgba(var(--depth-shadow-rgb), 0) 70%);
+}
+.isl-pad {
+  position: absolute; left: 0; top: 0; width: 78%; height: 0; padding-bottom: 26%; border-radius: 50%;
+  border: 2px dashed rgba(var(--depth-shadow-rgb), .55); background: rgba(255, 255, 255, .55);
+  transform: translate(-50%, -50%) scale(var(--s, 1));
+}
+.isl-chip {
+  display: inline-flex; gap: 8px; align-items: center; max-width: 100%; margin-top: 2px; padding: 3px 10px;
+  border-radius: 999px; background: var(--bg-panel); border: 1px solid var(--border); font-size: .78rem; white-space: nowrap; overflow: hidden;
+  box-shadow: var(--depth-edge-x) var(--depth-edge-sm) 0 var(--depth-edge-color), var(--depth-shadow), inset 0 1px 0 var(--light-hi);
+}
+.isl-chip > span:first-child { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.isl-nav { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
+.isl-nav > button { min-width: 36px; min-height: 32px; padding: 2px 8px; }
+.isl-dots { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.isl-dot { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; position: relative; }
+.isl-dot::after {
+  content: ''; position: absolute; left: 7px; top: 7px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--border); transform: scale(.8); transition: transform var(--isl-turn-ms) ease-out;
+}
+.isl-dot.on::after { background: var(--accent); transform: none; }
+.isl-detail { scroll-margin-top: 64px; }
+@keyframes isl-bob { from { transform: translateY(0); } to { transform: translateY(calc(-1 * var(--isl-bob-px))); } }
+@keyframes isl-shadow { from { transform: scale(1); opacity: 1; } to { transform: scale(.86); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) {
+  .isl-float, .isl-shadow { animation: none; }
+  .isl-track, .isl-body, .isl-dot::after { transition: none; }
+}
+/* islands:end */

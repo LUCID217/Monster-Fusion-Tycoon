@@ -1,6 +1,6 @@
 # 047: Creature cards: 2D art with a faux 3D card look
 
-**Status:** open
+**Status:** done (brief 090, report 110, 2026-12-11)
 **Written:** 2026-12-06 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 
 ## Goal

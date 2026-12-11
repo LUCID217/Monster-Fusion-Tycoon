@@ -11,7 +11,7 @@
 
 import { CONFIG, ELEMENTS, ELEMENT_CYCLE, TYPES, CLASS_KEYS, CLASSES } from './config.js';
 import { S } from './state.js';
-import { registerTab, mountArt, esc, openModal, closeModal, setDexWarmList, currentTab } from './ui.js';
+import { registerTab, mountArt, mountShowcase, esc, openModal, closeModal, setDexWarmList, currentTab } from './ui.js';
 import { tryImportString } from './ui_share.js';
 import { displayName, bodyLabel, hybridFamily } from './creature.js';
 import { DEX_PAGES, DEX_PER_ELEMENT, DEX_TOTAL, dexKey } from './dex.js';
@@ -242,12 +242,18 @@ if (typeof document !== 'undefined') {
   });
 }
 
-/** The species window for a Dex cell: a hybrid shows its family name, both bodies and its hybrid picture. */
+/** Brief 090: the Dex window's line under a species card: its best find (Dex records keep no stats). */
+const bestMeta = (sp, e) => `${ELEMENTS[sp.element].icon}${CLASSES[sp.cls].icon} Best: <span class="sc-rarity">${e.rarity}</span> · Lv ${bestLevelOf(e)}`;
+
+/** The species window for a Dex cell: a hybrid shows its family name, both bodies and its hybrid picture.
+ *  Brief 090: with showcase cards on, the hybrid's picture is a card, and a base species' stage cards are small
+ *  cards (an unreached stage blacked out, with its unlock hint). */
 function showBookSpecies(sp, e) {
   const c = bookCreature(sp, e);
+  const cards = CONFIG.cards.enabled;
   const m = openModal(`
     <div style="text-align:center">
-      ${sp.pair ? '<div class="art-big"></div>' : ''}
+      ${sp.pair ? '<div class="showcase-host" id="dex-showcase"></div>' : ''}
       <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
       <div class="dim">${ELEMENTS[sp.element].icon} ${ELEMENTS[sp.element].label} ·
         ${bodyLabel(c)} · ${CLASSES[sp.cls].icon} ${CLASSES[sp.cls].label}</div>
@@ -258,7 +264,19 @@ function showBookSpecies(sp, e) {
       <div class="dim" style="margin-top:4px">Seen ${e.count} time${e.count === 1 ? '' : 's'}</div>
     </div>
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="sp-close">Close</button></div>`);
-  if (sp.pair) mountArt(m.querySelector('.art-big'), c);
-  else for (const s of STAGE_CARDS()) mountArt(m.querySelector(`.stage-card[data-stage="${s.stage}"] .stage-art`), { ...c, level: s.minLevel });
+  if (sp.pair) mountShowcase(m.querySelector('#dex-showcase'), c, { meta: bestMeta(sp, e) });
+  else for (const s of STAGE_CARDS()) {
+    const slot = m.querySelector(`.stage-card[data-stage="${s.stage}"]`);
+    const stageC = { ...c, level: s.minLevel };
+    if (!cards) { mountArt(slot.querySelector('.stage-art'), stageC); continue; }
+    const locked = slot.classList.contains('locked');
+    // The slot keeps its .stage-card hooks; its contents become a small showcase card (the picture box keeps .stage-art).
+    const host = document.createElement('div');
+    slot.replaceChildren(host);
+    slot.classList.add('as-card');
+    mountShowcase(host, stageC, { mini: true, locked, artClass: 'stage-art',
+      title: `<span class="stage-name">${s.label}${locked ? ` · Lv ${s.minLevel}` : ''}</span>`,
+      hint: locked ? 'Level up by sparring to find out' : '' });
+  }
   m.querySelector('#sp-close').addEventListener('click', closeModal);
 }

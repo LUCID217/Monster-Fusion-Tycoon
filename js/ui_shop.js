@@ -1,13 +1,15 @@
 // ============================================================================
-// ui_shop.js — the Shop tab: eggs, resource exchange, staff.
+// ui_shop.js — the Shop tab: the rotating monster shop (brief 087), eggs, resource exchange, staff.
 // ============================================================================
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
 import { eggPrice, eggWeights, buyEgg, buyRadiantEgg, radiantEggUnlocked, sellEssence, buyEssence, breakRelic, forgeRelic, buyRelic, STAFF, hireStaff, staffUnlocked } from './shop.js';
-import { allowanceLeft, allowanceText } from './limits.js';
+import { allowanceLeft, allowanceText, spanText, CLOCK_MOVED_BACK } from './limits.js';
+import { BASE_SPECIES, shopRotation, slotOffer, cantBuy, buyShopCopy, copyPrice, msUntilRotation, shopSchedule, whenNext } from './rotating_shop.js';
+import { speciesName } from './creature.js';
 import { radiantOddsText } from './ui_help.js';
-import { registerTab, fmt, toast, renderResources, renderActiveTab } from './ui.js';
+import { registerTab, fmt, toast, renderResources, renderActiveTab, mountArt, mountShowcase, esc, elementIcons, openModal, closeModal } from './ui.js';
 import { saveGame } from './save.js';
 import { artImage } from './art.js';
 import { showHatch } from './ui_hatch.js';
@@ -16,8 +18,12 @@ registerTab('shop', render);
 
 const SH = CONFIG.shop;
 
+// The species the "when is my species next?" picker shows (view state only; the 1 s re-render keeps it).
+let askedSpecies = BASE_SPECIES[0].key;
+
 function render(panel) {
   panel.innerHTML = `
+    ${rotatingShopHtml()}
     <div class="section">
       <h2 style="margin-bottom:2px">🥚 Eggs</h2>
       <div class="dim" style="font-size:.8rem;margin-bottom:10px">Hatch instantly into a new creature in your reserve pen.</div>
@@ -75,6 +81,7 @@ function render(panel) {
       </div>
     </details>`;
 
+  wireRotatingShop(panel);
   panel.querySelector('#buy-egg').addEventListener('click', () => doEgg(null));
   panel.querySelector('#buy-radiant')?.addEventListener('click', () => {
     const res = buyRadiantEgg();
@@ -103,6 +110,100 @@ function render(panel) {
       toast(`${res.item.name} joins the menagerie!`, 'gold');
       saveGame(); renderResources(); renderActiveTab();
     }));
+}
+
+// --- The rotating monster shop (brief 087) ---------------------------------------------------------------------
+
+/** "Sat 14:00" for a time in ms, in the keeper's own time zone. */
+function whenText(ms) {
+  const d = new Date(ms);
+  return `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function rotatingShopHtml() {
+  const { r, behind } = shopRotation();
+  const offers = Array.from({ length: CONFIG.shop.rotating.slots }, (_, slot) => slotOffer(slot));
+  const until = msUntilRotation(r + 1);
+  const next = whenNext(askedSpecies);
+  return `
+    <div class="section" id="rot-shop">
+      <h2 style="margin-bottom:2px">🛒 Monster shop</h2>
+      <div class="dim" style="font-size:.8rem;margin-bottom:10px">Copies of a ${CONFIG.shop.rotating.rarity} base species to feed up your breed.
+        ${CONFIG.shop.rotating.copiesPerRotation} of each a rotation. New stock every ${CONFIG.limits.windowSeconds / 3600} hours:
+        <b class="rot-next">${behind ? CLOCK_MOVED_BACK : `in ${spanText(Math.max(0, until))}`}</b>.</div>
+      <div class="shop-grid rot-slots">
+        ${offers.map((o, slot) => `
+        <div class="shop-item rot-slot" data-slot="${slot}" style="--rarity:${CONFIG.rarity.colors[CONFIG.shop.rotating.rarity]}">
+          <div class="art rot-art" style="width:72px;height:72px;margin:0 auto"></div>
+          <h3 style="text-align:center">${esc(o.name)}</h3>
+          ${CONFIG.cards.enabled && o.copy ? `<button class="ghost rot-look" data-look="${slot}">🔍 See its card</button>` : ''}
+          <div class="dim" style="font-size:.75rem;text-align:center">${elementIcons(o.species)} Lv 1 · ${CONFIG.shop.rotating.rarity}</div>
+          <div class="desc rot-stats" style="text-align:center">${o.copy
+            ? `Power ${o.copy.stats.power} · Charm ${o.copy.stats.charm} · Vitality ${o.copy.stats.vitality}`
+            : 'Sold out this rotation.'}</div>
+          <div class="dim rot-left" style="font-size:.75rem;text-align:center">${o.left} of ${CONFIG.shop.rotating.copiesPerRotation} left</div>
+          <button data-buy="${slot}" data-cur="coins" ${cantBuy(slot, 'coins') ? 'disabled' : ''}>${copyPrice('coins').toLocaleString('en-US')} 🪙</button>
+          <button data-buy="${slot}" data-cur="essence" ${cantBuy(slot, 'essence') ? 'disabled' : ''}>${copyPrice('essence').toLocaleString('en-US')} 💠</button>
+        </div>`).join('')}
+      </div>
+      ${behind ? `<div class="dim" style="font-size:.78rem;margin-top:8px">Your clock moved back: the shop shows the last stock it saw and sells again when the clock catches up.</div>` : ''}
+      <details style="margin-top:10px" id="rot-schedule">
+        <summary style="cursor:pointer;font-weight:600">📅 Coming up</summary>
+        <div style="font-size:.8rem;margin-top:6px">
+          ${shopSchedule().map(x => `<div class="rot-row" style="padding:3px 0;border-bottom:1px solid var(--border)">
+            <b>${whenText(x.startsAt)}</b> · ${x.stock.map(sp => `${elementIcons(sp)} ${esc(speciesName(sp))}`).join(' · ')}</div>`).join('')}
+        </div>
+        <label style="display:block;font-size:.8rem;margin-top:10px">When is my species next?
+          <select id="rot-ask" style="display:block;width:100%;max-width:100%;margin-top:4px">
+            ${elementGroups().map(([el, list]) => `<optgroup label="${esc(ELEMENTS[el].label)}">${list.map(sp =>
+              `<option value="${sp.key}" ${sp.key === askedSpecies ? 'selected' : ''}>${esc(speciesName(sp))}</option>`).join('')}</optgroup>`).join('')}
+          </select>
+        </label>
+        <div class="rot-answer" style="font-size:.85rem;margin-top:6px">${next
+          ? next.now ? `<b>In the shop now.</b>` : `Next in the shop <b>${whenText(next.startsAt)}</b> (in ${spanText(next.startsAt - Date.now())}).`
+          : ''}</div>
+      </details>
+    </div>`;
+}
+
+/** The base species grouped by element, in BASE_SPECIES order: [[element, [species…]]…]. */
+function elementGroups() {
+  const groups = new Map();
+  for (const sp of BASE_SPECIES) { if (!groups.has(sp.element)) groups.set(sp.element, []); groups.get(sp.element).push(sp); }
+  return [...groups];
+}
+
+function wireRotatingShop(panel) {
+  for (const el of panel.querySelectorAll('.rot-slot')) {
+    const o = slotOffer(Number(el.dataset.slot));
+    if (o.copy) mountArt(el.querySelector('.rot-art'), o.copy);
+  }
+  panel.querySelectorAll('button[data-buy]').forEach(b => b.addEventListener('click', () => {
+    const res = buyShopCopy(Number(b.dataset.buy), b.dataset.cur);
+    if (!res.ok) return toast(res.why, 'bad');
+    saveGame(); renderResources(); renderActiveTab();
+    toast(`${res.creature.name} joins your reserve pen${res.isNew ? ' (new in the Dex)' : ''}.`, 'gold');
+  }));
+  panel.querySelectorAll('button[data-look]').forEach(b => b.addEventListener('click', () => showCopyCard(Number(b.dataset.look))));
+  panel.querySelector('#rot-ask')?.addEventListener('change', e => {
+    askedSpecies = e.target.value;
+    e.target.blur();
+    renderActiveTab();
+  });
+}
+
+/** Brief 090: the copy for sale in a slot, shown as its showcase card (the same copy the slot shows and sells). */
+function showCopyCard(slot) {
+  const o = slotOffer(slot);
+  if (!o.copy) return;
+  const m = openModal(`
+    <div style="text-align:center">
+      <div class="showcase-host" id="shop-showcase"></div>
+      <div class="dim" style="font-size:.8rem;margin-top:6px">${esc(o.name)} · ${o.left} of ${CONFIG.shop.rotating.copiesPerRotation} left this rotation</div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button id="shop-card-close">Close</button></div>`);
+  mountShowcase(m.querySelector('#shop-showcase'), o.copy);
+  m.querySelector('#shop-card-close').addEventListener('click', closeModal);
 }
 
 function doEgg(element) {
