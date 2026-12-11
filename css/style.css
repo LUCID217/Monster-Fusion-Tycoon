@@ -846,6 +846,7 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
    ========================================================================== */
 /* islands:start */
 .isl-stage {
+  --isl-turn-ms: 280ms; --isl-bob-ms: 3600ms; --isl-bob-px: 5px; /* set from CONFIG.ui by js/ui_islands.js */
   padding: 10px 0 8px; overflow: hidden; scroll-margin-top: 64px;
   background: linear-gradient(180deg, #ffe7d3 0%, #fff3ea 45%, #d8f2ee 100%);
 }
@@ -854,20 +855,20 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .isl-views button { padding: 3px 10px; min-height: 30px; font-size: .78rem; }
 .isl-views button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .isl-viewport { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; padding: 4px 0 2px; }
-.isl-track { display: flex; width: 72%; margin-left: 14%; transition: transform var(--isl-turn-ms, 280ms) ease-out; }
+.isl-track { display: flex; width: 72%; margin-left: 14%; transition: transform var(--isl-turn-ms) ease-out; }
 .isl-track.still { transition: none; }
 .isl-slide { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
 .isl-body {
   position: relative; width: 100%; max-width: 290px; aspect-ratio: 1 / 1.08;
-  transform: scale(.84); opacity: .72; transition: transform var(--isl-turn-ms, 280ms) ease-out, opacity var(--isl-turn-ms, 280ms) ease-out;
+  transform: scale(.84); opacity: .72; transition: transform var(--isl-turn-ms) ease-out, opacity var(--isl-turn-ms) ease-out;
 }
 .isl-slide.cur .isl-body { transform: none; opacity: 1; }
-.isl-float { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; animation: isl-bob var(--isl-bob-ms, 3600ms) ease-in-out infinite alternate; }
+.isl-float { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; animation: isl-bob var(--isl-bob-ms) ease-in-out infinite alternate; }
 .isl-art { display: block; width: 100%; height: 100%; overflow: visible; }
 .isl-shadow {
   position: absolute; left: 20%; right: 20%; bottom: 0; height: 8%; border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(var(--depth-shadow-rgb), .30) 0%, rgba(var(--depth-shadow-rgb), 0) 70%);
-  animation: isl-shadow var(--isl-bob-ms, 3600ms) ease-in-out infinite alternate;
+  animation: isl-shadow var(--isl-bob-ms) ease-in-out infinite alternate;
 }
 .isl-figs { position: absolute; inset: 0; pointer-events: none; }
 .isl-spot { position: absolute; left: var(--x); top: var(--y); width: 24%; height: 0; }
@@ -898,11 +899,11 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .isl-dot { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; position: relative; }
 .isl-dot::after {
   content: ''; position: absolute; left: 7px; top: 7px; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--border); transform: scale(.8); transition: transform var(--isl-turn-ms, 280ms) ease-out;
+  background: var(--border); transform: scale(.8); transition: transform var(--isl-turn-ms) ease-out;
 }
 .isl-dot.on::after { background: var(--accent); transform: none; }
 .isl-detail { scroll-margin-top: 64px; }
-@keyframes isl-bob { from { transform: translateY(0); } to { transform: translateY(calc(-1 * var(--isl-bob-px, 5px))); } }
+@keyframes isl-bob { from { transform: translateY(0); } to { transform: translateY(calc(-1 * var(--isl-bob-px))); } }
 @keyframes isl-shadow { from { transform: scale(1); opacity: 1; } to { transform: scale(.86); opacity: .7; } }
 @media (prefers-reduced-motion: reduce) {
   .isl-float, .isl-shadow { animation: none; }

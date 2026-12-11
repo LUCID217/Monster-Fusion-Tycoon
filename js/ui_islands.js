@@ -240,7 +240,8 @@ function go(idx) {
   const changed = S.habitatOrder[to] !== currentHabitatId();
   curId = S.habitatOrder[to];
   place(to, true);
-  if (changed) cb.onChange();
+  // The detail below is rebuilt once the slide has finished, so building its cards never lands on the slide's frames.
+  if (changed) setTimeout(() => cb.onChange(), reducedMotion() ? 0 : U().islandTurnMs);
 }
 
 /** Swipe, tap and buttons. Wired once per stage element; the handlers read the stage as it is now. */

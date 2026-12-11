@@ -1818,6 +1818,11 @@ await test('art delivery (brief 028 fix): a re-mount reuses the drawn node only 
   await ctx.close();
 });
 
+// Brief 092: every picture box on the open screen is drawn (cards and the middle island's figures).
+// Islands away from the middle draw only when they come near the screen, so they are left out.
+const screenSettled = page => page.waitForFunction(() => [...document.querySelectorAll('#main .panel.active .art')]
+  .filter(a => !a.closest('.isl-slide:not(.cur)')).every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
+
 // --- Brief 034 Part D: smooth tab switches (report 049 quick wins 1-4) --------------------------
 const seedSixOnHabitat = page => page.evaluate(async () => {
   const { S } = await import('/js/state.js');
@@ -1935,7 +1940,9 @@ await test('brief 034 fix 4 (brief 043): a picture download stalled past the dec
   const timeoutMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.decodeTimeoutMs);
   assert(timeoutMs > 0 && timeoutMs <= 5000, `CONFIG.artDelivery.decodeTimeoutMs should be a few seconds, got ${timeoutMs}`);
   let held = null, requests = 0;
-  await ctx.route(/\/assets\/creatures\//, route => { requests++; if (!held) { held = route; return; } route.continue(); }); // the first request is held
+  // Brief 092: only this test's picture is held and counted (the islands' 128px figures and the idle warm load
+  // other pictures of the keeper's own creatures meanwhile). Its first request is held.
+  await ctx.route(/\/assets\/creatures\/\d+\/construct_brute_baby_frost\./, route => { requests++; if (!held) { held = route; return; } route.continue(); });
   const mount = id => page.evaluate(async id => {
     const { mountArt } = await import('/js/ui.js');
     const { makeBaseCreature } = await import('/js/creature.js');
@@ -8010,6 +8017,199 @@ await test('brief 091: faux 3D moves only by transform and opacity (no blur, no 
   assert(rm.anim === 'none' && rm.shadow !== 'none', `reduced motion: the window is raised but does not rise in: ${JSON.stringify(rm)}`);
   await page.click('#modal-close');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// ---------- Brief 092: habitats as faux 3D floating islands (CONFIG.ui.islands) ----------
+// SHOT_092=<folder> saves 390px screenshots of the island view in 3/4 and 5/5 and with an island's detail open.
+const SHOT_092 = process.env.SHOT_092 || null;
+const shot092 = async (page, file) => {
+  if (!SHOT_092) return;
+  mkdirSync(SHOT_092, { recursive: true });
+  await page.mouse.move(1, 1); await page.waitForTimeout(400);
+  await page.screenshot({ path: join(SHOT_092, file) });
+};
+/** Three habitats (Meadow 3 slots, Ember Lv 3 with 4 residents, Frost with 1), coins to spend; on the Habitats tab. */
+const seedIslands = page => page.evaluate(async () => {
+  const { S } = await import('/js/state.js');
+  const { makeBaseCreature } = await import('/js/creature.js');
+  const E = await import('/js/economy.js'); const W = await import('/js/wallet.js');
+  const { renderActiveTab, switchTab } = await import('/js/ui.js');
+  W.grant('coins', 500000, 'test');
+  E.buyHabitat('ember'); E.buyHabitat('frost');
+  S.habitats[S.habitatOrder[1]].level = 3;
+  ['ember', 'ember', 'stone', 'ember', 'frost'].forEach((element, i) => {
+    const c = makeBaseCreature({ element, rarity: 'common', seed: 9200 + i });
+    S.creatures[c.id] = c; E.placeCreature(c, S.habitatOrder[i < 4 ? 1 : 2]);
+  });
+  switchTab('menagerie'); renderActiveTab();
+  return S.habitatOrder.slice();
+});
+const islandState = page => page.evaluate(async () => {
+  const { S, creaturesInHabitat, habitatCapacity } = await import('/js/state.js');
+  const cur = document.querySelector('#isl-track .isl-slide.cur');
+  const hid = cur?.dataset.h;
+  return {
+    stage: !!document.querySelector('#tab-menagerie #isl-stage'), slides: document.querySelectorAll('#isl-track .isl-slide').length,
+    hid, n: document.querySelector('#isl-n')?.textContent, figs: cur?.querySelectorAll('.isl-mon').length, pads: cur?.querySelectorAll('.isl-pad').length,
+    residents: hid ? creaturesInHabitat(hid).length : null, cap: hid ? habitatCapacity(S.habitats[hid]) : null,
+    details: [...document.querySelectorAll('#tab-menagerie .habitat')].map(h => h.dataset.habitat),
+    cards: document.querySelectorAll('#tab-menagerie .habitat .creature-card').length,
+    view: document.querySelector('#isl-stage')?.className, chip: cur?.querySelector('.isl-chip')?.textContent.replace(/\s+/g, ' ').trim(),
+    href: cur?.querySelector('.isl-art image')?.getAttribute('href')?.slice(0, 60), level: hid ? S.habitats[hid].level : null,
+    decorations: hid ? S.habitats[hid].decorations : null, biome: hid ? S.habitats[hid].biome : null,
+  };
+});
+
+await test('brief 092: the Habitats tab shows each habitat as a floating island; swipe, arrows and dots move between them; every habitat action (collect, upgrade, decorate, re-biome, move a creature, build) works from it; 3/4 and 5/5 views kept outside the save; 390px; the switch off brings the list back', async () => {
+  const { page, ctx, errors } = await openPage();
+  const order = await seedIslands(page);
+  await page.waitForTimeout(400);
+  let s = await islandState(page);
+  assert(s.stage && s.slides === 3 && s.hid === order[0] && s.n === '1', `three islands, the first in the middle: ${JSON.stringify(s)}`);
+  assert(s.figs === s.residents && s.pads === s.cap - s.residents, `residents stand on the island and empty places show a pad: ${JSON.stringify(s)}`);
+  assert(s.details.length === 1 && s.details[0] === s.hid && s.cards === s.residents, `the middle island's habitat is shown as its detail: ${JSON.stringify(s)}`);
+  assert(/view-34/.test(s.view), `3/4 is the default view: ${s.view}`);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(await overflow() <= 1, 'the island view overflows at 390px');
+  await screenSettled(page);
+  await shot092(page, 'islands-34-390.png');
+  // Swipe left with a finger-like drag: the second island comes to the middle and its detail shows.
+  const vp = await page.$eval('#isl-viewport', n => { const r = n.getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; });
+  await page.mouse.move(vp.x + vp.w * 0.8, vp.y); await page.mouse.down();
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(vp.x + vp.w * (0.8 - 0.06 * i), vp.y); await page.waitForTimeout(16); }
+  await page.mouse.up(); await page.waitForTimeout(500);
+  s = await islandState(page);
+  assert(s.hid === order[1] && s.n === '2' && s.details[0] === order[1] && s.cards === 4 && s.figs === 4, `a swipe brings the next island and its detail: ${JSON.stringify(s)}`);
+  // A short drag springs back; the arrows and dots move too.
+  await page.mouse.move(vp.x + vp.w * 0.5, vp.y); await page.mouse.down(); await page.mouse.move(vp.x + vp.w * 0.47, vp.y, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(400);
+  assert((await islandState(page)).hid === order[1], 'a short drag springs back');
+  await page.click('#isl-next'); await page.waitForTimeout(400);
+  assert((await islandState(page)).hid === order[2], 'the next arrow moves on');
+  await page.click('#isl-prev'); await page.waitForTimeout(400);
+  await page.click('.isl-dot[data-i="0"]'); await page.waitForTimeout(400);
+  assert((await islandState(page)).hid === order[0], 'a dot picks its island');
+  await page.click('.isl-dot[data-i="1"]'); await page.waitForTimeout(400);
+  // Tapping the middle island opens its detail: the island at the top, its habitat right below it.
+  await page.click('#isl-track .isl-slide.cur .isl-chip'); await page.waitForTimeout(900);
+  const pos = await page.evaluate(() => ({ stage: document.querySelector('#isl-stage').getBoundingClientRect().top, stageBottom: document.querySelector('#isl-stage').getBoundingClientRect().bottom,
+    detail: document.querySelector('#tab-menagerie .habitat').getBoundingClientRect().top }));
+  assert(pos.stage < 90 && pos.stageBottom > 100 && pos.detail >= pos.stageBottom - 1 && pos.detail < 844, `the detail opens below the island, which stays visible above: ${JSON.stringify(pos)}`);
+  await shot092(page, 'island-detail-34-390.png');
+  // Collect still works.
+  const coins0 = await page.evaluate(async () => (await import('/js/state.js')).S.resources.coins);
+  await page.waitForFunction(() => !document.querySelector('#btn-collect')?.disabled, null, { timeout: 5000 });
+  await page.click('#btn-collect'); await page.waitForTimeout(200);
+  assert(await page.evaluate(async () => (await import('/js/state.js')).S.resources.coins) > coins0, 'Collect pays from the island view');
+  // Manage from the detail: upgrade, decorate, re-biome; the island follows.
+  const lv0 = (await islandState(page)).level;
+  await page.click('#tab-menagerie .habitat .hb-manage'); await page.waitForSelector('#mg-up');
+  await page.click('#mg-up'); await page.waitForSelector('#mg-dec'); await page.click('#mg-dec'); await page.waitForTimeout(200);
+  await page.click('#modal [data-rb="tide"]'); await page.waitForTimeout(200);
+  await page.click('#mg-close'); await page.waitForTimeout(1300); // the next tick rebuilds the changed island
+  s = await islandState(page);
+  const tideArt = await page.evaluate(async () => (await import('/js/art.js')).artImage('habitat', 'tide')?.slice(0, 60));
+  assert(s.level === lv0 + 1 && s.decorations === 1 && s.biome === 'tide', `upgrade, decorate and re-biome work from the island: ${JSON.stringify(s)}`);
+  assert(s.chip.includes(`Lv.${lv0 + 1}`) && s.figs === 4 && s.pads === s.cap - 4 && s.href === tideArt, `the island shows the new level, slots and biome art: ${JSON.stringify(s)}`);
+  // Tap a creature standing on the island: its window, and moving it to the reserve pen.
+  await page.click('#isl-track .isl-slide.cur .isl-mon', { force: true }); // it bobs with its island, so it is never "stable"
+  await page.waitForSelector('#move-select');
+  await page.selectOption('#move-select', ''); await page.waitForTimeout(1300);
+  s = await islandState(page);
+  assert(s.figs === 3 && s.cards === 3 && await page.$('#reserve-grid .creature-card'), `the creature left the island for the reserve pen: ${JSON.stringify(s)}`);
+  // Move it back through its card in the reserve pen, into the Frost island.
+  await page.click('#reserve-grid .creature-card'); await page.waitForSelector('#move-select');
+  await page.selectOption('#move-select', order[2]); await page.waitForTimeout(300);
+  await page.click('.isl-dot[data-i="2"]'); await page.waitForTimeout(1300);
+  assert((await islandState(page)).figs === 2, 'the moved creature stands on the Frost island');
+  // Build a new habitat: its island comes to the middle.
+  await page.click('#expand-box > summary'); await page.waitForTimeout(200);
+  await page.click('#biome-buttons button[data-biome="grove"]'); await page.waitForTimeout(500);
+  s = await islandState(page);
+  assert(s.slides === 4 && s.n === '4' && s.biome === 'grove' && s.figs === 0 && s.pads === s.cap, `a new habitat's island comes to the middle: ${JSON.stringify(s)}`);
+  // The 5/5 view: kept as a UI setting outside the save, and after a reload.
+  await page.click('.isl-dot[data-i="1"]'); await page.waitForTimeout(400);
+  await page.click('#isl-view-55'); await page.waitForTimeout(400);
+  s = await islandState(page);
+  assert(/view-55/.test(s.view) && s.figs === 3, `the 5/5 view: ${JSON.stringify(s)}`);
+  assert(await overflow() <= 1, 'the 5/5 view overflows at 390px');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await screenSettled(page);
+  await shot092(page, 'islands-55-390.png');
+  const kept = await page.evaluate(async () => {
+    const { ISLAND_VIEW_KEY } = await import('/js/ui_islands.js'); const { saveGame } = await import('/js/save.js');
+    saveGame();
+    return { key: ISLAND_VIEW_KEY, view: localStorage.getItem(ISLAND_VIEW_KEY), inSave: /islandView|"55"/.test(localStorage.getItem('mft_save')) };
+  });
+  assert(kept.view === '55' && !kept.key.startsWith('mft_save') && !kept.inSave, `the view is a UI setting outside the save: ${JSON.stringify(kept)}`);
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(500);
+  await page.evaluate(() => { for (const sel of ['#tut-skip', '#help-close']) document.querySelector(sel)?.click(); });
+  s = await islandState(page);
+  assert(/view-55/.test(s.view) && s.slides === 4, `after a reload the islands and the 5/5 view are back: ${JSON.stringify(s)}`);
+  await page.click('#isl-view-34'); await page.waitForTimeout(300);
+  // The switch off: the old list of habitats, Manage still there; back on, the islands.
+  const off = await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js'); const { S } = await import('/js/state.js'); const { renderActiveTab } = await import('/js/ui.js');
+    CONFIG.ui.islands = false; renderActiveTab();
+    const out = { stage: !!document.querySelector('#tab-menagerie #isl-stage'), habitats: [...document.querySelectorAll('#tab-menagerie .habitat')].map(h => h.dataset.habitat).join(),
+      order: S.habitatOrder.join(), manage: document.querySelectorAll('#tab-menagerie .hb-manage').length };
+    CONFIG.ui.islands = true; renderActiveTab();
+    out.back = document.querySelectorAll('#tab-menagerie #isl-stage .isl-slide').length;
+    return out;
+  });
+  assert(!off.stage && off.habitats === off.order && off.manage === 4 && off.back === 4, `CONFIG.ui.islands off shows the old list; on again the islands: ${JSON.stringify(off)}`);
+  assert(await overflow() <= 1, 'overflow at 390px after switching back');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 092: islands move only by transform and opacity (no blur, backdrop-filter, color-mix or will-change); the income tick never rebuilds the island stage or restarts its bob; reduced motion keeps the islands still', async () => {
+  const css = readFileSync(join(ROOT, 'css', 'style.css'), 'utf8');
+  const blk = css.slice(css.indexOf('/* islands:start */'), css.indexOf('/* islands:end */'));
+  assert(blk.length > 500, 'the islands block is marked in css/style.css');
+  const body = blk.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert(!/blur\(/.test(body) && !/backdrop-filter/.test(body) && !/color-mix/.test(body) && !/will-change/.test(body), 'no blur, backdrop-filter, color-mix or will-change in the islands block');
+  for (const m of body.matchAll(/transition(?:-property)?:\s*([^;]+);/g)) {
+    const props = m[1].split(',').map(p => p.trim().split(/\s+/)[0]);
+    assert(props.every(p => p === 'transform' || p === 'opacity' || p === 'none'), `an island transition animates only transform/opacity: ${m[0]}`);
+  }
+  let frames = 0;
+  for (const m of body.matchAll(/@keyframes\s+[\w-]+\s*\{([\s\S]*?\})\s*\}/g)) {
+    frames++;
+    const props = [...m[1].matchAll(/([\w-]+)\s*:/g)].map(x => x[1]);
+    assert(props.every(p => p === 'transform' || p === 'opacity'), `island keyframes touch only transform/opacity: ${props}`);
+  }
+  assert(frames === 2, `the bob and its shadow are the island block's keyframes (found ${frames})`);
+  const { page, ctx, errors } = await openPage();
+  await seedIslands(page);
+  await screenSettled(page);
+  const tickMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.economy.tickSeconds * 1000);
+  await page.evaluate(() => {
+    const st = document.querySelector('#isl-stage');
+    window.__i = { stage: st, art: [...st.querySelectorAll('.isl-slide.cur .isl-mon image[data-key]')], figs: st.querySelectorAll('.isl-slide.cur .isl-mon').length,
+      added: 0, bob: document.querySelector('.isl-slide.cur .isl-float').getAnimations()[0] };
+    window.__i.t0 = window.__i.bob.currentTime;
+    new MutationObserver(list => { for (const r of list) window.__i.added += r.addedNodes.length; }).observe(st, { childList: true, subtree: true });
+  });
+  await page.waitForTimeout(tickMs * 3 + 300);
+  const t = await page.evaluate(() => {
+    const st = document.querySelector('#isl-stage'), bob = document.querySelector('.isl-slide.cur .isl-float').getAnimations()[0];
+    return { same: st === window.__i.stage, art: window.__i.art.length, figs: window.__i.figs, artKept: window.__i.art.every(n => n.isConnected && st.contains(n)), added: window.__i.added,
+      bobSame: bob === window.__i.bob, running: bob?.playState, name: bob?.animationName, advanced: bob.currentTime - window.__i.t0,
+      cards: document.querySelectorAll('#tab-menagerie .habitat .creature-card').length };
+  });
+  assert(t.same && t.figs > 0 && t.art === t.figs && t.artKept && t.added === 0, `3 ticks left the island stage and its pictures untouched: ${JSON.stringify(t)}`);
+  assert(t.bobSame && t.running === 'running' && t.name === 'isl-bob' && t.advanced > tickMs * 2.5, `the bob runs on through the ticks (never restarted): ${JSON.stringify(t)}`);
+  assert(t.cards === t.figs, `the detail below still shows the middle island's residents: ${JSON.stringify(t)}`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const still = await page.evaluate(() => {
+    const cs = sel => getComputedStyle(document.querySelector(sel));
+    return { bob: cs('.isl-slide.cur .isl-float').animationName, shadow: cs('.isl-slide.cur .isl-shadow').animationName, track: cs('#isl-track').transitionDuration, body: cs('.isl-slide .isl-body').transitionDuration };
+  });
+  assert(still.bob === 'none' && still.shadow === 'none' && /^0s/.test(still.track) && /^0s/.test(still.body), `reduced motion: no bob, no slide: ${JSON.stringify(still)}`);
+  await page.click('#isl-next'); await page.waitForTimeout(100);
+  assert(await page.$eval('#isl-track', n => n.classList.contains('still')), 'reduced motion: the next island jumps into place');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });
 
