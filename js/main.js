@@ -11,6 +11,7 @@ import {
   onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab, takeTransferDone,
 } from './save.js';
 import { showExportModal, showImportModal, showRestoreModal, sayTransferDone, handleImportHash } from './ui_transfer.js';
+import { startAccountsUi } from './ui_account.js'; // brief 094: sign-in and cloud saves (nothing runs while CONFIG.accounts is off)
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
 import { noteClock } from './limits.js';
@@ -230,8 +231,9 @@ function boot() {
   else saveOnceInUse(); // brief 072, review 096 F2: a reload for another tab's save writes back only once in use
   handleShareHash(); // a #c=… share URL opens the import viewer
   const importing = handleImportHash(); // brief 085: a #import=… save code from the old address opens Import save
-  // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import).
-  if (!location.hash && !importing && !S.tutorial.done) startTutorial();
+  const signingIn = startAccountsUi(); // brief 094: a sign-in link's return (its fragment is cleared at once)
+  // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import or a sign-in).
+  if (!location.hash && !importing && !signingIn && !S.tutorial.done) startTutorial();
 }
 
 // --- The loop ----------------------------------------------------------------

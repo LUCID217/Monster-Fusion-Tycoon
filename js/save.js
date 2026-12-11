@@ -768,11 +768,27 @@ const TRANSFER_DONE = 'mft_transfer_done';
 export function noteTransferDone(kind) {
   try { sessionStorage.setItem(TRANSFER_DONE, kind); } catch { /* the reload still happens */ }
 }
-/** 'import' or 'restore' once, on the first load after noteTransferDone(); else null. */
+/** 'import', 'restore' or 'cloud' (brief 094: the cloud save kept at sign-in) once, on the first load after
+ *  noteTransferDone(); else null. */
 export function takeTransferDone() {
   try {
     const kind = sessionStorage.getItem(TRANSFER_DONE);
     sessionStorage.removeItem(TRANSFER_DONE);
-    return kind === 'import' || kind === 'restore' ? kind : null;
+    return kind === 'import' || kind === 'restore' || kind === 'cloud' ? kind : null;
   } catch { return null; }
+}
+
+/**
+ * Brief 094 (accounts): keep a save that came from the cloud as a backup of this game's save (the brief 082 path:
+ * a new timestamped backup, read back, never pruning an unreadable one), before the keeper's choice writes over it.
+ * Returns the backup key, or null when it couldn't be kept (the caller then changes nothing).
+ */
+export function backupSaveText(text) {
+  if (!HAS_STORAGE || typeof text !== 'string' || transferBlocked()) return null;
+  return writeBackup(saveKey(), text, { keepUnreadable: true });
+}
+
+/** The current save's `rev` (one more each save, v12) as stored, or null: what a cloud upload last carried. */
+export function storedSaveRev() {
+  try { const r = JSON.parse(storedSaveText())?.rev; return Number.isInteger(r) ? r : null; } catch { return null; }
 }

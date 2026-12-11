@@ -207,5 +207,7 @@ function finish(result, kind) {
 
 /** Called at boot after a reload for an import or restore. */
 export function sayTransferDone(kind) {
-  toast(kind === 'import' ? '📥 Save imported. Your previous save is kept as a backup.' : '🗂️ Backup restored. The save it replaced is kept as a backup.', 'gold');
+  toast(kind === 'import' ? '📥 Save imported. Your previous save is kept as a backup.'
+    : kind === 'cloud' ? '☁️ Cloud save loaded. This browser\'s previous save is kept as a backup.'
+      : '🗂️ Backup restored. The save it replaced is kept as a backup.', 'gold');
 }

@@ -491,6 +491,21 @@ export const CONFIG = {
   },
 
   // --------------------------------------------------------------------------
+  // ACCOUNTS — sign-in and cloud saves (brief 094, ADR 0017). Off until Eugene has made the Supabase project.
+  // Only the project's address and its PUBLIC anon key belong here (row-level security guards the data); a server
+  // secret never does. Off: no Account button, no request, no timer: the game exactly as before.
+  // --------------------------------------------------------------------------
+  accounts: {
+    enabled: false,
+    supabaseUrl: '',            // the project's address, from Supabase → Project Settings → API (empty while off)
+    anonKey: '',                // the project's anon (public) key, same page (empty while off)
+    table: 'cloud_saves',       // supabase/migrations/20261211000000_cloud_saves.sql
+    uploadEverySeconds: 120,    // upload the save this often while signed in (only when it changed), and as the page hides
+    requestTimeoutMs: 10000,    // a request with no answer by then counts as offline
+    refreshEarlySeconds: 60,    // renew the sign-in this long before it runs out
+  },
+
+  // --------------------------------------------------------------------------
   // UI — presentation timings (not balance)
   // --------------------------------------------------------------------------
   // --------------------------------------------------------------------------
