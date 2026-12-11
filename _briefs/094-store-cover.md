@@ -1,6 +1,6 @@
 # 094: Store and site cover (5 versions)
 
-**Status:** open
+**Status:** done (report 115, 2026-12-12)
 **Written:** 2026-12-12 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 
 ## Goal
