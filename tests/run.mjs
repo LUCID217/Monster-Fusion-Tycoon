@@ -7697,6 +7697,205 @@ await test('brief 087 migration: the frozen v12 save boots as v13 with `shop` (t
   await p2.ctx.close();
 });
 
+// --- Brief 090: showcase cards (brief 047 parts A and B) -------------------------------------------------------------
+const SHOT_090 = process.env.SHOT_090 || null;
+const shot090 = async (page, sel, file) => {
+  if (!SHOT_090) return;
+  mkdirSync(SHOT_090, { recursive: true });
+  await page.mouse.move(1, 1); await page.waitForTimeout(1200); // the card flat (a pointer over it leans it)
+  const clip = await page.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, width: r.width, height: r.height }; }, sel);
+  await page.screenshot({ path: join(SHOT_090, file), fullPage: true, clip });
+};
+// A tilted card: the live tilt (ui_card.js keeps it on the card) and the inline transforms of its moving layers.
+const cardTilt = (page, sel) => page.$eval(sel, n => ({ x: n.__tilt ? n.__tilt.x : null, y: n.__tilt ? n.__tilt.y : null,
+  tilt: n.querySelector('.sc-tilt').style.transform, layer: n.querySelector('.sc-layer').style.transform,
+  still: n.dataset.still === '1', tab: n.tabIndex }));
+
+await test('brief 090: the showcase card renders for a base, a hybrid and Cinder (name, class, bars, blurb from data, picture); foil only on rare and up; the switch puts the plain picture back', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { mountShowcase } = await import('/js/ui.js');
+    const { CONFIG } = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const base = { ...makeBaseCreature({ element: 'stone', rarity: 'common', seed: 9001 }), type: 'construct', cls: 'guardian' };
+    const rare = { ...makeBaseCreature({ element: 'tide', rarity: 'rare', seed: 9002 }), type: 'beast', cls: 'brute' };
+    const hybrid = { seed: 9003, rarity: 'epic', tier: 3, level: 1, element: 'frost', type: 'avian', cls: 'seer', dexPair: 'avian_wyrm' };
+    const cinder = { id: 'cinder', name: 'Cinder', element: 'ember', type: 'beast', cls: 'none', rarity: 'rare', tier: 1, seed: 7, stats: {} };
+    const holder = document.createElement('div'); holder.id = 't090'; holder.style.cssText = 'position:absolute;left:0;top:0;width:390px;z-index:99;background:#fff';
+    document.body.appendChild(holder);
+    const read = c => {
+      const host = document.createElement('div'); holder.appendChild(host);
+      const card = mountShowcase(host, c);
+      return { card: !!card, name: card.querySelector('.sc-name').textContent, cls: card.querySelector('.sc-cls')?.textContent.trim() || '',
+        bars: [...card.querySelectorAll('.sc-bar')].map(b => b.dataset.stat + ':' + b.querySelector('em').textContent).join(),
+        blurb: card.querySelector('.sc-blurb')?.textContent || '', foil: !!card.querySelector('.sc-foil'), rarity: card.dataset.rarity,
+        artBox: !!card.querySelector('.sc-window .sc-art.art-big') };
+    };
+    const r = { base: read(base), rare: read(rare), hybrid: read(hybrid), cinder: read(cinder) };
+    r.drawn = [];
+    for (const a of holder.querySelectorAll('.sc-art')) { // each in view in turn: pictures load as their box nears the screen
+      a.scrollIntoView({ block: 'center' });
+      let ok = false;
+      for (let i = 0; i < 40 && !ok; i++) { await new Promise(res => setTimeout(res, 100)); ok = !!a.querySelector('svg, img'); }
+      r.drawn.push(ok);
+    }
+    r.width = holder.scrollWidth;
+    CONFIG.cards.enabled = false;
+    const plain = document.createElement('div'); holder.appendChild(plain);
+    r.off = { ret: mountShowcase(plain, base), cls: plain.className, card: !!plain.querySelector('.show-card') };
+    CONFIG.cards.enabled = true;
+    return r;
+  });
+  assert(out.base.name === 'Pillarborn Guardian' && /Guardian/.test(out.base.cls) && out.base.bars.split(',').length === 3 && out.base.artBox, `base card: ${JSON.stringify(out.base)}`);
+  assert(/^A stone-shelled construct that never leaves its post\.$/.test(out.base.blurb), `base blurb from CONFIG.cards.blurb: ${out.base.blurb}`);
+  assert(out.hybrid.name === 'Griffkit Seer' && /griffkit/.test(out.hybrid.blurb) && /frost-tipped/.test(out.hybrid.blurb) && out.hybrid.bars === '', `hybrid card (family + class; a Dex record has no stats): ${JSON.stringify(out.hybrid)}`);
+  assert(out.cinder.cls === '' && out.cinder.bars === '' && /warm word/.test(out.cinder.blurb), `Cinder (no class, no stats) still gets a card: ${JSON.stringify(out.cinder)}`);
+  assert(!out.base.foil && out.rare.foil && out.hybrid.foil, `foil from CONFIG.cards.foilFrom (rare) up: ${[out.base.foil, out.rare.foil, out.hybrid.foil]}`);
+  assert(out.drawn.every(Boolean), `every card drew its picture: ${out.drawn}`);
+  assert(out.width <= 390, `cards overflow 390px: ${out.width}`);
+  assert(out.off.ret === null && /art-big/.test(out.off.cls) && !out.off.card, `CONFIG.cards.enabled off gives the plain picture: ${JSON.stringify(out.off)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 090: the card tilts with the pointer and the arrow keys and springs back (transforms only); reduced motion keeps it still', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { showCreatureModal } = await import('/js/ui.js');
+    showCreatureModal(Object.values(S.creatures)[0]);
+  });
+  const sel = '#modal .show-card';
+  await page.waitForSelector(sel);
+  const box = await page.$eval(sel, n => { const r = n.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await page.mouse.move(box.x + box.w * 0.95, box.y + box.h * 0.1, { steps: 4 });
+  await page.waitForTimeout(500);
+  const leaning = await cardTilt(page, sel);
+  assert(leaning.y > 5 && leaning.x > 5 && /rotateX/.test(leaning.tilt) && /translate3d/.test(leaning.layer), `the card should lean towards the pointer (top right): ${JSON.stringify(leaning)}`);
+  // Nothing animated outside transform / opacity: the card's own inline styles name no other property.
+  const styled = await page.$eval(sel, n => [n, ...n.querySelectorAll('[style]')].flatMap(e => [...e.style]).filter(p => !['transform', 'opacity'].includes(p) && !p.startsWith('--')));
+  assert(styled.length === 0, `only transform and opacity change while it moves: ${styled}`);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(1500);
+  const back = await cardTilt(page, sel);
+  assert(back.x === 0 && back.y === 0 && back.tilt === '', `the card springs back flat when the pointer leaves: ${JSON.stringify(back)}`);
+  // Keyboard: the card takes focus; an arrow key leans it (and does not reach the page), letting go springs back.
+  await page.focus(sel);
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(500);
+  const keyed = await cardTilt(page, sel);
+  await page.keyboard.up('ArrowLeft');
+  await page.waitForTimeout(1500);
+  const keyBack = await cardTilt(page, sel);
+  assert(keyed.tab === 0 && keyed.y < -5 && keyBack.y === 0, `arrow keys tilt the focused card and it springs back: ${JSON.stringify({ keyed, keyBack })}`);
+  // Touch: a horizontal drag leans it, lifting the finger springs back.
+  const cdp = await ctx.newCDPSession(page);
+  const yMid = Math.round(box.y + box.h / 2);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(box.x + box.w / 2), y: yMid }] });
+  for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: Math.round(box.x + box.w / 2 + i * 12), y: yMid }] });
+  await page.waitForTimeout(400);
+  const touched = await cardTilt(page, sel);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(1500);
+  const touchBack = await cardTilt(page, sel);
+  assert(touched.y > 3 && touchBack.y === 0, `a finger drag tilts the card and lifting springs it back: ${JSON.stringify({ touched, touchBack })}`);
+  // Reduced motion: a card built then stands still: no tilt, no focus stop, no glare or sheen.
+  await page.click('#modal-close');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { showCreatureModal } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'grove', rarity: 'rare', seed: 9010 }), type: 'avian', cls: 'tender' };
+    S.creatures[c.id] = c; showCreatureModal(c);
+  });
+  await page.waitForSelector(sel);
+  const b2 = await page.$eval(sel, n => { const r = n.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await page.mouse.move(b2.x + b2.w * 0.9, b2.y + b2.h * 0.1, { steps: 4 });
+  await page.waitForTimeout(500);
+  const still = await cardTilt(page, sel);
+  const hidden = await page.$eval(sel, n => ['.sc-foil', '.sc-glare'].map(q => n.querySelector(q)).filter(Boolean).every(e => getComputedStyle(e).display === 'none'));
+  assert(still.still && still.x === null && still.tilt === '' && still.tab === -1 && hidden, `under reduced motion the card stays still with no sheen: ${JSON.stringify({ still, hidden })}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 090: the card is in the creature window, the hatch reveal, the Dex window (hybrid card; base stage cards) and the shop copy preview; habitat cards stay plain; 390px, no overflow', async () => {
+  const { page, ctx, errors } = await openPage();
+  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth
+    && [...document.querySelectorAll('.show-card')].every(n => n.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  // Habitat grid cards stay light: no showcase card, no tilt.
+  await page.click('#tabs .tab[data-tab="menagerie"]');
+  await page.waitForTimeout(300);
+  assert(await page.$$eval('#tab-menagerie .show-card', n => n.length) === 0, 'habitat cards must stay plain');
+  // Creature window, opened by tapping a habitat card.
+  await page.click('#tab-menagerie .creature-card');
+  await page.waitForSelector('#modal .show-card .sc-art [data-key], #modal .show-card .sc-art svg', { timeout: 8000 });
+  assert(await page.$eval('#modal', m => !!m.querySelector('h2') && !!m.querySelector('#moves-panel') && !!m.querySelector('#growth-line')), 'the rest of the creature window is unchanged');
+  assert(await noOverflow(), 'creature window overflows at 390px');
+  await page.waitForTimeout(400);
+  await shot090(page, '#modal', 'creature-window-390.png');
+  await page.click('#modal-close');
+  // Hatch reveal.
+  await page.evaluate(async () => {
+    const { makeBaseCreature } = await import('/js/creature.js'); const { showHatch } = await import('/js/ui_hatch.js');
+    showHatch({ ...makeBaseCreature({ element: 'ember', rarity: 'uncommon', seed: 9020 }), type: 'wyrm', cls: 'trickster' }, { isNew: true });
+  });
+  for (let i = 0; i < 3; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(150); }
+  await page.waitForSelector('#hatch-result:not(.hidden) .show-card .sc-art svg, #hatch-result:not(.hidden) .show-card .sc-art [data-key]', { timeout: 8000 });
+  assert(await noOverflow(), 'hatch reveal overflows at 390px');
+  await page.waitForTimeout(500);
+  await shot090(page, '.hatch-card', 'hatch-reveal-390.png');
+  await page.click('#hatch-done');
+  // Dex window: a hybrid species as one card; a base species as three small stage cards (kid and teen blacked out).
+  const setup = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { dexKey, DEX_PAGES } = await import('/js/dex.js');
+    const c = Object.values(S.creatures)[0];
+    const pair = 'avian_wyrm', hk = `${c.element}|hybrid:${pair}|${c.cls}`;
+    S.discovered[hk] = { name: 'x', element: c.element, type: 'avian', cls: c.cls, rarity: 'rare', seed: 19, tier: 2, firstAt: 1, count: 1, pair, bestLevel: 1 };
+    return { el: c.element, key: dexKey(c), hk, hPage: DEX_PAGES.findIndex(p => p.rows.some(r => r.pair === pair)) };
+  });
+  const openCell = async (key, pageIdx) => {
+    await page.click('#tabs .tab[data-tab="collection"]');
+    await page.click(`.dex-tab[data-el="${setup.el}"]`);
+    await page.click(`.dex-dot[data-page="${pageIdx}"]`);
+    await page.waitForTimeout(450);
+    await page.click(`#dex-strip .dex-page:not([inert]) .dex-cell.found[data-key="${key}"]`);
+    await page.waitForSelector('#modal #sp-close');
+    await page.waitForTimeout(1200);
+  };
+  await openCell(setup.hk, setup.hPage);
+  const hy = await page.evaluate(() => ({ cards: document.querySelectorAll('#modal .show-card:not(.mini)').length, name: document.querySelector('#modal .sc-name')?.textContent,
+    meta: document.querySelector('#modal .sc-meta')?.textContent.replace(/\s+/g, ' ') }));
+  assert(hy.cards === 1 && /Best: rare · Lv 1/.test(hy.meta), `the Dex hybrid window shows one card with its best find: ${JSON.stringify(hy)}`);
+  assert(await noOverflow(), 'Dex hybrid window overflows at 390px');
+  await shot090(page, '#modal', 'dex-hybrid-390.png');
+  await page.click('#modal #sp-close');
+  await openCell(setup.key, 0);
+  const base = await page.evaluate(() => [...document.querySelectorAll('#stage-cards .stage-card')].map(n => ({
+    stage: n.dataset.stage, card: !!n.querySelector('.show-card.mini'), locked: !!n.querySelector('.show-card.locked'),
+    tilts: !!n.querySelector('.show-card')?.__tilt, hint: /Level up by sparring/.test(n.textContent), drawn: !!n.querySelector('.stage-art svg, .stage-art img') })));
+  assert(base.length === 3 && base.every(b => b.card && b.drawn) && base.map(b => `${b.stage}:${b.locked}:${b.hint}`).join() === 'baby:false:false,kid:true:true,teen:true:true',
+    `a level-1 base species: a baby card plus blacked-out kid and teen cards with the unlock hint: ${JSON.stringify(base)}`);
+  assert(base[0].tilts && !base[1].tilts, 'the open stage card tilts, a blacked-out one does not');
+  assert(await noOverflow(), 'Dex stage cards overflow at 390px');
+  await shot090(page, '#modal', 'dex-stage-cards-390.png');
+  await page.click('#modal #sp-close');
+  // Shop: each slot's copy opens as a card (the same copy the slot shows).
+  await page.click('#tabs .tab[data-tab="shop"]');
+  await page.waitForSelector('#rot-shop .rot-look');
+  const want = await page.evaluate(async () => { const { slotOffer } = await import('/js/rotating_shop.js'); const o = slotOffer(0); return { power: o.copy.stats.power, name: o.name }; });
+  await page.click('#rot-shop .rot-look[data-look="0"]');
+  await page.waitForSelector('#modal .show-card');
+  await page.waitForTimeout(1200);
+  const shop = await page.evaluate(() => ({ name: document.querySelector('#modal .sc-name').textContent, power: document.querySelector('#modal .sc-bar[data-stat="power"] em').textContent }));
+  assert(shop.name === want.name && Number(shop.power) === want.power, `the shop card shows the copy for sale: ${JSON.stringify({ shop, want })}`);
+  assert(await noOverflow(), 'shop card overflows at 390px');
+  await shot090(page, '#modal', 'shop-copy-card-390.png');
+  await page.click('#shop-card-close');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 rmSync(SHIP_TMP, { recursive: true, force: true });
 
 await browser.close();

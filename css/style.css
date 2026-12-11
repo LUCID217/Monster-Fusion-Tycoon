@@ -679,8 +679,10 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .showcase-slot { display: flex; justify-content: center; margin: 0 auto 10px; }
 .show-card { position: relative; width: min(216px, 66vw); outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; text-align: left; }
 .show-card:focus-visible .sc-face { box-shadow: 0 0 0 2px var(--plum), 0 0 0 5px var(--accent); }
-.sc-tilt { position: relative; transform-origin: 50% 50%; will-change: transform; }
-.show-card[data-still] .sc-tilt { will-change: auto; }
+.sc-tilt { position: relative; transform-origin: 50% 50%; }
+/* Layers are promoted only while the card moves (ui_card.js sets .moving), so a still card costs one plain paint. */
+.show-card.moving .sc-glare { visibility: visible; }
+.show-card.moving .sc-tilt, .show-card.moving .sc-layer, .show-card.moving .sc-glare, .show-card.moving .sc-foil { will-change: transform, opacity; }
 .sc-shadow { position: absolute; left: 8%; right: 8%; bottom: -6px; height: 22px; border-radius: 50%; background: rgba(42, 34, 56, .28); opacity: .8; }
 .sc-edge { position: absolute; inset: 0; border-radius: 16px; background: var(--el-dark); box-shadow: 0 0 0 2px var(--plum); }
 .sc-face {
@@ -695,8 +697,7 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .sc-cls { flex: none; font-size: .68rem; font-weight: 700; background: var(--el-dark); color: #fff; border-radius: 999px; padding: 2px 7px; }
 .sc-window { position: relative; overflow: hidden; margin: 7px 0 6px; aspect-ratio: 1; border-radius: 12px; border: 2px solid var(--plum);
   background: radial-gradient(circle at 50% 40%, #fff 0%, var(--el-light) 45%, var(--el-accent) 100%); }
-.sc-layer { position: absolute; inset: 4%; will-change: transform; }
-.show-card[data-still] .sc-layer { will-change: auto; }
+.sc-layer { position: absolute; inset: 4%; }
 #modal .show-card .sc-art, .hatch-result .show-card .sc-art, .show-card .sc-art { width: 100%; height: 100%; margin: 0; }
 .show-card .sc-art svg, .show-card .sc-art img { width: 100%; height: 100%; display: block; }
 .sc-meta { font-size: .74rem; font-weight: 700; text-align: center; background: rgba(255, 255, 255, .7); border-radius: 8px; padding: 2px 6px; }
@@ -708,8 +709,8 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .sc-bar b { display: block; height: 100%; background: var(--el-accent); transform-origin: 0 50%; }
 .sc-bar em { font-style: normal; text-align: right; color: #fff; text-shadow: 0 1px 0 var(--plum); }
 .sc-blurb { margin-top: 6px; font-size: .72rem; font-style: italic; line-height: 1.25; background: rgba(255, 255, 255, .8); border-radius: 8px; padding: 4px 7px; }
-.sc-glare, .sc-foil { position: absolute; inset: -50%; pointer-events: none; will-change: transform, opacity; }
-.sc-glare { opacity: 0; background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 32%); }
+.sc-glare, .sc-foil { position: absolute; inset: -50%; pointer-events: none; }
+.sc-glare { opacity: 0; visibility: hidden; background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 32%); }
 .sc-foil { background: repeating-linear-gradient(115deg, transparent 0 14px, var(--el-light) 18px, transparent 22px 34px, var(--el-accent) 38px, transparent 42px 56px); }
 /* Small stage cards in the Dex window (brief 090): title, picture and the unlock hint. */
 .stage-card.as-card { background: none; border: 0; padding: 0; }
@@ -724,4 +725,4 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .show-card.locked .sc-window { background: #efeaf4; }
 .hatch-result .showcase-slot { margin: 0 auto 6px; }
 .rot-look { font-size: .74rem; padding: 3px 8px; margin: 2px auto 4px; display: block; }
-@media (prefers-reduced-motion: reduce) { .sc-glare, .sc-foil { display: none; } .sc-tilt, .sc-layer { will-change: auto; } }
+@media (prefers-reduced-motion: reduce) { .sc-glare, .sc-foil { display: none; } }

@@ -119,6 +119,7 @@ function wireTilt(card, label) {
 }
 
 function start(card) {
+  if (!moving.has(card)) card.classList.add('moving');
   moving.add(card);
   if (!frame) { last = performance.now(); frame = requestAnimationFrame(loop); }
 }
@@ -135,7 +136,7 @@ function loop(now) {
       st.vy = (st.vy + (st.ty - st.y) * CONFIG.cards.spring) * CONFIG.cards.damping; st.y += st.vy;
     }
     const settled = Math.abs(st.tx - st.x) < 0.01 && Math.abs(st.ty - st.y) < 0.01 && Math.abs(st.vx) < 0.01 && Math.abs(st.vy) < 0.01;
-    if (settled) { st.x = st.tx; st.y = st.ty; st.vx = st.vy = 0; moving.delete(card); }
+    if (settled) { st.x = st.tx; st.y = st.ty; st.vx = st.vy = 0; moving.delete(card); if (!st.x && !st.y) card.classList.remove('moving'); }
     paint(st, max);
   }
   frame = moving.size ? requestAnimationFrame(loop) : 0;

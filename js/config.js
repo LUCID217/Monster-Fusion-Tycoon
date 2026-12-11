@@ -534,7 +534,13 @@ export const CONFIG = {
     // Blurbs from data (brief 047 part A 4): "A <element word> <body or family> <class phrase>."
     blurb: {
       element: { ember: 'ember-hearted', stone: 'stone-shelled', frost: 'frost-tipped', tide: 'tide-born', grove: 'moss-wrapped' },
-      body: { beast: 'beast', wyrm: 'pouncer', avian: 'flier', crawler: 'crawler', construct: 'construct' },
+      body: {                   // one key a line: `wyrm` is the Pouncer's internal key (ADR 0010); the word shown is the value
+        beast: 'beast',
+        wyrm: 'pouncer',
+        avian: 'flier',
+        crawler: 'crawler',
+        construct: 'construct',
+      },
       cls: {
         brute: 'that hits first and naps later',
         guardian: 'that never leaves its post',
