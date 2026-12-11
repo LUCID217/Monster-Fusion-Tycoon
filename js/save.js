@@ -422,6 +422,25 @@ function listBackups(key) {
   return out.sort((a, b) => a.t - b.t);
 }
 
+/** True when a kept backup's text is a save this game can load (the import check's dry run). */
+function backupReadable(text) {
+  if (typeof text !== 'string') return false;
+  try { return checkSaveObject(JSON.parse(text)).ok; } catch { return false; }
+}
+
+/** The backups (from listBackups, oldest first) a new backup prunes so the last CONFIG.save.maxBackups stay. In
+ *  write order; with keepUnreadable, only backups that can be read are pruned (brief 085, report 105 E1). */
+function backupsToPrune(existing, keepUnreadable) {
+  let over = Math.max(0, existing.length - (CONFIG.save.maxBackups - 1));
+  if (!keepUnreadable) return existing.slice(0, over);
+  const out = [];
+  for (const b of existing) {
+    if (over <= 0) break;
+    if (backupReadable(localStorage.getItem(b.key))) { out.push(b); over--; }
+  }
+  return out;
+}
+
 /**
  * Copy raw save text to a NEW `<key>.backup.<stamp>` (never over an existing backup) and
  * read it back; return the backup key, or null on any failure. Old backups are pruned to
@@ -430,15 +449,16 @@ function listBackups(key) {
  * The stamp is the time written, or one past the newest existing stamp if that is later
  * (a phone clock that once ran ahead), so stamps rise in write order and pruning keeps the
  * backups written last, not the ones dated latest (brief 036 E3).
+ * keepUnreadable (brief 085, report 105 E1: imports and restores only): a backup that can't be read is never
+ * pruned; the oldest readable ones go instead (none left: the pool runs one over). Every other backup keeps brief 036's
+ * rule (oldest first, so a full store can make room for an unreadable save).
  */
-function writeBackup(key, raw) {
+function writeBackup(key, raw, { keepUnreadable = false } = {}) {
   if (lockIfNewerStored(key)) return null; // report 067 F6: a newer save was stored meanwhile
   try {
     const existing = listBackups(key);
     let t = Math.max(Date.now(), existing.length ? existing[existing.length - 1].t + 1 : 0);
-    for (const old of existing.slice(0, Math.max(0, existing.length - (CONFIG.save.maxBackups - 1)))) {
-      localStorage.removeItem(old.key);
-    }
+    for (const old of backupsToPrune(existing, keepUnreadable)) localStorage.removeItem(old.key);
     for (let i = 0; localStorage.getItem(`${key}.backup.${t}`) !== null; i++) {
       if (i > 10000) return null; // never loop forever on a strange store
       t++;
@@ -492,14 +512,16 @@ function startFreshKeepingBackup(raw, why, already = null) {
 /**
  * Brief 082 (reviews 067, 070): clean the two shapes that broke boot, before any migration step runs. A version
  * written as a string of digits becomes that number (it used to re-run every step from v1), and a creature entry that
- * is not a creature (null, a number) is dropped: it holds nothing, and it stopped the game at boot ("reading
- * 'habitatId'"). Saves from before versioning carried no version stamp: they count as v1, so every step runs.
+ * is not a creature (null, a number, or an object with no stats or rarity: brief 085) is dropped: it holds nothing, and
+ * it stopped the game at boot ("reading 'habitatId'", "reading 'vitality'"). Saves from before versioning carried no version stamp: they count as v1, so every step runs.
  */
 function tidySave(save) {
   save.version = saveVersionOf(save.version) ?? 1;
   if (isPlainObject(save.creatures)) {
     for (const [id, c] of Object.entries(save.creatures)) {
       if (!isPlainObject(c)) { console.warn(`MFT: creature entry ${id} is not a creature (${c === null ? 'null' : typeof c}); dropped`); delete save.creatures[id]; }
+      // Brief 085 (report 105 E3): every creature since v1 carries its stats and a rarity; upkeep reads both at boot.
+      else if (!isPlainObject(c.stats) || typeof c.rarity !== 'string') { console.warn(`MFT: creature entry ${id} has no stats or rarity, so it is not a creature; dropped`); delete save.creatures[id]; }
     }
   }
 }
@@ -675,6 +697,28 @@ export function saveBackups() {
   } catch { return []; }
 }
 
+/** Brief 085 (report 105 E1): the kept backup an import or restore would remove to make room for its own backup of
+ *  the current save ({ key, t, text, creatures }), or null when the pool has room. Never an unreadable backup. */
+export function transferWouldRemove() {
+  if (!HAS_STORAGE) return null;
+  try {
+    const gone = backupsToPrune(listBackups(saveKey()), true)[0];
+    if (!gone) return null;
+    const text = localStorage.getItem(gone.key);
+    const check = checkSaveObject(JSON.parse(text));
+    return { ...gone, text, creatures: check.ok ? Object.keys(check.state.creatures).length : null };
+  } catch { return null; }
+}
+
+/** Brief 085 (report 105 E2): why Export can't hand out the game in memory as the keeper's save, or null when it can.
+ *  'newer' or 'backup-failed' (saving is off: the game in memory is a fresh one, not their save) or 'other-tab'. */
+export function exportBlocked() {
+  if (saveLock) return saveLock.reason;
+  if (otherTabWrote) return 'other-tab';
+  if (HAS_STORAGE && lockIfNewerStored(saveKey())) return 'newer';
+  return null;
+}
+
 /**
  * Replace the live save with `text` (a whole save as JSON, already checked by checkSaveObject and confirmed by the
  * keeper). First the game in memory is saved and that stored save copied to a new timestamped backup (brief 035
@@ -689,7 +733,7 @@ export function replaceSave(text) {
   if (!saveGame()) return { ok: false, why: otherTabWrote ? 'other-tab' : saveLock ? 'saving-off' : 'write-failed' };
   let current;
   try { current = localStorage.getItem(key); } catch { return { ok: false, why: 'write-failed' }; }
-  const backupKey = current === null ? null : writeBackup(key, current);
+  const backupKey = current === null ? null : writeBackup(key, current, { keepUnreadable: true }); // report 105 E1
   if (current !== null && !backupKey) return { ok: false, why: saveLock ? 'saving-off' : 'backup-failed' };
   try {
     localStorage.setItem(key, text);

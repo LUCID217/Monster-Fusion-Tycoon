@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { newDeviceId } from './state.js';
-import { replaceSave, transferBlocked, saveBackups, noteTransferDone } from './save.js';
+import { replaceSave, transferBlocked, saveBackups, noteTransferDone, exportBlocked, lockedSaveText, transferWouldRemove } from './save.js';
 import { exportFileText, exportFileName, exportCode, readTransfer, readBackupText, importSaveText } from './transfer.js';
 import { openModal, closeModal, esc, fmt, toast, downloadText, copyText } from './ui.js';
 
@@ -19,8 +19,46 @@ const BLOCKED_TEXT = {
 };
 const when = ms => (Number.isFinite(ms) ? new Date(ms).toLocaleString() : 'not recorded');
 
+// Brief 085 (report 105 E2): Export never hands out the game in memory while it isn't the keeper's save.
+const EXPORT_OFF_TEXT = {
+  newer: 'Saving is off on this page: your save belongs to a newer version of the game, and this page is playing a fresh game in memory. ' +
+    'Reload or update the game, then export.',
+  'other-tab': 'The game was saved in another tab, so this tab\'s game is out of date. Reload this tab first, then export.',
+};
+
+/** Report 105 E1: the line a confirm adds when the backup pool is full, naming the backup that will be removed. */
+function poolLine() {
+  const gone = transferWouldRemove();
+  if (!gone) return '';
+  const what = Number.isInteger(gone.creatures) ? `${fmt(gone.creatures)} creatures` : 'its creatures not counted';
+  return `<div id="pool-full" class="dim" style="margin:8px 0">This browser keeps a few backups, so the oldest one, from <b>${esc(when(gone.t))}</b> (${what}), will be removed to make room.</div>`;
+}
+
+/** Saving is off because the stored save couldn't be read or backed up: offer it exactly as stored, never the game in memory. */
+function showLockedSaveExport() {
+  const raw = lockedSaveText();
+  const m = openModal(`
+    <h2 style="margin-top:0">📤 Export save</h2>
+    <div id="xfer-off" style="margin-bottom:8px">⚠️ Saving is off on this page, because your save couldn't be read and there was no room to back it up.
+      The game on screen is a fresh one, not your save, so it can't be exported. ${raw === null ? 'Your save couldn\'t be read from this browser either.' : 'You can download your save exactly as it is stored instead.'}</div>
+    <div class="row spread" style="margin-top:6px">
+      ${raw === null ? '<span></span>' : '<button id="xfer-locked" class="primary">⬇️ Download stored save</button>'}
+      <button id="xfer-close">Close</button>
+    </div>
+    <div id="xfer-out" class="dim" style="margin-top:6px;font-size:.8rem"></div>`);
+  m.querySelector('#xfer-close').addEventListener('click', closeModal);
+  const btn = m.querySelector('#xfer-locked');
+  if (btn) btn.addEventListener('click', () => {
+    downloadText(`mft-save-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, raw);
+    m.querySelector('#xfer-out').textContent = 'A download of your stored save was started.';
+  });
+}
+
 /** Settings → Export save: a file download and a copy-paste code. */
 export async function showExportModal() {
+  const off = exportBlocked();
+  if (off === 'backup-failed') { showLockedSaveExport(); return; }
+  if (off) { toast('⚠️ ' + EXPORT_OFF_TEXT[off], 'bad'); return; }
   const m = openModal(`
     <h2 style="margin-top:0">📤 Export save</h2>
     <div class="dim" style="margin-bottom:8px">Your whole save, to move it to another browser or address. Keep it private: anyone with it gets a copy of your menagerie.</div>
@@ -96,6 +134,7 @@ function askReplace(r) {
       <span class="dim">Save version ${s.version} · exported ${esc(when(s.exportedAt))}</span>
     </div>
     <div style="margin:10px 0"><b>Replace your current save?</b> Your current save is kept as a backup first, so you can restore it from ⚙️ → Restore backup.</div>
+    ${poolLine()}
     <div class="row" style="justify-content:flex-end;gap:10px">
       <button id="cfm-no">Cancel</button>
       <button id="cfm-yes" class="primary">Replace my save</button>
@@ -129,6 +168,7 @@ export function showRestoreModal() {
       <h3 style="margin-top:0">Are you sure?</h3>
       <div style="margin:10px 0">Restore the backup from <b>${esc(when(b.t))}</b> (${fmt(b.read.summary.creatures)} creatures)?
         Your current save is kept as a backup first.</div>
+      ${poolLine()}
       <div class="row" style="justify-content:flex-end;gap:10px">
         <button id="cfm-no">Cancel</button>
         <button id="cfm-yes" class="primary">Restore it</button>

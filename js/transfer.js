@@ -45,9 +45,9 @@ function currentSave() {
   return JSON.parse(JSON.stringify(S));
 }
 
-/** The export file's text: the whole save, its version and the export date. */
-export function exportFileText(now = Date.now()) {
-  const save = currentSave();
+/** The export file's text: the whole save, its version and the export date. `save` defaults to the game in memory;
+ *  the hand-over page (brief 085) passes the stored save instead. */
+export function exportFileText(now = Date.now(), save = currentSave()) {
   return JSON.stringify({ [FILE_MARK]: FILE_FORMAT, exportedAt: now, version: save.version, checksum: checksum(JSON.stringify(save)), save });
 }
 
@@ -56,9 +56,9 @@ export function exportFileName(now = Date.now()) {
   return `monster-fusion-save-${new Date(now).toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
 }
 
-/** The copy-paste code: compressed, with a checksum. Resolves with the code string. */
-export async function exportCode(now = Date.now()) {
-  const payload = b64urlFromBytes(await gzip(JSON.stringify({ exportedAt: now, save: currentSave() })));
+/** The copy-paste code: compressed, with a checksum. Resolves with the code string. `save` as for exportFileText. */
+export async function exportCode(now = Date.now(), save = currentSave()) {
+  const payload = b64urlFromBytes(await gzip(JSON.stringify({ exportedAt: now, save })));
   return `${CODE_TAG}.${payload}.${checksum(payload)}`;
 }
 
@@ -132,3 +132,4 @@ const MESSAGES = {
 function refuse(why, version) {
   return { ok: false, why, message: MESSAGES[why](version) };
 }
+

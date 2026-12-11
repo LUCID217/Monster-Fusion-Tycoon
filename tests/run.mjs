@@ -7095,6 +7095,96 @@ await test('brief 082 (reviews 067, 070): a save with a null creature entry boot
   await o.ctx.close();
 });
 
+// --- Brief 085: save-transfer fixes (report 105 E1-E3) ----------------------------------------------------------
+const SHOT_085 = process.env.SHOT_085 || null;
+const backupKeys = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mft_save.backup.')).sort((a, b) => Number(a.split('.').pop()) - Number(b.split('.').pop())));
+
+await test('brief 085 (report 105 E1): two restores never prune a backup that can\'t be read; when the pool is full the confirm names the backup that goes', async () => {
+  const { page, ctx, errors } = await v12Page(1111);
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('mft_save.backup.')) localStorage.removeItem(k);
+    localStorage.setItem('mft_save.backup.1000', '{"version":12,"creatures":'); // a save that couldn't be read (brief 035)
+    localStorage.setItem('mft_save.backup.2000', localStorage.getItem('mft_save'));
+  });
+  const restore = async (i, expectPool) => {
+    await openMenuItem(page, '#btn-restore');
+    await page.click(`.restore-btn[data-i="${i}"]`); await page.waitForSelector('#cfm-yes');
+    const pool = await page.$('#pool-full');
+    const text = pool ? await pool.innerText() : null;
+    assert(!!pool === expectPool, `the confirm should ${expectPool ? '' : 'not '}warn that a backup goes: ${text}`);
+    await Promise.all([page.waitForEvent('load'), page.click('#cfm-yes')]);
+    await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+    return text;
+  };
+  await restore(0, false); // newest first: 2000 is row 0; the pool has room (2 of 3)
+  let keys = await backupKeys(page);
+  assert(keys.length === 3 && keys[0] === 'mft_save.backup.1000' && keys[1] === 'mft_save.backup.2000', 'after one restore: ' + keys.join());
+  const named = await page.evaluate(() => new Date(2000).toLocaleString());
+  const text = await restore(1, true); // rows: newest, 2000, 1000 (unreadable)
+  const creatures = await page.evaluate(async () => Object.keys((await import('/js/state.js')).S.creatures).length);
+  assert(text.includes(named) && text.includes(`${creatures} creatures`), `the confirm should name the 2000 backup (date, creatures): ${text}`);
+  keys = await backupKeys(page);
+  assert(keys.includes('mft_save.backup.1000') && !keys.includes('mft_save.backup.2000') && keys.length === 3, 'the unreadable backup must survive two restores: ' + keys.join());
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 085 (report 105 E2): while saving is off Export refuses (a newer save, another tab), and for backup-failed offers the stored save instead', async () => {
+  // A newer save: the game on screen is a fresh one, so Export must not hand it out.
+  let o = await openPage(BASE, { init: seedOnce(dexV11Raw(s => { s.version = 99; s.counters.eggsBought = 4242; })) });
+  await openMenuItem(o.page, '#btn-export');
+  assert(!(await o.page.$('#xfer-code')), 'Export must not open while saving is off (newer)');
+  assert(/newer version/.test(await o.page.textContent('body')), 'Export should say why (newer)');
+  await o.ctx.close();
+  // Another tab saved: this tab's game is out of date.
+  o = await v12Page(4242);
+  // The tab isn't the one in use (so it marks the other tab's save without reloading at once, brief 072).
+  await o.page.evaluate(() => { document.hasFocus = () => false; window.dispatchEvent(new StorageEvent('storage', { key: 'mft_save', storageArea: localStorage })); });
+  await o.page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+  await openMenuItem(o.page, '#btn-export');
+  assert(!(await o.page.$('#xfer-code')) && /another tab/.test(await o.page.textContent('body')), 'Export should refuse after another tab saved');
+  await o.ctx.close();
+  // An unreadable save with no room to back it up: offer the stored text, exactly.
+  const init = { fn: () => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (this === localStorage && String(k).includes('.backup.')) throw new Error('QuotaExceededError'); return set.call(this, k, v); };
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mft_save', '{"version":12,"creatures":'); sessionStorage.setItem('seeded', '1'); }
+  }, arg: null };
+  o = await openPage(BASE, { init });
+  assert(await o.page.evaluate(async () => (await import('/js/save.js')).savingOffReason()) === 'backup-failed', 'the setup should switch saving off (backup-failed)');
+  await openMenuItem(o.page, '#btn-export');
+  await o.page.waitForSelector('#xfer-off');
+  assert(!(await o.page.$('#xfer-code')), 'Export must not offer the fresh game as the save');
+  const dl = o.page.waitForEvent('download');
+  await o.page.click('#xfer-locked');
+  const text = readFileSync(await (await dl).path(), 'utf8');
+  assert(text === '{"version":12,"creatures":', 'the download should be the stored save exactly: ' + text.slice(0, 60));
+  assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
+  await o.ctx.close();
+});
+
+await test('brief 085 (report 105 E3): an import carrying a {} creature entry drops it at the check and at boot; the Menagerie loads with zero console errors', async () => {
+  const { page, ctx, errors } = await v12Page(4242);
+  const { code, n } = await page.evaluate(async () => {
+    const t = await import('/js/transfer.js');
+    const save = JSON.parse(localStorage.getItem('mft_save'));
+    const n = Object.keys(save.creatures).length;
+    save.creatures['9999'] = {};
+    return { code: await t.exportCode(Date.now(), save), n };
+  });
+  await openMenuItem(page, '#btn-import');
+  await page.fill('#imp-code', code); await page.click('#imp-check'); await page.waitForSelector('#imp-summary');
+  const summary = await page.$eval('#imp-summary', e => e.innerText);
+  assert(summary.includes(`${n} creatures`), `the summary should count ${n} creatures, not the {} entry: ${summary}`);
+  await Promise.all([page.waitForEvent('load'), page.click('#cfm-yes')]);
+  await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(500);
+  const st = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: Object.keys(S.creatures).length, has: '9999' in S.creatures, eggs: S.counters.eggsBought }; });
+  assert(st.n === n && !st.has && st.eggs === 4242, 'the {} entry should be dropped and the rest loaded: ' + JSON.stringify(st));
+  assert(await page.$$eval('#tab-menagerie .card-grid > *', els => els.length) > 0, 'the Menagerie should show creatures');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 rmSync(SHIP_TMP, { recursive: true, force: true });
 
 await browser.close();
