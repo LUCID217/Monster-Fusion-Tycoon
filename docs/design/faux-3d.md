@@ -39,3 +39,9 @@ Scoped to `html.faux3d`, set at boot by `applyLook()` (ui.js) from **`CONFIG.ui.
 
 ## Cost
 Measured by `tools/measure_menus.cjs` on the shipped build, 390×844 at 3×, touch, CPU 4× slower (report 111): a tab switch's build and first painted frame are level with faux 3D off and on, and tapping through the tabs keeps 16.6 ms frames with none over 20 ms either way.
+
+## Habitat islands (brief 092)
+The Habitats tab shows each habitat as a floating island (`js/ui_islands.js`, **`CONFIG.ui.islands`**, on; `false` brings the list back). The island follows the same light: its top surface has a lit lip on the upper left, the rocky underside is lit on the left and shaded on the right, a soft plum shadow lies below, and its name chip stands on a 3 px edge. Moves are transform and opacity only: the idle bob (`islandBobMs`, `islandBobPx`) with its shadow breathing in step, the slide to the next island (`islandTurnMs`) and the side islands stepping back. Under reduced motion nothing moves. The CSS sits in its own marked block (`/* islands:start */` … `/* islands:end */`), scanned by a test like the 091 block.
+- **Views:** 3/4 (the top seen from above at an angle; creatures stand in rows, smaller further back) and 5/5 (straight on; the top nearly edge-on, creatures in a row on the rim, a second staggered row past 6 places). The keeper's choice is stored under its own key (`mft_ui.islandView`), never in the save.
+- **Placeholder art:** `islandArt(habitat, view)` draws the island in SVG (the habitat's art clipped to the top surface). It is the one function that real island art (brief 089's style test) replaces.
+- **Performance:** the island strip is built once and rebuilt only when a habitat or its residents change, never by the income tick, so the bob runs on; residents use the 128px art pool so the detail cards below never borrow a node from the island; the detail below is rebuilt after a slide has finished.

@@ -311,6 +311,7 @@ monster-fusion-tycoon/
     state.js         — single owner of mutable state (S) + shared helpers
     ui.js            — UI core: tab registry, cards, modal, toasts, formatting
     ui_menagerie.js  — Menagerie tab
+    ui_islands.js    — brief 092: the Habitats tab's habitats as faux 3D floating islands (swipe strip, 3/4 and 5/5 views, residents standing on each island); `islandArt()` is the one function island art replaces; under `CONFIG.ui.islands`
     ui_den.js        — Breeding Den tab
     ui_battle.js     — Sparring Ring tab + the fight screen (tap specials)
     ui_shop.js       — Shop tab
@@ -331,6 +332,7 @@ monster-fusion-tycoon/
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
   tests/dex_seed.mjs — the seeded Dex script (brief 046); tests/fixtures/dex_v9_save.json is the save it left on the v9 game (frozen)
   tools/build-single.mjs — builds dist/: the page, picture files and sw.js (from tools/sw.template.js); --offline for one file; --kill-sw for the kill switch (tools/sw.kill.js, ADR 0012); --moved for dist-moved/, the old address's hand-over build (brief 085)
+  tools/measure_islands.cjs — brief 092: frame times while swiping the islands (3/4 and 5/5), sitting on the Habitats tab and switching to it, islands on vs off, on the phone profile (shipped build)
   tools/measure_menus.cjs — brief 091: tab-switch build and paint times and frame times while tapping through the tabs, faux 3D off vs on, on the phone profile (shipped build)
   moved.html, js/moved.js — the old address's hand-over page (brief 085; built only into dist-moved/)
 ```
@@ -359,7 +361,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool), `feedXpRefund` 0.25 (the same for a fed duplicate, brief 067) |
 | `CONFIG.rarityUp` | feeding duplicates (brief 067): `copiesPerStep` (common 2, uncommon 3, rare 4, epic 5) and `maxRarity` (legendary); a step adds `creatures.baseStatPerRarity` to each stored stat |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
-| `CONFIG.ui` | presentation: `faux3d` (true; brief 091: raised panels, windows, tab bar, currency bar, shop and Ring frame, press-down primary buttons; false puts the flat look back everywhere), timings (fusion reveal pops, how often the empty-treasury warning may show) |
+| `CONFIG.ui` | presentation: `faux3d` (true; brief 091: raised panels, windows, tab bar, currency bar, shop and Ring frame, press-down primary buttons; false puts the flat look back everywhere), `islands` (true; brief 092: the Habitats tab as floating islands; false brings the list back) with `islandViewDefault`, `islandBobMs`, `islandBobPx`, `islandTurnMs`, `islandSwipeFraction`, `islandTapSlopPx`, `islandEdgeDrag`, timings (fusion reveal pops, how often the empty-treasury warning may show) |
 | `CONFIG.cards` | showcase cards (briefs 047, 090; presentation, not balance): `enabled` (true; false puts the plain picture back everywhere), the tilt (`maxTiltDeg`, `parallaxPx`, `edgePx`, `shadowPx`, `perspectivePx`, `spring`, `damping`), the glare and foil sheen (`glareTravelPct`, `glareMax`, `foilTravelPct`, `foilRest`, `foilMax`, `foilFrom` rare), and the blurb word lists (`blurb.element`, `blurb.body`, `blurb.cls`) |
 | `CONFIG.save` | localStorage key, **schemaVersion**, autosave interval |
 

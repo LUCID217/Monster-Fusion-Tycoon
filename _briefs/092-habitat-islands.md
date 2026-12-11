@@ -1,6 +1,6 @@
 # 092: Habitats as faux-3D floating islands (brief 033, rewritten)
 
-**Status:** open
+**Status:** done (report 112, 2026-12-11)
 **Written:** 2026-12-11 by Claude (chat). Scheduled cloud run.
 **Eugene (8 Dec):** a faux-3D floating island for each habitat instead of the scroll-down menus, with the monster still visible on that screen; tried 3/4 then 5/5. **11 Dec:** build it now, refine or cut later.
 

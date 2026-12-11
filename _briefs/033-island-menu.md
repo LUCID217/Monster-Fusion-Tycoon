@@ -1,5 +1,7 @@
 # 033 – Island home menu (Phase 1) + ComfyUI island test
 
+**Status:** done (brief 092, report 112, 2026-12-11): replaced by brief 092's habitat islands (one floating island per habitat on the Habitats tab, not a single home-screen island map). Part B's ComfyUI island art is brief 089's style test.
+
 Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 
 ## Goal
