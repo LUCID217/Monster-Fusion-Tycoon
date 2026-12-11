@@ -1,6 +1,6 @@
 # 087: Rotating monster shop (batch 4; schema 13)
 
-**Status:** open
+**Status:** done (report 108, 2026-12-11)
 **Written:** 2026-12-11 by Claude (chat). It runs as a one-off scheduled cloud session.
 **Eugene's answers (11 Dec):** plan report 100 E4 yes (build the rotating shop); economy sheet Q7 yes: 2 slots, commons only, no hybrids, no discovery bounty, **4,000 coins or 40 essence a copy**; Q8 yes: **at most 5 copies per slot per rotation**, fixed price. "We can adjust from here once it's implemented." Design: `docs/design/store-and-ads.md` section 4 (its 600-coin price is out of date; use 4,000).
 

@@ -54,6 +54,9 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Egg / Radiant egg** | Shop hatch, common/uncommon only / guaranteed rare+ (odds shown, 70/25/5), locked until enough fusions | `buyEgg()`, `buyRadiantEgg()`, `radiantEggUnlocked()`, `radiantEggOdds()` |
 | **Mercy rule** | Eggs are free when the player owns fewer than `mercyMinCreatures` (2), a pending fusion's child counting as one | `eggPrice()`, `ownedCreatureCount()` |
 | **Sell floor** | Selling (and feeding) is refused at or below `mercyMinCreatures` owned, so mercy eggs can't be farmed (ADR 0008) | `sellCreature()`, `ownedCreatureCount()` |
+| **Monster shop / rotation** | The Shop's rotating stock (brief 087, ADR 0016): each 4-hour window is a rotation (its number is the window number); it shows `slots` (2) common base species from a seeded shuffle of all 125 per cycle, each once a cycle, never a hybrid, never in two rotations in a row. Coins or essence only; at most `copiesPerRotation` a slot a rotation. While the clock guard holds it shows the last rotation it saw and sells nothing | `rotating_shop.js`: `shopRotation()`, `rotationStock()`, `buyShopCopy()`, `S.shop`, `CONFIG.shop.rotating` |
+| **Shop copy** | One creature the monster shop sells: common, tier 1, level 1, seeded from (rotation, slot, copy index), so the copy shown is the copy bought. Logged in the Dex like a hatch, with no discovery essence | `shopCopy()`, `copySeed()` |
+| **Feeding guard** | The rule that buying shop copies, feeding them and selling the result always loses coins: each copy's price (and its essence price at the sell rate) is above the most one fed copy adds to a sell value | test "shop copies can't be fed for profit" |
 | **Element egg** | An egg whose element you pick, +50% (`CONFIG.shop.elementEggSurcharge`) | `eggPrice(element)`, `buyEgg(element)` |
 
 ## Records

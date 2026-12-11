@@ -98,7 +98,14 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   until 15 fusions; the Shop shows their odds, rare 70%, epic 25%, legendary 5%,
   from `radiantEggOdds()`, the function that rolls them), lossy
   resource exchange (coins ⇄ essence ⇄ relics, below), and permanent staff hires
-  gated behind progression. Habitats can be upgraded, decorated, re-biomed,
+  gated behind progression. The **monster shop** (brief 087, ADR 0016) sells
+  copies of two common base species a 4-hour rotation, to feed up a breed:
+  rotation `r` = the window number, the 125 base species in a seeded shuffle
+  per cycle (each once a cycle, never a hybrid, never twice in a row), each
+  copy seeded from (rotation, slot, copy) and shown before the buy;
+  `CONFIG.shop.rotating`: 4,000 coins or 40 essence a copy, at most 5 a slot a
+  rotation. It lists the next 6 rotations and answers "when is my species
+  next?". The clock guard holds: a clock moved back sells nothing new. Habitats can be upgraded, decorated, re-biomed,
   and expanded; creatures can be sold/retired for coins.
 - **Collection** — the storybook Dex: 375 species, 75 an element. Each
   element is a book of three pages (Base, Hybrids I, Hybrids II; five rows of
@@ -288,6 +295,7 @@ monster-fusion-tycoon/
     fusion.js        — deterministic fusion + discovery log registration
     economy.js       — habitats, happiness, revenue/maintenance tick, offline
     shop.js          — eggs, resource exchange (limited per window), radiant odds, staff logic
+    rotating_shop.js — the rotating monster shop: seeded 4-hour rotation, copies, schedule (brief 087, ADR 0016)
     wallet.js        — the one place currencies change: grant(), spend(), spendCost(), drainUpkeep() (brief 076)
     limits.js        — the 4-hour clock: window numbers, allowances, the moved-clock guard (brief 076)
     feeding.js       — feeding duplicates: a same-species copy moves a creature one rarity step up (brief 067)
@@ -341,7 +349,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
-| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence) |
+| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence), `rotating` (brief 087: the monster shop's slots, rarity, `copyCoins` 4,000, `copyEssence` 40, `copiesPerRotation` 5, `scheduleRotations` 6) |
 | `CONFIG.limits` | the 4-hour clock (brief 076): `windowSeconds` 14,400, `maxStoredRefills` 2, and `allowances` (each `refill`, `periodSeconds`, `maxStoredRefills`): `buyEssence` 10, `collectEssence` 2, `paidWins` 1, `buyRelic` 1 per 43,200 s holding 1 |
 | `CONFIG.clock` | the moved-clock guard: `backwardsToleranceSec` 600, `holdMaxSec` 86400 (the longest it holds) |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
@@ -401,7 +409,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 12**.
+- Key: `mft_save`; current **schemaVersion: 13**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -419,7 +427,10 @@ source sheets are kept in `assets/_reference/`.
   meet it on their next Ring visit. v9→v10 (brief 046) gives hybrid species
   their own Dex slots (below). v10→v11 (brief 058) adds creature levels and
   every field the Ring and growth builds need (below). v11→v12 (brief 076) is
-  the economy floor (below).
+  the economy floor (below). v12→v13 (brief 087) adds `shop`, the rotating
+  shop's state: `r`, the latest rotation the shop has seen, and `bought`, the
+  copies bought from each slot in it (the step sets the rotation of the load
+  time and nothing bought; it re-files nothing, so it writes no backup).
 - **v9→v10: the Dex rebuild** (brief 046, ADR 0013). The Dex (`discovered`) is
   keyed by `speciesSignature()`: `element|type|cls` for a base species,
   `element|hybrid:<pair>|cls` for a hybrid species (the pair is the two body
