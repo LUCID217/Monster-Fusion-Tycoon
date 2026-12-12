@@ -1,0 +1,25 @@
+{
+  "id": "evt_test_fixture_charge_refunded",
+  "object": "event",
+  "api_version": "2024-06-20",
+  "created": 1765670400,
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": { "id": null, "idempotency_key": null },
+  "type": "charge.refunded",
+  "data": {
+    "object": {
+      "id": "ch_test_fixture",
+      "object": "charge",
+      "amount": 999,
+      "amount_captured": 999,
+      "amount_refunded": 999,
+      "currency": "aud",
+      "livemode": false,
+      "paid": true,
+      "payment_intent": "pi_test_fixture",
+      "refunded": true,
+      "status": "succeeded"
+    }
+  }
+}

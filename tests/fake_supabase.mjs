@@ -53,6 +53,13 @@ export function createFakeSupabase() {
     challengeFor(verifier) { return createHash('sha256').update(verifier).digest('base64url'); },
     /** Put a row straight into the table (another device's save). */
     seed(email, row) { rows.set(fake.userId(email), { ...row, user_id: fake.userId(email), updated_at: new Date().toISOString() }); },
+    /** Brief 096: who an access token belongs to ({ id, email } or null), as GoTrue's /auth/v1/user answers. */
+    userForToken(t) {
+      const id = tokens.get(t);
+      if (!id) return null;
+      const email = [...users.entries()].find(([, v]) => v === id);
+      return { id, email: email ? email[0] : null };
+    },
     async attach(ctx) { await ctx.route(FAKE_URL + '/**', route => handle(route)); },
   };
 
