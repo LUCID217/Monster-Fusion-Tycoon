@@ -1,6 +1,6 @@
 # 103: Expressions and actions pilot (5 Avians), repaint only, nothing applied
 
-**Status:** open
+**Status:** done (report 122, 2026-12-13)
 **Written:** 2026-12-13 by Claude (chat). Run on Eugene's laptop (ComfyUI needs his GPU), from a prompt he pastes that says CONFIRMED.
 **Eugene's answers (13 Dec, in chat):** four faces for every monster (happy/cute, mischievous, sleepy, fierce), shown in the game as reactions to events; actions as two-frame loops where only the moving part is repainted; pilot on 5 Avians before anything scales. This brief only makes the pictures to judge by eye. No game code changes.
 
