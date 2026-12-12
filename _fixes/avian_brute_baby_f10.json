@@ -1,0 +1,21 @@
+{
+ "code": "avian_brute_baby",
+ "fix": "f10",
+ "status": "ready",
+ "kind": "expression",
+ "frame": "happy",
+ "author": "Claude (chat), 2026-12-13, expressions pilot",
+ "markup_image": "_fixes/markup/avian_brute_baby_f10.png",
+ "prompt": "2D game character art of a single baby eagle chick, happy cheerful expression, big sparkling eyes with bright highlights, beak open in a smile, cel shaded, flat colours, hooked orange beak, heavy brow ridge, tiny horn tufts, chubby chibi body, wings folded at sides, three-toed feet, warm orange body, white belly, clean inner lines, standing, three-quarter view, full body, white background",
+ "negative": "multiple characters, two characters, character sheet, multiple views, collage, spread wings, flying, open wings, owl, penguin, puffin, songbird, sparrow, thin lineart, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, figurine, vinyl toy, product photo, toy photography, studio lighting, specular highlights, glossy, octane render, scary, evil, snarling, blurry, lowres, watermark, text, signature, deformed, extra limbs, cropped, scenery, ground, floor, cast shadow, flames, fire, smoke, sparkles, bear, round ears, fur, four legs, purple, violet, lavender, purple wings, angry, frown, sad",
+ "prompt_source": "_prompts/avian/avian_brute_baby/avian_brute_baby_r07.json (base wording; face or wing words changed for this frame)",
+ "denoise": 0.7,
+ "grow_px": 24,
+ "seeds": [
+  2222,
+  3333,
+  4444,
+  8888
+ ],
+ "notes": "Pilot frame, NOT a fix: never --apply. Markup drawn on the 256px ember game image (avian_brute_baby_ember), shown at 512; align to the 1024 source by scale."
+}
