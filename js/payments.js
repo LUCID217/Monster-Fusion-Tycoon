@@ -4,12 +4,12 @@
 // The game learns about a purchase ONLY from the server's record (the `store` function), on load, after a sign-in
 // and after Stripe sends the keeper back. The return address (`?checkout=done`) is only a cue to ask the server; it
 // grants nothing. Paid essence and relics arrive as grants: the game claims them under a claim id kept here before
-// asking (a lost answer is retried with the same id), adds each grant once through wallet.js, saves, and remembers
-// the grant ids it applied. Lasting items (the founder banner, the Lantern Night theme) are read from the server's
+// asking (a lost answer is retried with the same id), adds each grant once through wallet.js and records its id in
+// the save's `grantsApplied` (there since schema 12, brief 076, for exactly this), in the same save. Lasting items (the founder banner, the Lantern Night theme) are read from the server's
 // purchase record every time, never from the save; Lantern Night is also earned at 60 species in the Dex.
 //
-// Kept under its own key `mft_store`, outside the save: { applied: [grant ids], pending: { claim, grants } | null }.
-// No save format change. With CONFIG.payments.enabled false (or accounts off) nothing here runs.
+// The claim in flight is kept under its own key `mft_store`, outside the save: { pending: { claim, grants } | null }.
+// No save format change (schema 13: `grantsApplied` already exists). With CONFIG.payments.enabled false (or accounts off) nothing here runs.
 // ============================================================================
 
 import { CONFIG } from './config.js';
@@ -20,7 +20,6 @@ import { accountsOn, accessTokenForServer, onSignIn } from './accounts.js';
 import { paymentsConfigured, fetchStore, claimGrants, createCheckout } from './net.js';
 
 const STORE_KEY = 'mft_store';
-const APPLIED_MAX = 500;
 
 /** True when the store is switched on (accounts on too). */
 export function paymentsOn() { return accountsOn() && paymentsConfigured(); }
@@ -33,11 +32,13 @@ const tell = (e, d) => { if (listener) listener(e, d); };
 function readLocal() {
   try {
     const r = JSON.parse(storeGet(STORE_KEY));
-    if (r && typeof r === 'object' && Array.isArray(r.applied)) return { applied: r.applied.filter(x => typeof x === 'string'), pending: r.pending || null };
+    const p = r && typeof r === 'object' ? r.pending : null;
+    if (p && typeof p.claim === 'string' && Array.isArray(p.grants)) return { pending: { claim: p.claim, grants: p.grants.filter(x => typeof x === 'string') } };
   } catch { /* fresh */ }
-  return { applied: [], pending: null };
+  return { pending: null };
 }
-function writeLocal(l) { storeSet(STORE_KEY, JSON.stringify({ applied: l.applied.slice(-APPLIED_MAX), pending: l.pending })); }
+function writeLocal(l) { storeSet(STORE_KEY, JSON.stringify({ pending: l.pending })); }
+const applied = () => (Array.isArray(S.grantsApplied) ? S.grantsApplied : []);
 
 function newClaimId() {
   const b = new Uint8Array(16);
@@ -64,12 +65,13 @@ export function daysOfPlay(contents) {
   return Math.round(d * 2) / 2;
 }
 
-/** Add one claimed grant to the game through the wallet, once. */
-function applyGrant(g, l) {
-  if (!g || typeof g.id !== 'string' || l.applied.includes(g.id)) return 0;
+/** Add one claimed grant to the game through the wallet, once (its id goes into the save with it). */
+function applyGrant(g) {
+  if (!g || typeof g.id !== 'string' || applied().includes(g.id)) return 0;
   const c = g.contents && typeof g.contents === 'object' ? g.contents : {};
   for (const k of CURRENCIES) if (Number.isInteger(c[k]) && c[k] > 0) grant(k, c[k], `purchase:${g.item}`);
-  l.applied.push(g.id);
+  if (!Array.isArray(S.grantsApplied)) S.grantsApplied = [];
+  S.grantsApplied.push(g.id);
   return 1;
 }
 
@@ -80,11 +82,13 @@ async function claim(tok, ids) {
   if (!l.pending) return 0;
   const r = await claimGrants(tok, l.pending.claim, l.pending.grants);
   if (!r.ok || !r.data || !Array.isArray(r.data.grants)) return 0; // kept pending: the next refresh retries it
-  // Read again after the wait (another call may have applied some meanwhile); from here to the write is synchronous.
-  const now = readLocal();
+  // From here to the writes is synchronous: the grants and their ids land in one save, then the claim is done.
   let n = 0;
-  for (const g of r.data.grants) n += applyGrant(g, now);
-  if (n) saveGame(); // the game save first, then the ids it now holds
+  for (const g of r.data.grants) n += applyGrant(g);
+  // Not saved (saving is off in this tab, or another tab wrote): keep the claim, so the next load (with the stored
+  // save, which doesn't hold these ids) claims the same grants again and applies them there.
+  if (n && !saveGame()) return n;
+  const now = readLocal();
   if (now.pending && now.pending.claim === l.pending.claim) now.pending = null;
   writeLocal(now);
   return n;
@@ -113,7 +117,7 @@ async function refreshOnce() {
   }
   last = r.data;
   const ids = Array.isArray(r.data.grants) ? r.data.grants.map(g => g && g.id).filter(x => typeof x === 'string') : [];
-  const fresh = ids.filter(id => !readLocal().applied.includes(id));
+  const fresh = ids.filter(id => !applied().includes(id));
   if (fresh.length) added += await claim(tok, fresh);
   status = 'ok'; tell('status', status);
   if (added) tell('granted', added);

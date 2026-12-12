@@ -8984,6 +8984,13 @@ await test('brief 096: a claim whose answer is lost is retried with the same cla
   await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(1500);
   assert(await relicsNow() === relics0 + 3 && await essenceOf(page) === e0, `after another reload: relics ${await relicsNow()}`);
   assert(JSON.parse(await page.evaluate(() => localStorage.getItem('mft_store'))).pending === null, 'the claim stayed pending');
+  const ids = await page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')).grantsApplied);
+  assert(Array.isArray(ids) && ids.length === 1 && ids[0] === [...fpay.grants.values()][0].id, `the save's grantsApplied: ${JSON.stringify(ids)}`);
+  // The page closed after the save but before the claim was marked done: the same claim goes again, applies nothing.
+  await page.evaluate(p => localStorage.setItem('mft_store', JSON.stringify({ pending: p })), held.pending);
+  await page.reload(); await page.waitForSelector('#tabs .tab');
+  await acctUntil(async () => JSON.parse(await page.evaluate(() => localStorage.getItem('mft_store'))).pending === null, 6000, 'the repeated claim');
+  assert(await relicsNow() === relics0 + 3, `a repeated claim applied twice: relics ${await relicsNow()}`);
   await ctx.close();
 });
 
