@@ -64,3 +64,5 @@ What is open and what still holds, newest first. `README.md` is the design refer
 - Barcode-scan creature hatching paired with NFC sticker collectibles. Not scheduled.
 - Hidden secret recipes after the 125 base species (shown as ??? dex slots). Hybrid classes are parked with them.
 - Small art polish: Crawler and Construct accent streaks look faint.
+
+- 2026-12-13 (Eugene, in chat): report 115 E1 yes (brief 101, then 096 and its review). 115 E4 yes: before logins are switched on, the switch-on brief proves it once against a real throwaway Supabase project (free tier, about 1.3× that brief; the project is made when that brief runs, never in 101/096/097).
