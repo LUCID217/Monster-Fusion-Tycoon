@@ -44,7 +44,17 @@
       "hatch": 0.62,
       "fusion": 0.58
     },
-    "dexFirstShare": 0.58
+    "dexFirstShare": 0.58,
+    "egg": {
+      "_about": "Brief 100: the egg-tap pieces of a hatch clip. The crop is the widest one, between startShare and maxShare of the frame width for the egg, that keeps clear of every recorded no-show box (the game's odds, price and unlock lines, headings and counters around the egg card) by marginCss. The egg stays between topShare (under the hook) and bottomShare (above the pill) of the frame height, its centre as near centreShare as it can. The capture scrolls the shop page behind the egg card to the place that allows the widest such crop.",
+      "minShare": 0.4,
+      "startShare": 0.63,
+      "maxShare": 0.9,
+      "topShare": 0.25,
+      "bottomShare": 0.758,
+      "centreShare": 0.54,
+      "marginCss": 1
+    }
   },
   "speed": {
     "_about": "Brief 087 (Eugene, 11 Dec): taps, cracks and reveal animations at 1.3x; holds at 1x; never faster than max. Counters, timers and odds are never sped up: those waits are cut.",

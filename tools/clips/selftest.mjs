@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { CLIP, CONFIG, weekMix, hookKeys } from './lib.mjs';
-import { planClip, cropFor, frameAt } from './cut.mjs';
+import { planClip, cropFor, eggCrop, frameAt } from './cut.mjs';
 import { popFor, chimeFor, revealScore, activity, idleIn, union } from './recipes.mjs';
 import { burnArgs, endCardFrom, popKind } from './burn.mjs';
 import { letterTracks, match, musicFilter } from './music.mjs';
@@ -128,6 +128,29 @@ for (const [name, cap, bestName] of cases) {
   check('checkPlan finds a gap over 3 s', checkPlan(gap, PILL).some(b => /without a beat/.test(b)));
   const small = { ...h, reveals: h.reveals.map((r, i) => (i ? r : { ...r, share: 0.5 })) };
   check('checkPlan finds a creature under 55% of the width', checkPlan(small, PILL).some(b => /of the width/.test(b)));
+}
+
+// --- No game text in the egg frames (brief 100) -----------------------------------------------------
+{
+  // The Shop's lines around the egg card, as measured on the live game. Where W52 was captured (page not moved):
+  const odds = { x: 23, y: 499.5, w: 332, h: 34, what: 'Radiant odds: rare 70%' };
+  const before = [{ x: 23, y: 182, w: 71, h: 24, what: 'Eggs' }, { x: 34, y: 117, w: 100, h: 20, what: 'Coming up' }, { x: 96, y: 482, w: 244, h: 6, what: 'Radiant egg unlocks' }, odds];
+  // ... and with the page scrolled to the gap between two sections:
+  const after = [{ x: 136, y: 15, w: 43, h: 18, what: '249.9k' }, { x: 23, y: 101, w: 250, h: 17, what: 'Copies' }, { x: 23, y: 524, w: 71, h: 24, what: 'Eggs' }, { x: 23, y: 550, w: 311, h: 17, what: 'Hatch instantly' }];
+  const egg = { x: 107.5, y: 264.7, w: 175, h: 175 };
+  const capWith = noShow => { const c = hatchCap([['common', true], ['uncommon', true], ['common', false]]); c.events.forEach(e => { e.boxes.egg = egg; e.noShow = noShow; }); return c; };
+  const isText = b => /game's text is in the egg frames/.test(b);
+  // The old framing on purpose: planned without the boxes, then checked with them.
+  const old = planClip(capWith(undefined));
+  const oldBad = checkPlan({ ...old, pieces: old.pieces.map(p => (p.egg ? { ...p, noShow: before } : p)) }, PILL).filter(isText);
+  check('no-show: the old framing fails over the odds line', oldBad.length === 3 && /Radiant odds/.test(oldBad[0]), oldBad.join('; '));
+  if (oldBad.length) console.log(`    (old framing: ${oldBad[0]})`);
+  const now = planClip(capWith(after));
+  const nowBad = checkPlan(now, PILL);
+  check('no-show: the new framing passes', !nowBad.length, nowBad.join('; '));
+  check('no-show: the egg is at least 40% of the width', now.pieces.filter(p => p.noShow).every(p => p.egg.w / p.crop.w >= 0.4) && now.pieces.some(p => p.noShow));
+  check('no-show: with text right against the egg card there is no crop, and the check fails', eggCrop(egg, before) === null && checkPlan(planClip(capWith(before)), PILL).some(isText));
+  check('no-show: the reveals keep their framing', now.pieces.filter(p => p.mode === 'reveal').every((p, i) => p.crop.y === old.pieces.filter(q => q.mode === 'reveal')[i].crop.y));
 }
 
 // --- Crops --------------------------------------------------------------------------------------

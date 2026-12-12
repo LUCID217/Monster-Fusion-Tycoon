@@ -20,6 +20,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { playwright, rngFrom, args, isMain, CONFIG } from './lib.mjs';
+import { eggCrop } from './cut.mjs';
 
 // --- Config: the one place the target and the device live ----------------------
 // Brief 087: the phone layout, the device scale and the JPEG quality come from config.json
@@ -123,6 +124,56 @@ const boxesOf = (page, sels) => page.evaluate(qs => qs.flatMap(q => [...document
 }).filter(b => b.w > 0 && b.h > 0), sels);
 
 /**
+ * Brief 100: the game's text and counters around the egg card, which the egg-tap frames must never
+ * show: every line of the Shop page (headings, odds, prices, unlock lines), the currency counters and
+ * the tab bar. Boxes in CSS px for the page scrolled to `scroll` (default: where it is), without the
+ * part the egg card hides; what: the text.
+ */
+const NO_SHOW = { page: ['#tab-shop'], fixed: ['#topbar', '#tabs'] };
+const pageText = page => page.evaluate(({ page: ps, fixed }) => {
+  const lines = (sel, dy) => [...document.querySelectorAll(sel)].flatMap(root => {
+    const out = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) {
+      if (!n.data.trim() || !n.parentElement.checkVisibility()) continue;
+      const g = document.createRange(); g.selectNodeContents(n);
+      for (const b of g.getClientRects()) if (b.width > 1) out.push({ x: b.left, y: b.top + dy, w: b.width, h: b.height, what: n.data.trim().replace(/\s+/g, ' ').slice(0, 40) });
+    }
+    return out;
+  });
+  const c = document.querySelector('.hatch-card').getBoundingClientRect();
+  return { scroll: scrollY, max: document.documentElement.scrollHeight - innerHeight, card: { x: c.left, y: c.top, w: c.width, h: c.height }, page: ps.flatMap(s => lines(s, scrollY)), fixed: fixed.flatMap(s => lines(s, 0)) };
+}, NO_SHOW);
+
+/** The no-show boxes left on screen for a page text reading at a scroll position (pure). */
+export function noShowAt(t, scroll = t.scroll) {
+  const r = v => +v.toFixed(1), c = t.card, out = [];
+  for (const b of [...t.page.map(p => ({ ...p, y: p.y - scroll })), ...t.fixed]) {
+    if (b.y + b.h <= 0 || b.y >= CAPTURE.viewport.height) continue;
+    const right = b.x + b.w, low = b.y + b.h, cr = c.x + c.w, cl = c.y + c.h;
+    if (b.x >= cr || right <= c.x || b.y >= cl || low <= c.y) { out.push(b); continue; }
+    const y0 = Math.max(b.y, c.y), y1 = Math.min(low, cl);
+    if (b.y < c.y) out.push({ ...b, h: c.y - b.y });
+    if (low > cl) out.push({ ...b, y: cl, h: low - cl });
+    if (b.x < c.x) out.push({ ...b, y: y0, h: y1 - y0, w: c.x - b.x });
+    if (right > cr) out.push({ ...b, x: cr, y: y0, h: y1 - y0, w: right - cr });
+  }
+  return out.map(b => ({ x: r(b.x), y: r(b.y), w: r(b.w), h: r(b.h), what: b.what }));
+}
+
+/** Scroll the Shop page behind the egg card to where the egg can be framed widest with no page text around it. */
+async function quietBehind(page, egg) {
+  const t = await pageText(page);
+  let best = null;
+  for (let s = 0; s <= t.max; s += 2) {
+    const c = eggCrop(egg, noShowAt(t, s));
+    if (c && (!best || c.w > best.w + 1e-6 || (c.w > best.w - 1e-6 && Math.abs(s - t.scroll) < Math.abs(best.s - t.scroll)))) best = { s, w: c.w };
+  }
+  if (!best) throw new Error('no place on the Shop page leaves the egg clear of the game\'s text (the Shop layout changed, or a long name wraps)');
+  await page.evaluate(y => window.scrollTo(0, y), best.s);
+  await page.waitForTimeout(150);
+}
+
+/**
  * Wait until a creature picture in `sel` is on screen; returns when. The game marks the box
  * "shown" when it puts the picture in, but the file can still be decoding (the loading block
  * shows meanwhile), so also wait for the picture's own file to decode and two frames to paint.
@@ -157,10 +208,13 @@ async function hatchOne(page, egg, { tapGapMs = 420, holdMs = 300, onShown, meas
   onShown?.(shownAt);
   await page.waitForTimeout(450);
   const eggBox = measure ? await boxOf(page, '#hatch-egg') : null;
+  if (measure) await quietBehind(page, eggBox);
+  const noShow = measure ? noShowAt(await pageText(page)) : null;
   const taps = [];
   for (let i = 0; i < 3; i++) {
     const btn = await page.$('#hatch-egg:not(.hidden)');
     if (!btn) break;
+    if (measure && i === 2) noShow.push(...noShowAt(await pageText(page)).filter(b => !noShow.some(o => o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h))); // (the page redraws on income ticks)
     const t = now();
     await btn.click({ force: true }); // the egg wobbles while tapped, so it is never "stable"
     taps.push((t + now()) / 2);
@@ -179,7 +233,7 @@ async function hatchOne(page, egg, { tapGapMs = 420, holdMs = 300, onShown, meas
   const doneAt = now();
   await page.click('#hatch-done');
   await page.waitForTimeout(250);
-  return { ...info, rarity: rarityOf(info.meta), egg: egg || 'mystery', shownAt, taps, revealAt, artAt, doneAt, boxes, ui };
+  return { ...info, rarity: rarityOf(info.meta), egg: egg || 'mystery', shownAt, taps, revealAt, artAt, doneAt, boxes, ui, noShow };
 }
 
 const rarityOf = meta => (/·\s*([a-z]+)/i.exec(meta || '') || [])[1] || null;
@@ -252,7 +306,7 @@ const MOMENTS = {
       const egg = rng.next() < 0.3 ? null : rng.pick(elements);
       const h = await hatchOne(page, egg, { tapGapMs: 480, holdMs: last ? CAPTURE.holdRevealMs : 1200, measure: true });
       rec.segments.push({ a: h.shownAt - 0.05, b: h.doneAt, label: `egg ${i + 1}` });
-      rec.events.push({ label: `egg ${i + 1}`, taps: h.taps, revealAt: h.revealAt, artAt: h.artAt, doneAt: h.doneAt, boxes: h.boxes, ...(h.ui ? { ui: h.ui } : {}),
+      rec.events.push({ label: `egg ${i + 1}`, taps: h.taps, revealAt: h.revealAt, artAt: h.artAt, doneAt: h.doneAt, boxes: h.boxes, ...(h.ui ? { ui: h.ui } : {}), ...(h.noShow ? { noShow: h.noShow } : {}),
         name: h.name, rarity: h.rarity, isNew: h.isNew });
       if (i === 0) rec.hookT = h.taps[0];
       if (last) rec.payoffT = h.artAt + 0.6;

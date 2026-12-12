@@ -40,10 +40,12 @@ export function frameAt(frames, t) {
  *           CONFIG.zoom.creatureY of the height (clear of the hook band and the pill);
  * reveal:   the same on the settled picture itself: piece.share of the width, centred at CONFIG.zoom.revealY (brief 098);
  * action:   the anchor fills CONFIG.zoom.actionShare of the width or height, centred.
+ * A piece with no-show boxes (an egg being tapped, brief 100) is framed clear of them: eggCrop.
  * Kept inside the screen when it fits.
  */
 export function cropFor(piece, zoom = CLIP.zoom) {
   const A = piece.anchor;
+  if (piece.noShow) { const c = eggCrop(piece.egg, piece.noShow, zoom); if (c) return c; } // (none: the old framing, which the self-check then fails)
   let w;
   if (piece.mode === 'creature') w = piece.art.w / zoom.creatureShare;
   else if (piece.mode === 'reveal') w = piece.art.w / piece.share;
@@ -56,6 +58,28 @@ export function cropFor(piece, zoom = CLIP.zoom) {
   x = Math.min(Math.max(0, x), VW - w);
   y = Math.min(Math.max(0, y), VH - h);
   return { x: +x.toFixed(2), y: +y.toFixed(2), w: +w.toFixed(2), h: +h.toFixed(2) };
+}
+
+const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Brief 100: the crop for an egg being tapped: the widest one that keeps clear of every no-show
+ * box (CSS px), with the egg inside CONFIG.zoom.egg's limits. Null when there is none. Pure.
+ */
+export function eggCrop(egg, noShow, zoom = CLIP.zoom) {
+  const E = zoom.egg, m = E.marginCss, cy = egg.y + egg.h / 2;
+  for (let w = Math.min(VW, VH / ASPECT, egg.w / E.startShare); w >= egg.w / E.maxShare; w -= 1) {
+    const h = w * ASPECT, x = Math.min(Math.max(0, egg.x + egg.w / 2 - w / 2), VW - w);
+    const lo = Math.max(0, egg.y + egg.h - E.bottomShare * h), hi = Math.min(VH - h, egg.y - E.topShare * h);
+    const want = cy - E.centreShare * h;
+    let best = null;
+    for (let y = lo; y <= hi + 1e-9; y += 0.5) {
+      if (best !== null && Math.abs(y - want) >= Math.abs(best - want)) continue;
+      if (!noShow.some(b => meets({ x: x - m, y: y - m, w: w + 2 * m, h: h + 2 * m }, b))) best = y;
+    }
+    if (best !== null) return { x: +x.toFixed(2), y: +best.toFixed(2), w: +w.toFixed(2), h: +h.toFixed(2) };
+  }
+  return null;
 }
 
 /** A box (CSS px) in clip pixels under a crop. */

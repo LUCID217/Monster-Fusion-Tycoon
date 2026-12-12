@@ -157,7 +157,7 @@ export const RECIPES = {
         const at = shownAt(e);
         // The first egg starts mid-tap (just after its first tap lands); later eggs a frame or two before theirs.
         const from = k === 0 ? tp[0] + H.firstAfterTapSec : tp[startTap] - H.leadSec;
-        pieces.push({ group: e.label, label: e.label, anchor: union(e.boxes.egg, e.boxes.art), mode: 'creature', art: e.boxes.art, egg: e.boxes.egg, a: from, b: e.revealAt, srcMax: (e.eggGoneAt ?? e.revealAt) - 0.005, speed: ACTION });
+        pieces.push({ group: e.label, label: e.label, anchor: union(e.boxes.egg, e.boxes.art), mode: 'creature', art: e.boxes.art, egg: e.boxes.egg, ...(e.noShow ? { noShow: e.noShow } : {}), a: from, b: e.revealAt, srcMax: (e.eggGoneAt ?? e.revealAt) - 0.005, speed: ACTION });
         pieces.push(...revealPieces(e, last ? R.holdLastSec : R.holdMidSec, { group: e.label, label: `${e.label} reveal`, anchor: e.boxes.art, mode: 'reveal', share: CLIP.zoom.revealShare.hatch, ...(e.boxes.showcase ? { revealY: CLIP.zoom.revealYCard } : {}), art: e.boxes.art }, last ? 0 : R.holdMidFlexSec));
         tp.forEach((t, i) => {
           if (t < from - H.firstAfterTapSec - 1e-6) return;

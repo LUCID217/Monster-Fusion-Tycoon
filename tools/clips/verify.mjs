@@ -26,6 +26,8 @@
 //   frame with the stat panel or the progress bar; each hook line fits its box at full size and differs
 //   from the clip before (the Dex line has no pool and may shrink); the manifest's music track found
 //   under every language file, at its level (or the missing-tracks flag set).
+// Brief 100: no egg-tap frame shows the game's odds, price or unlock lines, headings or counters (the
+//   no-show boxes in capture.json); a capture from before brief 100 has none, and its line says so.
 // Any failure exits non-zero.
 // ============================================================================
 
@@ -137,6 +139,16 @@ export function checkPlan(plan, boxes, hookKey = null) {
       if (r && r.text.some(b => overlap(boxUnder(b, f), hook))) hits.add(r.label);
     });
     for (const l of hits) bad.push(`${l}: the hook line overlaps the game's text`);
+  }
+  // Brief 100: an egg being tapped never shares the frame with the game's odds, price or unlock lines, headings or
+  // counters (boxes recorded with the capture, CSS px). The crop is the widest a frame shows: punches and kicks only
+  // zoom in, a whip slides over plain colour. Reveals keep their own framing and are not checked here.
+  for (const p of plan.pieces) {
+    if (!p.noShow) continue;
+    const frames = plan.frames.filter(f => f.piece === p.label);
+    const seen = p.noShow.filter(b => frames.some(f => overlap(f.crop, b)));
+    if (seen.length) bad.push(`${p.label}: the game's text is in the egg frames (${[...new Set(seen.map(b => b.what))].slice(0, 4).map(w => `"${w}"`).join(', ')})`);
+    if (!(p.egg.w / p.crop.w >= CLIP.zoom.egg.minShare)) bad.push(`${p.label}: the egg is ${Math.round(p.egg.w / p.crop.w * 100)}% of the width (want ≥ ${CLIP.zoom.egg.minShare * 100}%)`);
   }
   // Frame 0: a sharp creature or egg, big.
   const f0 = plan.frames[0], z = plan.frame0, F0 = CLIP.frame0, pct = v => `${(v * 100).toFixed(0)}%`;
@@ -263,7 +275,7 @@ export function verifyWeek(weekDir) {
       if (existsSync(master)) bad.push(...checkStill(master, plan));
       const uniq = [...new Set(bad.map(b => b.replace(/^[A-Z-]+: /, '')))];
       if (uniq.length) fail(`FAIL ${clip.id} plan: ${uniq.join('; ')}`);
-      else lines.push(`ok   ${clip.id} plan: ${plan.total.toFixed(2)} s, first reveal ${plan.reveals[0].t.toFixed(2)} s, creature ${Math.round(Math.min(...plan.reveals.map(r => r.share)) * 100)}%+, sharp ${plan.reveals.map(r => r.sharpSec.toFixed(2)).join(' / ')} s, frame 0 ${plan.frame0.what} ${Math.round(plan.frame0.share * 100)}%, ${plan.beats.length} beats, ${plan.flashes.length} flashes, max ${plan.maxSpeed}x`);
+      else lines.push(`ok   ${clip.id} plan: ${plan.total.toFixed(2)} s, first reveal ${plan.reveals[0].t.toFixed(2)} s, creature ${Math.round(Math.min(...plan.reveals.map(r => r.share)) * 100)}%+, sharp ${plan.reveals.map(r => r.sharpSec.toFixed(2)).join(' / ')} s, frame 0 ${plan.frame0.what} ${Math.round(plan.frame0.share * 100)}%, ${plan.beats.length} beats, ${plan.flashes.length} flashes, max ${plan.maxSpeed}x${plan.moment !== 'hatch' ? '' : plan.pieces.some(p => p.noShow) ? ', egg frames clear of game text' : ', egg frames NOT checked for game text (captured before brief 100)'}`);
     } catch (e) { fail(`FAIL ${clip.id} plan: ${e.message.split('\n')[0]}`); }
     const files = [[null, master], ...CLIP.langs.map(l => [l, join(dir, `${clip.id}_${l}.mp4`)])];
     for (const [lang, f] of files) {
