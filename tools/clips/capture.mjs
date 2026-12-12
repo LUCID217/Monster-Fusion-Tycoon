@@ -112,6 +112,13 @@ const boxOf = (page, sel) => page.evaluate(q => {
   return { x: +b.left.toFixed(1), y: +b.top.toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1) };
 }, sel);
 
+/** The boxes (CSS px) of every visible match of the selectors: the game's text and buttons on a reveal (brief 098). */
+const boxesOf = (page, sels) => page.evaluate(qs => qs.flatMap(q => [...document.querySelectorAll(q)]).map(n => {
+  const g = document.createRange(); g.selectNodeContents(n);
+  const b = n.tagName === 'BUTTON' ? n.getBoundingClientRect() : g.getBoundingClientRect();
+  return { x: +b.left.toFixed(1), y: +b.top.toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1) };
+}).filter(b => b.w > 0 && b.h > 0), sels);
+
 /**
  * Wait until a creature picture in `sel` is on screen; returns when. The game marks the box
  * "shown" when it puts the picture in, but the file can still be decoding (the loading block
@@ -165,10 +172,11 @@ async function hatchOne(page, egg, { tapGapMs = 420, holdMs = 300, onShown, meas
     return { name: r.querySelector('h2')?.textContent.trim(), meta: r.querySelector('.dim')?.textContent.trim(), isNew: !!r.querySelector('.gold') };
   });
   const boxes = measure ? { egg: eggBox, art: await boxOf(page, '#hatch-art'), card: await boxOf(page, '.hatch-card') } : null;
+  const ui = measure ? { text: await boxesOf(page, ['.hatch-card h2', '.hatch-card .dim']), buttons: await boxesOf(page, ['#hatch-done']) } : null;
   const doneAt = now();
   await page.click('#hatch-done');
   await page.waitForTimeout(250);
-  return { ...info, rarity: rarityOf(info.meta), egg: egg || 'mystery', shownAt, taps, revealAt, artAt, doneAt, boxes };
+  return { ...info, rarity: rarityOf(info.meta), egg: egg || 'mystery', shownAt, taps, revealAt, artAt, doneAt, boxes, ui };
 }
 
 const rarityOf = meta => (/·\s*([a-z]+)/i.exec(meta || '') || [])[1] || null;
@@ -241,7 +249,7 @@ const MOMENTS = {
       const egg = rng.next() < 0.3 ? null : rng.pick(elements);
       const h = await hatchOne(page, egg, { tapGapMs: 480, holdMs: last ? CAPTURE.holdRevealMs : 1200, measure: true });
       rec.segments.push({ a: h.shownAt - 0.05, b: h.doneAt, label: `egg ${i + 1}` });
-      rec.events.push({ label: `egg ${i + 1}`, taps: h.taps, revealAt: h.revealAt, artAt: h.artAt, doneAt: h.doneAt, boxes: h.boxes,
+      rec.events.push({ label: `egg ${i + 1}`, taps: h.taps, revealAt: h.revealAt, artAt: h.artAt, doneAt: h.doneAt, boxes: h.boxes, ...(h.ui ? { ui: h.ui } : {}),
         name: h.name, rarity: h.rarity, isNew: h.isNew });
       if (i === 0) rec.hookT = h.taps[0];
       if (last) rec.payoffT = h.artAt + 0.6;

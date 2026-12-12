@@ -1,5 +1,7 @@
 # Generated ComfyUI images (provenance lives in configs/ and each run's manifest.json)
 output/
+# Clip music (brief 098): licensed tracks stay on the laptop, this repo is public. LICENCE.md may be committed.
+tools/clips/[Mm]usic/*.mp3
 
 # ComfyUI scratch tools copied from the shared workspace; tools/art/comfy_style_v1.py replaces them
 /comfy_client.py

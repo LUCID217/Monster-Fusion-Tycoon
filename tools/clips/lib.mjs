@@ -39,6 +39,9 @@ export const CLIP = {
   beats: CONFIG.beats,
   rarity: CONFIG.rarity,
   pop: CONFIG.pop,
+  reveal: CONFIG.reveal,             // brief 098: reveal holds
+  frame0: CONFIG.frame0,
+  music: CONFIG.music,
   holdBeforeEndMaxSec: CONFIG.holdBeforeEndMaxSec,
   masterName: '_master-no-text.mp4', // brief 066: so nobody watches it as the finished clip
   idle: CONFIG.idle,
@@ -73,6 +76,29 @@ export function weekMix(n, mix) {
     const pick = want.filter(w => w.n > 0).sort((x, y) => cur[y.k] - cur[x.k])[0];
     cur[pick.k] -= total;
     out.push(pick.k);
+  }
+  return out;
+}
+
+/**
+ * The hook line key for each clip (brief 098): the clip's moment's pool in turn, so the lines
+ * spread evenly. A line that doesn't fit the hook box in every language is skipped for the next
+ * in its pool; "3 EGGS" lines (needsEggs) only on 3-egg clips; never the line of the clip just
+ * before. Pure. clips: [{ moment, eggs }]; fits(key) → bool. Returns [{ key, skipped: [keys] }].
+ */
+export function hookKeys(clips, pools, fits, needsEggs = { 'hatch.4': 3 }) {
+  const at = {}, out = [];
+  for (const { moment, eggs } of clips) {
+    const pool = pools[moment], skipped = [];
+    let pick = null;
+    for (let tries = 0; tries < pool.length && !pick; tries++) {
+      const key = `${moment}.${pool[(at[moment] = (at[moment] ?? -1) + 1) % pool.length]}`;
+      if (!fits(key)) { skipped.push(key); continue; }
+      if (needsEggs[key] && eggs !== needsEggs[key]) continue;
+      if (pool.length > 1 && out.length && out[out.length - 1].key === key) continue;
+      pick = key;
+    }
+    out.push({ key: pick ?? `${moment}.${pool[0]}`, skipped });
   }
   return out;
 }

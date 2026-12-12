@@ -1,5 +1,5 @@
 // ============================================================================
-// tools/clips/verify.mjs: self-check of a week's clips (briefs 060, 063, 066, 087).
+// tools/clips/verify.mjs: self-check of a week's clips (briefs 060, 063, 066, 087, 098).
 //
 //   node tools/clips/verify.mjs --week 2026-W51
 //
@@ -20,13 +20,21 @@
 //   - the hook line at 0.3 s and 2.0 s; no title logo in the first 1.5 s (the end card's
 //     logo box, below the hook band, clean at 0.5 s and 1.2 s);
 //   - the pill mid-clip; the end card's logo and "link in bio" in the last second.
+// Brief 098: every reveal sharp and settled for reveal.minSharpSec (the last minSharpLastSec), from
+//   the plan and from the master's own pixels; the pop over no game text and the pill over no game
+//   button (frame by frame); frame 0 a sharp creature or egg at least frame0.minShare wide; no fusion
+//   frame with the stat panel or the progress bar; each hook line fits its box at full size and differs
+//   from the clip before (the Dex line has no pool and may shrink); the manifest's music track found
+//   under every language file, at its level (or the missing-tracks flag set).
 // Any failure exits non-zero.
 // ============================================================================
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIP, ROOT, args, probe, run, isMain } from './lib.mjs';
-import { endCardFrom } from './burn.mjs';
+import { endCardFrom, popKind, popShift } from './burn.mjs';
+import { POP_STEPS } from './overlays.mjs';
+import { identifyMusic, listMusic } from './music.mjs';
 import { planClip } from './cut.mjs';
 
 /** Problems with one file's probe ([] when it passes). */
@@ -61,11 +69,11 @@ export function checkLoudness({ lufs, truePeak }) {
 }
 
 /** PSNR (dB) between two files at time t, inside box { x, y, w, h }. Infinity when identical. */
-export function psnrAt(fileA, fileB, t, box) {
+export function psnrAt(fileA, fileB, t, box, tB = t) {
   const even = v => Math.max(2, Math.floor(v) - (Math.floor(v) % 2));
   const crop = `crop=${even(box.w)}:${even(box.h)}:${Math.max(0, Math.floor(box.x))}:${Math.max(0, Math.floor(box.y))}`;
-  const r = run('ffmpeg', ['-hide_banner', '-nostats', '-ss', t.toFixed(3), '-i', fileA, '-ss', t.toFixed(3), '-i', fileB,
-    '-filter_complex', `[0:v]${crop}[a];[1:v]${crop}[b];[a][b]psnr`, '-frames:v', '1', '-f', 'null', '-']);
+  const r = run('ffmpeg', ['-hide_banner', '-nostats', '-ss', t.toFixed(3), '-i', fileA, '-ss', tB.toFixed(3), '-i', fileB,
+    '-filter_complex', `[0:v]trim=end_frame=1,${crop}[a];[1:v]trim=end_frame=1,${crop}[b];[a][b]psnr`, '-frames:v', '1', '-f', 'null', '-']);
   const m = /average:(inf|[\d.]+)/.exec(r.stderr);
   if (!r.ok || !m) throw new Error(`psnr failed on ${fileA} at ${t}s`);
   return m[1] === 'inf' ? Infinity : Number(m[1]);
@@ -84,10 +92,10 @@ export function boxUnder(box, f) {
 
 /**
  * The plan-level checks of brief 087 for one clip ([] when it passes). Pure: plan from planClip,
- * pill: the pill's box (clip px).
+ * boxes: one language's overlay boxes (pill, pop_*; clip px).
  */
-export function checkPlan(plan, pill) {
-  const bad = [];
+export function checkPlan(plan, boxes, hookKey = null) {
+  const bad = [], pill = boxes.pill;
   const B = CLIP.beats, fps = CLIP.fps;
   if (!(plan.total >= CLIP.minSec - 1e-6 && plan.total <= CLIP.maxSec + 1e-6)) bad.push(`planned ${plan.total.toFixed(2)} s`);
   if (!plan.reveals.length) bad.push('no reveal');
@@ -100,7 +108,50 @@ export function checkPlan(plan, pill) {
     if (!f.revealed || !f.art || t < CLIP.pillFromSec || t >= plan.endCardFrom) return;
     if (overlap(boxUnder(f.art, f), pill)) hits++;
   });
+  plan.frames.forEach((f, i) => { if (f.tiles && i / fps >= CLIP.pillFromSec && !f.dx && f.tiles.some(x => overlap(boxUnder(x.to, f), pill))) hits++; });
   if (hits) bad.push(`the pill overlaps the creature on ${hits} frame(s)`);
+  // Brief 098: every reveal sharp and settled long enough (the last one longer).
+  plan.reveals.forEach((r, i) => {
+    const want = i === plan.reveals.length - 1 ? CLIP.reveal.minSharpLastSec : CLIP.reveal.minSharpSec;
+    if (!(r.sharpSec >= want - 1e-3)) bad.push(`${r.label}: sharp for ${(r.sharpSec ?? 0).toFixed(2)} s (want ≥ ${want} s)`);
+  });
+  // The pill never over the game's own buttons, the pop never over the game's own text, frame by frame.
+  const pillHits = new Set(), popHits = new Set();
+  plan.frames.forEach((f, i) => {
+    const t = i / fps, r = f.revealed && plan.reveals.find(x => x.label === f.revealed);
+    if (!r || t >= plan.endCardFrom) return;
+    if (t >= CLIP.pillFromSec && r.buttons.some(b => overlap(boxUnder(b, f), pill))) pillHits.add(r.label);
+    const p = plan.pops.find(x => x.label === r.label && t >= x.t - 1e-6 && t < x.until);
+    if (!p) return;
+    const box = boxes[popKind(p, Math.min(POP_STEPS.length - 1, Math.round((t - p.t) * fps)))];
+    if (r.text.some(b => overlap(boxUnder(b, f), { ...box, y: box.y + popShift(plan.moment) }))) popHits.add(r.label);
+  });
+  for (const l of pillHits) bad.push(`${l}: the pill overlaps a game button`);
+  for (const l of popHits) bad.push(`${l}: the pop overlaps the game's text`);
+  // The hook line never over the game's own text on a reveal (punches aside: a frame or two, under the flash).
+  const hook = hookKey && boxes[`hook_${hookKey.replace('.', '_')}`];
+  if (hook && plan.moment !== 'dex') { // (a Dex hook's band is solid: it hides the page's heading)
+    const hits = new Set();
+    plan.frames.forEach((f, i) => {
+      const r = i / fps < CLIP.hook.holdSec && f.revealed && f.scale === 1 && plan.reveals.find(x => x.label === f.revealed);
+      if (r && r.text.some(b => overlap(boxUnder(b, f), hook))) hits.add(r.label);
+    });
+    for (const l of hits) bad.push(`${l}: the hook line overlaps the game's text`);
+  }
+  // Frame 0: a sharp creature or egg, big.
+  const f0 = plan.frames[0], z = plan.frame0, F0 = CLIP.frame0, pct = v => `${(v * 100).toFixed(0)}%`;
+  if (f0.blur || f0.dx || f0.flash) bad.push('frame 0 is blurred or flashed');
+  if (z.settledAt && f0.srcT < z.settledAt - 1e-6) bad.push('frame 0: the creature has not settled');
+  if (!(z.share >= F0.minShare)) bad.push(`frame 0: ${z.what} ${pct(z.share)} of the width (want ≥ ${pct(F0.minShare)})`);
+  if (z.pairShare !== undefined && !(z.pairShare >= F0.pairShare)) bad.push(`frame 0: the pair fills ${pct(z.pairShare)} of the width`);
+  if (z.cardShare !== undefined && !(z.cardShare >= F0.cardShare)) bad.push(`frame 0: the first card fills ${pct(z.cardShare)} of the width`);
+  // No fusion frame shows the stat panel or the progress screen (source boxes, CSS px).
+  if (plan.moment === 'fusion') {
+    if (z.what !== 'two parents' || !plan.panels.length) bad.push('a fusion clip must open on its two parents');
+    const shows = f => (f.tiles ? [f.backdrop, ...f.tiles.map(x => x.from)] : [f.crop]);
+    const n = plan.frames.filter(f => shows(f).some(c => plan.panels.some(p => f.srcT >= p.a && f.srcT < p.b && overlap(c, p.box)))).length;
+    if (n) bad.push(`the stat panel or the progress bar is on screen on ${n} frame(s)`);
+  }
   // Beats: each a visual change with a sound; in every window; no long gap.
   const beats = plan.beats;
   for (const b of beats) {
@@ -124,12 +175,12 @@ export function checkPlan(plan, pill) {
 }
 
 /** The overlay probes for one language file: [name, time, box, wantDrawn] (pure, so selftest can check them). */
-export function overlayProbes(duration, boxes, moment) {
+export function overlayProbes(duration, boxes, hookKey) {
   const endFrom = endCardFrom(duration);
-  const hook = boxes[`hook_${moment}`];
+  const hook = boxes[`hook_${hookKey.replace('.', '_')}`];
   const logo = boxes.endLogo;
-  // Below the hook band and above where a pop could be: only the end card's logo could draw here early.
-  const top = Math.max(logo.y, 540), bottom = Math.min(logo.y + logo.h, CLIP.pop.top - 20);
+  // Below the hook band and under where a pop could be: only the end card's logo could draw here early.
+  const top = Math.max(logo.y, CLIP.pop.top.hatch + 190), bottom = logo.y + logo.h;
   const logoEarly = { x: logo.x, y: top, w: logo.w, h: Math.max(2, bottom - top) };
   return [
     ['hook line at 0.3 s', 0.3, hook, true],
@@ -143,13 +194,40 @@ export function overlayProbes(duration, boxes, moment) {
 }
 
 /** Overlay checks for one language file against its master. */
-export function checkOverlays(file, master, duration, boxes, moment) {
+export function checkOverlays(file, master, duration, boxes, hookKey) {
   const bad = [];
   const DRAWN = 30, CLEAN = 38;
-  for (const [name, t, box, drawn] of overlayProbes(duration, boxes, moment)) {
+  for (const [name, t, box, drawn] of overlayProbes(duration, boxes, hookKey)) {
     let p;
     try { p = psnrAt(file, master, t, box); } catch (e) { bad.push(e.message); continue; }
     if (drawn ? !(p < DRAWN) : !(p > CLEAN)) bad.push(`${name}: PSNR ${p === Infinity ? 'inf' : p.toFixed(1)} dB`);
+  }
+  return bad;
+}
+
+/** Brief 098: the clip's own track is under this language file, at its planned level ([] when it passes). */
+export function checkMusic(file, master, duration, clip, manifest, tracks) {
+  if (!manifest.music?.tracks?.length) return manifest.music?.missing ? [] : ['no music, and the manifest does not say the tracks are missing'];
+  if (!clip.music) return ['no music track in the manifest'];
+  const found = identifyMusic(file, master, tracks, duration, clip.music.makeupDb)[0];
+  if (!found || found.r < 0.7) return [`no music found (best match ${found?.letter} ${found?.r.toFixed(2)})`];
+  if (found.letter !== clip.music.letter) return [`music is track ${found.letter}, the manifest says ${clip.music.letter}`];
+  if (Math.abs(found.gainDb - clip.music.gainDb) > 1.5) return [`music at ${found.gainDb.toFixed(1)} dB, planned ${clip.music.gainDb} dB`];
+  return [];
+}
+
+/**
+ * Brief 098, from the picture: each creature really is settled while it is held. Two moments of the
+ * master, at the start and the end of the sharp stretch, must match inside the picture.
+ */
+export function checkStill(master, plan) {
+  const bad = [];
+  for (const r of plan.reveals) {
+    if (plan.moment === 'dex' && r === plan.reveals[0]) continue; // the opener pushes in slowly
+    const idx = plan.frames.map((f, i) => (f.revealed === r.label && !f.blur && !f.flash && Math.abs(f.scale - 1) < 1e-3 && i < Math.round(plan.endCardFrom * CLIP.fps) ? i : -1)).filter(i => i >= 0);
+    const a = idx[0] + 8, b = idx[idx.length - 1]; // (the rarity ring has faded 8 frames on)
+    const p = psnrAt(master, master, (a - 0.5) / CLIP.fps, r.box, (b - 0.5) / CLIP.fps);
+    if (!(p > 30)) bad.push(`${r.label}: the held creature still changes (PSNR ${p.toFixed(1)} dB)`);
   }
   return bad;
 }
@@ -166,6 +244,12 @@ export function verifyWeek(weekDir) {
   const bf = join(weekDir, '_overlays', 'boxes.json');
   if (!existsSync(bf)) return { ok: false, lines: [`no _overlays/boxes.json in ${weekDir}`] };
   const boxes = JSON.parse(readFileSync(bf, 'utf8'));
+  const music = listMusic();
+  manifest.clips.forEach((clip, i) => {
+    if (i && clip.hookKey === manifest.clips[i - 1].hookKey) fail(`FAIL ${clip.id}: same hook line as the clip before it (${clip.hookKey})`);
+    if (clip.hookKey === 'hatch.4' && clip.reveals.length !== 3) fail(`FAIL ${clip.id}: a "3 EGGS" line on ${clip.reveals.length} eggs`);
+    if (clip.moment !== 'dex') for (const l of CLIP.langs) if (!boxes[l].hookFits?.[clip.hookKey]) fail(`FAIL ${clip.id} ${l}: hook line ${clip.hookKey} does not fit its box at ${CLIP.hook.fontPx} px`);
+  });
   for (const clip of manifest.clips) {
     const dir = join(weekDir, clip.id);
     const master = join(dir, CLIP.masterName);
@@ -175,10 +259,11 @@ export function verifyWeek(weekDir) {
       const cut = JSON.parse(readFileSync(join(dir, 'raw', 'cut.json'), 'utf8'));
       const bad = [];
       if (Math.abs(cut.total - plan.total) > 1e-6 || cut.frames !== plan.frames.length) bad.push('raw/cut.json does not match the plan (cut again)');
-      for (const lang of CLIP.langs) bad.push(...checkPlan(plan, boxes[lang].pill).map(b => `${lang}: ${b}`));
+      for (const lang of CLIP.langs) bad.push(...checkPlan(plan, boxes[lang], clip.hookKey).map(b => `${lang}: ${b}`));
+      if (existsSync(master)) bad.push(...checkStill(master, plan));
       const uniq = [...new Set(bad.map(b => b.replace(/^[A-Z-]+: /, '')))];
       if (uniq.length) fail(`FAIL ${clip.id} plan: ${uniq.join('; ')}`);
-      else lines.push(`ok   ${clip.id} plan: ${plan.total.toFixed(2)} s, first reveal ${plan.reveals[0].t.toFixed(2)} s, creature ${Math.round(Math.min(...plan.reveals.map(r => r.share)) * 100)}%+, ${plan.beats.length} beats, ${plan.flashes.length} flashes, max ${plan.maxSpeed}x`);
+      else lines.push(`ok   ${clip.id} plan: ${plan.total.toFixed(2)} s, first reveal ${plan.reveals[0].t.toFixed(2)} s, creature ${Math.round(Math.min(...plan.reveals.map(r => r.share)) * 100)}%+, sharp ${plan.reveals.map(r => r.sharpSec.toFixed(2)).join(' / ')} s, frame 0 ${plan.frame0.what} ${Math.round(plan.frame0.share * 100)}%, ${plan.beats.length} beats, ${plan.flashes.length} flashes, max ${plan.maxSpeed}x`);
     } catch (e) { fail(`FAIL ${clip.id} plan: ${e.message.split('\n')[0]}`); }
     const files = [[null, master], ...CLIP.langs.map(l => [l, join(dir, `${clip.id}_${l}.mp4`)])];
     for (const [lang, f] of files) {
@@ -188,7 +273,7 @@ export function verifyWeek(weekDir) {
         p = probe(f);
         bad = checkProbe(p);
         if (p.hasAudio) { loud = loudness(f); bad.push(...checkLoudness(loud)); }
-        if (lang && existsSync(master)) bad.push(...checkOverlays(f, master, p.duration, boxes[lang], clip.moment));
+        if (lang && existsSync(master)) bad.push(...checkOverlays(f, master, p.duration, boxes[lang], clip.hookKey), ...checkMusic(f, master, p.duration, clip, manifest, music.tracks));
       } catch (e) { bad = [e.message]; }
       const info = p ? ` (${p.duration.toFixed(2)} s${loud ? `, ${loud.lufs.toFixed(1)} LUFS, peak ${loud.truePeak.toFixed(1)} dBTP` : ''})` : '';
       if (bad.length) fail(`FAIL ${f}${info}: ${bad.join(', ')}`);

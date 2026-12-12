@@ -18,6 +18,10 @@
 // the width at each reveal; attention beats (a visual change with its own sound) at least
 // once in 0-2, 2-5 and 5-9 s; 1.3x on taps and reveals; the best reveal last; the 2C logo only
 // on the end card (the last 1.5 s). The week's mix is about 60% hatch, 30% fusion, 10% Dex.
+// Brief 098: 3-egg hatch clips, reveals held a second or more, fusions opening on their parents,
+// a hook line per clip from a pool, and a music track per clip (tools/clips/music/, rotated);
+// _music-test/ has clip 01 and the first fusion clip under every track (to listen to, not to post).
+// clean.mjs frees the raw frames once the self-check passes.
 // The text-free master is <id>/_master-no-text.mp4 (not a clip to watch or post).
 // Also writes <id>/strip.jpg (frames at 0, 1, 2, 5 and 8 s of the EN file) and _upload/
 // (the language files to post, flat).
@@ -28,12 +32,14 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { CLIP, CONFIG, ROOT, playwright, rngFrom, args, run, weekMix } from './lib.mjs';
+import { CLIP, CONFIG, ROOT, playwright, rngFrom, args, run, weekMix, hookKeys } from './lib.mjs';
 import { preflight } from './preflight.mjs';
 import { CAPTURE, MOMENT_NAMES, prepareSave, captureMoment, launchCaptureBrowser } from './capture.mjs';
 import { planClip, frameAt, cutMaster } from './cut.mjs';
 import { FitError } from './recipes.mjs';
-import { renderOverlays, loadStrings } from './overlays.mjs';
+import { settleCapture } from './settle.mjs';
+import { listMusic } from './music.mjs';
+import { renderOverlays, loadStrings, HOOK_POOLS } from './overlays.mjs';
 import { burnAll } from './burn.mjs';
 import { verifyWeek, checkPlan } from './verify.mjs';
 
@@ -61,6 +67,9 @@ if (!pf.ok && !captureOnly) {
 }
 const ffmpeg = pf.ok && !captureOnly;
 
+const music = listMusic();
+console.log(music.tracks.length ? `music: ${music.tracks.map(t => `${t.letter} = ${t.name}`).join(', ')}${music.licence ? '' : ' (no LICENCE.md)'}` : 'music: no tracks, clips are made without');
+
 const weekDir = join(ROOT, 'output', 'clips', week);
 mkdirSync(weekDir, { recursive: true });
 const rel = p => relative(weekDir, p).replace(/\\/g, '/');
@@ -81,6 +90,10 @@ try {
   console.log(`overlays: ${CLIP.langs.join(', ')}`);
   console.log(`moments: ${moments.join(', ')}`);
 
+  // The hook line of each clip: its moment's pool in turn (brief 098).
+  const fits = key => CLIP.langs.every(l => boxes[l].hookFits[key]);
+  const hooks = hookKeys(moments.map(m => ({ moment: m, eggs: m === 'hatch' ? CONFIG.hatch.eggs[1] : null })), HOOK_POOLS, fits);
+
   // 3. Each clip: capture (or reuse), plan (captured again if it can't be cut to the shape), cut, burn, cover.
   for (let n = 1; n <= count; n++) {
     const moment = moments[n - 1];
@@ -90,8 +103,9 @@ try {
     mkdirSync(dir, { recursive: true });
     const t0 = Date.now();
     let cap = null, cut = null;
-    if (reuse && existsSync(join(rawDir, 'capture.json'))) {
-      cap = JSON.parse(readFileSync(join(rawDir, 'capture.json'), 'utf8'));
+    if (reuse && existsSync(join(rawDir, 'capture.json')) && existsSync(join(rawDir, 'frames'))) {
+      cap = settleCapture(rawDir);
+      liveVersion = cap.keeper?.schema ?? liveVersion;
       cut = planClip(cap);
       console.log(`${id}: reusing raw capture`);
     } else {
@@ -105,8 +119,9 @@ try {
           cap = await captureMoment(capBrowser, { moment, save: prep.save, rng, outDir: rawDir });
           cap.keeper = { creatures: prep.creatures, species: prep.discovered, schema: prep.liveVersion };
           writeFileSync(join(rawDir, 'capture.json'), JSON.stringify(cap, null, 1));
+          if (pf.ok) cap = settleCapture(rawDir, cap);
           cut = planClip(cap);
-          const bad = checkPlan(cut, boxes.EN.pill);
+          const bad = checkPlan(cut, boxes.EN);
           if (bad.length) throw new FitError(bad.join('; '));
           break;
         } catch (e) {
@@ -121,29 +136,45 @@ try {
     copyFileSync(join(rawDir, 'frames', cap.frames[frameAt(cap.frames, cut.pieces.find(p => p.group === best.label && p.hold)?.a ?? cap.payoffT)].f), cover); // the best reveal, full size, straight from the capture
     const files = { master: null, langs: {} };
     const t1 = Date.now();
-    let strip = null;
+    const { key: hookKey, skipped: hookSkipped } = hooks[n - 1];
+    const track = music.tracks.length ? music.tracks[(n - 1) % music.tracks.length] : null;
+    let strip = null, bed = null;
     if (ffmpeg) {
       const master = join(dir, CLIP.masterName);
       await cutMaster(rawDir, master, browser, cap);
       files.master = rel(master);
-      for (const [lang, f] of Object.entries(burnAll(master, overlays, id, { moment, pops: cut.pops }))) files.langs[lang] = rel(f);
+      const burnt = burnAll(master, overlays, id, { moment, hookKey, pops: cut.pops, reveals: cut.reveals, track });
+      bed = burnt.music;
+      for (const [lang, f] of Object.entries(burnt.files)) files.langs[lang] = rel(f);
+      // The listening test (brief 098): clip 01 and the first fusion clip, EN, under every track.
+      if (music.tracks.length && (n === 1 || (moment === 'fusion' && !moments.slice(0, n - 1).includes('fusion')))) {
+        const testDir = join(weekDir, '_music-test');
+        mkdirSync(testDir, { recursive: true });
+        for (const tr of music.tracks) burnAll(master, overlays, id, { moment, hookKey, pops: cut.pops, reveals: cut.reveals, track: tr, langs: ['EN'], name: l => join(testDir, `${id}_${l}_music-${tr.letter}.mp4`) });
+      }
       strip = stripOf(join(dir, `${id}_EN.mp4`), join(dir, 'strip.jpg'), cut.total);
     }
     const sounds = {};
     for (const c of cut.cues) sounds[c.sfx] = (sounds[c.sfx] || 0) + 1;
     clips.push({
-      id, moment, angle: cap.angle, shows: cap.shows, keeper: cap.keeper || null,
+      id, moment, hookKey, hookSkipped, music: bed ? { letter: bed.letter, name: bed.name, gainDb: bed.gainDb, makeupDb: bed.makeupDb, stingLufs: bed.stingLufs } : null, angle: cap.angle, shows: cap.shows, keeper: cap.keeper || null,
       durationSec: +cut.total.toFixed(2), pieces: cut.pieces.map(p => `${p.label} ${p.speed}x ${(p.out1 - p.out0).toFixed(2)} s`),
       hookSec: [0, CLIP.hook.holdSec], pillFromSec: CLIP.pillFromSec, endCardFromSec: +cut.endCardFrom.toFixed(2),
-      firstRevealSec: cut.reveals[0]?.t ?? null, reveals: cut.reveals.map(r => ({ t: r.t, name: r.name, rarity: r.rarity, isNew: r.isNew, widthShare: r.share, pop: r.pop?.kind ?? null })),
+      firstRevealSec: cut.reveals[0]?.t ?? null, reveals: cut.reveals.map(r => ({ t: r.t, name: r.name, rarity: r.rarity, isNew: r.isNew, widthShare: r.share, pop: r.pop?.kind ?? null, sharpSec: r.sharpSec, holdSec: r.holdSec })),
       best: { name: best.name, rarity: best.rarity, isNew: best.isNew },
       beats: cut.beats.map(b => ({ t: +b.t.toFixed(2), visual: b.visual, sound: b.sfx.map(x => x[0]).join(' + ') })),
-      maxSpeed: cut.maxSpeed, holdBeforeEndSec: cut.holdBeforeEnd,
+      frame0: cut.frame0, maxSpeed: cut.maxSpeed, holdBeforeEndSec: cut.holdBeforeEnd,
       sounds, captureSec: +captureSec.toFixed(1), encodeSec: +((Date.now() - t1) / 1000).toFixed(1),
+      game: { frame0: cut.frame0, reveals: cut.reveals.map(r => ({ label: r.label, creature: r.box, text: r.text, buttons: r.buttons })) },
       cover: rel(cover), strip: strip ? rel(strip) : null, files,
     });
-    console.log(`${id}: ${cut.total.toFixed(1)} s, first reveal ${cut.reveals[0].t.toFixed(2)} s, ${cut.beats.length} beats, best ${best.name} (${best.rarity}${best.isNew ? ', new' : ''}), capture ${captureSec.toFixed(0)} s${ffmpeg ? `, ${Object.keys(files.langs).length} language files` : ' (no ffmpeg: not cut)'}`);
+    console.log(`${id}: ${cut.total.toFixed(1)} s, first reveal ${cut.reveals[0].t.toFixed(2)} s, sharp ${cut.reveals.map(r => r.sharpSec.toFixed(2)).join(' / ')} s, hook ${hookKey}, music ${track?.letter ?? 'none'}, ${cut.beats.length} beats, best ${best.name} (${best.rarity}${best.isNew ? ', new' : ''}), capture ${captureSec.toFixed(0)} s${ffmpeg ? `, ${Object.keys(files.langs).length} language files` : ' (no ffmpeg: not cut)'}`);
   }
+
+  // The game's own text, buttons and frame-0 subject per clip (clip px), beside the overlay boxes.
+  boxes.clips = Object.fromEntries(clips.map(c => [c.id, c.game]));
+  writeFileSync(join(ovDir, 'boxes.json'), JSON.stringify(boxes, null, 1));
+  for (const c of clips) delete c.game;
 
   // 4. Contact sheet: one row per clip, the EN file at 0, 1, 2, 5 and 8 s.
   if (ffmpeg) await contactSheet(browser, clips, join(weekDir, 'sheet.jpg'));
@@ -168,6 +199,7 @@ const manifest = {
   shape: { minSec: CLIP.minSec, maxSec: CLIP.maxSec, hook: CLIP.hook, firstRevealBySec: CLIP.firstRevealBySec, zoom: CLIP.zoom, speed: CLIP.speed, pillFromSec: CLIP.pillFromSec, endCardSec: CLIP.endCardSec, beats: CLIP.beats },
   brand: { logo: 'tools/clips/brand/logo_2C.png (end card only)', watermark: 'tools/clips/brand/watermark_ets.png', madeBy: 'node tools/brand/make_logo.mjs --clip-assets tools/clips/brand' },
   audio: { ...CLIP.audio, source: 'tools/clips/sfx/synth.mjs (generated by our own code, no samples)' },
+  music: { tracks: music.tracks.map(({ letter, name }) => ({ letter, name })), namedByEugene: music.named, licenceFile: music.licence, missing: music.tracks.length < 3 || !music.licence, rotation: 'clip order' },
   replaced: replaced ? rel(replaced.dir) : null,
   cut: ffmpeg, runSec: +((Date.now() - started) / 1000).toFixed(1),
   clips,
@@ -201,7 +233,7 @@ function setAsideOld(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.name === '_replaced') continue;
     if (!e.isDirectory()) { if (['handoff.md', 'manifest.json', 'sheet.jpg'].includes(e.name)) moves.push(e.name); continue; }
-    if (e.name === '_overlays' || e.name === '_upload') { moves.push(e.name); continue; }
+    if (['_overlays', '_upload', '_music-test'].includes(e.name)) { moves.push(e.name); continue; }
     for (const f of readdirSync(join(dir, e.name))) if (/\.(mp4|jpg)$/.test(f)) moves.push(join(e.name, f));
   }
   if (!moves.length) return null;
@@ -254,6 +286,19 @@ async function contactSheet(browser, list, out) {
   await page.close();
 }
 
+/** What the hand-off says about the music (brief 098 step 9). */
+function musicNote() {
+  const n = music.tracks.length;
+  if (!n) return '**music: only 0 track(s) supplied**, so there is no music under these clips.';
+  return `Music bed, about ${CLIP.music.belowStingDb} dB under the reveal sting, rotated in clip order: ${music.tracks.map(t => `${t.letter} = ${t.name}`).join('; ')}.${n < 3 ? ` **music: only ${n} track(s) supplied.**` : ''}${music.named ? '' : ' The files have no a-/b-/c- names, so the letters follow the file names in order.'}${music.licence ? '' : ' **No LICENCE.md beside the tracks: the licence, author and page of each track are not recorded yet.**'}`;
+}
+
+/** Which hook lines were skipped because they don't fit in every language (brief 098 step 10). */
+function hookNote(list) {
+  const skipped = [...new Set(list.flatMap(c => (c.hookSkipped ?? []).filter(k => k !== c.hookKey)))];
+  return skipped.length ? `**Hook lines skipped** (too long for the hook box at full size in at least one language, so the next line in the pool was used): ${skipped.map(k => `hook.${k}`).join(', ')}.` : 'Every hook line in the pools fits its box in every language.';
+}
+
 function handoff(list) {
   const strings = loadStrings();
   const drafts = CLIP.langs.filter(l => strings.langs[l].draft);
@@ -262,28 +307,33 @@ function handoff(list) {
 
 Made by \`node tools/clips/make.mjs --week ${week} --count ${count} --seed ${seed}\` on ${new Date().toISOString().slice(0, 10)}.
 Source: the live game (${CAPTURE.url}), a throwaway browser per clip, real taps on the real UI, captured at ${CAPTURE.viewport.width}×${CAPTURE.viewport.height} CSS px in real device pixels (×${CAPTURE.deviceScaleFactor}).
-Nothing here has been posted or scheduled. Every sound is synthesised by our own code (tools/clips/sfx/): no music, no samples, no licence question.
+Nothing here has been posted or scheduled. Every sound effect is synthesised by our own code (tools/clips/sfx/). ${musicNote()}
 
-**Shape (brief 087, the attention cut):** gameplay already moving at frame 0, cropped to the action; the hook line from frame 0 for ${CLIP.hook.holdSec} s; the first reveal by ${CLIP.firstRevealBySec} s; the creature at least ${CLIP.zoom.minShare * 100}% of the width at every reveal; a beat (a visual change with its own sound) at least once in 0-2, 2-5 and 5-9 s; taps, cracks and reveal animations at ${CLIP.speed.action}x (sounds stay on their events, never pitched up; the fusion timer and the odds are never sped up, the timer is cut); the best reveal last; the 2C logo only on the end card (the last ${CLIP.endCardSec} s).
+**Shape (brief 087, the attention cut):** gameplay already moving at frame 0, cropped to the action; the hook line from frame 0 for ${CLIP.hook.holdSec} s; the first reveal by ${CLIP.firstRevealBySec} s; the creature at least ${Math.round(CLIP.zoom.minShare * 100)}% of the width at every reveal; a beat (a visual change with its own sound) at least once in 0-2, 2-5 and 5-9 s; taps, cracks and reveal animations at ${CLIP.speed.action}x (sounds stay on their events, never pitched up; the fusion timer and the odds are not shown); the best reveal last; the 2C logo only on the end card (the last ${CLIP.endCardSec} s).
+**Brief 098:** hatch clips have 3 eggs; every reveal holds at least ${CLIP.reveal.minSharpSec} s sharp (the last at least ${CLIP.reveal.minSharpLastSec} s); a hold longer than the footage stays on the game's last, still frame; fusion clips open on the two parents and never show the odds panel or the progress bar; the Dex clip opens on a settled card.
+${hookNote(list)}
 **Rarity pops are the game's own:** a pop only for uncommon and above or a new species, with the rarity and new-species flag read from the game's reveal card.
 **${drafts.join(' and ')} strings (hook lines, pops, CTA) are drafts, not native-checked.**
 
 **Watch and post the language files (\`<id>_<LANG>.mp4\`).** \`_upload/\` has this week's ${CONFIG.upload.langs.join(', ')} files, flat. Each clip folder also has \`_master-no-text.mp4\` (the source for the language files: don't post it) and \`strip.jpg\` (the EN file at ${STRIP_AT.join(', ')} s).
 
-| id | game | type | source | languages done | file paths | hook or angle | real-gameplay check | CTA pill and end card present | anything unchecked |
-|---|---|---|---|---|---|---|---|---|---|
+| id | game | type | hook key | music | reveal holds (sharp s) | source | languages done | file paths | hook or angle | real-gameplay check | CTA pill and end card present | anything unchecked |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
 `;
   const rows = list.map(c => {
     const paths = c.files.master
       ? [...CLIP.langs.map(l => `\`${c.files.langs[l]}\``), `\`${c.cover}\``, `\`${c.strip}\``, `(source, not for posting: \`${c.files.master}\`)`].join('<br>')
       : `\`${c.cover}\` (MP4s not made yet)`;
-    const hook = `"${strings.langs.EN.hook[c.moment]}"`;
+    const hook = `"${strings.langs.EN.hook[c.moment][c.hookKey.split('.')[1]]}"`;
     const shown = c.reveals.map(r => `${r.name} (${r.rarity}${r.isNew ? ', new species' : ''})`).join(' → ');
     const unchecked = [`${drafts.join(' and ')} strings not native-checked`, 'not watched on a phone yet'];
+    for (const r of c.reveals) if (r.pop === 'legendary') unchecked.push(`LEGENDARY! pop is EN only: missing in ${CLIP.langs.filter(l => !strings.langs[l].pop.legendary).join(', ')}`);
     if (!c.files.master) unchecked.push('MP4s not cut (ffmpeg missing)');
-    return `| ${c.id} | Monster Fusion Tycoon | ${c.moment} (${c.durationSec} s) | live site, scripted capture | ${done} | ${paths} | ${hook}; ${c.angle}. Reveals: ${shown}; ends on the best | yes: real game, real taps; cuts drop waits (the fusion timer, still screens); taps and reveals at ${c.maxSpeed}x at most; eggs or species reordered so the best is last, each one real; keeper save built by hatching eggs in the game with a topped-up purse | ${c.files.master ? `yes, burnt in (hook 0-${CLIP.hook.holdSec} s, watermark, pill from ${c.pillFromSec} s, end card with the 2C logo from ${c.endCardFromSec} s)` : 'overlays rendered, not burnt in yet'} | ${unchecked.join('; ')} |`;
+    return `| ${c.id} | Monster Fusion Tycoon | ${c.moment} (${c.durationSec} s) | ${c.hookKey} | ${c.music?.letter ?? 'none'} | ${c.reveals.map(r => r.sharpSec.toFixed(2)).join(' / ')} | live site, scripted capture | ${done} | ${paths} | ${hook}; ${c.angle}. Reveals: ${shown}; ends on the best | yes: real game, real taps; cuts drop waits (the fusion timer, still screens); ${c.moment === 'fusion' ? 'the parents are two zoomed crops of their own den cards; ' : ''} taps and reveals at ${c.maxSpeed}x at most; eggs or species reordered so the best is last, each one real; keeper save built by hatching eggs in the game with a topped-up purse | ${c.files.master ? `yes, burnt in (hook 0-${CLIP.hook.holdSec} s, watermark, pill from ${c.pillFromSec} s, end card with the 2C logo from ${c.endCardFromSec} s)` : 'overlays rendered, not burnt in yet'} | ${unchecked.join('; ')} |`;
   });
   const beatLists = list.map(c => `### ${c.id} (${c.durationSec} s)
+
+Hook ${c.hookKey} · music ${c.music?.letter ?? 'none'} · reveals: ${c.reveals.map(r => `${r.name} at ${r.t.toFixed(2)} s, sharp for ${r.sharpSec.toFixed(2)} s`).join('; ')}
 
 ${c.strip ? `![contact strip: 0, 1, 2, 5, 8 s](${c.strip})\n\n` : ''}| time | visual | sound |
 |---|---|---|

@@ -1,6 +1,6 @@
 // ============================================================================
 // tools/clips/recipes.mjs: what each moment's 7-10 s clip keeps, how fast, where the
-// camera looks, and where its beats and sounds go (briefs 063, 087).
+// camera looks, and where its beats and sounds go (briefs 063, 087, 098).
 //
 // A recipe reads a capture (capture.json: frames, segments and the timed events with their
 // boxes) and returns, in the clip's order:
@@ -16,13 +16,14 @@
 //     press with both parents in frame; Dex: a page turning), never a menu or a still;
 //   - the gameplay ends on the best reveal (highest rarity, then a new species), with no
 //     hold over CONFIG.holdBeforeEndMaxSec before the end card;
-//   - a counter, timer or the odds are never sped up (the fusion timer is cut; its look and
-//     the odds play at 1x).
+//   - a counter, timer or the odds are never sped up (brief 098: they are not shown at all).
+// Brief 098: every reveal starts as its creature settles and holds at least a second sharp; a
+// fusion opens on its two parents (tiles); a Dex clip opens on a settled species card.
 // ============================================================================
 
 import { CLIP, CONFIG, rarityRank } from './lib.mjs';
 
-const H = CONFIG.hatch, F = CONFIG.fusion, D = CONFIG.dex;
+const H = CONFIG.hatch, F = CONFIG.fusion, D = CONFIG.dex, R = CONFIG.reveal, UI = CONFIG.gameUi;
 const ACTION = CLIP.speed.action, HOLD = CLIP.speed.hold;
 
 /**
@@ -82,7 +83,9 @@ export const revealScore = r => rarityRank(r.rarity) * 2 + (r.isNew ? 1 : 0);
 /** The pop a reveal earns (honest-creative rule): null for a common that is not a new species. */
 export function popFor(r) {
   const rank = rarityRank(r.rarity);
-  if (rank >= rarityRank('rare')) return { kind: 'rare', isNew: !!r.isNew, size: 'big' };
+  if (rank >= rarityRank('legendary')) return { kind: 'legendary', isNew: !!r.isNew, size: 'big' };
+  if (rank === rarityRank('epic')) return { kind: 'epic', isNew: !!r.isNew, size: 'big' };
+  if (rank === rarityRank('rare')) return { kind: 'rare', isNew: !!r.isNew, size: 'big' };
   if (rank === rarityRank('uncommon')) return { kind: 'uncommon', isNew: !!r.isNew, size: 'big' };
   if (r.isNew) return { kind: 'new', isNew: true, size: 'small' };
   return null;
@@ -97,14 +100,24 @@ function revealBeats(t, r) {
   return [{ t, visual: 'flash', pop, rarity: r.rarity, sfx: [['thump', 1], ['pop', 0.7], [chimeFor(r.rarity), 1], ['sparkle', pop ? 1 : 0.7]], level: pop ? pop.size : 'none' }];
 }
 
-/** A hold after a reveal: the reveal animation at ACTION speed, then still at HOLD speed, `outSec` long on the clip. */
-function holdPieces(artAt, endAt, outSec, base, { flex = 0 } = {}) {
-  const act = Math.min(base.afterArtActionSec, outSec * ACTION, Math.max(0, endAt - artAt));
-  const pieces = [{ ...base.piece, a: artAt, b: artAt + act, speed: ACTION }];
-  const rest = Math.max(0, outSec - act / ACTION);
-  if (rest > 1e-3) pieces.push({ ...base.piece, a: artAt + act, b: Math.min(endAt, artAt + act + rest * HOLD), speed: HOLD, hold: true, flex, flexMax: Math.max(0, endAt - (artAt + act + rest * HOLD)) });
-  return pieces;
+/** A reveal's start on the capture clock: just before the creature has settled (brief 098). */
+const shownAt = e => { if (!e.settledAt) throw new Error(`${e.label}: no settledAt (run settle.mjs on the capture)`); return e.settledAt - R.leadSec; };
+
+/**
+ * A reveal and its hold (brief 098): the tail of the game's own pop-in at ACTION speed (under the
+ * flash), then still at HOLD speed, `outSec` on the clip. Past the footage it stays on the last
+ * real frame (srcMax): the game's screen is still by then.
+ */
+function revealPieces(e, outSec, piece, flex = 0) {
+  const a = shownAt(e), end = (e.doneAt ?? e.endAt) - 0.05;
+  return [
+    { ...piece, a, b: a + R.leadSec, speed: ACTION },
+    { ...piece, a: a + R.leadSec, b: a + R.leadSec + (outSec - R.leadSec / ACTION) * HOLD, speed: HOLD, hold: true, srcMax: end, flex },
+  ];
 }
+
+/** The game's own text and buttons on a reveal (CSS px): recorded with the capture, else config.gameUi. */
+const uiOf = (e, moment) => ({ text: e.ui?.text ?? UI[moment].text, buttons: e.ui?.buttons ?? UI[moment].buttons });
 
 const sumOut = pieces => pieces.reduce((n, p) => n + (p.b - p.a) / p.speed, 0);
 
@@ -117,16 +130,16 @@ function stretch(pieces, target = CLIP.targetSec) {
   for (const p of pieces) {
     if (short <= 1e-3 || !p.flex) continue;
     const add = Math.min(short, p.flex, (p.flexMax ?? Infinity) / p.speed);
-    if (add > 0) { p.b += add * p.speed; short -= add; }
+    if (add > 0) { if (p.flexBack) p.a -= add * p.speed; else p.b += add * p.speed; short -= add; }
   }
   return pieces;
 }
 
 export const RECIPES = {
   /**
-   * Hatch: 3-4 eggs. The first starts mid-tap (one frame before its first tap), the best egg
-   * (rarity, then new species) is last; the others keep their order. Taps, cracks and the reveal
-   * at 1.3x; each creature held a moment at 1x, the last up to holdLastSec.
+   * Hatch: 3 eggs (brief 098). The first starts mid-tap (one frame before its first tap), the best
+   * egg (rarity, then new species) is last; the others keep their order. Taps and cracks at 1.3x;
+   * each creature held, settled, at 1x.
    */
   hatch(cap, act) {
     const eggs = (cap.events || []).filter(e => /^egg \d+$/.test(e.label) && e.taps?.length === 3 && e.boxes?.art);
@@ -141,27 +154,26 @@ export const RECIPES = {
       keep.forEach((e, k) => {
         const last = k === keep.length - 1;
         const tp = taps(e);
-        const anchor = union(e.boxes.egg, e.boxes.art);
-        const base = { afterArtActionSec: H.afterArtActionSec, piece: { group: e.label, label: e.label, anchor, mode: 'creature', art: e.boxes.art } };
+        const at = shownAt(e);
         // The first egg starts mid-tap (just after its first tap lands); later eggs a frame or two before theirs.
         const from = k === 0 ? tp[0] + H.firstAfterTapSec : tp[startTap] - H.leadSec;
-        pieces.push({ ...base.piece, a: from, b: e.artAt, speed: ACTION });
-        pieces.push(...holdPieces(e.artAt, e.doneAt, last ? H.holdLastSec : H.holdMidSec, base, { flex: last ? 0 : 0.5 }));
+        pieces.push({ group: e.label, label: e.label, anchor: union(e.boxes.egg, e.boxes.art), mode: 'creature', art: e.boxes.art, egg: e.boxes.egg, a: from, b: e.revealAt, srcMax: (e.eggGoneAt ?? e.revealAt) - 0.005, speed: ACTION });
+        pieces.push(...revealPieces(e, last ? R.holdLastSec : R.holdMidSec, { group: e.label, label: `${e.label} reveal`, anchor: e.boxes.art, mode: 'reveal', share: CLIP.zoom.revealShare.hatch, art: e.boxes.art }, last ? 0 : R.holdMidFlexSec));
         tp.forEach((t, i) => {
           if (t < from - H.firstAfterTapSec - 1e-6) return;
           t = Math.max(t, from);
           if (i === 0) beats.push({ t, visual: 'punch', sfx: [['tap', 0.9]] });
           else beats.push({ t, visual: 'rotate', dir: i === 1 ? 1 : -1, sfx: [['tap', 0.7], ['crack', i === 2 ? 1 : 0.6]] });
         });
-        beats.push({ t: e.artAt, riser: true, sfx: [] }); // the riser ends on the reveal (placed on the clip's clock)
-        beats.push(...revealBeats(e.artAt, e));
-        reveals.push({ t: e.artAt, box: e.boxes.art, rarity: e.rarity, isNew: !!e.isNew, name: e.name, label: e.label });
+        beats.push({ t: at, riser: true, sfx: [] }); // the riser ends on the reveal (placed on the clip's clock)
+        beats.push(...revealBeats(at, e));
+        reveals.push({ t: at, settledAt: e.settledAt, box: e.boxes.art, ui: uiOf(e, 'hatch'), rarity: e.rarity, isNew: !!e.isNew, name: e.name, label: e.label });
       });
       return { pieces, beats, reveals };
     };
     // Pick the egg count and where the later eggs start (tap 1 or tap 2) nearest the target length, inside the limits.
     let pick = null;
-    for (const n of [H.eggs[1], H.eggs[0]]) {
+    for (let n = H.eggs[1]; n >= H.eggs[0]; n--) {
       if (n - 1 > others.length) continue;
       for (const st of [0, 1]) {
         const r = build(n, st);
@@ -177,9 +189,9 @@ export const RECIPES = {
   },
 
   /**
-   * Fusion: from the Fuse press (both parents in frame), a look at the timer at 1x (cut, never
-   * sped up), the reveal; later rounds also show both parents and the odds at 1x before the
-   * press. The gameplay ends on the best reveal: rounds after it are dropped.
+   * Fusion (brief 098): each round opens on its two parents, zoomed (tiles: two crops of the den's
+   * own cards), the Fuse press, and a whip to the reveal. The odds panel and the "Fusion in
+   * progress" screen are never on screen. Ends on the best reveal: rounds after it are dropped.
    */
   fusion(cap, act) {
     const rounds = (cap.events || []).filter(e => /^fusion \d+$/.test(e.label) && e.boxes?.art);
@@ -188,40 +200,39 @@ export const RECIPES = {
     rounds.forEach((r, i) => { if (revealScore(r) >= revealScore(rounds[bestI])) bestI = i; });
     const keep = rounds.slice(0, bestI + 1);
     if (keep.length < 2) throw new FitError(`fusion: the best reveal is the first fusion (${rounds[0].rarity}); a clip ending on it is too short`);
-    const pieces = [], beats = [], reveals = [];
+    const pieces = [], beats = [], reveals = [], panels = [];
     keep.forEach((r, k) => {
-      const last = k === keep.length - 1;
-      const g = r.label;
-      const press = snap(act, r.fuseAt, 0.06, 0.12);
-      const stage = union(r.boxes.a, r.boxes.b, r.boxes.fuse);
-      if (k > 0) pieces.push({ group: g, label: `${g} odds`, a: Math.max(r.pairAt, press - F.leadSec - F.oddsSec), b: press - F.leadSec, speed: HOLD, anchor: union(stage, r.boxes.preview), mode: 'action', flex: 0.9, flexMax: Math.max(0, press - F.leadSec - F.oddsSec - r.pairAt), flexBack: true });
-      pieces.push({ group: g, label: `${g} press`, a: press - F.leadSec, b: press + F.pressSec, speed: ACTION, anchor: stage, mode: 'action' });
+      const last = k === keep.length - 1, at = shownAt(r), c = F.cardCrop, press = r.fuseAt, tiles = k ? F.tilesLater : F.tiles;
+      // The parents stay up until the screen's first change after the press.
+      const gone = act.onsets.find(o => o > press - 0.05 && o < press + 0.5) ?? press + 0.05;
+      const before = k ? F.beforeLaterSec : F.beforeSec, after = k ? F.afterLaterSec : F.afterSec;
+      pieces.push({ group: `${r.label} parents`, label: `${r.label} parents`, a: press - before, b: press + after, speed: HOLD, srcMax: Math.min(press, gone - 0.01), mode: 'parents', push: F.push,
+        anchor: union(r.boxes.a, r.boxes.b),
+        tiles: [r.boxes.a, r.boxes.b].map((b, i) => ({ from: { x: b.x + c.x, y: b.y + c.y, w: c.w, h: c.h }, to: { ...tiles[i], h: tiles[i].w * c.h / c.w } })),
+        flex: k ? F.flexSec : 0, flexMax: Math.max(0, press - before - r.pairAt), flexBack: true });
       beats.push({ t: press, visual: 'punch', sfx: [['tap', 1], ['rise', 0.6]] });
-      // The timer: a short look at 1x (its numbers are never rushed), then cut to the reveal.
-      pieces.push({ group: g, label: `${g} timer`, a: r.progressAt, b: r.progressAt + F.timerSec, speed: HOLD, anchor: r.boxes.progress, mode: 'action', cutIn: true, flex: k > 0 ? F.timerFlexSec : 0, flexMax: Math.max(0, r.revealAt - 0.3 - (r.progressAt + F.timerSec)) });
-      const base = { afterArtActionSec: F.afterArtActionSec, piece: { group: g, label: `${g} reveal`, anchor: r.boxes.art, mode: 'creature', art: r.boxes.art } };
-      pieces.push({ ...base.piece, a: r.artAt - F.revealLeadSec, b: r.artAt, speed: ACTION, cutIn: true });
-      pieces.push(...holdPieces(r.artAt, r.endAt, last ? F.holdLastSec : F.holdMidSec, base, { flex: last ? 0 : 0.4 }));
-      beats.push({ t: r.artAt, riser: true, sfx: [] });
-      beats.push(...revealBeats(r.artAt, r));
-      reveals.push({ t: r.artAt, box: r.boxes.art, rarity: r.rarity, isNew: !!r.isNew, name: r.name, label: g });
+      const piece = { group: r.label, label: `${r.label} reveal`, anchor: r.boxes.art, mode: 'reveal', share: CLIP.zoom.revealShare.fusion, art: r.boxes.art };
+      pieces.push({ ...piece, a: at - F.whipInSec, b: at, srcMin: at, speed: HOLD });   // the whip lands on it
+      pieces.push(...revealPieces(r, last ? R.holdLastSec : R.holdMidSec, piece, last ? 0 : R.holdMidFlexSec));
+      beats.push({ t: at, riser: true, sfx: [] });
+      beats.push(...revealBeats(at, r));
+      reveals.push({ t: at, settledAt: r.settledAt, box: r.boxes.art, ui: uiOf(r, 'fusion'), rarity: r.rarity, isNew: !!r.isNew, name: r.name, label: r.label });
     });
-    // Odds pieces stretch backwards (earlier footage of the same parents), holds forwards.
-    let short = CLIP.targetSec - totalOf(pieces);
-    for (const p of pieces) {
-      if (short <= 1e-3 || !p.flex) continue;
-      const add = Math.min(short, p.flex, (p.flexMax ?? Infinity) / p.speed);
-      if (add <= 0) continue;
-      if (p.flexBack) p.a -= add * p.speed; else p.b += add * p.speed;
-      short -= add;
+    // When and where the stat panel and the progress screen are up in the game (the self-check looks for them).
+    // The stat panel starts just under the parent cards and runs past the Fuse button, wherever the page is scrolled.
+    for (const r of rounds) {
+      const cards = union(r.boxes.a, r.boxes.b), top = cards.y + cards.h + UI.fusion.statPanelGap;
+      panels.push({ a: r.pairAt - 0.95, b: r.progressAt, box: { x: 0, y: top, w: CONFIG.capture.viewport.width, h: r.boxes.fuse.y + r.boxes.fuse.h - top } }, { a: r.fuseAt + 0.1, b: r.revealAt, box: r.boxes.progress });
     }
+    stretch(pieces);
     if (totalOf(pieces) < CLIP.minSec) throw new FitError(`fusion: ${totalOf(pieces).toFixed(2)} s at most, under ${CLIP.minSec} s`);
-    return { pieces, beats, reveals };
+    return { pieces, beats, reveals, panels };
   },
 
   /**
-   * Dex: the fullest element's page turning (twice: the silhouettes still to find), then the
-   * species opened, best last. Turns and taps at 1.3x; each species held at 1x.
+   * Dex (brief 098): frame 0 is a settled species card, zoomed on its first stage; then a page
+   * turning, a species, the second turn (the silhouettes still to find) and the best species last.
+   * Turns and taps at 1.3x; each species held at 1x.
    */
   dex(cap, act) {
     const turns = (cap.events || []).filter(e => e.kind === 'turn');
@@ -229,39 +240,42 @@ export const RECIPES = {
     if (!turns.length || species.length < 2) throw new Error('dex capture needs a page turn and two opened species');
     let best = species[0];
     for (const s of species) if (revealScore(s) >= revealScore(best)) best = s;
-    const order = [...species.filter(s => s !== best), best];
-    const pieces = [], beats = [], reveals = [];
-    // A page turn first (frame 0 already moving), then the species with the second turn (the
-    // silhouettes still to find) between the first two; the best species last. Each piece is real.
-    const turnPiece = tn => {
-      const t = snap(act, tn.at, 0.06, 0.12);
-      pieces.push({ group: tn.label, label: tn.label, a: t - 0.03, b: t + D.turnSec, speed: ACTION, anchor: tn.boxes.book, mode: 'action', flex: D.turnFlexSec, flexMax: 0.9 });
-      beats.push({ t, visual: 'whip', sfx: [['flip', 1], ['whoosh', 0.5]] });
+    let order = [...species.filter(s => s !== best), best];
+    const build = () => {
+      const pieces = [], beats = [], reveals = [];
+      const turnPiece = tn => {
+        const t = snap(act, tn.at, 0.06, 0.12);
+        pieces.push({ group: tn.label, label: tn.label, a: t - 0.03, b: t + D.turnSec, speed: ACTION, anchor: tn.boxes.book, mode: 'action', flex: D.turnFlexSec, flexMax: 0.9 });
+        beats.push({ t, visual: 'whip', sfx: [['flip', 1], ['whoosh', 0.5]] });
+      };
+      order.forEach((s, k) => {
+        const last = k === order.length - 1, b = s.boxes.art;
+        const reveal = { settledAt: s.settledAt, ui: uiOf(s, 'dex'), rarity: s.rarity, isNew: false, name: s.name, label: s.label };
+        if (k === 0) {
+          // The opener: already settled (no flash, no blur), its first stage filling the frame.
+          const art = { x: b.x, y: b.y, w: b.h, h: b.h }, a = s.settledAt + 0.02;
+          pieces.push({ group: s.label, label: `${s.label} reveal`, anchor: art, art, mode: 'reveal', share: CLIP.zoom.dexFirstShare, a, b: a + R.holdMidSec, speed: HOLD, hold: true, srcMax: s.endAt - 0.05, flex: R.holdMidFlexSec, push: F.push });
+          beats.push({ t: a + 0.1, visual: 'punch', punchScale: 1.06, sfx: [['pop', 0.7], [chimeFor(s.rarity), 1]] });
+          reveals.push({ ...reveal, t: a, box: art, opener: true });
+        } else {
+          const tap = snap(act, s.tapAt, 0.06, 0.12), at = shownAt(s);
+          const piece = { group: s.label, label: `${s.label} reveal`, anchor: b, art: b, mode: 'creature' };
+          pieces.push({ ...piece, label: s.label, a: tap - D.speciesLeadSec, b: tap + 0.02, speed: ACTION });
+          pieces.push(...revealPieces(s, last ? R.holdLastSec : R.holdMidSec, piece, last ? 0 : R.holdMidFlexSec));
+          beats.push({ t: tap, visual: 'punch', sfx: [['tap', 0.9]] });
+          beats.push({ t: at, riser: true, sfx: [] });
+          beats.push(...revealBeats(at, s));
+          reveals.push({ ...reveal, t: at, box: b });
+        }
+        if (turns[k] && !last) turnPiece(turns[k]);
+      });
+      return { pieces, beats, reveals };
     };
-    const speciesPiece = (s, last) => {
-      const tap = snap(act, s.tapAt, 0.06, 0.12);
-      const base = { afterArtActionSec: D.afterArtActionSec, piece: { group: s.label, label: s.label, anchor: s.boxes.art, mode: 'creature', art: s.boxes.art } };
-      pieces.push({ ...base.piece, a: tap - D.speciesLeadSec, b: s.artAt, speed: ACTION });
-      pieces.push(...holdPieces(s.artAt, s.endAt, last ? D.holdLastSec : D.holdMidSec, base, { flex: last ? 0 : D.holdFlexSec }));
-      beats.push({ t: tap, visual: 'punch', sfx: [['tap', 0.9]] });
-      beats.push({ t: s.artAt, riser: true, sfx: [] });
-      beats.push(...revealBeats(s.artAt, s));
-      reveals.push({ t: s.artAt, box: s.boxes.art, rarity: s.rarity, isNew: false, name: s.name, label: s.label });
-    };
-    turnPiece(turns[0]);
-    order.forEach((s, k) => {
-      speciesPiece(s, k === order.length - 1);
-      if (k === 0 && turns[1]) turnPiece(turns[1]);
-    });
-    while (totalOf(pieces) > CLIP.maxSec - 0.05 && order.length > 2) {
-      // Too long: drop the first species (never the best).
-      const drop = order.shift();
-      for (let i = pieces.length - 1; i >= 0; i--) if (pieces[i].group === drop.label) pieces.splice(i, 1);
-      for (let i = reveals.length - 1; i >= 0; i--) if (reveals[i].label === drop.label) reveals.splice(i, 1);
-      for (let i = beats.length - 1; i >= 0; i--) if (Math.abs(beats[i].t - drop.artAt) < 1e-6 || Math.abs(beats[i].t - snap(act, drop.tapAt, 0.06, 0.12)) < 1e-6) beats.splice(i, 1);
-    }
-    stretch(pieces);
-    return { pieces, beats, reveals };
+    let r = build();
+    // Too long: drop the first species (never the best).
+    while (totalOf(r.pieces) > CLIP.maxSec - 0.05 && order.length > 2) { order = order.slice(1); r = build(); }
+    stretch(r.pieces);
+    return r;
   },
 };
 

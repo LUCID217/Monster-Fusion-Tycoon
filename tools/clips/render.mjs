@@ -1,5 +1,5 @@
 // ============================================================================
-// tools/clips/render.mjs: draws a clip's output frames (brief 087).
+// tools/clips/render.mjs: draws a clip's output frames (briefs 087, 098).
 //
 // For each planned frame (cut.mjs planClip): the source screencast frame, cropped to the
 // action, zoomed to 1080×1920, with the beat state on top: punch-in scale, rotation kick,
@@ -39,7 +39,24 @@ window.draw = async (f, sx) => {
   g.scale(f.scale, f.scale);
   g.imageSmoothingQuality = 'high';
   const k = sx; // source pixels per CSS px
-  g.drawImage(im, f.crop.x * k, f.crop.y * k, f.crop.w * k, f.crop.h * k, -W / 2, -H / 2, W, H);
+  if (f.tiles) {
+    // Brief 098: a fusion's two parents, each a crop of its own card in the den, over a soft blur of the same cards.
+    const b = f.backdrop;
+    g.save(); g.filter = 'blur(70px)';
+    g.drawImage(im, b.x * k, b.y * k, b.w * k, b.h * k, -W / 2 - 160, -H / 2 - 160, W + 320, H + 320);
+    g.restore();
+    g.fillStyle = 'rgba(88, 60, 150, .42)'; g.fillRect(-W, -H, 2 * W, 2 * H);
+    for (const { from: s, to: d } of f.tiles) {
+      const x = d.x - W / 2, y = d.y - H / 2;
+      g.save();
+      g.fillStyle = '#fff'; g.shadowColor = 'rgba(30, 18, 50, .5)'; g.shadowBlur = 40; g.shadowOffsetY = 14;
+      g.beginPath(); g.roundRect(x - 10, y - 10, d.w + 20, d.h + 20, 58); g.fill();
+      g.shadowColor = 'transparent';
+      g.beginPath(); g.roundRect(x, y, d.w, d.h, 48); g.clip();
+      g.drawImage(im, s.x * k, s.y * k, s.w * k, s.h * k, x, y, d.w, d.h);
+      g.restore();
+    }
+  } else g.drawImage(im, f.crop.x * k, f.crop.y * k, f.crop.w * k, f.crop.h * k, -W / 2, -H / 2, W, H);
   g.restore();
   if (f.ring && f.ring.box) {
     const b = f.ring.box, u = f.ring.u;

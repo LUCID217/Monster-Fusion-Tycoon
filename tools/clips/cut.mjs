@@ -1,5 +1,5 @@
 // ============================================================================
-// tools/clips/cut.mjs: one text-free master per capture (briefs 060, 063, 087).
+// tools/clips/cut.mjs: one text-free master per capture (briefs 060, 063, 087, 098).
 //
 //   node tools/clips/cut.mjs --raw <id>/raw --out <id>/_master-no-text.mp4
 //
@@ -16,10 +16,11 @@
 // H.264 High, yuv420p (limited range), 30 fps, 1080×1920, -preset veryfast -crf 20, +faststart, AAC stereo 48 kHz.
 // ============================================================================
 
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIP, CONFIG, args, run, isMain } from './lib.mjs';
 import { recipeFor, popFor } from './recipes.mjs';
+import { settleCapture } from './settle.mjs';
 import { mixCues, writeWav, RISER_SEC } from './sfx/synth.mjs';
 
 const VW = CONFIG.capture.viewport.width, VH = CONFIG.capture.viewport.height;
@@ -37,6 +38,7 @@ export function frameAt(frames, t) {
  * The crop for a piece, in the capture's CSS px ({ x, y, w, h }, 9:16), pure.
  * creature: the picture fills CONFIG.zoom.creatureShare of the width, the anchor's centre at
  *           CONFIG.zoom.creatureY of the height (clear of the hook band and the pill);
+ * reveal:   the same on the settled picture itself: piece.share of the width, centred at CONFIG.zoom.revealY (brief 098);
  * action:   the anchor fills CONFIG.zoom.actionShare of the width or height, centred.
  * Kept inside the screen when it fits.
  */
@@ -44,12 +46,13 @@ export function cropFor(piece, zoom = CLIP.zoom) {
   const A = piece.anchor;
   let w;
   if (piece.mode === 'creature') w = piece.art.w / zoom.creatureShare;
+  else if (piece.mode === 'reveal') w = piece.art.w / piece.share;
   else w = Math.max(A.w / zoom.actionShare, (A.h / zoom.actionShare) / ASPECT);
   w = Math.min(w, VW, VH / ASPECT);
   const h = w * ASPECT;
   const cx = A.x + A.w / 2, cy = A.y + A.h / 2;
   let x = cx - w / 2;
-  let y = piece.mode === 'creature' ? cy - zoom.creatureY * h : cy - h / 2;
+  let y = piece.mode === 'creature' ? cy - zoom.creatureY * h : piece.mode === 'reveal' ? cy - zoom.revealY * h : cy - h / 2;
   x = Math.min(Math.max(0, x), VW - w);
   y = Math.min(Math.max(0, y), VH - h);
   return { x: +x.toFixed(2), y: +y.toFixed(2), w: +w.toFixed(2), h: +h.toFixed(2) };
@@ -150,9 +153,12 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
   for (let i = 0; i < nAll; i++) {
     const t = Math.min(i, nBody - 1) / fps;
     const p = pieceAtOut(t + 1e-6);
-    const tc = p.a + (t - p.out0) * p.speed;
+    // (a hold past its footage stays on the last real frame: srcMax)
+    const tc = Math.max(p.srcMin ?? -Infinity, Math.min(p.srcMax ?? Infinity, p.a + (t - p.out0) * p.speed));
     const st = i < nBody ? beatState(i / fps, beats, fps) : { scale: 1, rot: 0, dx: 0, blur: 0, flash: 0, ring: null };
-    outFrames.push({ src: frames[frameAt(frames, tc)].f, crop: p.crop, ...st, art: p.art ? toClip(p.art, p.crop) : null, revealed: null, piece: p.label });
+    const si = frameAt(frames, tc);
+    if (p.push && i < nBody) st.scale *= 1 + p.push * (t - p.out0) / (p.out1 - p.out0); // a slow push in
+    outFrames.push({ src: frames[si].f, srcT: frames[si].t, crop: p.crop, ...(p.tiles ? { tiles: p.tiles, backdrop: p.anchor } : {}), ...st, pushed: p.push ?? 0, art: p.art ? toClip(p.art, p.crop) : null, revealed: null, piece: p.label });
   }
 
   // 4. Reveals: when each picture is on screen and how wide it is in the clip.
@@ -161,40 +167,57 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
     if (t === null) return null;
     const p = pieceAtOut(t + 1e-4);
     const box = toClip(r.box, p.crop);
-    return { t: +t.toFixed(3), share: +(box.w / CLIP.width).toFixed(3), box, rarity: r.rarity, isNew: r.isNew, name: r.name, label: r.label, pop: popFor(r) };
+    return { t: +t.toFixed(3), share: +(box.w / CLIP.width).toFixed(3), box, rarity: r.rarity, isNew: r.isNew, name: r.name, label: r.label, pop: r.opener ? null : popFor(r), settledAt: r.settledAt,
+      text: r.ui.text.map(b => toClip(b, p.crop)), buttons: r.ui.buttons.map(b => toClip(b, p.crop)) };
   }).filter(Boolean);
   // The picture counts as on screen from its reveal to the end of its group.
   for (const r of reveals) {
     const groupEnd = Math.max(...pieces.filter(p => p.group === r.label).map(p => p.out1));
     for (let i = 0; i < outFrames.length; i++) if (i / fps >= r.t - 1e-6 && i / fps < Math.min(groupEnd, endCardFrom)) outFrames[i].revealed = r.label;
   }
+  // Brief 098: how long each creature is sharp: the longest run of frames with its settled picture and no kick, blur or flash.
+  for (const r of reveals) {
+    let n = 0, best = 0;
+    for (const f of outFrames.slice(0, Math.round(endCardFrom * fps))) {
+      const still = f.revealed === r.label && f.srcT >= r.settledAt - 1e-6 && Math.abs(f.scale - 1) <= f.pushed + 1e-3 && !f.rot && !f.dx && !f.blur && !f.flash;
+      n = still ? n + 1 : 0; best = Math.max(best, n);
+    }
+    r.sharpSec = +(best / fps).toFixed(3);
+    r.holdSec = +(outFrames.filter((f, i) => f.revealed === r.label && i / fps < endCardFrom).length / fps).toFixed(3);
+  }
+  // Frame 0's subject (brief 098): the egg, the two parents, or the opening Dex card.
+  const p0 = pieces[0], egg = p0.egg ? toClip(p0.egg, p0.crop) : null;
+  const frame0 = p0.tiles
+    ? { what: 'two parents', share: +(CONFIG.fusion.artCss * p0.tiles[0].to.w / p0.tiles[0].from.w / CLIP.width).toFixed(3), pairShare: +((Math.max(...p0.tiles.map(x => x.to.x + x.to.w)) - Math.min(...p0.tiles.map(x => x.to.x))) / CLIP.width).toFixed(3), boxes: p0.tiles.map(x => x.to) }
+    : egg ? { what: 'egg', share: +(egg.w / CLIP.width).toFixed(3), boxes: [egg] }
+      : { what: 'species card', share: reveals[0]?.share ?? 0, cardShare: reveals[0]?.share ?? 0, settledAt: reveals[0]?.settledAt, boxes: [reveals[0]?.box] };
   // A pop stays at most beats.pop.textSec, and never past its own creature (the next cut).
   const pops = beats.filter(b => b.visual === 'flash' && b.pop).map(b => {
     const p = pieceAtOut(b.t + 1e-4);
     const groupEnd = Math.max(...pieces.filter(q => q.group === p.group).map(q => q.out1));
-    return { t: b.t, until: +Math.min(b.t + CLIP.beats.pop.textSec, groupEnd, endCardFrom).toFixed(4), kind: b.pop.kind, isNew: b.pop.isNew };
+    return { t: b.t, until: +Math.min(b.t + CLIP.beats.pop.textSec, groupEnd, endCardFrom).toFixed(4), kind: b.pop.kind, isNew: b.pop.isNew, label: p.group };
   });
   const flashes = beats.filter(b => b.visual === 'flash').map(b => b.t);
   return {
-    moment: cap.moment, pieces, body, total, endCardFrom, frames: outFrames, beats, cues, reveals, pops, flashes,
+    moment: cap.moment, pieces, body, total, endCardFrom, frames: outFrames, beats, cues, reveals, pops, flashes, frame0, panels: recipe.panels ?? [],
     maxSpeed: Math.max(...pieces.map(p => p.speed)),
     holdBeforeEnd: reveals.length ? +(endCardFrom - reveals[reveals.length - 1].t).toFixed(3) : null,
   };
 }
 
-/** Two-pass loudness normalisation settings for ffmpeg's loudnorm (pass 1 measures). */
-function loudnormFilter(wav) {
+/** Two-pass loudness normalisation settings for ffmpeg's loudnorm (pass 1 measures); the limiter catches a peak it lets through. */
+export function loudnormFilter(wav) {
   const { lufs, truePeakDb } = CLIP.audio;
   const base = `loudnorm=I=${lufs}:TP=${truePeakDb}:LRA=11`;
   const r = run('ffmpeg', ['-hide_banner', '-nostats', '-i', wav, '-af', `${base}:print_format=json`, '-f', 'null', '-']);
   const m = /\{[\s\S]*?\}/.exec(r.stderr.slice(r.stderr.lastIndexOf('[Parsed_loudnorm')));
   if (!r.ok || !m) throw new Error(`loudnorm measure failed on ${wav}:\n${r.stderr.trim().slice(-600)}`);
   const j = JSON.parse(m[0]);
-  return `${base}:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true,aresample=${CLIP.audio.sampleRate}`;
+  return `${base}:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true,alimiter=limit=0.75:level=0:latency=1,aresample=${CLIP.audio.sampleRate}`;
 }
 
 /** The plan as written to cut.json (no per-frame list, which is long). */
-export const planSummary = plan => ({ ...plan, frames: plan.frames.length, pieces: plan.pieces.map(({ anchor, art, ...p }) => p) });
+export const planSummary = plan => ({ ...plan, frames: plan.frames.length, pieces: plan.pieces.map(({ anchor, art, egg, tiles, ...p }) => p) });
 
 /**
  * Cut rawDir (frames/ + capture.json) into outFile: plan, draw the frames (render.mjs, in
@@ -202,7 +225,7 @@ export const planSummary = plan => ({ ...plan, frames: plan.frames.length, piece
  */
 export async function cutMaster(rawDir, outFile, browser, cap = null) {
   const { renderFrames } = await import('./render.mjs');
-  cap = cap ?? JSON.parse(readFileSync(join(rawDir, 'capture.json'), 'utf8'));
+  cap = settleCapture(rawDir, cap);
   const plan = planClip(cap);
   const outDir = join(rawDir, 'out');
   rmSync(outDir, { recursive: true, force: true }); // drawn frames are a by-product of this cut, redrawn every time

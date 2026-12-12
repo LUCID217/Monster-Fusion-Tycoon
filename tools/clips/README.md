@@ -1,18 +1,21 @@
-# tools/clips: marketing clip pipeline (briefs 060, 063, 066, 087)
+# tools/clips: marketing clip pipeline (briefs 060, 063, 066, 087, 098)
 
 Records real gameplay from the **live** game by script, cuts vertical 1080×1920 clips of 7-10 s with sound effects, and burns in the hook line, the studio watermark, the rarity pops, the CTA pill and the end card in five languages (EN, ES, PT-BR, ID, FIL).
 
-**Clip shape (brief 087, the attention cut; all numbers in `config.json`):**
-- **Frame 0** is gameplay already moving, cropped to the action: hatch starts mid-tap on the first egg, fusion at the Fuse press with both parents in frame, Dex on a page turning. Never a menu, a still or a full-screen logo.
-- **The hook line** (`strings.json` `hook`), big in the top band, from frame 0 for 2.5 s. The 2C logo is **only on the end card** (the last 1.5 s). The small studio watermark stays, from frame 0 to the end card.
-- **The first reveal is on screen by 1.5 s.** At each reveal the creature picture fills about 62% of the frame width (55% at least).
-- **The best reveal last** (highest rarity, then a new species), held at most 1 s before the end card, so the clip loops.
+**Clip shape (briefs 087 and 098; all numbers in `config.json`):**
+- **Frame 0** is gameplay already moving, cropped to the action: hatch starts mid-tap on the first egg; fusion on its two parents, zoomed (two crops of the den's own parent cards), as Fuse is pressed; Dex on a settled species card. Always a sharp creature or egg at least 40% of the width. Never a menu or a full-screen logo, and never the den's odds panel or the "Fusion in progress" screen.
+- **The hook line** (`strings.json` `hook.<moment>.<n>`: a pool per moment; each clip takes the next line, never the one the clip before it had, and a line too long for the box at full size in any language is skipped), big in the top band, from frame 0 for 2.5 s. The 2C logo is **only on the end card** (the last 1.5 s). The small studio watermark stays, from frame 0 to the end card.
+- **The first reveal is on screen by 1.5 s.** At each reveal the creature picture fills about 60% of the frame width (55% at least).
+- **Every reveal is held** (brief 098): at least 1.0 s sharp and settled, the last at least 1.2 s. The game pops a creature in over 0.3-1.5 s; the cut goes to just before it has settled (`settle.mjs`). A hold longer than the footage stays on the last real frame, when the game's screen is still anyway. Hatch clips have 3 eggs.
+- **The best reveal last** (highest rarity, then a new species), held about 1.5 s before the end card, so the clip loops.
 - **Attention beats:** every beat is a visual change with its own sound, on a real event: a punch-in on a tap or press, a ±3° rotation kick on a crack, a whip between eggs, rounds or pages, a 2-frame white flash and (when earned) a rarity ring and pop on each reveal, the end card. At least one in 0-2, 2-5 and 5-9 s, never more than 3 s without one, at most 3 flashes a second.
-- **Rarity pops are the game's own:** none for a common unless it is a new species; uncommon and rare get a bigger beat. Rarity and the new-species flag are read from the game's reveal.
-- **Speed:** taps, cracks and reveal animations at 1.3x (Eugene, 11 Dec); holds at 1x; nothing faster. Counters, the fusion timer and the odds are never sped up: the timer is cut. Sounds stay on their real events after the speed change and are never pitched up.
+- **Rarity pops are the game's own:** none for a common unless it is a new species; uncommon, rare, epic and legendary get a bigger beat and their own word (LEGENDARY! is EN only so far). The pop sits over the top of the glow ring, clear of the game's own text. Rarity and the new-species flag are read from the game's reveal.
+- **Speed:** taps, cracks and reveal animations at 1.3x (Eugene, 11 Dec); holds at 1x; nothing faster. The fusion timer and the odds are not shown. Sounds stay on their real events after the speed change and are never pitched up.
 - **Mix per week:** about 60% hatch, 30% fusion, 10% Dex (`config.json` `mix`).
 
-Sound effects are synthesised by our own code (`sfx/`): no music, no samples. Nothing here posts, schedules or uploads anything: everything stays on the laptop.
+**Music (brief 098).** Put the licensed tracks in `tools/clips/music/` as `a-<name>.mp3`, `b-<name>.mp3`, `c-<name>.mp3`, with one `LICENCE.md` beside them (each track's page, author, licence and date). The tool never downloads music. The tracks rotate in clip order (01 = a, 02 = b, ...), sit about 12 dB under the reveal sting (`config.json` `music`), start at frame 0 and fade out over the end card, and are never sped up. They are mixed into the language files only, so changing the music needs no new cut. The MP3s are gitignored (this repo is public).
+
+Sound effects are synthesised by our own code (`sfx/`), no samples. Nothing here posts, schedules or uploads anything: everything stays on the laptop.
 
 The tool only reads the game. It changes nothing under `js/`, `css/`, `dist/` or the save schema.
 
@@ -40,9 +43,10 @@ Needs: Node, the `playwright` package and its Chromium (the same ones `tests/run
 | `<id>/<id>_<LANG>.mp4` | **the clips to watch and post**, one per language: hook line 0-2.5 s, watermark to the end card, rarity pops at their reveals, pill from ~2 s, end card (with the 2C logo) for the last 1.5 s; the master's sound copied |
 | `<id>/cover.jpg` | the payoff frame, full size |
 | `<id>/raw/` | the capture: `frames/*.jpg`, `capture.json` (segments, marks, what it shows), `cut.ffconcat`, `cut.json` (windows kept, sound cues), `sfx-mix.wav` (the mix before loudnorm) |
-| `_overlays/` | `<LANG>_logo.png`, `<LANG>_pill.png`, `<LANG>_watermark.png`, `<LANG>_end.png` (transparent 1080×1920) and `boxes.json` (where each draws, for the self-check) |
+| `_overlays/` | `<LANG>_hook_<moment>_<n>.png`, `<LANG>_pop_*.png`, `<LANG>_pill.png`, `<LANG>_watermark.png`, `<LANG>_end.png` (transparent 1080×1920) and `boxes.json` (where each draws, and per clip the game's own text, buttons and frame-0 subject, for the self-check) |
 | `manifest.json` | the batch: seed, source, save schema, shape, audio, and per clip what it shows (creature names, rarity), length, timings, sounds |
 | `_replaced/<date-time>/` | an earlier run's files, kept, with `REPLACED.md` |
+| `_music-test/` | clip 01 and the first fusion clip (EN) under every track, to compare by ear. **Not for posting** |
 | `handoff.md` | the ets-creative table, one row per clip with its 5 files grouped under it |
 | `sheet.jpg` | contact sheet: one row per clip, as cut (logo at 0.5 s, mid, payoff, end card; EN) |
 
@@ -54,13 +58,16 @@ Ids: `mft-<week>-<nn>-<moment>`, for example `mft-2026-W50-03-dex`.
 |---|---|
 | `preflight.mjs` | ffmpeg and ffprobe on PATH? Prints versions, or exits 2 |
 | `capture.mjs` | builds a keeper save on the live site, records one moment (`--moment hatch\|fusion\|dex --seed S --out dir`) |
+| `settle.mjs` | measures when each captured reveal has stopped moving, into `capture.json` (`settledAt`) |
 | `recipes.mjs` | per moment: which windows of footage the clip keeps and where the sounds go |
 | `cut.mjs` | the clip plan (`planClip`) and raw capture → `_master-no-text.mp4` with the sound mix (`--raw <id>/raw --out <id>/_master-no-text.mp4`) |
 | `sfx/synth.mjs` | the sound effects, made in code (`--out <dir>` writes them as WAVs to listen to) |
+| `music.mjs` | reads the tracks, sets their level under a clip, and finds which track a file carries |
 | `overlays.mjs` + `overlay.html` | hook lines, rarity pops (3 landing steps), pill, watermark and end card PNGs per language, from `strings.json` and `brand/` |
 | `render.mjs` | draws a clip's planned frames (crop, zoom, punch, kick, whip, flash, ring) in Chromium |
-| `burn.mjs` | master + overlays → the 5 language files |
-| `verify.mjs` | self-check of a week (`--week 2026-W51`): size, fps, codec, pixel format, length 7-10 s, audio at -14 LUFS ± 1.5 and not clipping; from the plan: first reveal by 1.5 s, creature ≥ 55% of the width at each reveal, the pill never over the creature, a beat (visual and sound) in each window and no gap over 3 s, ≤ 3 flashes a second, nothing over 1.3x, hold ≤ 1 s before the end card; from the pictures: the hook line at 0.3 and 2.0 s, no title logo at 0.5 and 1.2 s, the pill mid-clip, the end card's logo and "link in bio" in the last second; all 5 languages |
+| `burn.mjs` | master + overlays + music → the 5 language files |
+| `verify.mjs` | self-check of a week (`--week 2026-W51`): size, fps, codec, pixel format, length 7-10 s, audio at -14 LUFS ± 1.5 and not clipping; from the plan: first reveal by 1.5 s, creature ≥ 55% of the width at each reveal, the pill never over the creature, a beat (visual and sound) in each window and no gap over 3 s, ≤ 3 flashes a second, nothing over 1.3x, every reveal sharp for 1.0 s (the last 1.2 s), the pop over no game text, the pill over no game button, frame 0, no odds panel or progress bar in a fusion clip; from the pictures: the hook line at 0.3 and 2.0 s, no title logo at 0.5 and 1.2 s, the pill mid-clip, the end card's logo and "link in bio" in the last second, each held creature still; from the sound: the manifest's track, at its level; all 5 languages |
+| `clean.mjs` | `--week 2026-W51`: after a passing self-check, deletes the week's raw frames (about 2 GB). `capture.json` stays, so the self-check still runs; cutting again needs a new capture |
 | `make.mjs` | all of the above in order |
 | `selftest.mjs` | checks the pure parts (cut plan and recipes, sound cues, synthesised sounds, ffconcat list, burn arguments, probe and loudness checks) without a browser or ffmpeg |
 | `compare_capture.mjs` | recordVideo vs CDP screencast on the same screen (why the tool uses screencast) |
@@ -101,10 +108,10 @@ Nothing is drawn in the bottom 320 px or the right 140 px (TikTok and Reels butt
 
 `recipes.mjs` picks pieces of real footage per moment, each with its speed, the box to frame and how (creature or action):
 
-- **hatch**: 3-4 of the captured eggs (the count nearest the 8.6 s target), the best one last. The first starts just after its first tap lands; later ones a frame before their first or second tap.
-- **fusion**: from each Fuse press (both parents framed), a short look at the timer at 1x, the reveal; later rounds also show both parents and the odds at 1x before the press. Rounds after the best reveal are dropped; a capture whose best reveal is its first can't make 7 s and is captured again.
-- **dex**: a page turn, a species opened, the second turn (the silhouettes), then the other species, the best last. The live species window shows the species' stages side by side: those pictures together are the creature.
+- **hatch**: 3 of the captured eggs, the best one last. The first starts just after its first tap lands; later ones a frame before their first or second tap.
+- **fusion**: each round is its two parents (two tiles), the Fuse press, a whip, the reveal. Rounds after the best reveal are dropped; a capture whose best reveal is its first can't make 7 s and is captured again.
+- **dex**: a settled species card zoomed on its first stage, a page turn, a second species, the second turn (the silhouettes), then the best species. The live species window shows the species' stages side by side: those pictures together are the creature in the later reveals.
 
-`cut.mjs` `planClip` lays the pieces end to end, works out each piece's crop (`cropFor`), puts the beats and sounds on the clip's clock, and lists every output frame (source frame, crop, punch, kick, whip, flash, ring). `render.mjs` draws those frames on a canvas in Chromium; ffmpeg encodes them with the sound mix. Holds, odds and the timer look stretch toward the target length within the footage. `verify.mjs` rebuilds the same plan from `capture.json` and checks it, then checks the files.
+`cut.mjs` `planClip` lays the pieces end to end, works out each piece's crop (`cropFor`), puts the beats and sounds on the clip's clock, and lists every output frame (source frame, crop, punch, kick, whip, flash, ring). `render.mjs` draws those frames on a canvas in Chromium; ffmpeg encodes them with the sound mix. Mid holds, parents and page turns stretch toward the target length within the footage. `verify.mjs` rebuilds the same plan from `capture.json` and checks it, then checks the files.
 
 Extra outputs per week: `<id>/strip.jpg` (the EN file at 0, 1, 2, 5 and 8 s), `sheet.jpg` (the strips, one row per clip), `_upload/` (this week's EN, ES and PT-BR files, flat; `config.json` `upload`), and a beat list per clip in `handoff.md`. `raw/out/` holds the drawn frames of the last cut.

@@ -1,14 +1,17 @@
 {
-  "_about": "Clip shape, beats and sound settings for tools/clips (briefs 063, 066, 087). Change lengths, timings, zoom, speed and beats here, not in code. Times in seconds; boxes in 1080x1920 clip pixels unless they say CSS px.",
+  "_about": "Clip shape, beats and sound settings for tools/clips (briefs 063, 066, 087, 098). Change lengths, timings, zoom, speed and beats here, not in code. Times in seconds; boxes in 1080x1920 clip pixels unless they say CSS px.",
   "length": {
     "minSec": 7,
     "maxSec": 10,
-    "targetSec": 8.6
+    "targetSec": 9
   },
   "endCardSec": 1.5,
   "capture": {
     "_about": "Brief 087: the 390-wide phone layout (9:16) in real device pixels (390 x 4 = 1560 x 2772), so the ~1.6-2x crop around the action is close to 1080 px of real pixels. 5.54 (2160 wide, the brief's 2x) was tried: the live game then paints only ~16 frames a second (taps and wobbles look steppy); at 4 it paints ~29. reportDevicePixelRatio: what the page is told, as a phone would (the game then uses its 256 px creature pictures).",
-    "viewport": { "width": 390, "height": 693 },
+    "viewport": {
+      "width": 390,
+      "height": 693
+    },
     "deviceScaleFactor": 4,
     "jpegQuality": 88,
     "reportDevicePixelRatio": 3
@@ -20,80 +23,165 @@
     "dex": 0.1
   },
   "hook": {
-    "_about": "Brief 087: the hook line, big, in the top band, from frame 0. The title logo is only on the end card.",
+    "_about": "Brief 087: the hook line, big, in the top band, from frame 0. The title logo is only on the end card. Brief 098: a line wraps to as many lines as it needs at fontPx inside maxWidth x maxHeight (three lines from top end just above the game's own line over a hatch or fusion reveal); a pool line that does not fit in every language is skipped for the next one in its pool (hookFor in lib.mjs).",
     "holdSec": 2.5,
     "fadeOutSec": 0.2,
-    "top": 150,
-    "fontPx": 92
+    "top": 122,
+    "fontPx": 92,
+    "maxWidth": 880,
+    "maxHeight": 360
   },
   "firstRevealBySec": 1.5,
   "zoom": {
-    "_about": "At each reveal the creature picture fills creatureShare of the frame width (the self-check wants at least minShare). creatureY: where the picture's centre sits (share of the frame height), clear of the hook band and the pill. maxCropFromSource: the crop is never smaller than 1080 / this many source pixels wide.",
+    "_about": "At each reveal the creature picture fills creatureShare of the frame width (the self-check wants at least minShare). creatureY: where the picture's centre sits (share of the frame height), clear of the hook band and the pill. maxCropFromSource: the crop is never smaller than 1080 / this many source pixels wide. Brief 098: a hatch or fusion reveal is framed on the picture itself at revealY (share per moment in revealShare), so the pill clears the game's Yay button and the pop clears its text; dexFirstShare: the Dex opener is zoomed on the species' first stage card.",
     "creatureShare": 0.62,
     "minShare": 0.55,
     "creatureY": 0.45,
-    "actionShare": 0.94
+    "actionShare": 0.94,
+    "revealY": 0.47,
+    "revealShare": {
+      "hatch": 0.62,
+      "fusion": 0.58
+    },
+    "dexFirstShare": 0.58
   },
   "speed": {
     "_about": "Brief 087 (Eugene, 11 Dec): taps, cracks and reveal animations at 1.3x; holds at 1x; never faster than max. Counters, timers and odds are never sped up: those waits are cut.",
     "action": 1.3,
-    "hold": 1.0,
+    "hold": 1,
     "max": 1.3
   },
   "hatch": {
-    "_about": "Eggs kept in a hatch clip (best last) and how long each holds on its creature (output seconds, at 1x).",
-    "eggs": [3, 4],
+    "_about": "Eggs kept in a hatch clip (best last). Brief 098: three. Tap and crack beats keep brief 087's pace.",
+    "eggs": [
+      3,
+      3
+    ],
     "leadSec": 0.08,
-    "firstAfterTapSec": 0.03,
-    "holdMidSec": 0.35,
-    "holdLastSec": 0.9,
-    "afterArtActionSec": 0.3
+    "firstAfterTapSec": 0.03
   },
   "fusion": {
-    "_about": "Per fusion kept: the press (with both parents; stageTopCss puts the den stage that far down the screen, below the hook band), a short look at the timer at 1x, then the reveal. oddsSec: in later rounds, the parents and the odds before the press, at 1x (oddsWaitMs: how long the capture shows them before pressing). Odds, timer and mid holds stretch (flex) toward the target length; the timer only at 1x.",
+    "_about": "Brief 098: each fusion opens on its two parents (two zoomed crops of the den's own parent cards, tiles in clip px), the Fuse press, then a whip to the reveal. The odds panel and the 'Fusion in progress' screen are never shown. beforeSec: parents before the press; afterSec: after it (the last frame before the screen changes, held); later rounds are shorter and sit higher (tilesLater), clear of the pill. whipInSec: the whip lands this long before the flash. cardCrop: the part of a parent card kept (CSS px from the card's corner: picture and name, not the stats line); artCss: the picture's width in it. stageTopCss and oddsWaitMs are for the capture.",
     "stageTopCss": 190,
-    "leadSec": 0.15,
-    "pressSec": 0.45,
-    "timerSec": 0.4,
-    "timerFlexSec": 0.6,
     "oddsWaitMs": 2200,
-    "revealLeadSec": 0.12,
-    "oddsSec": 0.9,
-    "holdMidSec": 0.5,
-    "holdLastSec": 0.9,
-    "afterArtActionSec": 0.35
+    "beforeSec": 0.55,
+    "afterSec": 0.5,
+    "beforeLaterSec": 0.35,
+    "afterLaterSec": 0.45,
+    "flexSec": 0.3,
+    "whipInSec": 0.1,
+    "push": 0.05,
+    "cardCrop": {
+      "x": 3,
+      "y": 3,
+      "w": 150,
+      "h": 126
+    },
+    "artCss": 100,
+    "tiles": [
+      {
+        "x": 40,
+        "y": 460,
+        "w": 700
+      },
+      {
+        "x": 340,
+        "y": 1075,
+        "w": 700
+      }
+    ],
+    "tilesLater": [
+      {
+        "x": 40,
+        "y": 180,
+        "w": 700
+      },
+      {
+        "x": 340,
+        "y": 778,
+        "w": 700
+      }
+    ]
   },
   "dex": {
-    "_about": "A page turn, a species, the second turn (the silhouettes), then the species, best last. Turns and mid holds stretch (flex) toward the target length.",
+    "_about": "Brief 098: opens on a settled species card (zoomed on its first stage), then a page turn, a species, the second turn (the silhouettes), then the best species last. Turns stretch (flex) toward the target length.",
     "turnSec": 0.5,
     "turnFlexSec": 0.4,
-    "holdFlexSec": 0.8,
-    "speciesLeadSec": 0.25,
-    "holdMidSec": 0.4,
-    "holdLastSec": 0.9,
-    "afterArtActionSec": 0.3
+    "speciesLeadSec": 0.25
   },
-  "holdBeforeEndMaxSec": 1.0,
-  "pillFromSec": 2.0,
+  "holdBeforeEndMaxSec": 1.6,
+  "pillFromSec": 2,
   "beats": {
     "_about": "Brief 087 (Eugene, 11 Dec): attention beats. Every beat is a visual change with a new sound, on a real event in the capture. At least one in each window and never a gap longer than maxGapSec. Flashes at most maxPerSec a second (photosensitivity), counted on the clip's own clock (after the speed-up).",
-    "windows": [[0, 2], [2, 5], [5, 9]],
-    "maxGapSec": 3.0,
-    "allowed": ["punch", "rotate", "whip", "flash", "pop", "endcard"],
-    "punch": { "scale": 1.15, "frames": 6 },
-    "rotate": { "deg": 3, "frames": 5 },
-    "whip": { "frames": 6, "blurPx": 14 },
-    "flash": { "frames": 2, "opacity": 0.85, "maxPerSec": 3 },
-    "pop": { "frames": 12, "ringFrom": 0.7, "ringTo": 1.45, "textSec": 0.9 }
+    "windows": [
+      [
+        0,
+        2
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        5,
+        9
+      ]
+    ],
+    "maxGapSec": 3,
+    "allowed": [
+      "punch",
+      "rotate",
+      "whip",
+      "flash",
+      "pop",
+      "endcard"
+    ],
+    "punch": {
+      "scale": 1.15,
+      "frames": 6
+    },
+    "rotate": {
+      "deg": 3,
+      "frames": 5
+    },
+    "whip": {
+      "frames": 6,
+      "blurPx": 14
+    },
+    "flash": {
+      "frames": 2,
+      "opacity": 0.85,
+      "maxPerSec": 3
+    },
+    "pop": {
+      "frames": 12,
+      "ringFrom": 0.7,
+      "ringTo": 1.45,
+      "textSec": 0.9
+    }
   },
   "rarity": {
     "_about": "The game's own rarity order and colours (js/config.js CONFIG.rarity), for picking the best reveal and for the size of its beat. A pop only for uncommon and above, or a new species (honest-creative rule: it matches the game's own rarity and new-species flag).",
-    "order": ["common", "uncommon", "rare", "epic", "legendary", "mythic"],
-    "colors": { "common": "#8a94a3", "uncommon": "#2fa86a", "rare": "#2f7fd6", "epic": "#9a4fe0", "legendary": "#e3920f", "mythic": "#e83e68" }
+    "order": [
+      "common",
+      "uncommon",
+      "rare",
+      "epic",
+      "legendary",
+      "mythic"
+    ],
+    "colors": {
+      "common": "#8a94a3",
+      "uncommon": "#2fa86a",
+      "rare": "#2f7fd6",
+      "epic": "#9a4fe0",
+      "legendary": "#e3920f",
+      "mythic": "#e83e68"
+    }
   },
   "watermark": {
     "_about": "The studio watermark (tools/clips/brand/watermark_ets.png, white on a soft dark pill), small, top centre above the hook line, from frame 0 to the end card.",
-    "fadeInSec": 0.0,
+    "fadeInSec": 0,
     "opacity": 0.6,
     "widthShare": 0.24,
     "top": 40
@@ -102,13 +190,21 @@
     "_about": "Brief 087: the 2C logo is only on the end card (never in the first seconds)."
   },
   "pop": {
-    "_about": "Where the rarity pop text sits: under the creature, above the pill.",
-    "top": 1215,
-    "fontPx": 84
+    "_about": "Brief 098: where the rarity pop sits, per moment: over the top of the glow ring, under the game's title line and above the creature's name.",
+    "top": {
+      "hatch": 530,
+      "fusion": 520,
+      "dex": 200
+    },
+    "fontPx": 70
   },
   "upload": {
     "_about": "The flat _upload/ folder: the language files to post this week (W50 had EN, ES and PT-BR; ID and FIL wait for a native check).",
-    "langs": ["EN", "ES", "PT-BR"]
+    "langs": [
+      "EN",
+      "ES",
+      "PT-BR"
+    ]
   },
   "idle": {
     "gapSec": 0.15,
@@ -120,5 +216,126 @@
     "lufsTolerance": 1.5,
     "truePeakDb": -1.5,
     "sampleRate": 48000
+  },
+  "reveal": {
+    "_about": "Brief 098: how long each reveal holds (output seconds from the flash to the next cut, at 1x). settledAt (capture.json, measured by settle.mjs) is when the game's own pop-in has finished; the cut goes to leadSec before it. A hold longer than the footage stays on the last real frame (the game's screen is still by then). minSharpSec / minSharpLastSec: what the self-check wants of a sharp, settled creature.",
+    "leadSec": 0.08,
+    "holdMidSec": 1.4,
+    "holdMidFlexSec": 0.35,
+    "holdLastSec": 1.55,
+    "minSharpSec": 1,
+    "minSharpLastSec": 1.2
+  },
+  "frame0": {
+    "_about": "Brief 098: frame 0 shows a sharp creature or egg at least this share of the width; a fusion's pair together at least pairShare; a Dex opener's card at least cardShare.",
+    "minShare": 0.4,
+    "pairShare": 0.7,
+    "cardShare": 0.55
+  },
+  "gameUi": {
+    "_about": "Brief 098: where the live game draws its own text and buttons on each reveal (CSS px, measured on the W51 captures), for the self-check. A capture that recorded its own boxes (events[].ui, capture.mjs) uses those instead. statPanelGap: the den's element / body / class / rarity panel starts this far under the parent cards.",
+    "hatch": {
+      "text": [
+        {
+          "x": 150,
+          "y": 196,
+          "w": 90,
+          "h": 17
+        },
+        {
+          "x": 104,
+          "y": 383,
+          "w": 182,
+          "h": 23
+        },
+        {
+          "x": 89,
+          "y": 410,
+          "w": 212,
+          "h": 18
+        },
+        {
+          "x": 103,
+          "y": 433,
+          "w": 184,
+          "h": 17
+        }
+      ],
+      "buttons": [
+        {
+          "x": 146,
+          "y": 460,
+          "w": 98,
+          "h": 42
+        }
+      ]
+    },
+    "fusion": {
+      "text": [
+        {
+          "x": 117,
+          "y": 77,
+          "w": 155,
+          "h": 17
+        },
+        {
+          "x": 104,
+          "y": 228,
+          "w": 182,
+          "h": 22
+        },
+        {
+          "x": 26,
+          "y": 257,
+          "w": 338,
+          "h": 38
+        }
+      ],
+      "buttons": [],
+      "statPanelGap": 9
+    },
+    "dex": {
+      "text": [
+        {
+          "x": 79,
+          "y": 194,
+          "w": 236,
+          "h": 22
+        },
+        {
+          "x": 79,
+          "y": 217,
+          "w": 236,
+          "h": 18
+        },
+        {
+          "x": 49,
+          "y": 343,
+          "w": 293,
+          "h": 57
+        },
+        {
+          "x": 48,
+          "y": 418,
+          "w": 294,
+          "h": 38
+        }
+      ],
+      "buttons": [
+        {
+          "x": 287,
+          "y": 469,
+          "w": 63,
+          "h": 35
+        }
+      ]
+    }
+  },
+  "music": {
+    "_about": "Brief 098: the licensed music bed (tools/clips/music/, not committed: the repo is public). One track per clip, rotated in clip order; mixed into the language files only. belowStingDb: how far under the reveal sting it sits. maxMakeupDb: the most the finished mix is lifted to reach audio.lufs.",
+    "belowStingDb": 12,
+    "maxMakeupDb": 2.5,
+    "fadeInSec": 0.1,
+    "peakLimit": 0.8
   }
 }

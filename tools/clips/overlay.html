@@ -2,10 +2,10 @@
 <!--
   tools/clips/overlay.html: the hook line, the rarity pops, the CTA pill, the studio watermark
   and the end card, drawn at 1080×1920 on a transparent page and screenshotted to PNG by
-  overlays.mjs (briefs 060, 066, 087).
+  overlays.mjs (briefs 060, 066, 087, 098).
   overlays.mjs calls window.drawOverlay(kind, text, layout): kind 'hook', 'pop', 'pill', 'watermark' or 'end'.
   Brief 087: the 2C logo (brand/logo_2C.png) is only on the end card; the hook line is the
-  opener, big, in the top band; the pop (rarity, new species) sits under the creature.
+  opener, big, in the top band; the pop (rarity, new species) sits over the top of the glow ring (brief 098).
   The studio watermark (brand/watermark_ets.png) sits small, top centre, above the hook.
   Safe zones: nothing in the bottom 320 px or the right 140 px (TikTok / Reels buttons).
   Fonts are the system's own (no external fetches): Windows has Segoe UI and Arial Black.
@@ -49,13 +49,15 @@
   /* Hook line (brief 087): big, white with a plum outline, on a soft dark band at the top. */
   .hook-band { position: absolute; left: 0; right: 0; top: 0; height: 520px;
     background: linear-gradient(rgba(20, 14, 30, .62), rgba(20, 14, 30, .38) 70%, rgba(20, 14, 30, 0)); }
+  /* Over a Dex page the game's own big heading sits under the hook: a solid band hides it. */
+  .hook-band.solid { background: linear-gradient(rgb(42, 34, 56) 88%, rgba(42, 34, 56, 0)); }
   .hook { position: absolute; left: 60px; right: var(--safe-right); text-align: center; color: #fff;
-    font-family: "Arial Black", "Segoe UI", Arial, sans-serif; font-weight: 900; line-height: 1.04; letter-spacing: .5px;
+    font-family: "Arial Black", "Segoe UI", Arial, sans-serif; font-weight: 900; line-height: .98; letter-spacing: .5px;
     -webkit-text-stroke: 12px var(--plum); paint-order: stroke fill; text-shadow: 0 7px 0 var(--plum), 0 0 30px rgba(0, 0, 0, .5); }
   .hook > div { white-space: nowrap; }
   .hook .l2 { color: var(--yellow); }
-  /* Rarity pop (brief 087): under the creature, in the rarity's colour, a smaller "new species" line under it. */
-  .pop-wrap { position: absolute; left: 0; right: var(--safe-right); display: flex; flex-direction: column; align-items: center; }
+  /* Rarity pop (briefs 087, 098): over the top of the glow ring, in the rarity's colour, a smaller "new species" line under it. */
+  .pop-wrap { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; }
   .pop { font-family: "Arial Black", "Segoe UI", Arial, sans-serif; font-weight: 900; color: #fff; line-height: 1.05;
     -webkit-text-stroke: 12px var(--plum); paint-order: stroke fill; text-shadow: 0 6px 0 var(--plum); white-space: nowrap; }
   .pop.sub2 { color: var(--yellow); }
@@ -77,16 +79,11 @@
     stage.style.cssText = '';
     const alt = esc(`${t.game} ${t.studio ? '· ' + t.studio : ''}`);
     if (kind === 'hook') {
-      // Two lines when the line has a natural break (". " or "?"), else the browser wraps it.
-      const words = String(t.hook).split(' ');
-      const cut = String(t.hook).indexOf('. ');
-      const lines = cut > 0 ? [t.hook.slice(0, cut + 1), t.hook.slice(cut + 2)]
-        : words.length > 2 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [t.hook];
-      stage.innerHTML = `<div class="hook-band"></div><div class="hook" style="top:${layout.hook.top}px;font-size:${layout.hook.fontPx}px">`
-        + lines.map((l, i) => `<div class="${i ? 'l2' : 'l1'}">${esc(l)}</div>`).join('') + `</div>`;
+      stage.innerHTML = `<div class="hook-band${t.solidBand ? ' solid' : ''}"></div><div class="hook" style="top:${layout.hook.top}px;font-size:${layout.hook.fontPx}px">`
+        + `</div>`;
     } else if (kind === 'pop') {
       const s = t.popScale || 1;
-      stage.innerHTML = `<div class="pop-wrap" style="top:${layout.pop.top}px;transform:scale(${s});transform-origin:50% 40%">
+      stage.innerHTML = `<div class="pop-wrap" style="top:${layout.pop.top.hatch}px;transform:scale(${s});transform-origin:50% 0">
         <div class="pop" style="font-size:${layout.pop.fontPx}px;color:${t.popColor}">${esc(t.popText)}</div>
         ${t.popNew ? `<div class="pop sub2" style="font-size:${Math.round(layout.pop.fontPx * 0.66)}px">${esc(t.popNew)}</div>` : ''}</div>`;
     } else if (kind === 'pill') {
@@ -106,15 +103,35 @@
       let size = parseFloat(getComputedStyle(n).fontSize);
       while (n.getBoundingClientRect().width > maxW && size > 20) { size -= 2; n.style.fontSize = size + 'px'; }
     };
-    // The hook: each line shrinks to the free width, then the block to at most 3 lines' height.
+    // The hook (brief 098): as few lines as fit the width at the full size, balanced, breaking after a
+    // sentence when that costs no extra line; only a line that can't fit the box's height shrinks.
+    let hookPx = null;
     const fitHook = () => {
       const h = stage.querySelector('.hook'); if (!h) return;
-      let size = parseFloat(getComputedStyle(h).fontSize);
-      const maxW = 1080 - 60 - 140, maxH = 360;
-      const over = () => [...h.children].some(l => l.scrollWidth > maxW + 1) || h.getBoundingClientRect().height > maxH;
-      while (over() && size > 40) { size -= 2; h.style.fontSize = size + 'px'; }
+      const { fontPx, maxWidth, maxHeight } = layout.hook, words = String(t.hook).split(' ');
+      const put = lines => { h.innerHTML = lines.map((l, i) => `<div class="${i ? 'l2' : 'l1'}">${esc(l)}</div>`).join(''); };
+      const wide = l => { put([l]); h.firstChild.style.display = 'inline-block'; return h.firstChild.getBoundingClientRect().width; };
+      for (let size = fontPx; size >= 40; size -= 2) {
+        h.style.fontSize = size + 'px';
+        const rows = Math.floor(maxHeight / (size * 1.04)), memo = new Map();
+        const w = (a, b) => { const k = a + '-' + b; if (!memo.has(k)) memo.set(k, wide(words.slice(a, b).join(' '))); return memo.get(k); };
+        let best = null;
+        const walk = (a, lines, worst, score) => {
+          if (a === words.length) { const s = lines.length * 1e5 + worst + score; if (!best || s < best.s) best = { s, lines }; return; }
+          if (lines.length >= rows) return;
+          for (let b = a + 1; b <= words.length; b++) {
+            const x = w(a, b); if (x > maxWidth) break;
+            // a sentence that ends inside a line reads worse than an uneven wrap
+            const inside = words.slice(a, b - 1).some(v => /[.]$/.test(v)) ? 400 : 0;
+            walk(b, [...lines, words.slice(a, b).join(' ')], Math.max(worst, x), score + inside);
+          }
+        };
+        walk(0, [], 0, 0);
+        if (best) { put(best.lines); hookPx = size; return; }
+      }
+      throw new Error('hook line does not fit: ' + t.hook);
     };
-    return Promise.all([document.fonts.ready, loaded()]).then(() => { fit('.pill', 760); fit('.bio', 760); fit('.sub', 760); fitHook(); fit('.pop', 820); return true; });
+    return Promise.all([document.fonts.ready, loaded()]).then(() => { fit('.pill', 760); fit('.bio', 760); fit('.sub', 760); fitHook(); fit('.pop', 550); return { hookPx }; });
   };
 </script>
 </body>

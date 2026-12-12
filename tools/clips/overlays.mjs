@@ -1,10 +1,10 @@
 // ============================================================================
 // tools/clips/overlays.mjs: the hook lines, the rarity pops, the CTA pill, the studio
 // watermark and the end card as transparent PNGs, one set per language, from strings.json
-// (briefs 060, 066, 087). Drawn by overlay.html in Chromium, so á, ã, ñ and the rest come out clean.
+// (briefs 060, 066, 087, 098). Drawn by overlay.html in Chromium, so á, ã, ñ and the rest come out clean.
 //
 //   node tools/clips/overlays.mjs [--out <dir>]
-//     → <dir>/<LANG>_hook_<moment>.png, <LANG>_pop_<kind>[_new]_<step>.png, <LANG>_pill.png,
+//     → <dir>/<LANG>_hook_<moment>_<n>.png (one per pool line), <LANG>_pop_<kind>[_new]_<step>.png, <LANG>_pill.png,
 //       <LANG>_watermark.png, <LANG>_end.png and boxes.json (where each draws, for the self-check)
 // Brief 087: the 2C logo is only on the end card. A pop is drawn at POP_STEPS scales, so
 // burn.mjs can make it pop in (big for a frame, then settling).
@@ -17,10 +17,13 @@ import { HERE, CLIP, playwright, args, isMain } from './lib.mjs';
 
 export const MOMENTS = ['hatch', 'fusion', 'dex'];
 /** The pops a reveal can earn (recipes.mjs popFor): the rarity line, with or without the new-species line. */
-export const POPS = ['uncommon', 'rare', 'new', 'uncommon_new', 'rare_new'];
+export const POPS = ['uncommon', 'rare', 'epic', 'legendary', 'new', 'uncommon_new', 'rare_new', 'epic_new', 'legendary_new'];
 /** A pop's scales, frame by frame as it lands (the last one holds). */
 export const POP_STEPS = [1.45, 1.18, 1.0];
-export const KINDS = [...MOMENTS.map(m => `hook_${m}`), ...POPS.flatMap(p => POP_STEPS.map((_, i) => `pop_${p}_${i}`)), 'pill', 'watermark', 'end'];
+const STRINGS = JSON.parse(readFileSync(join(HERE, 'strings.json'), 'utf8'));
+/** Each moment's pool of hook lines, by number (brief 098): { hatch: ['1', '2', ...], ... }. */
+export const HOOK_POOLS = Object.fromEntries(MOMENTS.map(m => [m, Object.keys(STRINGS.langs.EN.hook[m])]));
+export const KINDS = [...MOMENTS.flatMap(m => HOOK_POOLS[m].map(n => `hook_${m}_${n}`)), ...POPS.flatMap(p => POP_STEPS.map((_, i) => `pop_${p}_${i}`)), 'pill', 'watermark', 'end'];
 
 /** Where the hook, the pop and the watermark go, from config.json (brief 087). */
 export const LAYOUT = { hook: CLIP.hook, pop: CLIP.pop, watermark: CLIP.watermark };
@@ -33,8 +36,8 @@ export function loadStrings() {
   for (const lang of CLIP.langs) {
     const row = s.langs[lang];
     if (!row || !row.pill || !row.bio || !row.sub) throw new Error(`strings.json: ${lang} is missing pill, bio or sub`);
-    for (const m of MOMENTS) if (!row.hook?.[m]) throw new Error(`strings.json: ${lang} is missing hook.${m}`);
-    for (const k of ['uncommon', 'rare', 'new']) if (!row.pop?.[k]) throw new Error(`strings.json: ${lang} is missing pop.${k}`);
+    for (const m of MOMENTS) for (const n of HOOK_POOLS[m]) if (!row.hook?.[m]?.[n]) throw new Error(`strings.json: ${lang} is missing hook.${m}.${n}`);
+    for (const k of ['uncommon', 'rare', 'epic', 'new']) if (!row.pop?.[k]) throw new Error(`strings.json: ${lang} is missing pop.${k}`);
   }
   return s;
 }
@@ -42,12 +45,13 @@ export function loadStrings() {
 /** The text a kind draws with (pure). */
 export function textFor(kind, row, strings) {
   const t = { ...row, game: strings.game, studio: strings.studio };
-  const m = /^hook_(\w+)$/.exec(kind);
-  if (m) return { ...t, hook: row.hook[m[1]], draw: 'hook' };
-  const p = /^pop_(uncommon|rare|new)(_new)?_(\d)$/.exec(kind);
+  const m = /^hook_([a-z]+)_(\d+)$/.exec(kind);
+  if (m) return { ...t, hook: row.hook[m[1]][m[2]], draw: 'hook', solidBand: m[1] === 'dex' };
+  const p = /^pop_(uncommon|rare|epic|legendary|new)(_new)?_(\d)$/.exec(kind);
   if (p) {
     const k = p[1], color = k === 'new' ? '#FFD23F' : CLIP.rarity.colors[k];
-    return { ...t, draw: 'pop', popText: row.pop[k], popNew: p[2] ? row.pop.new : null, popColor: color, popScale: POP_STEPS[Number(p[3])] };
+    return { ...t, draw: 'pop', popText: row.pop[k] ?? strings.langs.EN.pop[k], // legendary: EN only for now (the hand-off flags it)
+      popNew: p[2] ? row.pop.new : null, popColor: color, popScale: POP_STEPS[Number(p[3])] };
   }
   return { ...t, draw: kind };
 }
@@ -73,7 +77,7 @@ export async function renderOverlays(outDir, browser = null) {
     out[lang] = {};
     for (const kind of KINDS) {
       const t = textFor(kind, strings.langs[lang], strings);
-      await page.evaluate(([k, text, layout]) => window.drawOverlay(k, text, layout), [t.draw, t, LAYOUT]);
+      const fit = await page.evaluate(([k, text, layout]) => window.drawOverlay(k, text, layout), [t.draw, t, LAYOUT]);
       // Nothing may cross the safe zones (bottom 320 px, right 140 px).
       const parts = await page.evaluate(() => {
         // object-fit: contain draws the picture smaller than its element: measure what is drawn.
@@ -95,6 +99,7 @@ export async function renderOverlays(outDir, browser = null) {
         throw new Error(`${lang} ${kind}: reaches ${Math.round(box.right)}×${Math.round(box.bottom)}, into the platform button zone`);
       }
       boxes[lang][kind] = rect(box);
+      if (t.draw === 'hook') (boxes[lang].hookFits ??= {})[kind.slice(5).replace('_', '.')] = fit.hookPx >= CLIP.hook.fontPx; // at the full font size
       if (kind === 'end') { boxes[lang].endLogo = rect(parts['end-logo']); boxes[lang].endBio = rect(parts.bio); }
       const file = join(outDir, `${lang}_${kind}.png`);
       await page.screenshot({ path: file, omitBackground: true });
