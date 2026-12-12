@@ -4,7 +4,7 @@
 0017 because brief 087 already took 0016 (the shop rotation); the brief called it "ADR 0016".
 
 **Decision:** every call to anything outside the page goes through `js/net.js`, and only to the Supabase project named
-in `CONFIG.accounts` (email magic-link sign-in and the keeper's own `cloud_saves` row). Only `accounts.js` imports
+in `CONFIG.accounts` (email magic-link sign-in and the keeper's own `cloud_saves` row). Extended by ADR 0018 (brief 096): also the site's own payment functions, `/.netlify/functions/`, imported by `payments.js`. Only `accounts.js` imports
 `net.js`; only `ui_account.js` imports `accounts.js`. Game logic (fusion, the economy, the Ring, saving) never
 touches the network and stays synchronous (hard rule 1). The static source scan and the brief 094 tests enforce this.
 

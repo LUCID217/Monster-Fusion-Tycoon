@@ -1,6 +1,6 @@
 # 096: Payments in Stripe test mode, built behind a switch (batch 6)
 
-**Status:** open
+**Status:** done 2026-12-13 (report 121). Run with Eugene's replacement gate: brief 101 done and clean (report 120), instead of 095.
 **Written:** 2026-12-11 by Claude (chat). Scheduled cloud run.
 **Eugene's answers:** sheet Q6, Q10, Q11 yes (11 Dec): Stripe hosted checkout, test mode first; keep the starter pack (A$4.99, once per account) and the Lantern Night theme (A$3.99, also earned at 60 species). E6 yes: real prices wait for the price re-model, so prices here are the design doc's proposals and stay editable in one place. **11 Dec:** "I need a way to test the transactions work and are secure without spending my money." Eugene hasn't created the Stripe account yet: this ships **off** and is proved against Stripe's test fixtures and a local fake.
 

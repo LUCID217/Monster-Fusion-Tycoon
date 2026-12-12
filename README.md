@@ -310,6 +310,8 @@ monster-fusion-tycoon/
     transfer.js      — save transfer: export file and code, import checks (brief 082, ADR 0014)
     net.js           — the one network module: Supabase sign-in and the cloud save row (brief 094, ADR 0017)
     accounts.js      — sign-in and cloud saves: upload timer, the save choice, newer-version guard (brief 094)
+    payments.js      — the cash store's game side: grants from the server record only, claimed once (brief 096, ADR 0018)
+    ui_store.js      — ⚙️ → 💎 Store: seven items, days of play, the month's spending, one confirm per purchase (brief 096)
     state.js         — single owner of mutable state (S) + shared helpers
     ui.js            — UI core: tab registry, cards, modal, toasts, formatting
     ui_menagerie.js  — Menagerie tab
@@ -640,6 +642,33 @@ import or a restore **replaces** the save: it always asks first and always backs
 - **Offline:** nothing changes for play or saving; uploads wait and go when back online.
 - **Server:** `supabase/migrations/20261211000000_cloud_saves.sql` (table, RLS: own row only, no deletes; trigger). No
   Netlify Function is needed for this; no server secret is in the client.
+
+## Cash store (brief 096, ADR 0018): built, switched off, Stripe test mode
+
+`CONFIG.payments.enabled` is `false` (and needs accounts on); off, there is no Store button and no request. The server
+side is three Netlify Functions in `netlify/functions/` (logic in `netlify/lib/payments_core.mjs`), which refuse
+everything unless the site's environment variables say `PAYMENTS_ENABLED=true` with a Stripe **test** key (`sk_test_…`);
+a live key is refused in this build.
+
+- **Catalogue:** the seven items of `docs/design/store-and-ads.md` section 3, prices and contents in one server-side
+  file, `netlify/lib/catalogue.mjs` (proposals until the price re-model). The page shows what the `store` function sends
+  and only ever sends an item id: never a price.
+- **Buying:** ⚙️ → 💎 Store (signed in) → an item → one confirm (item, price in AUD, the month's total after it) →
+  `create-checkout` builds a Stripe Checkout Session from the catalogue → Stripe's hosted page → back to `?checkout=done`,
+  which only makes the game ask the server (it grants nothing).
+- **Granting:** `stripe-webhook` checks Stripe's signature (and test mode, the amount, currency, item and keeper of a
+  session it made) and on `checkout.session.completed` marks the purchase paid and makes one grant per session (a
+  replay grants nothing). The game asks `store` on load, after a sign-in and after a checkout return; it claims new grants
+  under a claim id kept in `mft_store` before asking (a lost answer is retried with the same id), adds them through
+  `wallet.js` and records their ids in the save's `grantsApplied` (schema 12 field) in the same save.
+- **Lasting items:** the starter pack (once per account; its founder banner) and Lantern Night are read from the
+  purchase record, never from the save. Lantern Night is also earned at `CONFIG.payments.themeEarnedAtSpecies` (60)
+  species. The banner and the theme's look are not drawn yet (placeholders, brief 096 report).
+- **Limits:** A$100 a month per account (Australia's month), counting paid purchases and checkouts still open, enforced
+  by `create-checkout`. A full refund marks the purchase refunded: an unclaimed grant is cancelled and a one-off item
+  goes; essence and relics already applied stay (design 6d). A dispute pauses purchases on the account.
+- **Server:** `supabase/migrations/20261213000000_payments.sql` (`purchases`, `grants`, `stripe_events`; RLS on with no
+  policy: only the functions' service-role key reads or writes them). Not run anywhere yet.
 
 ## Tests
 
