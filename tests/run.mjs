@@ -1757,6 +1757,8 @@ await test('art delivery (brief 028 fix): 10 income ticks on the habitat screen 
   });
   const cards = () => page.$$eval('#tab-menagerie .creature-card', cs => cs.length);
   assert(await cards() === 6, `want 6 creature cards on the habitat screen, got ${await cards()}`);
+  // Brief 102: list cards are on by default, so this guard covers the menagerie's small showcase cards.
+  assert(await page.$$eval('#tab-menagerie .creature-card.list-card .show-card.list .art', cs => cs.length) === 6, 'the 6 menagerie tiles should be list cards (CONFIG.cards.lists on)');
   await page.waitForFunction(() => [...document.querySelectorAll('#tab-menagerie .creature-card .art')].every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
   let requests = 0;
   page.on('request', r => { if (/\/assets\/(creatures|game)\//.test(r.url())) requests++; });
@@ -2032,7 +2034,9 @@ await test('brief 039 B: a waiting box shows the pale loading shape (no "?", no 
     const lum = c => { // rgb(r, g, b) in 0-255, or color(srgb r g b) in 0-1 (what color-mix() computes to)
       const m = c.replace(/^color\(srgb/, '').match(/[\d.]+/g).map(Number), k = c.startsWith('color(') ? 1 : 255;
       return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / k; };
-    const found = document.querySelector('#tab-collection .dex-cell.found');
+    // Brief 102: with list cards on, the picture box is the card's .dex-art inside the cell (the cell itself with them off).
+    const cell = document.querySelector('#tab-collection .dex-cell.found');
+    const found = cell && (cell.querySelector('.dex-art') || cell);
     const cs = found && getComputedStyle(found);
     const unknown = [...document.querySelectorAll('#tab-collection .dex-cell:not(.found)')];
     return {
@@ -2051,7 +2055,7 @@ await test('brief 039 B: a waiting box shows the pale loading shape (no "?", no 
   assert(out.anim === 'artshimmer', `the loading shape should shimmer, animation: ${out.anim}`);
   assert(out.unknownCount >= 20 && out.unknownAllQ, `undiscovered Dex cells should still show "?" (and never the loading shape): ${out.unknownCount} cells`);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const still = await page.$eval('#tab-collection .dex-cell.found', el => getComputedStyle(el).animationName);
+  const still = await page.$eval('#tab-collection .dex-cell.found', el => getComputedStyle(el.querySelector('.dex-art') || el).animationName);
   assert(still === 'none', `the loading shape must not animate under prefers-reduced-motion, animation: ${still}`);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
@@ -7831,11 +7835,15 @@ await test('brief 090: the card tilts with the pointer and the arrow keys and sp
 await test('brief 090: the card is in the creature window, the hatch reveal, the Dex window (hybrid card; base stage cards) and the shop copy preview; habitat cards stay plain; 390px, no overflow', async () => {
   const { page, ctx, errors } = await openPage();
   const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth
-    && [...document.querySelectorAll('.show-card')].every(n => n.getBoundingClientRect().right <= window.innerWidth + 0.5));
-  // Habitat grid cards stay light: no showcase card, no tilt.
+    // Brief 102: the Dex pages off screen sit to the right of the clipped strip by design, so their list cards are left out.
+    && [...document.querySelectorAll('.show-card')].filter(n => !n.closest('#dex-strip')).every(n => n.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  // Habitat grid cards stay light: no tilting showcase card. Brief 102 (Eugene, 13 Dec) made them list cards, which
+  // are still: every card there is a list card with no tilt state, no glare and no tab stop.
   await page.click('#tabs .tab[data-tab="menagerie"]');
   await page.waitForTimeout(300);
-  assert(await page.$$eval('#tab-menagerie .show-card', n => n.length) === 0, 'habitat cards must stay plain');
+  const hab = await page.$$eval('#tab-menagerie .show-card', ns => ({ n: ns.length,
+    still: ns.filter(c => c.matches('.list') && c.dataset.still === '1' && !c.__tilt && !c.hasAttribute('tabindex') && !c.querySelector('.sc-glare')).length }));
+  assert(hab.still === hab.n, `habitat cards must stay light (still list cards only): ${JSON.stringify(hab)}`);
   // Creature window, opened by tapping a habitat card.
   await page.click('#tab-menagerie .creature-card');
   await page.waitForSelector('#modal .show-card .sc-art [data-key], #modal .show-card .sc-art svg', { timeout: 8000 });
@@ -8213,6 +8221,138 @@ await test('brief 092: islands move only by transform and opacity (no blur, back
   assert(await page.$eval('#isl-track', n => n.classList.contains('still')), 'reduced motion: the next island jumps into place');
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
+});
+
+// --- Brief 102: list cards in the menagerie and on the Dex pages ------------------------------------------------
+async function listCardsPage(width, height) {
+  const { page, ctx, errors } = await openPage(BASE, { width });
+  await page.setViewportSize({ width, height });
+  const ids = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const { makeBaseCreature, displayName } = await import('/js/creature.js');
+    const { placeCreature } = await import('/js/economy.js');
+    const { renderActiveTab } = await import('/js/ui.js');
+    const rar = ['common', 'uncommon', 'rare', 'epic', 'common', 'legendary'];
+    const made = ['stone', 'frost', 'tide', 'grove', 'ember', 'ember'].map((element, i) => makeBaseCreature({ element, rarity: rar[i], seed: 9100 + i }));
+    for (const c of made) S.creatures[c.id] = c;
+    placeCreature(made[0], S.habitatOrder[0]);
+    renderActiveTab();
+    return Object.values(S.creatures).map(c => ({ id: c.id, name: displayName(c), rarity: c.rarity }));
+  });
+  return { page, ctx, errors, ids };
+}
+const listLook = page => page.evaluate(() => {
+  const tiles = [...document.querySelectorAll('#tab-menagerie .creature-card')];
+  const grid = document.getElementById('reserve-grid');
+  const tops = grid ? [...grid.children].map(n => Math.round(n.getBoundingClientRect().top)) : [];
+  return {
+    tiles: tiles.length, cards: tiles.filter(t => t.matches('.list-card') && t.querySelector(':scope > .show-card.list .sc-art.art')).length,
+    names: tiles.map(t => t.querySelector('.cname')?.textContent.trim()),
+    perRow: tops.filter(t => t === tops[0]).length,
+    tilted: document.querySelectorAll('#tab-menagerie .show-card.list .sc-glare, #tab-menagerie .show-card.list.moving').length
+      + [...document.querySelectorAll('#tab-menagerie .show-card.list')].filter(c => c.__tilt || c.tabIndex >= 0 && c.hasAttribute('tabindex')).length,
+    still: [...document.querySelectorAll('#tab-menagerie .show-card.list')].every(c => c.dataset.still === '1'),
+    foil: [...document.querySelectorAll('#tab-menagerie .show-card.list.foil')].map(c => c.dataset.rarity).sort(),
+    foilStill: [...document.querySelectorAll('#tab-menagerie .show-card.list .sc-foil')].every(f => getComputedStyle(f).animationName === 'none' && !f.style.transform),
+    nameFits: [...document.querySelectorAll('#tab-menagerie .show-card.list .sc-name')].every(n => getComputedStyle(n).textOverflow === 'ellipsis' && n.getBoundingClientRect().right <= n.closest('.sc-head').getBoundingClientRect().right + 0.5),
+    over: document.documentElement.scrollWidth - innerWidth,
+  };
+});
+
+await test('brief 102: the menagerie shows a list card per creature (name with ellipsis, element frame, rarity, net), still (no tilt or glare; rare and above keep a still foil); a tap opens that creature; at 390 px as many per row as the old tiles or one fewer; the switch off (or cards off) gives the old tiles', async () => {
+  const { page, ctx, errors, ids } = await listCardsPage(390, 844);
+  const on = await listLook(page);
+  assert(on.tiles === ids.length && on.cards === ids.length, `a list card per creature: ${JSON.stringify(on)}`);
+  assert(ids.every(c => on.names.includes(c.name)), `each card shows its creature's name: ${JSON.stringify(on.names)}`);
+  assert(on.tilted === 0 && on.still, `list cards never tilt and carry no glare: ${JSON.stringify(on)}`);
+  assert(JSON.stringify(on.foil) === JSON.stringify(['epic', 'legendary', 'rare']) && on.foilStill, `rare and above show the foil at rest, still: ${JSON.stringify(on)}`);
+  assert(on.nameFits, 'a long name stays inside the card (ellipsis)');
+  assert(on.over <= 0, `no horizontal overflow at 390 px: ${on.over}`);
+  // A tap opens the window of the creature tapped (the last reserve card).
+  const want = await page.$eval('#reserve-grid .creature-card:last-child .cname', n => n.textContent.trim());
+  await page.click('#reserve-grid .creature-card:last-child');
+  await page.waitForSelector('#move-select');
+  assert(await page.textContent('#modal h2') === want, `the tap opened ${await page.textContent('#modal h2')}, want ${want}`);
+  await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
+  // Switch off: today's tiles, exactly (no showcase card anywhere in the lists); the same with cards.enabled off.
+  for (const off of [{ lists: false }, { enabled: false }]) {
+    const look = await page.evaluate(async off => {
+      const { CONFIG } = await import('/js/config.js');
+      const keep = { ...CONFIG.cards };
+      Object.assign(CONFIG.cards, off);
+      (await import('/js/ui.js')).renderActiveTab();
+      const tiles = [...document.querySelectorAll('#tab-menagerie .creature-card')];
+      const r = { tiles: tiles.length, plain: tiles.filter(t => !t.matches('.list-card') && !t.querySelector('.show-card') && t.querySelector(':scope > .art') && t.querySelector(':scope > .cname')).length };
+      const grid = document.getElementById('reserve-grid');
+      const tops = [...grid.children].map(n => Math.round(n.getBoundingClientRect().top));
+      r.perRow = tops.filter(t => t === tops[0]).length;
+      Object.assign(CONFIG.cards, keep);
+      (await import('/js/ui.js')).renderActiveTab();
+      return r;
+    }, off);
+    assert(look.tiles === ids.length && look.plain === ids.length, `switch ${JSON.stringify(off)}: today's tiles: ${JSON.stringify(look)}`);
+    assert(on.perRow >= look.perRow - 1, `at 390 px list cards fit ${on.perRow} a row, the old tiles ${look.perRow} (want at most one fewer)`);
+  }
+  assert((await listLook(page)).cards === ids.length, 'switched back on, the list cards return');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('brief 102: each found species on a Dex page is a list card (frame, rarity edge, name) and undiscovered ones keep "?" in the same card shape; a tap and Enter open the right species; the switch off gives the old cells; no console errors or overflow at 390x844 and 360x640', async () => {
+  for (const [w, h] of [[390, 844], [360, 640]]) {
+    const { page, ctx, errors } = await listCardsPage(w, h);
+    const keys = await page.evaluate(async () => {
+      const { S } = await import('/js/state.js');
+      const { switchTab } = await import('/js/ui.js');
+      const add = (key, rarity, seed) => { const [element, type, cls] = key.split('|'); S.discovered[key] = { name: 'x', element, type, cls, rarity, tier: 1, seed, firstAt: Date.now(), count: 1 }; };
+      for (const k of Object.keys(S.discovered)) if (!k.startsWith('ember|')) delete S.discovered[k];
+      add('ember|beast|brute', 'common', 501); add('ember|avian|seer', 'rare', 502); add('ember|crawler|tender', 'epic', 503);
+      switchTab('collection');
+      return Object.keys(S.discovered).filter(k => k.startsWith('ember|') && k.split('|').length === 3);
+    });
+    await page.waitForTimeout(300);
+    const look = await page.evaluate(() => {
+      const pg = document.querySelector('#dex-strip .dex-page:not([inert])');
+      const found = [...pg.querySelectorAll('.dex-cell.found')], unknown = [...pg.querySelectorAll('.dex-cell:not(.found)')];
+      const h = el => Math.round(el.getBoundingClientRect().height);
+      return {
+        found: found.length, cards: found.filter(c => c.matches('.as-card') && c.querySelector(':scope > .show-card.list.dex-mini .sc-name') && c.querySelector('.dex-art')).length,
+        names: found.every(c => c.querySelector('.sc-name').textContent.trim().length > 0 && getComputedStyle(c.querySelector('.sc-name')).textOverflow === 'ellipsis'),
+        rarityEdge: found.every(c => getComputedStyle(c.querySelector('.sc-face')).borderTopColor !== getComputedStyle(c.querySelector('.sc-head')).borderTopColor),
+        still: found.every(c => c.querySelector('.show-card').dataset.still === '1' && !c.querySelector('.sc-glare')),
+        unknown: unknown.length, unknownQ: unknown.every(c => c.matches('.as-card') && c.textContent.trim() === '?'),
+        sameShape: unknown.length && found.length ? Math.abs(h(unknown[0]) - h(found[0])) <= 2 : false,
+        over: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    assert(look.found >= 3 && look.cards === look.found, `${w}x${h}: a list card per found species: ${JSON.stringify(look)}`);
+    assert(look.names && look.rarityEdge && look.still, `${w}x${h}: name with ellipsis, rarity edge, still: ${JSON.stringify(look)}`);
+    assert(look.unknown >= 20 && look.unknownQ && look.sameShape, `${w}x${h}: undiscovered cells keep "?" in the card's shape: ${JSON.stringify(look)}`);
+    assert(look.over <= 0, `${w}x${h}: horizontal overflow ${look.over}px on the Dex`);
+    // A tap opens the right species; Enter on a focused card does too.
+    await page.click('#dex-strip .dex-page:not([inert]) .dex-cell.found[data-key="ember|avian|seer"]');
+    await page.waitForSelector('#sp-close');
+    const want = await page.$eval('#dex-strip .dex-cell.found[data-key="ember|avian|seer"]', c => c.getAttribute('title'));
+    assert(await page.textContent('#modal h2') === want, `tap: ${await page.textContent('#modal h2')} (want ${want})`);
+    await page.click('#sp-close');
+    await page.focus('#dex-strip .dex-cell.found[data-key="ember|beast|brute"]'); await page.keyboard.press('Enter');
+    await page.waitForSelector('#sp-close');
+    assert(!!(await page.textContent('#modal h2')), 'Enter on a focused card opened its species');
+    await page.click('#sp-close');
+    // Switch off: the old cells (the picture in the cell, no card).
+    const off = await page.evaluate(async () => {
+      const { CONFIG } = await import('/js/config.js');
+      const { renderActiveTab } = await import('/js/ui.js');
+      CONFIG.cards.lists = false;
+      const panel = document.getElementById('tab-collection'); panel.innerHTML = ''; renderActiveTab();
+      const r = { cards: panel.querySelectorAll('.dex-cell .show-card, .dex-cell.as-card').length, found: panel.querySelectorAll('.dex-cell.found').length };
+      CONFIG.cards.lists = true; panel.innerHTML = ''; renderActiveTab();
+      return r;
+    });
+    assert(off.cards === 0 && off.found >= 3, `switch off: the old Dex cells: ${JSON.stringify(off)}`);
+    assert(!errors.length, `${w}x${h}: console errors: ${errors.join(' | ')}`);
+    await ctx.close();
+  }
 });
 
 rmSync(SHIP_TMP, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 # 102: Mini showcase cards in the menagerie and the Dex pages
 
-**Status:** open
+**Status:** done (report 121, 2026-12-13)
 **Written:** 2026-12-13 by Claude (chat). Scheduled cloud run.
 **Eugene's answer:** 13 Dec 2026, in chat, after seeing the showcase cards (briefs 047, 090) live and in the W52 clips: "the cards look finished so lets add them to the dex and menagerie". Presentation only: no balance, odds, economy or save change.
 

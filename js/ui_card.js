@@ -40,16 +40,19 @@ const STAT_ROWS = [['power', 'Power'], ['charm', 'Charm'], ['vitality', 'Vitalit
  * Build a showcase card for a creature (or a creature-shaped Dex record). Returns { card, art }: the caller puts
  * `card` on the page and mounts the picture into `art` (ui.js mountShowcase does both).
  * opts: mini (a small stage card: title, picture, hint only; no tilt), locked (the picture drawn dark), title,
- * hint, meta (HTML for the line under the window; default "🔥 Lv 3 · rare"), artClass (the picture box's class),
- * className (extra classes on the card).
+ * hint, meta (HTML for the line under the window; default "🔥 Lv 3 · rare"; '' for none), artClass (the picture box's
+ * class), className (extra classes on the card), list (brief 102: a list card for the menagerie and the Dex: a mini
+ * card with the name (ellipsis), the meta line and `foot`, never tilting; rare and above show the foil at rest, still),
+ * foot (HTML under the meta line, list cards only).
  */
 function showcaseCard(c, opts = {}) {
-  const { mini = false, locked = false } = opts;
+  const { list = false, locked = false } = opts;
+  const mini = opts.mini || list;
   const el = ELEMENTS[c.element] || ELEMENTS.ember;
   const rarity = CONFIG.rarity.colors[c.rarity] ? c.rarity : 'common';
-  const foil = !mini && !locked && isFoil(rarity);
+  const foil = (!mini || list) && !locked && isFoil(rarity);
   const card = document.createElement('div');
-  card.className = `show-card${mini ? ' mini' : ''}${foil ? ' foil' : ''}${locked ? ' locked' : ''}${opts.className ? ' ' + opts.className : ''}`;
+  card.className = `show-card${mini ? ' mini' : ''}${list ? ' list' : ''}${foil ? ' foil' : ''}${locked ? ' locked' : ''}${opts.className ? ' ' + opts.className : ''}`;
   card.dataset.rarity = rarity;
   card.style.cssText = `--el:${el.palette[0]};--el-dark:${el.dark};--el-light:${el.palette[3]};--el-accent:${el.palette[2]};--rar:${CONFIG.rarity.colors[rarity]};--plum:${PLUM}`;
   const name = opts.title ?? esc(displayName(c));
@@ -62,9 +65,10 @@ function showcaseCard(c, opts = {}) {
     <div class="sc-tilt">
       <div class="sc-edge"></div>
       <div class="sc-face">
-        <div class="sc-head"><span class="sc-name">${name}</span>${!mini && cls ? `<span class="sc-cls" title="${esc(cls.role)}">${cls.icon} ${cls.label}</span>` : ''}</div>
+        <div class="sc-head"><span class="sc-name${list ? ' cname' : ''}">${name}</span>${!mini && cls ? `<span class="sc-cls" title="${esc(cls.role)}">${cls.icon} ${cls.label}</span>` : ''}</div>
         <div class="sc-window"><div class="sc-layer"><div class="sc-art ${opts.artClass ?? 'art-big'}"></div></div></div>
-        ${mini ? '' : `<div class="sc-meta">${meta}</div>`}
+        ${(mini && !list) || !meta ? '' : `<div class="sc-meta${list ? ' cmeta' : ''}">${meta}</div>`}
+        ${list && opts.foot ? opts.foot : ''}
         ${!mini && stats ? `<div class="sc-bars">${STAT_ROWS.map(([k, label]) => `<div class="sc-bar" data-stat="${k}"><span>${label}</span>
           <i><b style="transform:scaleX(${(Math.min(100, stats[k] / 2) / 100).toFixed(3)})"></b></i><em class="num">${stats[k]}</em></div>`).join('')}</div>` : ''}
         ${blurb ? `<div class="sc-blurb">${esc(blurb)}</div>` : ''}
@@ -73,7 +77,7 @@ function showcaseCard(c, opts = {}) {
         ${mini || locked ? '' : '<div class="sc-glare" aria-hidden="true"></div>'}
       </div>
     </div>`;
-  if (!locked && !reducedMotion()) wireTilt(card, displayName(c));
+  if (!locked && !list && !reducedMotion()) wireTilt(card, displayName(c)); // list cards stay still (brief 102)
   else card.dataset.still = '1';
   return { card, art: card.querySelector('.sc-art') };
 }

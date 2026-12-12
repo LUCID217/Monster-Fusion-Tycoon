@@ -149,7 +149,7 @@ function render(panel) {
 
   // -- wire: reserve creatures
   const grid = panel.querySelector('#reserve-grid');
-  if (grid) for (const c of reserve) grid.appendChild(creatureCard(c, { showNet: true, onClick: openCreature }));
+  if (grid) for (const c of reserve) grid.appendChild(creatureCard(c, { showNet: true, list: true, onClick: openCreature }));
 }
 
 const biomeLabel = b => ELEMENTS[b]?.label || (b.charAt(0).toUpperCase() + b.slice(1));
@@ -218,7 +218,7 @@ function wireHabitat(panel, h) {
   if (!root) return;
   const slots = root.querySelector('.habitat-slots');
   const residents = creaturesInHabitat(h.id);
-  for (const c of residents) slots.appendChild(creatureCard(c, { showNet: true, onClick: openCreature }));
+  for (const c of residents) slots.appendChild(creatureCard(c, { showNet: true, list: true, onClick: openCreature }));
   const cap = habitatCapacity(h);
   for (let i = residents.length; i < cap; i++) {
     const empty = document.createElement('div');

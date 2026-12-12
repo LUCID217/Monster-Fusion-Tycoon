@@ -534,11 +534,28 @@ export function mountShowcase(host, c, opts = {}) {
   return null;
 }
 
+/** Brief 102: whether the menagerie grid and the Dex pages show list cards (CONFIG.cards.lists, under cards.enabled). */
+export function listCardsOn() {
+  return !!(CONFIG.cards.enabled && CONFIG.cards.lists === true && showcaseBuilder);
+}
+
+/**
+ * Brief 102: put a list card (ui_card.js, opts.list) for `c` into `host` and mount its picture through the art node
+ * pool (thumb: the Dex's 128px picture). Still: no tilt, no listeners of its own. Returns the card element.
+ */
+export function mountListCard(host, c, { thumb = false, ...opts } = {}) {
+  const { card, art } = showcaseBuilder(c, { ...opts, list: true });
+  host.replaceChildren(card);
+  mountArt(art, c, { thumb });
+  return card;
+}
+
 // --- Creature card widget ----------------------------------------------------
 
 /**
- * Build a creature card element. opts: { onClick(c), selected, showNet }.
- * Used by menagerie, den parent picker, and reserve lists.
+ * Build a creature card element. opts: { onClick(c), selected, showNet, list }.
+ * Used by menagerie, den parent picker, and reserve lists. Brief 102: with `list` (the menagerie) and list cards on,
+ * the tile is a small showcase card; it keeps the .creature-card hooks (.art, .cname, .cmeta, .net).
  */
 export function creatureCard(c, opts = {}) {
   const card = document.createElement('div');
@@ -548,6 +565,12 @@ export function creatureCard(c, opts = {}) {
   const { net } = incomeBreakdown(c);
   const netHtml = opts.showNet
     ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</div>` : '';
+  if (opts.list && listCardsOn()) {
+    card.classList.add('list-card');
+    mountListCard(card, c, { artClass: 'art', foot: netHtml });
+    if (opts.onClick) card.addEventListener('click', () => opts.onClick(c));
+    return card;
+  }
   card.innerHTML = `
     <div class="art"></div>
     <div class="cname">${esc(displayName(c))}</div>
