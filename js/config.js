@@ -505,6 +505,19 @@ export const CONFIG = {
     refreshEarlySeconds: 60,    // renew the sign-in this long before it runs out
   },
 
+  // Brief 096 (ADR 0018, docs/design/store-and-ads.md 3, 6, 7): the cash store, built SWITCHED OFF and in Stripe test
+  // mode. Needs accounts on too. Prices, contents and the monthly cap live in ONE server-side file,
+  // netlify/lib/catalogue.mjs; the game shows what the server sends and only ever sends an item id.
+  payments: {
+    enabled: false,
+    mode: 'test',                       // 'test' only in this build: the server refuses a live Stripe key
+    functionsPath: '/.netlify/functions/',
+    essencePerFreeDay: 115,             // design 3: what a free keeper earns a day, for "worth N days of play"
+    relicsPerFreeDay: 1,
+    themeEarnedAtSpecies: 60,           // design 3: Lantern Night is also earned at 60 species in the Dex
+    refreshAfterCheckoutMs: [0, 3000, 8000, 20000], // after Stripe sends the keeper back, ask for new grants at these times
+  },
+
   // --------------------------------------------------------------------------
   // UI — presentation timings (not balance)
   // --------------------------------------------------------------------------

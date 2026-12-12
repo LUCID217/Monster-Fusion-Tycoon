@@ -67,6 +67,17 @@ export function accountState() {
   };
 }
 
+// Brief 096: payments.js hears a fresh sign-in (to ask the server for purchases), and borrows the token for the
+// site's own payment functions. It never sees the refresh token or the cloud save.
+const signInHooks = [];
+/** Call `fn` after each sign-in this page completes (brief 096). */
+export function onSignIn(fn) { if (typeof fn === 'function') signInHooks.push(fn); }
+/** The keeper's access token for the site's payment functions (renewed if needed), or null when signed out/offline. */
+export async function accessTokenForServer() {
+  reread();
+  return hasSession() && rec.user ? token() : null;
+}
+
 /** A token good for the next minute, renewing it if needed; null when signed out or offline. */
 async function token() {
   if (!hasSession()) return null;
@@ -345,6 +356,7 @@ export function startAccounts(onEvent) {
         if (!u) { tell('sign-in-failed', { offline: true }); carryOn(); return; }
         adoptSession(d, { id: String(u.id), email: String(u.email || '') });
         tell('signed-in', rec.user);
+        for (const fn of signInHooks) fn();
         await signedIn();
       })();
     }

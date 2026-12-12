@@ -114,6 +114,45 @@ export function addressWithoutAuth(loc) {
   return loc.pathname + (qs ? '?' + qs : '') + (hs ? '#' + hs : '');
 }
 
+// --- The site's own payment functions (brief 096, ADR 0018) ------------------------------------------------------
+// Netlify Functions on this site (netlify/functions/): never Stripe or Supabase directly from the page. Only the
+// keeper's Supabase access token and an item id or grant ids are sent: never a price. Off unless payments are on.
+
+/** True when payments are switched on (they need accounts too). */
+export function paymentsConfigured() {
+  return netConfigured() && !!(CONFIG.payments && CONFIG.payments.enabled);
+}
+
+async function fnCall(name, { method = 'GET', token, body } = {}) {
+  if (!paymentsConfigured()) return { ok: false, status: 0, data: null };
+  const headers = new Headers();
+  headers.set('Authorization', 'Bearer ' + token);
+  const text = body === undefined ? undefined : JSON.stringify(body);
+  if (text !== undefined) headers.set('Content-Type', 'application/json');
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), CONFIG.accounts.requestTimeoutMs) : null;
+  try {
+    const res = await fetch(new URL(CONFIG.payments.functionsPath + name, location.href).href, {
+      method, headers, body: text, signal: ctl ? ctl.signal : undefined, credentials: 'omit', cache: 'no-store',
+    });
+    const raw = await res.text();
+    let data = null;
+    if (raw) { try { data = JSON.parse(raw); } catch { data = null; } }
+    return { ok: res.ok, status: res.status, data };
+  } catch {
+    return { ok: false, status: 0, data: null };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** The store as the server sees it: { items, spentCents, capCents, entitlements, blocked, grants }. */
+export function fetchStore(token) { return fnCall('store', { token }); }
+/** Claim paid grants under `claim` (a retry sends the same claim id): data { grants }. */
+export function claimGrants(token, claim, grantIds) { return fnCall('store', { method: 'POST', token, body: { claim, grants: grantIds } }); }
+/** A Stripe Checkout page for one item: data { url }. Only the item id is sent. */
+export function createCheckout(token, itemId) { return fnCall('create-checkout', { method: 'POST', token, body: { item: itemId } }); }
+
 // --- The cloud save row (PostgREST, table CONFIG.accounts.table) --------------------------------------------------
 // One row per keeper: { user_id, save, version, rev, creatures, coins, last_played, device_id, stamp, updated_at }.
 // `stamp` changes on every write; a write names the stamp it last saw, so a device never writes over a save another
