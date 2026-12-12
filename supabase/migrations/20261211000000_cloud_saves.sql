@@ -24,8 +24,10 @@ create table if not exists public.cloud_saves (
 
 alter table public.cloud_saves enable row level security;
 
--- Signed-out visitors (the anon role) get nothing at all.
-revoke all on public.cloud_saves from anon;
+-- Signed-out visitors (the anon role) get nothing at all. Supabase's default privileges give both roles everything on a
+-- new public table, so everything is taken away first and only what the game needs is given back (brief 101, report
+-- 115 F4): signed-in keepers can't delete, truncate or add triggers, whatever a later policy or function says.
+revoke all on public.cloud_saves from anon, authenticated;
 grant select, insert, update on public.cloud_saves to authenticated;
 
 drop policy if exists "cloud_saves: read own" on public.cloud_saves;
@@ -43,8 +45,12 @@ create policy "cloud_saves: change own" on public.cloud_saves
 
 -- A save from a newer schema is never overwritten by an older game (ADR 0004), even if a page skips its own check;
 -- the owner can't move a row to another account; updated_at is the server's clock.
+-- A fixed, empty search_path (brief 101, report 115 F4; Supabase's linter): the function names nothing outside
+-- pg_catalog, so no schema on a caller's path can stand in for what it uses.
 create or replace function public.cloud_saves_guard() returns trigger
-language plpgsql as $$
+language plpgsql
+set search_path = ''
+as $$
 begin
   if tg_op = 'UPDATE' then
     if new.version < old.version then
@@ -55,7 +61,7 @@ begin
       raise exception 'a cloud save can''t move to another account' using errcode = 'P0001';
     end if;
   end if;
-  new.updated_at := now();
+  new.updated_at := pg_catalog.now();
   return new;
 end;
 $$;
