@@ -14,3 +14,10 @@
 
 # Cache headers are written by tools/build-single.mjs into dist/_headers (brief 040): [[headers]] here
 # were not applied on the deploy preview (report 053 F1). Check the live result with tools/check_deploy.sh.
+
+# Brief 096 (ADR 0018): the cash store's server side, Netlify Functions in netlify/functions/ (create-checkout,
+# stripe-webhook, store). They refuse everything unless the site's environment variables switch them on
+# (PAYMENTS_ENABLED=true) with a Stripe TEST key; secrets live only in those variables.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
