@@ -243,7 +243,7 @@ if (typeof document !== 'undefined') {
 }
 
 /** Brief 090: the Dex window's line under a species card: its best find (Dex records keep no stats). */
-const bestMeta = (sp, e) => `${ELEMENTS[sp.element].icon}${CLASSES[sp.cls].icon} Best: <span class="sc-rarity">${e.rarity}</span> · Lv ${bestLevelOf(e)}`;
+const bestMeta = (sp, e) => `${ELEMENTS[sp.element].icon}${CLASSES[sp.cls].icon} Best: <span class="sc-rarity">${esc(e.rarity)}</span> · Lv ${bestLevelOf(e)}`;
 
 /** The species window for a Dex cell: a hybrid shows its family name, both bodies and its hybrid picture.
  *  Brief 090: with showcase cards on, the hybrid's picture is a card, and a base species' stage cards are small
@@ -259,7 +259,7 @@ function showBookSpecies(sp, e) {
         ${bodyLabel(c)} · ${CLASSES[sp.cls].icon} ${CLASSES[sp.cls].label}</div>
       ${sp.pair ? `<div class="dim" style="font-size:.8rem;margin-top:3px">Hybrid: fuse ${pairLabel(sp.pair).replace(' × ', ' with ')} to make one</div>` : ''}
       ${stageCardsHtml(sp, e)}
-      <div style="margin-top:8px">Best found: <span class="rarity-tag" style="--rarity:${CONFIG.rarity.colors[e.rarity]}">${e.rarity}</span>
+      <div style="margin-top:8px">Best found: <span class="rarity-tag" style="--rarity:${CONFIG.rarity.colors[e.rarity]}">${esc(e.rarity)}</span>
         · Lv ${bestLevelOf(e)} · fusion depth ${e.tier}</div>
       <div class="dim" style="margin-top:4px">Seen ${e.count} time${e.count === 1 ? '' : 's'}</div>
     </div>

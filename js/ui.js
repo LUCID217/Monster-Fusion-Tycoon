@@ -551,7 +551,7 @@ export function creatureCard(c, opts = {}) {
   card.innerHTML = `
     <div class="art"></div>
     <div class="cname">${esc(displayName(c))}</div>
-    <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> ${traitChips(c)}</div>
+    <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> ${traitChips(c)}</div>
     ${netHtml}`;
   mountArt(card.querySelector('.art'), c);
   if (opts.onClick) card.addEventListener('click', () => opts.onClick(c));
@@ -694,7 +694,7 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
       <div class="showcase-host" id="creature-showcase"></div>
       <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
       <div class="cmeta dim">${elementIcons(c)} ${levelText(c)} ·
-        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> · ${depthText(c)}
+        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> · ${depthText(c)}
         ${c.mutated ? ' · <span class="gold">⚡ mutant</span>' : ''}</div>
       <div class="dim" style="font-size:.8rem;margin-top:3px">${speciesLine(c)}</div>
       ${CLASSES[c.cls] ? `<div class="dim" style="font-size:.76rem">${CLASSES[c.cls].icon} ${CLASSES[c.cls].label}: ${CLASSES[c.cls].role}</div>` : ''}
@@ -736,10 +736,10 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
       <div class="row spread"><span class="bad">Upkeep</span><b class="num bad">−${fmt(maintenance)}/s</b></div>
       <div class="dim" style="font-size:.76rem;margin:2px 0 4px">
         ${inSanctuary(c)
-          ? `🕊️ Housed in a sanctuary — no upkeep while it stays here.${isExotic(c) ? ` The trade-off: ${c.rarity} creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary; an elemental habitat pays more but bills ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s base upkeep.` : ''}`
+          ? `🕊️ Housed in a sanctuary — no upkeep while it stays here.${isExotic(c) ? ` The trade-off: ${esc(c.rarity)} creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary; an elemental habitat pays more but bills ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s base upkeep.` : ''}`
           : maintenance === 0
-            ? `${c.rarity} creatures are free to keep — upkeep starts at uncommon and grows steeply with rarity.`
-            : `Upkeep bills in elemental habitats, while sulking, and in the reserve pen — but NOT in meadow sanctuaries. Base ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s for ${c.rarity}, reduced by vitality${c.cls === 'brute' ? ', ×' + CONFIG.classes.brute.maintMult + ' for a Brute' : ''}${(c.traits || []).length ? ', modified by traits' : ''}.`}
+            ? `${esc(c.rarity)} creatures are free to keep — upkeep starts at uncommon and grows steeply with rarity.`
+            : `Upkeep bills in elemental habitats, while sulking, and in the reserve pen — but NOT in meadow sanctuaries. Base ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s for ${esc(c.rarity)}, reduced by vitality${c.cls === 'brute' ? ', ×' + CONFIG.classes.brute.maintMult + ' for a Brute' : ''}${(c.traits || []).length ? ', modified by traits' : ''}.`}
       </div>
       <div class="row spread"><span>Net</span><b class="num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</b></div>
     </div>

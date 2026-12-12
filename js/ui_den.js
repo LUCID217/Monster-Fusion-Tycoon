@@ -199,7 +199,7 @@ function revealHtml(c) {
       <div class="dim">A new creature emerges!</div>
       <div class="art-big" id="reveal-art" style="width:120px;height:120px;margin:6px auto"></div>
       <h2 style="color:${rarityColor(c)}">${esc(displayName(c))}</h2>
-      <div class="dim">${levelText(c)} · ${c.rarity} · ${depthText(c)}${c.mutated ? ' · <span class="gold">⚡ unexpected mutation!</span>'
+      <div class="dim">${levelText(c)} · ${esc(c.rarity)} · ${depthText(c)}${c.mutated ? ' · <span class="gold">⚡ unexpected mutation!</span>'
         : c.bond === 'feeds' ? ' · 🌱 a nurtured birth' : c.bond === 'volatile' ? ' · ⚡ born of a volatile pairing' : ''}</div>
     </div>`;
 }
