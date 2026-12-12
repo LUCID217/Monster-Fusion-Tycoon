@@ -1,0 +1,34 @@
+{
+ "code": "egg_tide",
+ "revision": "r01",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-13",
+ "parent": "assets/eggs/egg_tide.png (the current Grok-era egg)",
+ "changes": [
+  "First pass: restyle the existing egg in the monsters' game-art style, keeping its design (Eugene, 13 Dec: same idea, new style)"
+ ],
+ "why": "The eggs are the last Grok-era art the player sees in the first minute; they should match the cel-shaded monsters and their plum outline (drawn by code after generation).",
+ "positive": "2D game item art of a single monster egg, cel shaded, flat colours, aqua egg shell, deep teal lower half, white water droplet emblem on the front, clean inner lines, upright, front view, centred, full egg visible, white background",
+ "negative": "multiple eggs, two eggs, egg carton, collage, character sheet, sketch, painterly, soft airbrush, realistic, photo, 3d render, plastic toy, vinyl toy, glossy, specular highlights, studio lighting, octane render, blurry, lowres, watermark, text, letters, signature, cropped, scenery, ground, floor, cast shadow, nest, hand, creature, chick, baby animal, cracked open, broken shell, hatching, purple, violet, fire, flames",
+ "img2img": {
+  "init_image": "assets/eggs/egg_tide.png, composited onto plain white before encoding (it has a transparent background)",
+  "denoise": [
+   0.55,
+   0.65
+  ]
+ },
+ "seeds": [
+  1111,
+  2222,
+  3333
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_beast.png"
+  ],
+  "weight": 0.3,
+  "weight_type": "style transfer"
+ },
+ "notes": "Outline: the usual code-drawn 14 px plum outline after the cut-out. The egg must stay one clean shape with no creature, crack or nest."
+}
