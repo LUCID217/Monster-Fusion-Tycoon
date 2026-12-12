@@ -39,6 +39,9 @@ export const CAPTURE = {
   tailMs: 3000,                           // keep recording after the payoff (room for the cut)
 };
 
+/** The hatched creature's picture: inside the showcase card (game brief 090), or the plain picture when the game's cards are off. */
+const HATCH_ART = '#hatch-art .sc-art, #hatch-art:not(:has(.sc-art))';
+
 /** The element eggs the live Shop offers (read from the page, never assumed). */
 const eggKeys = page => page.$$eval('#element-eggs button[data-el]', bs => bs.map(b => b.dataset.el));
 
@@ -165,14 +168,14 @@ async function hatchOne(page, egg, { tapGapMs = 420, holdMs = 300, onShown, meas
   }
   await page.waitForSelector('#hatch-result:not(.hidden)', { timeout: 10_000 });
   const revealAt = now();
-  const artAt = measure ? await artShown(page, '#hatch-art') : revealAt;
+  const artAt = measure ? await artShown(page, HATCH_ART) : revealAt;
   await page.waitForTimeout(holdMs);
   const info = await page.evaluate(() => {
     const r = document.querySelector('#hatch-result');
     return { name: r.querySelector('h2')?.textContent.trim(), meta: r.querySelector('.dim')?.textContent.trim(), isNew: !!r.querySelector('.gold') };
   });
-  const boxes = measure ? { egg: eggBox, art: await boxOf(page, '#hatch-art'), card: await boxOf(page, '.hatch-card') } : null;
-  const ui = measure ? { text: await boxesOf(page, ['.hatch-card h2', '.hatch-card .dim']), buttons: await boxesOf(page, ['#hatch-done']) } : null;
+  const boxes = measure ? { egg: eggBox, art: await boxOf(page, HATCH_ART), card: await boxOf(page, '.hatch-card'), showcase: await boxOf(page, '#hatch-art .show-card') } : null;
+  const ui = measure ? { text: await boxesOf(page, ['.hatch-card h2', '.hatch-card .dim', '.hatch-card .sc-name', '.hatch-card .sc-meta']), buttons: await boxesOf(page, ['#hatch-done']) } : null;
   const doneAt = now();
   await page.click('#hatch-done');
   await page.waitForTimeout(250);

@@ -33,12 +33,13 @@
   },
   "firstRevealBySec": 1.5,
   "zoom": {
-    "_about": "At each reveal the creature picture fills creatureShare of the frame width (the self-check wants at least minShare). creatureY: where the picture's centre sits (share of the frame height), clear of the hook band and the pill. maxCropFromSource: the crop is never smaller than 1080 / this many source pixels wide. Brief 098: a hatch or fusion reveal is framed on the picture itself at revealY (share per moment in revealShare), so the pill clears the game's Yay button and the pop clears its text; dexFirstShare: the Dex opener is zoomed on the species' first stage card.",
+    "_about": "At each reveal the creature picture fills creatureShare of the frame width (the self-check wants at least minShare). creatureY: where the picture's centre sits (share of the frame height), clear of the hook band and the pill. maxCropFromSource: the crop is never smaller than 1080 / this many source pixels wide. Brief 098: a hatch or fusion reveal is framed on the picture itself at revealY (share per moment in revealShare), so the pill clears the game's Yay button and the pop clears its text; revealYCard: a little lower when the hatch reveal is the game's creature card, so a three-line hook clears the name on the card (brief 099); dexFirstShare: the Dex opener is zoomed on the species' first stage card.",
     "creatureShare": 0.62,
     "minShare": 0.55,
     "creatureY": 0.45,
     "actionShare": 0.94,
     "revealY": 0.47,
+    "revealYCard": 0.492,
     "revealShare": {
       "hatch": 0.62,
       "fusion": 0.58

@@ -52,7 +52,7 @@ export function cropFor(piece, zoom = CLIP.zoom) {
   const h = w * ASPECT;
   const cx = A.x + A.w / 2, cy = A.y + A.h / 2;
   let x = cx - w / 2;
-  let y = piece.mode === 'creature' ? cy - zoom.creatureY * h : piece.mode === 'reveal' ? cy - zoom.revealY * h : cy - h / 2;
+  let y = piece.mode === 'creature' ? cy - zoom.creatureY * h : piece.mode === 'reveal' ? cy - (piece.revealY ?? zoom.revealY) * h : cy - h / 2;
   x = Math.min(Math.max(0, x), VW - w);
   y = Math.min(Math.max(0, y), VH - h);
   return { x: +x.toFixed(2), y: +y.toFixed(2), w: +w.toFixed(2), h: +h.toFixed(2) };
