@@ -1,6 +1,6 @@
 # 101: Accounts fix build: PKCE sign-in, Dex escaping, false "which save?", racy test
 
-**Status:** open
+**Status:** done 2026-12-12 (report 120)
 **Written:** 2026-12-13 by Claude (chat). Scheduled cloud run.
 **Eugene's answer:** 13 Dec 2026, in chat: "MFT-115 E1 Yes" on the morning report's recommendation: one fix build with 115 E1, E2, E3 and the Dex escaping from 113 E3, then payments (096) and its review (097). Logins stay **off**; nothing goes live in this brief. 115 E4 (real throwaway Supabase project) is not answered yet and is not part of this brief.
 

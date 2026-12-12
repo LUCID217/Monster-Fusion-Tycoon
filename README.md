@@ -621,8 +621,11 @@ import or a restore **replaces** the save: it always asks first and always backs
 (no Account button, no request, no timer). Switched on (with `supabaseUrl` and the public `anonKey`):
 
 - **Sign in:** ⚙️ → 👤 Account → email → "Email me a link" (Supabase magic link, no password), or "Continue without an
-  account". The link comes back to this address with the session in the fragment, which is cleared at once. The
-  sign-in is kept under `mft_account` (outside the save, never exported). Settings shows signed in / signed out, the
+  account". The link is PKCE-bound (brief 101): the page keeps a random secret and sends only its hash, so the link
+  works only in the browser that asked for it. It comes back with `?code=…`, swapped once with that secret and then
+  cleared from the address; session tokens arriving in the address are refused (nothing signed in, nothing sent). The
+  sign-in is kept under `mft_account` (outside the save, never exported), with the account's last stamp kept across a
+  sign-out so signing back in here doesn't ask which save to keep. Settings shows signed in / signed out, the
   last upload and why nothing uploads (offline, waiting for a choice, newer cloud save).
 - **Cloud save:** one row per keeper (`cloud_saves`: the whole save as jsonb, plus version, rev, creatures, coins, last
   played, device id, stamp). The local save is the source of truth while playing; a copy uploads every
