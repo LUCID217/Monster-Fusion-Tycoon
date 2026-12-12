@@ -8382,7 +8382,7 @@ await test('brief 094: "keep this device\'s" backs the cloud save up here first,
   const id = fake.userId(EMAIL);
   await acctUntil(() => fake.rows.get(id).coins === 4321, 4000, 'this device\'s save written over the cloud');
   assert((await backupsHolding(A.page, 777777)).length === 1, 'the cloud save was not backed up here first');
-  assert(!(await A.page.isVisible('#acct-conflict')), 'the choice closes');
+  await A.page.waitForSelector('#acct-conflict', { state: 'hidden', timeout: 3000 }); // brief 101 (report 115 F3): the window closes after the answer
   // A second device signs in, keeps its own save, and writes it.
   const B = await openPage(BASE, { setup: accountsOn(fake, 120) });
   await setCoins(B.page, 999);
@@ -8468,6 +8468,185 @@ await test('brief 094: offline the game plays and saves exactly as without an ac
   assert(!(await page.evaluate(() => location.hash)), 'the failed link\'s fragment is cleared');
   const real = errors.filter(e => !/Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(e));
   assert(real.length === 0, 'console errors: ' + real.join(' | '));
+  await ctx.close();
+});
+
+// --- Brief 101: accounts fixes (report 115 F1, F2, F5) ----------------------------------------------------------------
+const acctRecord = page => page.evaluate(() => { try { return JSON.parse(localStorage.getItem('mft_account')); } catch { return null; } });
+const ATTACKER = 'attacker@example.com';
+
+await test('brief 101 (report 115 F1): sign-in links are bound to this browser (PKCE): another account\'s session tokens in a link sign nothing in and send nothing; a ?code= with no pending secret does nothing; the secret works once', async () => {
+  const fake = createFakeSupabase();
+  const { page, ctx, errors } = await openPage(BASE, { setup: accountsOn(fake, 1) });
+  await setCoins(page, 777777);
+  // 1. The attacker's own implicit-flow return, sent to the keeper.
+  await page.goto('about:blank');
+  await page.goto(fake.implicitLinkFor(ATTACKER, BASE));
+  await page.waitForSelector('#tabs .tab');
+  await page.waitForTimeout(1500);
+  assert(fake.log.length === 0, `a foreign session link sent requests: ${JSON.stringify(fake.log.map(r => r.method + ' ' + r.path))}`);
+  let rec = await acctRecord(page);
+  assert(!rec || !rec.accessToken, `a foreign session was kept: ${JSON.stringify(rec)}`);
+  assert(!(await page.evaluate(() => location.hash)), 'the foreign tokens stay in the address');
+  assert(/sign in/.test(await page.textContent('#btn-account')), 'Settings shows signed in after a foreign link');
+  assert(/wasn.t asked for on this browser/.test(await page.textContent('#toast-stack, body')), 'the keeper is told the link was ignored');
+  assert(fake.rows.size === 0, 'a save went up after a foreign link');
+  // 2. A ?code= when this browser asked for no link: nothing is sent.
+  const atkVerifier = 'attacker-own-secret-0123456789-abcdefghijklmnop';
+  await page.goto('about:blank');
+  await page.goto(fake.linkFor(ATTACKER, BASE, fake.challengeFor(atkVerifier)));
+  await page.waitForSelector('#tabs .tab');
+  await page.waitForTimeout(1000);
+  assert(fake.log.length === 0, `a code with no pending secret sent requests: ${JSON.stringify(fake.log.map(r => r.method + ' ' + r.path))}`);
+  assert(!(await page.evaluate(() => location.search)), 'the code stays in the address');
+  rec = await acctRecord(page);
+  assert(!rec || !rec.accessToken, 'a code with no pending secret signed in');
+  // 3. The keeper asks for a link (a secret is kept here, its hash sent), then opens the attacker's code: refused.
+  await page.click('#btn-menu'); await page.click('#btn-account');
+  await page.fill('#acct-email', EMAIL);
+  await page.click('#acct-send');
+  await page.waitForFunction(() => /Check your email/.test(document.getElementById('acct-out')?.textContent || ''));
+  await page.click('#acct-skip');
+  const otp = fake.otps[fake.otps.length - 1];
+  rec = await acctRecord(page);
+  assert(otp.method === 's256' && /^[A-Za-z0-9_-]{43}$/.test(otp.challenge || '') && rec && typeof rec.verifier === 'string'
+    && fake.challengeFor(rec.verifier) === otp.challenge && !JSON.stringify(fake.log).includes(rec.verifier), `PKCE request: ${JSON.stringify(otp)}`);
+  await page.goto('about:blank');
+  await page.goto(fake.linkFor(ATTACKER, BASE, fake.challengeFor(atkVerifier)));
+  await page.waitForSelector('#tabs .tab');
+  await page.waitForTimeout(1000);
+  rec = await acctRecord(page);
+  assert(!rec || (!rec.accessToken && !rec.verifier), `the attacker's code signed in, or the secret was kept: ${JSON.stringify(rec)}`);
+  assert(fake.rows.size === 0, 'a save went up after the attacker\'s code');
+  // 4. The keeper's own link works once; opened again it sends nothing.
+  await page.click('#btn-menu'); await page.click('#btn-account');
+  await page.fill('#acct-email', EMAIL);
+  await page.click('#acct-send');
+  await page.waitForFunction(() => /Check your email/.test(document.getElementById('acct-out')?.textContent || ''));
+  await page.click('#acct-skip');
+  const own = fake.linkFor(EMAIL, fake.otps[fake.otps.length - 1].redirectTo);
+  await page.goto('about:blank');
+  await page.goto(own);
+  await page.waitForSelector('#tabs .tab');
+  const id = fake.userId(EMAIL);
+  await acctUntil(() => fake.rows.get(id), 5000, 'the first upload after the keeper\'s own link');
+  assert(fake.rows.get(id).coins === 777777, 'the keeper\'s own save went to their own account');
+  rec = await acctRecord(page);
+  assert(rec && rec.accessToken && !rec.verifier && rec.user.id === id, `signed in, secret dropped: ${JSON.stringify({ ...rec, accessToken: !!(rec && rec.accessToken) })}`);
+  assert(!(await page.evaluate(() => location.search + location.hash)), 'the code is cleared from the address');
+  const pkce = () => fake.log.filter(r => r.path === '/auth/v1/token' && /pkce/.test(r.search)).length;
+  const p0 = pkce();
+  await page.goto('about:blank');
+  await page.goto(own);
+  await page.waitForSelector('#tabs .tab');
+  await page.waitForTimeout(1000);
+  assert(pkce() === p0, 'the secret was used twice');
+  rec = await acctRecord(page);
+  assert(rec && rec.user && rec.user.id === id, 'reopening a used link signed the keeper out');
+  const real = errors.filter(e => !/Failed to load resource/.test(e));
+  assert(real.length === 0, 'console errors: ' + real.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 101 (report 115 F2): a write that reached the cloud but whose answer was lost is known as ours: no "which save?" on reload, and none after signing out and back in on this browser', async () => {
+  const fake = createFakeSupabase();
+  const { page, ctx, errors } = await openPage(BASE, { setup: accountsOn(fake, 1) });
+  await signIn(page, fake);
+  const id = fake.userId(EMAIL);
+  await acctUntil(() => fake.rows.get(id), 5000, 'the first upload');
+  fake.dropAnswers = true;
+  await setCoins(page, 4321);
+  await acctUntil(() => fake.rows.get(id).coins === 4321, 4000, 'the write committed (its answer dropped)');
+  await page.waitForTimeout(300);
+  fake.dropAnswers = false;
+  await page.goto('about:blank');
+  await page.goto(BASE);
+  await page.waitForSelector('#tabs .tab');
+  await page.waitForTimeout(2000);
+  assert(!(await page.isVisible('#acct-conflict')), 'asked "which save?" after its own write lost its answer');
+  await setCoins(page, 5555);
+  await acctUntil(() => fake.rows.get(id).coins === 5555, 4000, 'uploads carry on after the lost answer');
+  // Sign out and back in to the same account on this browser: its own save, so no question.
+  await page.click('#btn-menu'); await page.click('#btn-account');
+  await page.click('#acct-out-btn');
+  await page.waitForTimeout(300);
+  await setCoins(page, 6666);
+  await signIn(page, fake);
+  await page.waitForTimeout(2000);
+  assert(!(await page.isVisible('#acct-conflict')), 'asked "which save?" after signing back in on the same browser');
+  await acctUntil(() => fake.rows.get(id).coins === 6666, 4000, 'the save played while signed out goes up');
+  const real = errors.filter(e => !/Failed to load resource|ERR_CONNECTION_RESET/.test(e));
+  assert(real.length === 0, 'console errors: ' + real.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 101 (report 115 F5): a refused token refresh signs out only when the refresh token is no good; a rate limit is offline', async () => {
+  const fake = createFakeSupabase();
+  const { page, ctx, errors } = await openPage(BASE, { setup: accountsOn(fake, 1) });
+  await signIn(page, fake);
+  const id = fake.userId(EMAIL);
+  await acctUntil(() => fake.rows.get(id), 5000, 'the first upload');
+  const expire = () => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('mft_account')); r.expiresAt = 0; localStorage.setItem('mft_account', JSON.stringify(r)); });
+  fake.refreshAnswer = { status: 429, body: { code: 429, error_code: 'over_request_rate_limit', msg: 'rate limit' } };
+  await expire();
+  await setCoins(page, 2468);
+  await page.waitForTimeout(2500);
+  let rec = await acctRecord(page);
+  assert(rec && rec.accessToken && rec.user, 'a rate-limited refresh signed the keeper out');
+  fake.refreshAnswer = null;
+  await acctUntil(() => fake.rows.get(id).coins === 2468, 4000, 'the upload once the refresh works');
+  fake.refreshAnswer = { status: 400, body: { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' } };
+  await expire();
+  await setCoins(page, 1357);
+  await acctUntil(async () => { const r = await acctRecord(page); return !r || !r.accessToken; }, 4000, 'the sign-out on a dead refresh token');
+  assert(/sign in/.test(await page.textContent('#btn-account')), 'Settings still shows signed in');
+  const real = errors.filter(e => !/Failed to load resource/.test(e));
+  assert(real.length === 0, 'console errors: ' + real.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 101 (report 113 E3): a save with markup in every string field of the Dex and the creatures puts no element into the page, on any tab, the creature window or a Dex window', async () => {
+  const first = await openPage(BASE);
+  // Doctor a save: every string field of every Dex record and every creature becomes markup.
+  const raw = await first.page.evaluate(async () => {
+    const { saveGame } = await import('/js/save.js');
+    saveGame();
+    const s = JSON.parse(localStorage.getItem('mft_save'));
+    const doctor = o => { for (const [k, v] of Object.entries(o)) if (typeof v === 'string' && k !== 'id') o[k] = `<b class="inj" data-f="${k}">${v}</b>`; };
+    for (const e of Object.values(s.discovered)) doctor(e);
+    for (const c of Object.values(s.creatures)) doctor(c);
+    return JSON.stringify(s);
+  });
+  await first.ctx.close();
+  const { page, ctx } = await openPage(BASE, { init: { fn: r => { if (!sessionStorage.getItem('__t_seeded')) { localStorage.setItem('mft_save', r); sessionStorage.setItem('__t_seeded', '1'); } }, arg: raw } });
+  const kept = await page.evaluate(() => import('/js/state.js').then(({ S }) => Object.values(S.discovered).some(e => /class="inj"/.test(e.rarity))));
+  assert(kept, 'the doctored Dex rarity did not survive the load (the test would prove nothing)');
+  const injected = [];
+  const look = async where => { const n = await page.$$eval('.inj', ns => ns.map(x => x.dataset.f)); if (n.length) injected.push(`${where}: ${[...new Set(n)].join(',')}`); };
+  for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
+    await page.click(`#tabs .tab[data-tab="${t}"]`);
+    await page.waitForTimeout(250);
+    await look(`tab ${t}`);
+  }
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); const { showCreatureModal } = await import('/js/ui.js'); showCreatureModal(Object.values(S.creatures)[0]); });
+  await page.waitForTimeout(250);
+  await look('creature window');
+  await page.keyboard.press('Escape');
+  await page.click('#tabs .tab[data-tab="collection"]');
+  await page.waitForTimeout(250);
+  const cells = await page.$$('#tab-collection .dex-cell.found');
+  assert(cells.length > 0, 'no Dex record to open');
+  for (let i = 0; i < cells.length; i++) {
+    const cell = (await page.$$('#tab-collection .dex-cell.found'))[i];
+    if (!cell) break;
+    await cell.click();
+    await page.waitForTimeout(250);
+    await look(`Dex window ${i}`);
+    const close = await page.$('#sp-close');
+    if (close) await close.click(); else await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+  }
+  assert(injected.length === 0, `markup from the save became page elements: ${injected.join(' | ')}`);
   await ctx.close();
 });
 
