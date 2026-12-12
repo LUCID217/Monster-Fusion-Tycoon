@@ -124,6 +124,7 @@ export function startAccountsUi() {
   const back = startAccounts((event, detail) => {
     if (event === 'choose') showChoice(detail);
     else if (event === 'signed-in') toast(`👤 Signed in as ${esc(detail.email)}.`, 'gold');
+    else if (event === 'sign-in-failed' && detail.foreign) toast('⚠️ That sign-in link wasn\'t asked for on this browser, so it was ignored and nothing changed. To sign in, ask for a link in ⚙️ → Account and open it here.', 'bad');
     else if (event === 'sign-in-failed') toast(detail.offline ? '⚠️ You\'re offline, so the sign-in couldn\'t finish. Try the link again when you\'re back online.'
       : '⚠️ That sign-in link didn\'t work (it may have expired). Ask for a new one in ⚙️ → Account.', 'bad');
     else if (event === 'cloud-newer') toast('⚠️ ' + STATUS_TEXT['cloud-newer'], 'bad');

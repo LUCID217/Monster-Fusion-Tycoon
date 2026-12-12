@@ -34,7 +34,9 @@ feature ship dark until the project exists.
 
 **Known limits:** the save is still the keeper's own data, so a doctored save can be uploaded to their own row (no
 worse than an import, ADR 0014); server checks on the save's contents come with the store. Tokens are kept in
-localStorage, as Supabase's own client does. A magic link opened in a different browser signs that browser in.
+localStorage, as Supabase's own client does. A magic link must be opened in the browser that asked for it (PKCE, brief 101); opened anywhere else it signs nothing in.
 
 **Don't:** call `fetch` (or any network API) outside `net.js`; import `net.js` from game logic; upload from the tick;
-write the cloud row without its stamp filter; put a service-role key or any secret in `js/`.
+write the cloud row without its stamp filter; put a service-role key or any secret in `js/`; accept a session this
+browser didn't start (brief 101, report 115 F1: sign-in links use PKCE, only a `?code=` swapped once with the secret
+this browser kept is taken, and session tokens arriving in the address are refused).

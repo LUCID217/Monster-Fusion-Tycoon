@@ -24,8 +24,8 @@ import {
 } from './save.js';
 import { importSaveText } from './transfer.js';
 import {
-  netConfigured, sendMagicLink, fetchUser, refreshSession, signOutRemote, readAuthRedirect,
-  readCloudSave, insertCloudSave, updateCloudSave,
+  netConfigured, sendMagicLink, exchangeCode, fetchUser, refreshSession, signOutRemote, readAuthRedirect,
+  addressWithoutAuth, readCloudSave, insertCloudSave, updateCloudSave,
 } from './net.js';
 
 const ACCOUNT_KEY = 'mft_account'; // the sign-in, outside the save (never exported, never in a backup)
@@ -35,13 +35,19 @@ export function accountsOn() { return netConfigured(); }
 
 // --- The sign-in record --------------------------------------------------------------------------------------------
 // { accessToken, refreshToken, expiresAt (ms), user: { id, email } | null, stamp (the cloud row's stamp this browser
-//   last saw or wrote, or null), lastUploadAt (ms), lastUploadRev, hold: null | 'conflict' | 'cloud-newer' }
+//   last saw or wrote, or null), pendingStamp (the stamp of a write sent whose answer hasn't come back, or null),
+//   lastUploadAt (ms), lastUploadRev, hold: null | 'conflict' | 'cloud-newer' }
+// Signed out, the record may still hold (brief 101):
+//   verifier: the PKCE secret of the sign-in link this browser asked for (used once, then dropped);
+//   last: { userId, stamp, pendingStamp } from the last sign-out, so the same account on this browser isn't asked
+//         "which save?" about its own save.
 function readRecord() {
   try {
     const r = JSON.parse(storeGet(ACCOUNT_KEY));
-    return r && typeof r === 'object' && typeof r.accessToken === 'string' ? r : null;
+    return r && typeof r === 'object' && !Array.isArray(r) ? r : null;
   } catch { return null; }
 }
+const hasSession = () => !!(rec && typeof rec.accessToken === 'string' && rec.accessToken);
 let rec = null;
 function write() { storeSet(ACCOUNT_KEY, rec ? JSON.stringify(rec) : null); }
 /** Another tab may have uploaded (a new stamp) or signed out since: read the stored record before acting on it.
@@ -56,14 +62,14 @@ function setStatus(s) { status = s; tell('status', s); }
 /** What Settings shows. */
 export function accountState() {
   return {
-    on: accountsOn(), signedIn: !!(rec && rec.user), email: rec && rec.user ? rec.user.email : null,
+    on: accountsOn(), signedIn: !!(hasSession() && rec.user), email: rec && rec.user ? rec.user.email : null,
     lastUploadAt: rec ? rec.lastUploadAt || null : null, hold: rec ? rec.hold || null : null, status,
   };
 }
 
 /** A token good for the next minute, renewing it if needed; null when signed out or offline. */
 async function token() {
-  if (!rec) return null;
+  if (!hasSession()) return null;
   if (Date.now() < rec.expiresAt - CONFIG.accounts.refreshEarlySeconds * 1000) return rec.accessToken;
   const r = await refreshSession(rec.refreshToken);
   if (r.ok && r.data && r.data.access_token) {
@@ -73,12 +79,38 @@ async function token() {
     write();
     return rec.accessToken;
   }
-  if (r.status >= 400 && r.status < 500) { forget(); setStatus('signed-out'); tell('signed-out'); } // the sign-in ended
-  else setStatus('offline');
+  if (sessionEnded(r)) { forget(); setStatus('signed-out'); tell('signed-out'); } // the sign-in ended
+  else setStatus('offline'); // brief 101 (F5): a rate limit, a timeout or a server error is offline, not a sign-out
   return null;
 }
 
-function forget() { rec = null; write(); }
+/** Brief 101 (F5): only Supabase saying the refresh token is no good ends the sign-in. */
+function sessionEnded(r) {
+  if (r.status !== 400 && r.status !== 401) return false;
+  const d = r.data && typeof r.data === 'object' ? r.data : {};
+  return [d.error, d.error_code, d.code].some(v => v === 'invalid_grant' || v === 'refresh_token_not_found');
+}
+
+/** Forget the sign-in. The account's last stamp is kept (brief 101, F2), so signing back in to the same account here
+ *  carries on without asking which save to keep. */
+function forget() {
+  const last = rec && rec.user && (rec.stamp || rec.pendingStamp)
+    ? { userId: rec.user.id, stamp: rec.stamp || null, pendingStamp: rec.pendingStamp || null } : null;
+  rec = last ? { last } : null;
+  write();
+}
+
+// --- PKCE (brief 101, report 115 F1) -------------------------------------------------------------------------------
+const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function newVerifier() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return b64url(bytes);
+}
+async function challengeOf(verifier) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return b64url(new Uint8Array(digest));
+}
 
 // --- Sign in and out -----------------------------------------------------------------------------------------------
 
@@ -86,13 +118,19 @@ function forget() { rec = null; write(); }
 export async function requestSignIn(email) {
   const e = String(email || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return { ok: false, why: 'email' };
-  const r = await sendMagicLink(e, location.href.split('#')[0]);
+  // PKCE: the link only works with a secret this browser keeps (report 115 F1), so a link can't sign anyone else in.
+  let verifier, challenge;
+  try { verifier = newVerifier(); challenge = await challengeOf(verifier); } catch { return { ok: false, why: 'refused' }; }
+  reread();
+  rec = { ...(rec || {}), verifier };
+  write();
+  const r = await sendMagicLink(e, location.href.split('#')[0], challenge);
   return r.ok ? { ok: true } : { ok: false, why: r.status === 0 ? 'offline' : 'refused' };
 }
 
 /** Sign out: forget the sign-in here (the save in this browser stays exactly as it is). */
 export async function signOut() {
-  const t = rec && rec.accessToken;
+  const t = hasSession() ? rec.accessToken : null;
   forget();
   setStatus('idle');
   if (t) await signOutRemote(t);
@@ -143,7 +181,7 @@ let busy = false;
 export async function uploadNow({ force = false, keepalive = false } = {}) {
   if (!accountsOn() || busy) return { done: 'skipped' };
   reread();
-  if (!rec || !rec.user) return { done: 'skipped' };
+  if (!hasSession() || !rec.user) return { done: 'skipped' };
   if (rec.hold || exportBlocked()) return { done: 'skipped' };
   const rev = storedSaveRev();
   if (!force && rec.stamp && rev !== null && rev === rec.lastUploadRev) return { done: 'unchanged' };
@@ -153,16 +191,22 @@ export async function uploadNow({ force = false, keepalive = false } = {}) {
     if (!t) return { done: 'offline' };
     const row = rowFromStored(!rec.stamp);
     if (!row) return { done: 'skipped' };
+    // Brief 101 (F2): remember the stamp before sending, so a write whose answer is lost is known as ours later. A
+    // retry after a lost answer sends the same stamp: whichever of the two reached the cloud, it carries that stamp.
+    if (rec.pendingStamp) row.stamp = rec.pendingStamp;
+    rec.pendingStamp = row.stamp; write();
     const r = rec.stamp ? await updateCloudSave(t, rec.user.id, rec.stamp, row, { keepalive })
       : await insertCloudSave(t, row, { keepalive });
     if (r.status === 0 || !r.ok) { setStatus('offline'); return { done: 'offline' }; }
     if (!Array.isArray(r.data) || r.data.length === 0) {
       // Another device wrote since (or a newer version did): stop and ask, writing nothing.
       busy = false;
-      await signedIn();
+      const k = await signedIn();
+      // Brief 101 (F2): the row was our own write whose answer was lost; it is adopted, so upload this save over it.
+      if (k.kind === 'same') return uploadNow({ force, keepalive });
       return { done: 'conflict' };
     }
-    rec.stamp = row.stamp; rec.lastUploadAt = Date.now(); rec.lastUploadRev = row.rev;
+    rec.stamp = row.stamp; rec.pendingStamp = null; rec.lastUploadAt = Date.now(); rec.lastUploadRev = row.rev;
     write();
     setStatus('ok');
     tell('uploaded');
@@ -176,16 +220,16 @@ export async function uploadNow({ force = false, keepalive = false } = {}) {
  * 'choose' is also told to the listener, which shows both saves.
  */
 export async function signedIn() {
-  if (!accountsOn() || !rec || !rec.user) return { kind: 'signed-out' };
+  if (!accountsOn() || !hasSession() || !rec.user) return { kind: 'signed-out' };
   if (transferBlocked()) { setStatus('idle'); return { kind: 'blocked' }; } // saving is off here: touch nothing
   setStatus('busy');
   const t = await token();
-  if (!t) return { kind: rec ? 'offline' : 'signed-out' };
+  if (!t) return { kind: hasSession() ? 'offline' : 'signed-out' };
   const r = await readCloudSave(t, rec.user.id);
   if (!r.ok || !Array.isArray(r.data)) { setStatus('offline'); return { kind: 'offline' }; }
   const row = r.data[0];
   if (!row) {
-    rec.stamp = null; rec.hold = null; write();
+    rec.stamp = null; rec.pendingStamp = null; rec.hold = null; write();
     saveGame();
     const up = await uploadNow({ force: true });
     return { kind: up.done === 'uploaded' ? 'uploaded' : up.done };
@@ -197,6 +241,13 @@ export async function signedIn() {
     setStatus('cloud-newer');
     tell('cloud-newer', { version: cloudVersion });
     return { kind: 'cloud-newer' };
+  }
+  if (rec.pendingStamp && row.stamp === rec.pendingStamp) {
+    // Brief 101 (F2): our own write reached the cloud but its answer didn't reach us: it is the save we sent.
+    rec.stamp = row.stamp; rec.pendingStamp = null;
+    rec.lastUploadRev = Number.isInteger(row.rev) ? row.rev : null;
+    const at = Date.parse(row.updated_at);
+    if (Number.isFinite(at)) rec.lastUploadAt = at;
   }
   if (rec.stamp && row.stamp === rec.stamp) {
     rec.hold = null; write();
@@ -216,7 +267,7 @@ export async function signedIn() {
  * (only while it still holds the save they were shown). { ok, why?, backupKey? }
  */
 export async function keepThisDevice(row) {
-  if (!rec || !rec.user) return { ok: false, why: 'signed-out' };
+  if (!hasSession() || !rec.user) return { ok: false, why: 'signed-out' };
   const backupKey = backupSaveText(JSON.stringify(row.save));
   if (!backupKey) return { ok: false, why: 'backup-failed' };
   saveGame();
@@ -224,10 +275,11 @@ export async function keepThisDevice(row) {
   if (!t) return { ok: false, why: 'offline' };
   const up = rowFromStored(false);
   if (!up) return { ok: false, why: 'blocked' };
+  rec.pendingStamp = up.stamp; write(); // brief 101 (F2)
   const r = await updateCloudSave(t, rec.user.id, row.stamp, up);
   if (!r.ok) { setStatus('offline'); return { ok: false, why: 'offline' }; }
   if (!Array.isArray(r.data) || r.data.length === 0) { await signedIn(); return { ok: false, why: 'changed' }; }
-  rec.stamp = up.stamp; rec.hold = null; rec.lastUploadAt = Date.now(); rec.lastUploadRev = up.rev;
+  rec.stamp = up.stamp; rec.pendingStamp = null; rec.hold = null; rec.lastUploadAt = Date.now(); rec.lastUploadRev = up.rev;
   write();
   setStatus('ok');
   return { ok: true, backupKey };
@@ -238,47 +290,71 @@ export async function keepThisDevice(row) {
  * (save.js replaceSave, the import path), with a new device id. The caller reloads on { ok: true }.
  */
 export function keepCloud(row) {
-  if (!rec || !rec.user) return { ok: false, why: 'signed-out' };
+  if (!hasSession() || !rec.user) return { ok: false, why: 'signed-out' };
   const check = checkSaveObject(row.save);
   if (!check.ok) return { ok: false, why: check.why };
   const result = replaceSave(importSaveText(row.save, newDeviceId()));
   if (!result.ok) return result;
-  rec.stamp = row.stamp; rec.hold = null; rec.lastUploadRev = null; // the next upload writes the adopted save back
+  rec.stamp = row.stamp; rec.pendingStamp = null; rec.hold = null; rec.lastUploadRev = null; // the next upload writes the adopted save back
   write();
   return result;
 }
 
 // --- Boot ------------------------------------------------------------------------------------------------------------
 
+/** A session from Supabase's token answer, keeping the last stamp when it is the same account (brief 101, F2). */
+function adoptSession(d, user) {
+  const last = rec && rec.last && rec.last.userId === user.id ? rec.last : null;
+  rec = { accessToken: d.access_token, refreshToken: d.refresh_token,
+    expiresAt: Date.now() + (Number(d.expires_in) > 0 ? Number(d.expires_in) : 3600) * 1000,
+    user, stamp: last ? last.stamp : null, pendingStamp: last ? last.pendingStamp : null,
+    lastUploadAt: null, lastUploadRev: null, hold: null };
+  write();
+}
+
+/** After a sign-in return that signed nothing in, a keeper who was already signed in carries on as before. */
+function carryOn() { if (hasSession() && rec.user) signedIn(); }
+
 /**
- * Called once at boot (only when accounts are on). Reads a sign-in return from the address (the fragment is cleared
- * at once, so a reload or a shared link never carries the tokens), then starts the upload timer and the upload on
- * hide. `onEvent(event, detail)` hears 'status', 'choose', 'cloud-newer', 'uploaded', 'signed-in', 'signed-out',
+ * Called once at boot (only when accounts are on). Reads a sign-in return from the address (the sign-in parameters
+ * are cleared at once, so a reload or a shared link never carries them), then starts the upload timer and the upload
+ * on hide. `onEvent(event, detail)` hears 'status', 'choose', 'cloud-newer', 'uploaded', 'signed-in', 'signed-out',
  * 'sign-in-failed'. Returns true when this load is a sign-in return.
+ *
+ * Brief 101 (report 115 F1): only a `?code=` from a link this browser asked for is taken, swapped once with the secret
+ * kept here. Session tokens in the fragment (a session this browser never started) are refused: nothing is signed in
+ * and nothing is sent.
  */
 export function startAccounts(onEvent) {
   if (!accountsOn()) return false;
   listener = onEvent;
   rec = readRecord();
-  const back = readAuthRedirect(location.hash);
-  if (back) history.replaceState(null, '', location.pathname + location.search);
-  if (back && back.session) {
-    const s = back.session;
-    rec = { accessToken: s.accessToken, refreshToken: s.refreshToken, expiresAt: Date.now() + s.expiresIn * 1000,
-      user: null, stamp: null, lastUploadAt: null, lastUploadRev: null, hold: null };
-    write();
-    (async () => {
-      const u = await fetchUser(s.accessToken);
-      if (!u.ok || !u.data || !u.data.id) { forget(); tell('sign-in-failed', { offline: u.status === 0 }); return; }
-      rec.user = { id: String(u.data.id), email: String(u.data.email || '') };
-      write();
-      tell('signed-in', rec.user);
-      await signedIn();
-    })();
+  const back = readAuthRedirect(location.search, location.hash);
+  if (back) history.replaceState(null, '', addressWithoutAuth(location));
+  if (back && back.code) {
+    const verifier = rec && typeof rec.verifier === 'string' && rec.verifier ? rec.verifier : null;
+    if (rec && 'verifier' in rec) { delete rec.verifier; write(); } // used once, whatever the answer
+    if (!verifier) { tell('sign-in-failed', { foreign: true }); carryOn(); }
+    else {
+      (async () => {
+        const r = await exchangeCode(back.code, verifier);
+        const d = r.data;
+        if (!r.ok || !d || !d.access_token || !d.refresh_token) { tell('sign-in-failed', { offline: r.status === 0 }); carryOn(); return; }
+        let u = d.user && d.user.id ? d.user : null;
+        if (!u) { const f = await fetchUser(d.access_token); u = f.ok && f.data && f.data.id ? f.data : null; }
+        if (!u) { tell('sign-in-failed', { offline: true }); carryOn(); return; }
+        adoptSession(d, { id: String(u.id), email: String(u.email || '') });
+        tell('signed-in', rec.user);
+        await signedIn();
+      })();
+    }
+  } else if (back && back.refused) {
+    tell('sign-in-failed', { foreign: true });
+    carryOn();
   } else if (back && back.error) {
     tell('sign-in-failed', { message: back.error });
-  } else if (rec && rec.user) {
-    signedIn();
+  } else {
+    carryOn();
   }
   setInterval(() => { uploadNow(); }, CONFIG.accounts.uploadEverySeconds * 1000);
   document.addEventListener('visibilitychange', () => {

@@ -53,10 +53,18 @@ async function call(path, { method = 'GET', token = null, body, prefer = null, k
 
 // --- Auth (Supabase GoTrue) ----------------------------------------------------------------------------------------
 
-/** Ask Supabase to email a sign-in link. The link brings the keeper back to `redirectTo` with the session in the
- *  address fragment (never sent to a server). */
-export function sendMagicLink(email, redirectTo) {
-  return call('/auth/v1/otp?redirect_to=' + encodeURIComponent(redirectTo), { method: 'POST', body: { email, create_user: true } });
+/** Ask Supabase to email a sign-in link (brief 101, PKCE). The link is bound to `codeChallenge`, the hash of a secret
+ *  only this browser keeps, so it brings back `?code=…` that is useless without that secret. */
+export function sendMagicLink(email, redirectTo, codeChallenge) {
+  return call('/auth/v1/otp?redirect_to=' + encodeURIComponent(redirectTo), {
+    method: 'POST', body: { email, create_user: true, code_challenge: codeChallenge, code_challenge_method: 's256' },
+  });
+}
+
+/** Swap a sign-in link's code, with this browser's secret, for a session:
+ *  data { access_token, refresh_token, expires_in, user }. */
+export function exchangeCode(authCode, codeVerifier) {
+  return call('/auth/v1/token?grant_type=pkce', { method: 'POST', body: { auth_code: authCode, code_verifier: codeVerifier } });
 }
 
 /** The signed-in user ({ id, email }) for an access token. */
@@ -75,19 +83,35 @@ export function signOutRemote(accessToken) {
 }
 
 /**
- * What a magic link's return address carries in its fragment, read without any network:
- * { session: { accessToken, refreshToken, expiresIn } } | { error: <description> } | null (not a sign-in return).
+ * What a sign-in link's return address carries, read without any network (brief 101, PKCE):
+ * { code } (swap it with this browser's secret) | { error: <description> } | { refused: true } (session tokens in the
+ * fragment: a session this browser never started, so it is never taken, ADR 0017) | null (not a sign-in return).
  */
-export function readAuthRedirect(hash) {
-  if (typeof hash !== 'string' || hash.length < 2) return null;
-  let p;
-  try { p = new URLSearchParams(hash.slice(1)); } catch { return null; }
-  if (p.get('access_token') && p.get('refresh_token')) {
-    const expiresIn = Number(p.get('expires_in'));
-    return { session: { accessToken: p.get('access_token'), refreshToken: p.get('refresh_token'), expiresIn: Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 3600 } };
-  }
-  if (p.get('error') || p.get('error_description')) return { error: p.get('error_description') || p.get('error') };
+export function readAuthRedirect(search, hash) {
+  let q, f;
+  try { q = new URLSearchParams(typeof search === 'string' ? search : ''); } catch { q = new URLSearchParams(); }
+  try { f = new URLSearchParams(typeof hash === 'string' && hash.length > 1 ? hash.slice(1) : ''); } catch { f = new URLSearchParams(); }
+  if (f.get('access_token') || f.get('refresh_token')) return { refused: true };
+  const err = q.get('error_description') || q.get('error') || f.get('error_description') || f.get('error');
+  if (err) return { error: err };
+  const code = q.get('code');
+  if (code) return { code };
   return null;
+}
+
+/** The address with every sign-in parameter taken out of the query and the fragment (other parameters stay). */
+export function addressWithoutAuth(loc) {
+  const QUERY = ['code', 'error', 'error_code', 'error_description'];
+  const AUTH = [...QUERY, 'access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type',
+    'provider_token', 'provider_refresh_token'];
+  const q = new URLSearchParams(loc.search);
+  for (const k of QUERY) q.delete(k);
+  const qs = q.toString();
+  let h = loc.hash && loc.hash.length > 1 ? new URLSearchParams(loc.hash.slice(1)) : null;
+  const authHash = h && AUTH.some(k => h.has(k));
+  if (authHash) { for (const k of AUTH) h.delete(k); }
+  const hs = h ? (authHash ? h.toString() : loc.hash.slice(1)) : '';
+  return loc.pathname + (qs ? '?' + qs : '') + (hs ? '#' + hs : '');
 }
 
 // --- The cloud save row (PostgREST, table CONFIG.accounts.table) --------------------------------------------------
