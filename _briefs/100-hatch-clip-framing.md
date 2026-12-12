@@ -1,6 +1,6 @@
 # 100: Hatch clips: keep the odds line and page text out of the egg frames (W52 re-make)
 
-**Status:** open
+**Status:** done (report 119, 2026-12-12)
 **Written:** 2026-12-12 by Claude (chat). Approval comes from Eugene: run this only from a prompt he pastes that says CONFIRMED.
 **Eugene, 12 Dec:** "MFT recrop yes" and "start both now", after Claude (chat) flagged the odds line on the W52 hatch clips.
 

@@ -1,9 +1,10 @@
-# tools/clips: marketing clip pipeline (briefs 060, 063, 066, 087, 098)
+# tools/clips: marketing clip pipeline (briefs 060, 063, 066, 087, 098, 100)
 
 Records real gameplay from the **live** game by script, cuts vertical 1080×1920 clips of 7-10 s with sound effects, and burns in the hook line, the studio watermark, the rarity pops, the CTA pill and the end card in five languages (EN, ES, PT-BR, ID, FIL).
 
-**Clip shape (briefs 087 and 098; all numbers in `config.json`):**
+**Clip shape (briefs 087, 098 and 100; all numbers in `config.json`):**
 - **Frame 0** is gameplay already moving, cropped to the action: hatch starts mid-tap on the first egg; fusion on its two parents, zoomed (two crops of the den's own parent cards), as Fuse is pressed; Dex on a settled species card. Always a sharp creature or egg at least 40% of the width. Never a menu or a full-screen logo, and never the den's odds panel or the "Fusion in progress" screen.
+- **No game text around an egg** (brief 100): while an egg is being tapped, the frame never shows the Shop's odds, prices, unlock lines or headings, or the currency counters. Reveals keep their own framing: a strip of the counters still shows at the top of a reveal on the creature card.
 - **The hook line** (`strings.json` `hook.<moment>.<n>`: a pool per moment; each clip takes the next line, never the one the clip before it had, and a line too long for the box at full size in any language is skipped), big in the top band, from frame 0 for 2.5 s. The 2C logo is **only on the end card** (the last 1.5 s). The small studio watermark stays, from frame 0 to the end card.
 - **The first reveal is on screen by 1.5 s.** At each reveal the creature picture fills about 60% of the frame width (55% at least).
 - **Every reveal is held** (brief 098): at least 1.0 s sharp and settled, the last at least 1.2 s. The game pops a creature in over 0.3-1.5 s; the cut goes to just before it has settled (`settle.mjs`). A hold longer than the footage stays on the last real frame, when the game's screen is still anyway. Hatch clips have 3 eggs.
@@ -28,6 +29,7 @@ node tools/clips/make.mjs --week 2026-W51 --count 14 --seed 51
 - `--count N`: clips to make. The moments follow the week's mix (`config.json` `mix`, spread out); `--moments a,b,c` sets a fixed cycle instead.
 - `--seed S`: same seed, same eggs, pairs and Dex pages. Use a new seed each week.
 - `--capture-only`: no ffmpeg needed. Captures, overlays, `cover.jpg`, `sheet.jpg`, `handoff.md` and `manifest.json` (planned lengths), but no MP4s and no self-check. Exits 3 when ffmpeg is missing, because the batch is not finished.
+- `--only 01,03,04`: make just these clips of the week again, with the `--count` and `--seed` the week was made with. The other clips' files stay as they are; the hand-off, sheet, manifest and `_upload/` are rebuilt for the whole week. Music and hook lines stay with their clip numbers. A clip that can't be made is dropped, and said so.
 - `--reuse`: use each clip's existing `raw/capture.json` instead of capturing again. Run this after `--capture-only` once ffmpeg is installed, or to recut a week after the shape or sounds change.
 - A run never deletes an earlier run's files: MP4s, covers, sheet, hand-off, manifest and overlays already in the week folder are moved to `_replaced/<date-time>/` with a `REPLACED.md` note first. Don't post anything from `_replaced/`.
 
@@ -66,7 +68,7 @@ Ids: `mft-<week>-<nn>-<moment>`, for example `mft-2026-W50-03-dex`.
 | `overlays.mjs` + `overlay.html` | hook lines, rarity pops (3 landing steps), pill, watermark and end card PNGs per language, from `strings.json` and `brand/` |
 | `render.mjs` | draws a clip's planned frames (crop, zoom, punch, kick, whip, flash, ring) in Chromium |
 | `burn.mjs` | master + overlays + music → the 5 language files |
-| `verify.mjs` | self-check of a week (`--week 2026-W51`): size, fps, codec, pixel format, length 7-10 s, audio at -14 LUFS ± 1.5 and not clipping; from the plan: first reveal by 1.5 s, creature ≥ 55% of the width at each reveal, the pill never over the creature, a beat (visual and sound) in each window and no gap over 3 s, ≤ 3 flashes a second, nothing over 1.3x, every reveal sharp for 1.0 s (the last 1.2 s), the pop over no game text, the pill over no game button, frame 0, no odds panel or progress bar in a fusion clip; from the pictures: the hook line at 0.3 and 2.0 s, no title logo at 0.5 and 1.2 s, the pill mid-clip, the end card's logo and "link in bio" in the last second, each held creature still; from the sound: the manifest's track, at its level; all 5 languages |
+| `verify.mjs` | self-check of a week (`--week 2026-W51`): size, fps, codec, pixel format, length 7-10 s, audio at -14 LUFS ± 1.5 and not clipping; from the plan: first reveal by 1.5 s, creature ≥ 55% of the width at each reveal, the pill never over the creature, a beat (visual and sound) in each window and no gap over 3 s, ≤ 3 flashes a second, nothing over 1.3x, every reveal sharp for 1.0 s (the last 1.2 s), the pop over no game text, the pill over no game button, frame 0, no odds panel or progress bar in a fusion clip, no game text in a hatch clip's egg frames (captures from before brief 100 have no boxes, and their line says they were not checked); from the pictures: the hook line at 0.3 and 2.0 s, no title logo at 0.5 and 1.2 s, the pill mid-clip, the end card's logo and "link in bio" in the last second, each held creature still; from the sound: the manifest's track, at its level; all 5 languages |
 | `clean.mjs` | `--week 2026-W51`: after a passing self-check, deletes the week's raw frames (about 2 GB). `capture.json` stays, so the self-check still runs; cutting again needs a new capture |
 | `make.mjs` | all of the above in order |
 | `selftest.mjs` | checks the pure parts (cut plan and recipes, sound cues, synthesised sounds, ffconcat list, burn arguments, probe and loudness checks) without a browser or ffmpeg |
@@ -77,7 +79,7 @@ Ids: `mft-<week>-<nn>-<moment>`, for example `mft-2026-W50-03-dex`.
 1. **Fresh browser, no profile.** Every capture uses a throwaway Playwright context (mobile, touch, the 390×693 CSS px phone layout, service workers blocked), in a browser started with `--force-device-scale-factor` (`config.json` `capture`). No real save is read or written.
 2. **Keeper save, built by playing.** A new game on the live site writes a fresh save; its `version` is the live schema (read, never assumed). The tool marks Cinder's tour and the one-time hints as seen and tops up the purse (`CAPTURE.purse`), then hatches 14-44 eggs through the real Shop. Every creature and Dex entry is the game's own.
 3. **The moment.** The recording context starts from that save (seeded with `addInitScript` before the page loads) and a script taps the real UI:
-   - **hatch**: 4-5 eggs (mystery or an element, seeded), three taps each, the last reveal held ~2.4 s.
+   - **hatch**: 4-5 eggs (mystery or an element, seeded), three taps each, the last reveal held ~2.4 s. Once an egg is up, the Shop page behind its card is scrolled to the place that leaves the most room round the egg with no page text in it, and every line of text still on screen is recorded with its box (`events[].noShow`). If no place leaves room, the capture stops with "no place on the Shop page leaves the egg clear": the Shop's layout has changed, or a long name in the Monster shop wraps.
    - **fusion**: two parents picked (seeded), the odds preview, Fuse, the reveal; then the newborn is fused again with a seeded partner. The fusion timer is cut, not sped up (the clip shows the bar starting and finishing).
    - **dex**: the storybook Dex on its fullest element, two hybrid pages of silhouettes, then two more elements with a species opened on each.
 4. **Fails loudly** if the page logs any error, the dev kit is on screen, or Cinder's tutorial opens.
@@ -108,7 +110,7 @@ Nothing is drawn in the bottom 320 px or the right 140 px (TikTok and Reels butt
 
 `recipes.mjs` picks pieces of real footage per moment, each with its speed, the box to frame and how (creature or action):
 
-- **hatch**: 3 of the captured eggs, the best one last. The first starts just after its first tap lands; later ones a frame before their first or second tap.
+- **hatch**: 3 of the captured eggs, the best one last. The first starts just after its first tap lands; later ones a frame before their first or second tap. An egg piece is framed by `eggCrop` (`cut.mjs`, numbers in `config.json` `zoom.egg`): the widest crop clear of every recorded no-show box, the egg above the pill and at least 40% of the width.
 - **fusion**: each round is its two parents (two tiles), the Fuse press, a whip, the reveal. Rounds after the best reveal are dropped; a capture whose best reveal is its first can't make 7 s and is captured again.
 - **dex**: a settled species card zoomed on its first stage, a page turn, a second species, the second turn (the silhouettes), then the best species. The live species window shows the species' stages side by side: those pictures together are the creature in the later reveals.
 
