@@ -1,6 +1,6 @@
 # 105: Restyle the 7 eggs in the monsters' game-art style (pictures only)
 
-**Status:** open
+**Status:** done 2026-12-13 (report 125); waiting on Eugene's picks
 **Written:** 2026-12-13 by Claude (chat). Run on Eugene's laptop (ComfyUI), from a prompt he pastes that says CONFIRMED, **after brief 103 has finished** (both use the GPU).
 **Eugene's answer (13 Dec, in chat):** replace the old Grok-era eggs; "same idea, new style": keep each egg's design (flame, snowflake, leaf, pebbles, droplet, question-mark crack, gold swirls) redrawn cel-shaded with the plum outline, to match the monsters. This brief makes the options to pick from. Nothing in the game changes yet.
 
