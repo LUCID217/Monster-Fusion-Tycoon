@@ -28,7 +28,7 @@ Scoped to `html.faux3d`, set at boot by `applyLook()` (ui.js) from **`CONFIG.ui.
 - **Tab bar:** raised, lit from above; the open tab stands up as a raised key; a pressed tab goes down.
 - **The Ring:** the fight sits on a sunken floor framed by a raised rope edge; the fighters stand raised on it; the Ring screen's first panel carries the rope colour.
 - **The shop:** its items are raised like panels (the eggs' Buy button presses down).
-- **The card:** its edge rests below it and a hair to the right, so a still card is lit like the menus; tilting moves the edge as before (brief 090).
+- **The card:** its edge rests below it and a hair to the right, so a still card is lit like the menus; tilting moves the edge as before (brief 090). Brief 104 put an element effect behind the creature inside the picture window (`CONFIG.cards.effects`; its own marked block `/* card-fx:start */` … `/* card-fx:end */`, keyframes transform and opacity only, scanned by a test) and removed the foil sheen.
 - **Not here:** habitats (brief 092 makes them islands), new art, balance.
 
 ## Rules

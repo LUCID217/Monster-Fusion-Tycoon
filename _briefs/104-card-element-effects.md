@@ -1,6 +1,6 @@
 # 104: Element effects behind the monster on every card (5 elements × 5 classes), replacing the foil
 
-**Status:** open
+**Status:** done (report 123, 2026-12-13)
 **Written:** 2026-12-13 by Claude (chat). Scheduled cloud run.
 **Eugene's answers (13 Dec, in chat):** also swap Cinder (step 8) for the baby Cinderhound Tender. each card shows an element effect behind the monster, 5 elements × 5 classes = 25 looks; the effect gets stronger with rarity; **remove the foil shine** (it sits over the whole picture and reads as a rendering error, not as special); animate in the windows only, with a still frame of the same effect on list cards; class motions as below. Presentation only: no save, odds, economy or balance change.
 

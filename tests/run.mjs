@@ -7932,8 +7932,9 @@ const shot091 = async (page, file) => {
   await page.screenshot({ path: join(SHOT_091, file) });
 };
 // Waits until no transition or animation is running on the tab bar, top bar or window (reads then see the end state).
+// Brief 104: a window card's element effect loops for as long as the window is open, so it is not part of the depth wait.
 const depthSettled = page => page.waitForFunction(() => document.getAnimations()
-  .every(a => a.playState !== 'running' || !a.effect?.target?.closest?.('#tabs, #topbar, #modal-backdrop')), null, { timeout: 5000, polling: 50 });
+  .every(a => a.playState !== 'running' || !a.effect?.target?.closest?.('#tabs, #topbar, #modal-backdrop') || a.effect.target.closest('.sc-fx')), null, { timeout: 5000, polling: 50 });
 // One step in the page (the Shop tab rebuilds itself every second, so a handle taken first can be detached by the read).
 const depthOf = (page, sel) => page.evaluate(sel => { const n = document.querySelector(sel); if (!n) return null; const c = getComputedStyle(n); return { shadow: c.boxShadow, transform: c.transform, backdrop: c.backdropFilter, anim: c.animationName,
   tprop: c.transitionProperty, tdur: c.transitionDuration, borderTop: c.borderTopWidth, bottom: c.bottom }; }, sel);
