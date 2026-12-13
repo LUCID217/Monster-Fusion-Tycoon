@@ -531,6 +531,7 @@ export const CONFIG = {
   // `enabled: false` puts the plain picture back everywhere (creature window, hatch reveal, Dex window, shop preview).
   cards: {
     enabled: true,
+    lists: true,                // brief 102: the menagerie grid and the Dex pages show small, still cards (off, or with enabled off: the old tiles)
     maxTiltDeg: 12,             // the most the card leans towards the finger, pointer or arrow key, each way
     parallaxPx: 9,              // how far the creature layer slides against the frame at full tilt
     edgePx: 5,                  // how far the card's thin edge peeks out at full tilt

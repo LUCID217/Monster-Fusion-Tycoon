@@ -11,7 +11,7 @@
 
 import { CONFIG, ELEMENTS, ELEMENT_CYCLE, TYPES, CLASS_KEYS, CLASSES } from './config.js';
 import { S } from './state.js';
-import { registerTab, mountArt, mountShowcase, esc, openModal, closeModal, setDexWarmList, currentTab } from './ui.js';
+import { registerTab, mountArt, mountShowcase, mountListCard, listCardsOn, esc, openModal, closeModal, setDexWarmList, currentTab } from './ui.js';
 import { tryImportString } from './ui_share.js';
 import { displayName, bodyLabel, hybridFamily } from './creature.js';
 import { DEX_PAGES, DEX_PER_ELEMENT, DEX_TOTAL, dexKey } from './dex.js';
@@ -90,6 +90,7 @@ function renderBook(panel) {
   const foundIn = (el, page) => pageSpecies(el, page).filter(sp => disc[dexKey(sp)]).length;
   const countFor = el => DEX_PAGES.reduce((n, p) => n + foundIn(el, p), 0);
 
+  const asCard = listCardsOn() ? ' as-card' : ''; // brief 102: found and undiscovered cells in the list card's shape
   const pageHtml = (page, i) => {
     let grid = `<div></div>${CLASS_KEYS.map(k =>
       `<div class="dex-head" title="${CLASSES[k].label}: ${CLASSES[k].role}">${CLASSES[k].icon}<small>${CLASSES[k].label}</small></div>`).join('')}`;
@@ -102,8 +103,8 @@ function renderBook(panel) {
         const name = e ? displayName(bookCreature(sp, e))
           : `Undiscovered ${E.label} ${row.pair ? hybridFamily(row.pair) : TYPES[row.type].label} ${CLASSES[sp.cls].label}`;
         grid += e
-          ? `<div class="dex-cell found" role="button" tabindex="0" data-key="${dexKey(sp)}" style="--rarity:${CONFIG.rarity.colors[e.rarity]}" title="${esc(name)}" aria-label="${esc(name)}"></div>`
-          : `<div class="dex-cell" title="${esc(name)}">?</div>`;
+          ? `<div class="dex-cell found${asCard}" role="button" tabindex="0" data-key="${dexKey(sp)}" style="--rarity:${CONFIG.rarity.colors[e.rarity]}" title="${esc(name)}" aria-label="${esc(name)}"></div>`
+          : `<div class="dex-cell${asCard}" title="${esc(name)}">?</div>`;
       }
     }
     return `<div class="dex-page" data-page="${i}"><div class="dex-grid${i ? ' dex-hybrids' : ''}">${grid}</div></div>`;
@@ -156,7 +157,9 @@ function renderBook(panel) {
   // Mount art in found cells; a tap (or Enter / Space) shows the species window.
   panel.querySelectorAll('.dex-cell.found').forEach(cell => {
     const sp = keySpecies(cell.dataset.key), e = disc[cell.dataset.key];
-    mountArt(cell, bookCreature(sp, e), { thumb: true });
+    const bc = bookCreature(sp, e);
+    if (asCard) mountListCard(cell, bc, { thumb: true, meta: '', artClass: 'dex-art', className: 'dex-mini' }); // frame, rarity edge, name
+    else mountArt(cell, bc, { thumb: true });
     const open = () => showBookSpecies(sp, e);
     cell.addEventListener('click', open);
     cell.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
