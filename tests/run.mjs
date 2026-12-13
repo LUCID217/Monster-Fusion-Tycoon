@@ -8355,6 +8355,25 @@ await test('brief 102: each found species on a Dex page is a list card (frame, r
   }
 });
 
+await test('brief 104: Cinder in the tutorial is the baby Cinderhound Tender picture (beast_tender_baby_ember) through the creature art path, not the old generated Cinder; 🔥 while the picture can\'t load', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
+  await page.waitForSelector('#tut-cinder');
+  await page.waitForFunction(() => !!document.querySelector('#tut-cinder image[data-key]'), null, { timeout: 8000 });
+  const got = await page.evaluate(() => { const box = document.getElementById('tut-cinder');
+    return { key: box.querySelector('image[data-key]').dataset.key, href: box.querySelector('image').getAttribute('href'),
+      vinyl: box.querySelectorAll('[data-design], [data-art-part], g[data-layer]').length, w: box.getBoundingClientRect().width }; });
+  assert(got.key === 'beast_tender_baby_ember' && got.vinyl === 0, `Cinder draws the approved picture: ${JSON.stringify({ ...got, href: got.href.slice(0, 60) })}`);
+  const src = readFileSync(join(ROOT, 'js', 'ui_tutorial.js'), 'utf8');
+  assert(!/generateCreatureArt/.test(src) && /mountArt\(/.test(src), 'the tutorial no longer calls the old generator for Cinder; it mounts the picture through mountArt');
+  // The picture unreachable: the art path leaves the box in its loading state (brief 039), which shows the old 🔥.
+  const fb = await page.evaluate(() => { const box = document.getElementById('tut-cinder');
+    box.replaceChildren(); box.classList.add('art-loading', 'art-nosignal');
+    return { mark: getComputedStyle(box, '::before').content, after: getComputedStyle(box, '::after').display }; });
+  assert(/🔥/.test(fb.mark) && fb.after === 'none', `Cinder falls back to 🔥 while the picture can't load: ${JSON.stringify(fb)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 rmSync(SHIP_TMP, { recursive: true, force: true });
 
 await browser.close();
