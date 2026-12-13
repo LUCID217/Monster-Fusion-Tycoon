@@ -1,0 +1,30 @@
+{
+ "code": "backdrop_ember_2_uncommon",
+ "revision": "r01",
+ "status": "ready",
+ "author": "Claude (chat)",
+ "date": "2026-12-13",
+ "parent": null,
+ "changes": [
+  "First pass"
+ ],
+ "why": "Eugene, 13 Dec: card element effects redone as stitched layers. This is the Ember backdrop for the uncommon tier (stage 2 of 6); each stage must look clearly richer than the one before. The monster is a separate cut-out placed in the clear centre.",
+ "positive": "2D game card background art, cel shaded, flat colours, clean inner lines, symmetrical composition, clear empty space in the centre, repeating stylized flame motif pattern in soft orange and red, decorative wallpaper, calm",
+ "negative": "creature, animal, character, person, monster, face, eyes, text, letters, logo, card frame, border, user interface, photo, realistic, 3d render, plastic, glossy, blurry, lowres, watermark, cropped, object in the centre, clutter in the centre",
+ "seeds": [
+  1111,
+  2222,
+  3333,
+  4444,
+  5555,
+  6666
+ ],
+ "ipadapter": {
+  "refs": [
+   "assets/_reference/style_v1/mft_ref_v1_beast.png"
+  ],
+  "weight": 0.15,
+  "weight_type": "style transfer"
+ },
+ "notes": "Design pass only (txt2img). No cut-out and no outline: backdrops stay full-bleed rectangles. If the style reference pulls a creature into the picture, rerun that file with the IP-Adapter off and say so."
+}
