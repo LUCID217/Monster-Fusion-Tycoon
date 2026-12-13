@@ -1,6 +1,6 @@
 # 107: Release branch: list cards (102) + the new Cinder, without the particle effects
 
-**Status:** open
+**Status:** done (2026-12-13, report 125)
 **Written:** 2026-12-13 by Claude (chat). Scheduled cloud run.
 **Eugene's answer (13 Dec, in chat):** the particle effects from brief 104 look like "a disorganised mess at the high tiers"; they're being redone as layered element backdrop art and stay off `main`. Ship today: the list cards (brief 102, review 122 merge yes) **and** the new Cinder (the baby Cinderhound Tender picture, built in brief 104). Presentation only.
 
