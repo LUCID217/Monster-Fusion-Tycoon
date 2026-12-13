@@ -16,8 +16,7 @@ import { payFarewellGift } from './wallet.js';
 import { allowanceRefillText } from './limits.js';
 import { nextHabitatCost } from './economy.js';
 import { saveGame } from './save.js';
-import { generateCreatureArt } from './art.js';
-import { switchTab, renderResources, renderActiveTab, toast, fmt } from './ui.js';
+import { switchTab, renderResources, renderActiveTab, toast, fmt, mountArt } from './ui.js';
 import { isHatchOpen } from './ui_hatch.js';
 import { setRingVisitHook, setFightHold } from './ui_battle.js';
 import { activeSpar } from './sparring.js';
@@ -315,7 +314,6 @@ let interactive = true;   // first run: block taps outside the spotlight
 let shownStep = -1;       // step whose bubble is on screen
 let scrolledFor = -1;     // step we already scrolled the target into view for
 let pollId = null, rafId = null;
-let cinderSvg = '';
 
 /** Is the guided tour on screen right now? */
 export function tutorialRunning() { return running; }
@@ -439,13 +437,15 @@ function ensureLayer() {
   document.addEventListener('click', guardClick, true);
 }
 
+// Brief 104 (Eugene, 13 Dec): Cinder is the baby Cinderhound Tender's approved picture (beast_tender_baby_ember),
+// loaded through the normal creature art path, so it's cached like any creature. While it loads, or if it can't,
+// the box shows 🔥 (css .tut-cinder.art-loading).
+const CINDER = { id: 'cinder', name: 'Cinder', element: 'ember', type: 'beast', cls: 'tender', rarity: 'rare', tier: 1, seed: 7, stats: {} };
+
 function loadCinder() {
-  const paint = () => { const c = document.getElementById('tut-cinder'); if (c && cinderSvg) c.innerHTML = cinderSvg; };
-  if (cinderSvg) return paint();
-  // Cinder is an Ember Beast with no class gear: just a friendly fire pup.
-  generateCreatureArt({ id: 'cinder', element: 'ember', type: 'beast', cls: 'none', rarity: 'rare', tier: 1, seed: 7, stats: {} })
-    .then(r => { cinderSvg = r.svg; paint(); })
-    .catch(() => { cinderSvg = '<span style="font-size:40px">🔥</span>'; paint(); });
+  const box = document.getElementById('tut-cinder');
+  if (!box || box.dataset.artState) return; // mounted once; the art path keeps it drawn
+  mountArt(box, CINDER);
 }
 
 function renderBubble(i) {

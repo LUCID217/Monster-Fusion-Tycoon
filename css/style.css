@@ -519,7 +519,11 @@ h3 { font-size: 1rem; }
 #tut-bubble.nudge { animation: nudge .35s ease; }
 @keyframes nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .tut-cinder { flex: none; width: 68px; height: 68px; animation: eggidle 2s ease-in-out infinite; }
-.tut-cinder svg { width: 100%; height: 100%; }
+.tut-cinder svg, .tut-cinder img { width: 100%; height: 100%; display: block; }
+/* Brief 104: Cinder's picture on its way, or unreachable: the old 🔥 instead of the loading block. */
+.tut-cinder.art-loading { background: none; border-radius: 0; display: flex; align-items: center; justify-content: center; }
+.tut-cinder.art-loading::before { content: '🔥'; font-size: 40px; line-height: 1; }
+.tut-cinder.art-loading::after { display: none; }
 .tut-body { flex: 1; min-width: 0; }
 .tut-name { font-weight: 800; color: #c2410c; font-size: .85rem; }
 .tut-text { font-size: .92rem; line-height: 1.35; margin: 2px 0 8px; }
@@ -701,7 +705,7 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .sc-tilt { position: relative; transform-origin: 50% 50%; }
 /* Layers are promoted only while the card moves (ui_card.js sets .moving), so a still card costs one plain paint. */
 .show-card.moving .sc-glare { visibility: visible; }
-.show-card.moving .sc-tilt, .show-card.moving .sc-layer, .show-card.moving .sc-glare, .show-card.moving .sc-foil { will-change: transform, opacity; }
+.show-card.moving .sc-tilt, .show-card.moving .sc-layer, .show-card.moving .sc-glare { will-change: transform, opacity; }
 .sc-shadow { position: absolute; left: 8%; right: 8%; bottom: -6px; height: 22px; border-radius: 50%; background: rgba(var(--depth-shadow-rgb), .28); opacity: .8; }
 .sc-edge { position: absolute; inset: 0; border-radius: 16px; background: var(--el-dark); box-shadow: 0 0 0 2px var(--plum); }
 .sc-face {
@@ -728,9 +732,8 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .sc-bar b { display: block; height: 100%; background: var(--el-accent); transform-origin: 0 50%; }
 .sc-bar em { font-style: normal; text-align: right; color: #fff; text-shadow: 0 1px 0 var(--plum); }
 .sc-blurb { margin-top: 6px; font-size: .72rem; font-style: italic; line-height: 1.25; background: rgba(255, 255, 255, .8); border-radius: 8px; padding: 4px 7px; }
-.sc-glare, .sc-foil { position: absolute; inset: -50%; pointer-events: none; }
+.sc-glare { position: absolute; inset: -50%; pointer-events: none; }
 .sc-glare { opacity: 0; visibility: hidden; background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 32%); }
-.sc-foil { background: repeating-linear-gradient(115deg, transparent 0 14px, var(--el-light) 18px, transparent 22px 34px, var(--el-accent) 38px, transparent 42px 56px); }
 /* Small stage cards in the Dex window (brief 090): title, picture and the unlock hint. */
 .stage-card.as-card { background: none; border: 0; padding: 0; }
 .show-card.mini { width: 100%; }
@@ -744,7 +747,7 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .show-card.locked .sc-window { background: #efeaf4; }
 .hatch-result .showcase-slot { margin: 0 auto 6px; }
 /* List cards (brief 102): the menagerie grid and the Dex pages show small, still showcase cards. No tilt, glare or
-   parallax here (that stays in the windows); rare and above keep the foil sheen at rest. The tile keeps its
+   parallax here (that stays in the windows); the element effect is a still frame (brief 104). The tile keeps its
    .creature-card / .dex-cell hooks, so taps, keys and the art pool work as before. */
 .creature-card.list-card { display: flex; background: none; border: 0; padding: 0; border-radius: 12px; }
 .creature-card.list-card > .show-card { flex: 1; }
@@ -770,7 +773,74 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .show-card.dex-mini .sc-window { flex: 1; min-height: 0; aspect-ratio: auto; margin: 2px 0 0; border-width: 1px; border-radius: 6px; }
 .show-card.dex-mini .dex-art { width: 100%; height: 100%; }
 .rot-look { font-size: .74rem; padding: 3px 8px; margin: 2px auto 4px; display: block; }
-@media (prefers-reduced-motion: reduce) { .sc-glare, .sc-foil { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sc-glare { display: none; } }
+/* card-fx:start (brief 104): the element effect behind the creature, inside the picture window. Built from parts:
+   the element's two shapes (.fx-<shape>, in its palette), the class's motion (fx-<class> keyframes), the rarity's
+   strength (inline, from CONFIG.cards.effects). Only transform and opacity animate; nothing here blurs or lays out.
+   Still cards (lists, locked, reduced motion) carry the same pose inline with no animation. */
+.sc-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.sc-fx > i { position: absolute; inset: 0; display: block; }
+.sc-fx > .fx-p { transform-origin: var(--org); }
+.sc-fx > .fx-p > b { position: absolute; left: var(--x); top: var(--y); width: var(--s); aspect-ratio: 1; display: block;
+  transform: translate(-50%, -50%) rotate(var(--r)); }
+.sc-fx b svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* The element glow: colour from the element, place from the class. */
+.sc-fx[data-el="ember"] { --fx-c1: var(--el-accent); }
+.sc-fx[data-el="tide"] { --fx-c1: var(--el-accent); }
+.sc-fx[data-el="stone"] { --fx-c1: var(--el); }
+.sc-fx[data-el="frost"] { --fx-c1: var(--el); }
+.sc-fx[data-el="grove"] { --fx-c1: var(--el-accent); }
+.sc-fx[data-cls="brute"] .fx-glow { background: radial-gradient(ellipse 80% 55% at 50% 100%, var(--fx-c1), transparent 75%); }
+.sc-fx[data-cls="guardian"] .fx-glow { background: radial-gradient(circle at 50% 50%, transparent 30%, var(--fx-c1) 43%, transparent 58%); }
+.sc-fx[data-cls="tender"] .fx-glow { background: radial-gradient(ellipse 70% 60% at 50% 60%, var(--fx-c1), transparent 75%); }
+.sc-fx[data-cls="seer"] .fx-glow { background: radial-gradient(circle at 50% var(--head), var(--fx-c1), transparent 42%); }
+.sc-fx[data-cls="trickster"] .fx-glow { background: radial-gradient(circle at 50% 50%, var(--fx-c1), transparent 65%); }
+.sc-fx[data-el="grove"] .fx-glow::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 55%, var(--el) 100%); opacity: .55; }
+/* Shapes. Ember: flames and embers. */
+.sc-fx b.fx-flame { border-radius: 50% 0 50% 50%; background: radial-gradient(circle at 62% 38%, var(--el-accent) 0 14%, var(--el) 46%, var(--el-mid) 92%); box-shadow: 0 0 0 1px var(--el-mid);
+  transform: translate(-50%, -50%) rotate(-45deg); }
+.fx-spark { border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, var(--el-accent) 30%, var(--el) 62%, transparent 72%); }
+/* Tide: bubbles and wave curls. */
+.fx-bubble { border-radius: 50%; border: 1.5px solid var(--el); background: radial-gradient(circle at 34% 30%, #fff 0 16%, rgba(255, 255, 255, .3) 28%, transparent 62%); }
+.fx-curl { border-radius: 50%; border: 2px solid transparent; border-top-color: var(--el-mid); border-left-color: var(--el); }
+/* Stone: pebbles and dust. */
+.fx-pebble { border-radius: 45% 55% 40% 60% / 55% 45% 60% 40%; border: 1px solid var(--el-dark);
+  background: linear-gradient(var(--light-angle), var(--el-accent), var(--el) 55%, var(--el-mid)); }
+.fx-dust { border-radius: 50%; background: radial-gradient(circle, var(--el-mid), var(--el) 45%, transparent 72%); }
+/* Frost: snowflakes and an icy shimmer. */
+.fx-flake path { fill: none; stroke: var(--el-mid); stroke-width: 1.7; stroke-linecap: round; }
+.sc-fx b.fx-shimmer { aspect-ratio: 5 / 1; border-radius: 50%; transform: translate(-50%, -50%) rotate(-35deg);
+  background: linear-gradient(90deg, transparent, var(--el) 35%, #fff 50%, var(--el) 65%, transparent); }
+/* Grove: leaves and pollen. */
+.fx-leaf { border-radius: 0 100% 0 100%; background: linear-gradient(135deg, var(--el), var(--el-mid)); box-shadow: inset 0 0 0 1px var(--el-dark); }
+.fx-pollen { border-radius: 50%; background: radial-gradient(circle, #fff 0 15%, var(--el-accent) 35%, transparent 72%); }
+/* Motion (live window cards only): one keyframe set per class. */
+.sc-fx.live > .fx-p { animation-duration: var(--dur); animation-delay: var(--del); animation-iteration-count: infinite; animation-timing-function: linear; }
+.sc-fx.live[data-cls="brute"] > .fx-p { animation-name: fx-brute; }
+.sc-fx.live[data-cls="guardian"] > .fx-p { animation-name: fx-guardian; }
+.sc-fx.live[data-cls="tender"] > .fx-p { animation-name: fx-tender; animation-timing-function: ease-in-out; }
+.sc-fx.live[data-cls="seer"] > .fx-p { animation-name: fx-seer; }
+.sc-fx.live[data-cls="seer"] > .fx-p > b { animation: fx-twinkle 900ms ease-in-out infinite; animation-delay: var(--del); }
+.sc-fx.live[data-cls="trickster"] > .fx-p { animation-name: fx-trickster; }
+.sc-fx.live[data-cls="brute"] > .fx-glow { animation: fx-pulse 1400ms ease-in-out infinite; }
+@keyframes fx-brute { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 15%, 60% { opacity: var(--o); }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.25); opacity: 0; } }
+@keyframes fx-guardian { from { transform: rotate(var(--a)); } to { transform: rotate(calc(var(--a) + 360deg)); } }
+@keyframes fx-tender { 0% { transform: translate(0, 8%); opacity: 0; } 50% { transform: translate(var(--dx), -4%); opacity: var(--o); }
+  100% { transform: translate(0, -16%); opacity: 0; } }
+@keyframes fx-seer { from { transform: rotate(var(--a)); } to { transform: rotate(calc(var(--a) + 360deg)); } }
+@keyframes fx-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes fx-trickster {
+  0% { transform: translate(0, 0) scale(.6); opacity: 0; }
+  4%, 20% { transform: translate(0, 0) scale(1); opacity: var(--o); }
+  23%, 50% { transform: translate(0, 0) scale(.6); opacity: 0; }
+  51% { transform: translate(var(--dx), var(--dy)) scale(.6); opacity: 0; }
+  55%, 71% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: var(--o); }
+  74%, 100% { transform: translate(var(--dx), var(--dy)) scale(.6); opacity: 0; } }
+@keyframes fx-pulse { 0%, 100% { opacity: var(--go); } 50% { opacity: calc(var(--go) * .6); } }
+.fx-paused .sc-fx * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .sc-fx * { animation: none !important; } }
+/* card-fx:end */
 
 /* ==========================================================================================================
    FAUX 3D MENUS (brief 091, docs/design/faux-3d.md). Everything here is scoped to html.faux3d, which ui.js sets from

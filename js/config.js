@@ -539,12 +539,44 @@ export const CONFIG = {
     perspectivePx: 700,         // the viewing distance of the tilt (smaller: a stronger 3D look)
     glareTravelPct: 25,         // how far the glare sweeps across the card at full tilt (share of the card)
     glareMax: 0.55,             // the glare's opacity at full tilt (none when flat)
-    foilTravelPct: 30,          // how far the foil sheen slides at full tilt (share of the card)
-    foilRest: 0.18,             // the foil sheen's opacity when the card lies flat …
-    foilMax: 0.68,              // … and at full tilt
     spring: 0.16,               // pull towards the target per 1/60 s step (springs back on release)
     damping: 0.72,              // velocity kept per 1/60 s step (below 1: settles; lower settles sooner)
-    foilFrom: 'rare',           // this rarity and above get the moving foil sheen in their element colour
+    // Brief 104: an element effect behind the creature on every card (the foil sheen is gone). The element sets the
+    // shapes and colours, the class how they move, the rarity how strong. Animated in the windows (creature window,
+    // hatch reveal, Dex window, shop preview); list cards and reduced motion show a still frame. `enabled: false`
+    // gives brief 102's cards with no effect. Sizes are % of the card's picture window.
+    effects: {
+      enabled: true,
+      maxParticles: 14,         // most particles on a window card (phones: keep it low)
+      smallMaxParticles: 7,     // most on a list card or a Dex stage card
+      countMin: 4,              // particles at the lowest intensity (common) …
+      countMax: 14,             // … and at the highest (mythic), before the caps above
+      opacityMin: 0.45,         // particle opacity, common → mythic
+      opacityMax: 1,
+      sizeMin: 0.8,             // particle size multiplier, common → mythic
+      sizeMax: 1.35,
+      speedMin: 0.6,            // speed multiplier, common (slow) → mythic
+      speedMax: 1.25,
+      glowMin: 0.15,            // the element glow's opacity, common → mythic
+      glowMax: 0.75,
+      durJitter: 0.4,           // each particle's cycle is this share longer or shorter at random (cosmetic)
+      intensity: { common: 0, uncommon: 0.2, rare: 0.4, epic: 0.6, legendary: 0.8, mythic: 1 }, // one per rarity tier
+      noClass: 'tender',        // the motion for a creature with no class
+      element: {                // main and accent shapes (drawn by css/style.css .fx-<shape>), sizes, accent share
+        ember: { main: 'flame',  accent: 'spark',   mainPct: 12, accentPct: 5,  accentShare: 0.45 }, // flames and rising embers
+        tide:  { main: 'bubble', accent: 'curl',    mainPct: 9,  accentPct: 16, accentShare: 0.3 },  // bubbles and wave curls
+        stone: { main: 'pebble', accent: 'dust',    mainPct: 8,  accentPct: 5,  accentShare: 0.5 },  // pebbles and drifting dust
+        frost: { main: 'flake',  accent: 'shimmer', mainPct: 12, accentPct: 16, accentShare: 0.3 },  // snowflakes and an icy shimmer
+        grove: { main: 'leaf',   accent: 'pollen',  mainPct: 10, accentPct: 5,  accentShare: 0.45 }, // leaves and pollen, meadow glow
+      },
+      cls: {                    // how each class moves (keyframes fx-<class> in css/style.css)
+        brute:     { durMs: 2000,  sizeMul: 1.3, risePct: 80, driftPct: 14 }, // big, rising from the bottom
+        guardian:  { durMs: 16000, sizeMul: 1,   radiusPct: 40 },             // a steady ring around the monster
+        tender:    { durMs: 7000,  sizeMul: 1.5, driftPct: 10 },              // soft, slow wisps
+        seer:      { durMs: 4500,  sizeMul: 1.15, radiusPct: 22, headPct: 30 }, // sparks orbiting the head
+        trickster: { durMs: 2600,  sizeMul: 1,   jumpPct: 18 },               // blinking and jumping at random
+      },
+    },
     // Blurbs from data (brief 047 part A 4): "A <element word> <body or family> <class phrase>."
     blurb: {
       element: { ember: 'ember-hearted', stone: 'stone-shelled', frost: 'frost-tipped', tide: 'tide-born', grove: 'moss-wrapped' },

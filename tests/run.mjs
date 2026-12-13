@@ -1759,6 +1759,8 @@ await test('art delivery (brief 028 fix): 10 income ticks on the habitat screen 
   assert(await cards() === 6, `want 6 creature cards on the habitat screen, got ${await cards()}`);
   // Brief 102: list cards are on by default, so this guard covers the menagerie's small showcase cards.
   assert(await page.$$eval('#tab-menagerie .creature-card.list-card .show-card.list .art', cs => cs.length) === 6, 'the 6 menagerie tiles should be list cards (CONFIG.cards.lists on)');
+  // Brief 104: element effects are on by default, so the tick guard also covers their still frames on the list cards.
+  assert(await page.$$eval('#tab-menagerie .show-card.list .sc-window > .sc-fx', cs => cs.length) === 6, 'each menagerie list card should carry its element effect (CONFIG.cards.effects on)');
   await page.waitForFunction(() => [...document.querySelectorAll('#tab-menagerie .creature-card .art')].every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
   let requests = 0;
   page.on('request', r => { if (/\/assets\/(creatures|game)\//.test(r.url())) requests++; });
@@ -7724,7 +7726,7 @@ const cardTilt = (page, sel) => page.$eval(sel, n => ({ x: n.__tilt ? n.__tilt.x
   tilt: n.querySelector('.sc-tilt').style.transform, layer: n.querySelector('.sc-layer').style.transform,
   still: n.dataset.still === '1', tab: n.tabIndex }));
 
-await test('brief 090: the showcase card renders for a base, a hybrid and Cinder (name, class, bars, blurb from data, picture); foil only on rare and up; the switch puts the plain picture back', async () => {
+await test('brief 090: the showcase card renders for a base, a hybrid and Cinder (name, class, bars, blurb from data, picture); brief 104: no foil, an element effect on every card, more particles at a higher rarity; the switch puts the plain picture back', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const { mountShowcase } = await import('/js/ui.js');
@@ -7741,7 +7743,7 @@ await test('brief 090: the showcase card renders for a base, a hybrid and Cinder
       const card = mountShowcase(host, c);
       return { card: !!card, name: card.querySelector('.sc-name').textContent, cls: card.querySelector('.sc-cls')?.textContent.trim() || '',
         bars: [...card.querySelectorAll('.sc-bar')].map(b => b.dataset.stat + ':' + b.querySelector('em').textContent).join(),
-        blurb: card.querySelector('.sc-blurb')?.textContent || '', foil: !!card.querySelector('.sc-foil'), rarity: card.dataset.rarity,
+        blurb: card.querySelector('.sc-blurb')?.textContent || '', foil: !!card.querySelector('.sc-foil, .foil'), fx: +(card.querySelector('.sc-fx')?.dataset.n || 0), rarity: card.dataset.rarity,
         artBox: !!card.querySelector('.sc-window .sc-art.art-big') };
     };
     const r = { base: read(base), rare: read(rare), hybrid: read(hybrid), cinder: read(cinder) };
@@ -7763,7 +7765,8 @@ await test('brief 090: the showcase card renders for a base, a hybrid and Cinder
   assert(/^A stone-shelled construct that never leaves its post\.$/.test(out.base.blurb), `base blurb from CONFIG.cards.blurb: ${out.base.blurb}`);
   assert(out.hybrid.name === 'Griffkit Seer' && /griffkit/.test(out.hybrid.blurb) && /frost-tipped/.test(out.hybrid.blurb) && out.hybrid.bars === '', `hybrid card (family + class; a Dex record has no stats): ${JSON.stringify(out.hybrid)}`);
   assert(out.cinder.cls === '' && out.cinder.bars === '' && /warm word/.test(out.cinder.blurb), `Cinder (no class, no stats) still gets a card: ${JSON.stringify(out.cinder)}`);
-  assert(!out.base.foil && out.rare.foil && out.hybrid.foil, `foil from CONFIG.cards.foilFrom (rare) up: ${[out.base.foil, out.rare.foil, out.hybrid.foil]}`);
+  assert(!out.base.foil && !out.rare.foil && !out.hybrid.foil, `brief 104: the foil is gone: ${[out.base.foil, out.rare.foil, out.hybrid.foil]}`);
+  assert(out.base.fx > 0 && out.rare.fx > out.base.fx && out.hybrid.fx > out.rare.fx && out.cinder.fx > 0, `brief 104: every card has an effect, stronger with rarity (common < rare < epic): ${[out.base.fx, out.rare.fx, out.hybrid.fx, out.cinder.fx]}`);
   assert(out.drawn.every(Boolean), `every card drew its picture: ${out.drawn}`);
   assert(out.width <= 390, `cards overflow 390px: ${out.width}`);
   assert(out.off.ret === null && /art-big/.test(out.off.cls) && !out.off.card, `CONFIG.cards.enabled off gives the plain picture: ${JSON.stringify(out.off)}`);
@@ -8252,20 +8255,21 @@ const listLook = page => page.evaluate(() => {
     tilted: document.querySelectorAll('#tab-menagerie .show-card.list .sc-glare, #tab-menagerie .show-card.list.moving').length
       + [...document.querySelectorAll('#tab-menagerie .show-card.list')].filter(c => c.__tilt || c.tabIndex >= 0 && c.hasAttribute('tabindex')).length,
     still: [...document.querySelectorAll('#tab-menagerie .show-card.list')].every(c => c.dataset.still === '1'),
-    foil: [...document.querySelectorAll('#tab-menagerie .show-card.list.foil')].map(c => c.dataset.rarity).sort(),
-    foilStill: [...document.querySelectorAll('#tab-menagerie .show-card.list .sc-foil')].every(f => getComputedStyle(f).animationName === 'none' && !f.style.transform),
+    foil: document.querySelectorAll('#tab-menagerie .foil, #tab-menagerie .sc-foil').length,
+    fxStill: [...document.querySelectorAll('#tab-menagerie .show-card.list')].every(c => c.querySelector('.sc-window > .sc-fx:not(.live)'))
+      && document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#tab-menagerie .sc-fx')).length === 0,
     nameFits: [...document.querySelectorAll('#tab-menagerie .show-card.list .sc-name')].every(n => getComputedStyle(n).textOverflow === 'ellipsis' && n.getBoundingClientRect().right <= n.closest('.sc-head').getBoundingClientRect().right + 0.5),
     over: document.documentElement.scrollWidth - innerWidth,
   };
 });
 
-await test('brief 102: the menagerie shows a list card per creature (name with ellipsis, element frame, rarity, net), still (no tilt or glare; rare and above keep a still foil); a tap opens that creature; at 390 px as many per row as the old tiles or one fewer; the switch off (or cards off) gives the old tiles', async () => {
+await test('brief 102: the menagerie shows a list card per creature (name with ellipsis, element frame, rarity, net), still (no tilt or glare; brief 104: a still element effect, no foil); a tap opens that creature; at 390 px as many per row as the old tiles or one fewer; the switch off (or cards off) gives the old tiles', async () => {
   const { page, ctx, errors, ids } = await listCardsPage(390, 844);
   const on = await listLook(page);
   assert(on.tiles === ids.length && on.cards === ids.length, `a list card per creature: ${JSON.stringify(on)}`);
   assert(ids.every(c => on.names.includes(c.name)), `each card shows its creature's name: ${JSON.stringify(on.names)}`);
   assert(on.tilted === 0 && on.still, `list cards never tilt and carry no glare: ${JSON.stringify(on)}`);
-  assert(JSON.stringify(on.foil) === JSON.stringify(['epic', 'legendary', 'rare']) && on.foilStill, `rare and above show the foil at rest, still: ${JSON.stringify(on)}`);
+  assert(on.foil === 0 && on.fxStill, `brief 104: no foil; every list card shows its element effect as a still frame (no animation): ${JSON.stringify(on)}`);
   assert(on.nameFits, 'a long name stays inside the card (ellipsis)');
   assert(on.over <= 0, `no horizontal overflow at 390 px: ${on.over}`);
   // A tap opens the window of the creature tapped (the last reserve card).
@@ -8353,6 +8357,167 @@ await test('brief 102: each found species on a Dex page is a list card (frame, r
     assert(!errors.length, `${w}x${h}: console errors: ${errors.join(' | ')}`);
     await ctx.close();
   }
+});
+
+// --- Brief 104: element effects behind the monster on every card (5 elements × 5 classes), the foil removed ---------
+await test('brief 104: every element × class pair draws its effect behind the creature (DOM order, creature layer fully visible), shapes from CONFIG, live in a window card; a hybrid uses its card element; rarity raises count, opacity, size and glow under the caps', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { mountShowcase } = await import('/js/ui.js');
+    const { CONFIG, ELEMENT_CYCLE, CLASS_KEYS } = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const holder = document.createElement('div'); holder.style.cssText = 'position:absolute;left:0;top:0;width:390px;z-index:99';
+    document.body.appendChild(holder);
+    const fx = CONFIG.cards.effects;
+    const bad = []; let seed = 9400, pairs = 0;
+    for (const element of ELEMENT_CYCLE) for (const cls of CLASS_KEYS) {
+      const host = document.createElement('div'); holder.appendChild(host);
+      const card = mountShowcase(host, { ...makeBaseCreature({ element, rarity: 'epic', seed: seed++ }), type: 'crawler', cls });
+      const win = card.querySelector('.sc-window'), layer = win.querySelector('.sc-layer'), layerFx = win.querySelector(':scope > .sc-fx');
+      const kids = [...win.children];
+      if (!layerFx) { bad.push(`${element}/${cls}: no effect layer`); continue; }
+      pairs++;
+      if (kids.indexOf(layerFx) >= kids.indexOf(layer)) bad.push(`${element}/${cls}: effect not behind the creature layer`);
+      if (layerFx.dataset.el !== element || layerFx.dataset.cls !== cls) bad.push(`${element}/${cls}: labelled ${layerFx.dataset.el}/${layerFx.dataset.cls}`);
+      const lf = getComputedStyle(layerFx), ll = getComputedStyle(layer);
+      if (lf.zIndex !== 'auto' || ll.zIndex !== 'auto' || ll.opacity !== '1' || ll.visibility !== 'visible' || lf.pointerEvents !== 'none') bad.push(`${element}/${cls}: stacking or visibility (${lf.zIndex}/${ll.zIndex}/${ll.opacity}/${ll.visibility}/${lf.pointerEvents})`);
+      if (layer.contains(layerFx) || layerFx.contains(layer)) bad.push(`${element}/${cls}: layers nested`);
+      const shapes = new Set([...layerFx.querySelectorAll('.fx-p > b')].map(b => b.className));
+      const want = [`fx-${fx.element[element].main}`, `fx-${fx.element[element].accent}`];
+      if (![...shapes].every(s => want.includes(s)) || !shapes.size) bad.push(`${element}/${cls}: shapes ${[...shapes]} (want ${want})`);
+      if (!layerFx.classList.contains('live') || card.getAnimations({ subtree: true }).filter(a => layerFx.contains(a.effect.target)).length === 0) bad.push(`${element}/${cls}: not animated in a window card`);
+      const styled = [layerFx, ...layerFx.querySelectorAll('[style]')].flatMap(e => [...e.style]).filter(p => !['transform', 'opacity'].includes(p) && !p.startsWith('--'));
+      if (styled.length) bad.push(`${element}/${cls}: inline styles beyond transform/opacity: ${[...new Set(styled)]}`);
+    }
+    // A hybrid (fused from two bodies) uses the element its card colour uses; a classless creature uses CONFIG noClass.
+    const hy = mountShowcase(holder.appendChild(document.createElement('div')), { seed: 9450, rarity: 'rare', tier: 3, level: 1, element: 'tide', type: 'avian', cls: 'trickster', dexPair: 'avian_wyrm' });
+    const none = mountShowcase(holder.appendChild(document.createElement('div')), { id: 'x104', element: 'grove', type: 'beast', cls: 'none', rarity: 'common', tier: 1, seed: 3, stats: {} });
+    // Rarity: one creature at every tier.
+    const tiers = CONFIG.rarity.order.map(rarity => {
+      const card = mountShowcase(holder.appendChild(document.createElement('div')), { ...makeBaseCreature({ element: 'ember', rarity, seed: 9460 }), type: 'beast', cls: 'brute', rarity });
+      const l = card.querySelector('.sc-fx'), p = l.querySelector('.fx-p');
+      return { rarity, n: +l.dataset.n, o: parseFloat(p.style.getPropertyValue('--o')), glow: parseFloat(l.querySelector('.fx-glow').style.getPropertyValue('--go')),
+        size: [...l.querySelectorAll('.fx-p')].reduce((s, q) => s + parseFloat(q.style.getPropertyValue('--s')), 0) / +l.dataset.n };
+    });
+    return { bad, pairs, hy: [hy.querySelector('.sc-fx').dataset.el, getComputedStyle(hy).getPropertyValue('--el').trim()], frameTide: CONFIG && (await import('/js/config.js')).ELEMENTS.tide.palette[0],
+      none: none.querySelector('.sc-fx').dataset.cls, noClass: fx.noClass, tiers, max: fx.maxParticles };
+  });
+  assert(out.pairs === 25 && out.bad.length === 0, `25 element × class looks behind the creature: ${out.pairs} pairs; ${out.bad.join(' | ')}`);
+  assert(out.hy[0] === 'tide' && out.hy[1] === out.frameTide, `a hybrid's effect uses its card element: ${out.hy}`);
+  assert(out.none === out.noClass, `a classless creature moves like CONFIG.cards.effects.noClass: ${out.none}`);
+  const t = out.tiers;
+  for (let i = 1; i < t.length; i++) {
+    assert(t[i].n >= t[i - 1].n && t[i].o > t[i - 1].o && t[i].glow > t[i - 1].glow, `rarity ${t[i].rarity} is at least as strong as ${t[i - 1].rarity}: ${JSON.stringify(t)}`);
+  }
+  assert(t[t.length - 1].n > t[0].n && t[t.length - 1].size > t[0].size && t.every(x => x.n <= out.max), `the top tier has more and bigger particles than common, under the cap: ${JSON.stringify(t)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 104: list cards and reduced motion show a still frame (no running animation); a closed window or hidden tab stops the effect; the switch off gives no effect layer; no foil anywhere (DOM, CSS, CONFIG); the effect CSS animates only transform and opacity', async () => {
+  const css = readFileSync(join(ROOT, 'css', 'style.css'), 'utf8');
+  const blk = css.slice(css.indexOf('/* card-fx:start'), css.indexOf('/* card-fx:end */'));
+  assert(blk.length > 500, 'the card effect block is marked in css/style.css');
+  const body = blk.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert(!/blur\(|backdrop-filter|color-mix|will-change|transition/.test(body), 'no blur, backdrop-filter, color-mix, will-change or transition in the card effect block');
+  let frames = 0;
+  for (const m of body.matchAll(/@keyframes\s+[\w-]+\s*\{([\s\S]*?\})\s*\}/g)) {
+    frames++;
+    const props = [...m[1].matchAll(/([\w-]+)\s*:/g)].map(x => x[1]);
+    assert(props.every(p => p === 'transform' || p === 'opacity'), `card effect keyframes touch only transform/opacity: ${props}`);
+  }
+  assert(frames >= 5, `a keyframe set per class (found ${frames})`);
+  assert(!/foil/i.test(css), 'no foil rule left in css/style.css');
+  const { page, ctx, errors } = await openPage();
+  const fxAnims = sel => page.evaluate(s => document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest(s)).length, sel);
+  // A window card animates; closing the window stops it.
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { showCreatureModal } = await import('/js/ui.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const c = { ...makeBaseCreature({ element: 'frost', rarity: 'legendary', seed: 9470 }), type: 'avian', cls: 'trickster' };
+    S.creatures[c.id] = c; showCreatureModal(c);
+  });
+  await page.waitForSelector('#modal .show-card .sc-fx.live');
+  const open = await fxAnims('#modal .sc-fx');
+  const cfg = await page.evaluate(async () => { const { CONFIG } = await import('/js/config.js'); return Object.keys(CONFIG.cards).filter(k => /foil/i.test(k)); });
+  const foilDom = await page.evaluate(() => document.querySelectorAll('.foil, .sc-foil, [class*="foil"]').length);
+  // A hidden tab pauses it.
+  const paused = await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    const p = document.documentElement.classList.contains('fx-paused')
+      && getComputedStyle(document.querySelector('#modal .sc-fx .fx-p')).animationPlayState === 'paused';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return p && !document.documentElement.classList.contains('fx-paused');
+  });
+  await page.click('#modal-close');
+  await page.waitForTimeout(100);
+  const closed = await fxAnims('.sc-fx');
+  assert(open > 0 && paused && closed === 0, `a window card animates (${open}), a hidden tab pauses it (${paused}), closing the window stops it (${closed} left)`);
+  assert(cfg.length === 0 && foilDom === 0, `no foil key in CONFIG.cards (${cfg}) and no foil element (${foilDom})`);
+  // List cards (menagerie, Dex pages): a still frame of the same effect, nothing running.
+  const lists = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { makeBaseCreature } = await import('/js/creature.js');
+    const { renderActiveTab, switchTab } = await import('/js/ui.js');
+    for (const [i, element] of ['ember', 'tide', 'stone', 'frost', 'grove'].entries()) { const c = makeBaseCreature({ element, rarity: 'mythic', seed: 9480 + i }); S.creatures[c.id] = c; }
+    switchTab('menagerie'); renderActiveTab();
+    await new Promise(r => setTimeout(r, 300));
+    const cards = [...document.querySelectorAll('#tab-menagerie .show-card.list')];
+    return { cards: cards.length, still: cards.filter(c => c.querySelector('.sc-window > .sc-fx:not(.live) .fx-p')).length,
+      pose: cards.every(c => [...c.querySelectorAll('.fx-p')].every(p => p.style.transform && p.style.opacity !== '')),
+      anims: cards.reduce((n, c) => n + c.getAnimations({ subtree: true }).filter(a => c.querySelector('.sc-fx').contains(a.effect.target)).length, 0) };
+  });
+  assert(lists.cards >= 5 && lists.still === lists.cards && lists.pose && lists.anims === 0, `menagerie list cards show a still effect frame with no animation: ${JSON.stringify(lists)}`);
+  await page.click('#tabs .tab[data-tab="collection"]');
+  await page.waitForTimeout(400);
+  const dex = await page.evaluate(() => { const cs = [...document.querySelectorAll('.dex-cell .show-card.list')];
+    return { cards: cs.length, still: cs.filter(c => c.querySelector('.sc-fx:not(.live)')).length, anims: cs.reduce((n, c) => n + c.getAnimations({ subtree: true }).length, 0) }; });
+  assert(dex.cards > 0 && dex.still === dex.cards && dex.anims === 0, `Dex page cards: still effect frames, nothing running: ${JSON.stringify(dex)}`);
+  // Reduced motion: a window card shows the still frame.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); const { showCreatureModal } = await import('/js/ui.js'); showCreatureModal(Object.values(S.creatures).pop()); });
+  await page.waitForSelector('#modal .show-card .sc-fx');
+  const reduced = await page.evaluate(() => ({ live: !!document.querySelector('#modal .sc-fx.live'), parts: document.querySelectorAll('#modal .sc-fx .fx-p').length,
+    anims: document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#modal .sc-fx')).length }));
+  assert(!reduced.live && reduced.parts > 0 && reduced.anims === 0, `reduced motion: the window card shows a still frame: ${JSON.stringify(reduced)}`);
+  await page.click('#modal-close');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // The switch off: brief 102's cards, no effect layer, in a window and in the lists.
+  const off = await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js'); const { S } = await import('/js/state.js');
+    const { showCreatureModal, switchTab, renderActiveTab, closeModal } = await import('/js/ui.js');
+    CONFIG.cards.effects.enabled = false;
+    showCreatureModal(Object.values(S.creatures).pop());
+    const r = { card: !!document.querySelector('#modal .show-card'), fx: document.querySelectorAll('#modal .sc-fx').length };
+    closeModal(); switchTab('menagerie'); renderActiveTab();
+    r.listCards = document.querySelectorAll('#tab-menagerie .show-card.list').length;
+    r.listFx = document.querySelectorAll('#tab-menagerie .sc-fx').length;
+    CONFIG.cards.effects.enabled = true;
+    return r;
+  });
+  assert(off.card && off.fx === 0 && off.listCards > 0 && off.listFx === 0, `CONFIG.cards.effects.enabled off: cards with no effect layer: ${JSON.stringify(off)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('brief 104: Cinder in the tutorial is the baby Cinderhound Tender picture (beast_tender_baby_ember) through the creature art path, not the old generated Cinder; 🔥 while the picture can\'t load', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
+  await page.waitForSelector('#tut-cinder');
+  await page.waitForFunction(() => !!document.querySelector('#tut-cinder image[data-key]'), null, { timeout: 8000 });
+  const got = await page.evaluate(() => { const box = document.getElementById('tut-cinder');
+    return { key: box.querySelector('image[data-key]').dataset.key, href: box.querySelector('image').getAttribute('href'),
+      vinyl: box.querySelectorAll('[data-design], [data-art-part], g[data-layer]').length, w: box.getBoundingClientRect().width }; });
+  assert(got.key === 'beast_tender_baby_ember' && got.vinyl === 0, `Cinder draws the approved picture: ${JSON.stringify({ ...got, href: got.href.slice(0, 60) })}`);
+  const src = readFileSync(join(ROOT, 'js', 'ui_tutorial.js'), 'utf8');
+  assert(!/generateCreatureArt/.test(src) && /mountArt\(/.test(src), 'the tutorial no longer calls the old generator for Cinder; it mounts the picture through mountArt');
+  // The picture unreachable: the art path leaves the box in its loading state (brief 039), which shows the old 🔥.
+  const fb = await page.evaluate(() => { const box = document.getElementById('tut-cinder');
+    box.replaceChildren(); box.classList.add('art-loading', 'art-nosignal');
+    return { mark: getComputedStyle(box, '::before').content, after: getComputedStyle(box, '::after').display }; });
+  assert(/🔥/.test(fb.mark) && fb.after === 'none', `Cinder falls back to 🔥 while the picture can't load: ${JSON.stringify(fb)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
 });
 
 rmSync(SHIP_TMP, { recursive: true, force: true });
