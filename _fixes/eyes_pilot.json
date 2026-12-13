@@ -1,0 +1,72 @@
+{
+ "note": "Eye ellipses, normalized to the picture (cx, cy, rx, ry), measured by Claude (chat) from the 256 px ember game pictures on 13 Dec. Brows go just above each ellipse. Used by brief 106.",
+ "creatures": {
+  "avian_brute_baby": {
+   "img": "avian_brute_baby_ember",
+   "eyes": [
+    [
+     0.32,
+     0.27,
+     0.07,
+     0.07
+    ],
+    [
+     0.62,
+     0.27,
+     0.07,
+     0.07
+    ]
+   ]
+  },
+  "avian_guardian_kid": {
+   "img": "avian_guardian_kid_ember",
+   "eyes": [
+    [
+     0.61,
+     0.21,
+     0.065,
+     0.065
+    ]
+   ]
+  },
+  "avian_tender_baby": {
+   "img": "avian_tender_baby_ember",
+   "eyes": [
+    [
+     0.6,
+     0.3,
+     0.075,
+     0.075
+    ]
+   ]
+  },
+  "avian_seer_kid": {
+   "img": "avian_seer_kid_ember",
+   "eyes": [
+    [
+     0.45,
+     0.33,
+     0.1,
+     0.1
+    ],
+    [
+     0.73,
+     0.33,
+     0.09,
+     0.09
+    ]
+   ]
+  },
+  "avian_trickster_ember_teen": {
+   "img": "avian_trickster_teen_ember",
+   "eyes": [
+    [
+     0.47,
+     0.24,
+     0.075,
+     0.075
+    ]
+   ]
+  }
+ }
+}
