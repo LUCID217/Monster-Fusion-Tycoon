@@ -4,6 +4,7 @@
 # Run it from a worktree of tools/clip-pipeline (or the main checkout). Films the live site, pushes nothing.
 # Result: <main repo>/output/clips/<name>/ (the EN mp4s, sheet.jpg, _check/ stills at full size, summary.txt,
 # verify.txt, run.log). One clip per moment given (hatch,fusion,dex,...): a sample first, never a batch.
+# CLIP_REUSE=1 cuts the capture already in the worktree again (no filming).
 # Needs ffmpeg, ffprobe and the playwright package (NODE_PATH) with its Chromium.
 set -uo pipefail
 WT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -23,7 +24,7 @@ if [ -z "${CLIP_MUSIC_DIR:-}" ] && ! ls tools/clips | grep -qi '^music$'; then
 fi
 
 say "filming $MOMENTS (EN), seed $SEED, stepped clock, profile calm-hd"
-node tools/clips/make.mjs --week calm-hd --count "$COUNT" --seed "$SEED" --moments "$MOMENTS" --tries "${CLIP_TRIES:-2}" 2>&1 | tee "$OUT/run.log"; MAKE=${PIPESTATUS[0]}
+node tools/clips/make.mjs --week calm-hd --count "$COUNT" --seed "$SEED" --moments "$MOMENTS" --tries "${CLIP_TRIES:-2}" ${CLIP_REUSE:+--reuse} 2>&1 | tee "$OUT/run.log"; MAKE=${PIPESTATUS[0]}
 say "verify"
 node tools/clips/verify.mjs --week calm-hd > "$OUT/verify-selfcheck.txt" 2>&1
 

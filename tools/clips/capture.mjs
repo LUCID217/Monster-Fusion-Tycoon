@@ -162,7 +162,9 @@ async function click(page, sel, i = 0) {
     const n = document.querySelectorAll(q)[k];
     if (!n) return null;
     let b = n.getBoundingClientRect();
-    if (b.top < 0 || b.bottom > innerHeight) { n.scrollIntoView({ block: 'center', behavior: 'instant' }); b = n.getBoundingClientRect(); }
+    // (also when a fixed bar covers its centre: a press there would land on the bar, as the third Fuse press did on 15 Dec)
+    const hit = () => { const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e && (e === n || n.contains(e) || e.contains(n)); };
+    if (b.top < 0 || b.bottom > innerHeight || !hit()) { n.scrollIntoView({ block: 'center', behavior: 'instant' }); b = n.getBoundingClientRect(); }
     return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
   }, [sel, i]);
   if (!p) throw new Error(`nothing to tap at ${sel}${i ? ` [${i}]` : ''}`);
@@ -408,6 +410,9 @@ const MOMENTS = {
         const st = document.querySelector('.den-stage');
         const top = st ? st.getBoundingClientRect().top + window.scrollY - off : 0;
         window.scrollTo(0, Math.max(0, top));
+        // A long odds panel pushes the Fuse button under the tab bar: scroll on until it is clear (before the boxes are measured).
+        const fuse = document.querySelector('#btn-fuse').getBoundingClientRect(), bar = document.querySelector('#tabs')?.getBoundingClientRect();
+        if (bar && fuse.bottom > bar.top - 8) window.scrollBy(0, fuse.bottom - bar.top + 8);
       }, CONFIG.fusion.stageTopCss);
       await wait(page, 900);
       const preview = await page.$eval('.den-preview', n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => null);
@@ -418,6 +423,8 @@ const MOMENTS = {
       await click(page, '#btn-fuse');
       const fuseAt = (t + now(page)) / 2;
       await wait(page, 100);
+      // The press starts the fusion: the last reveal goes and the timer comes. If not, the press missed the button.
+      if (!(await until(page, () => !!document.querySelector('.fusion-progress') || !document.querySelector('#reveal-art'), null, { timeoutMs: 800, soft: true }))) throw new Error(`fusion ${round + 1}: the Fuse press did not start a fusion`);
       await page.evaluate(() => window.scrollTo(0, 0));
       await wait(page, 900);
       const progressAt = now(page);
@@ -430,6 +437,7 @@ const MOMENTS = {
       const artAt = await artShown(page, '#reveal-art');
       await wait(page, round === CAPTURE.fusionRounds - 1 ? CAPTURE.holdRevealMs + 600 : 2000);
       boxes.art = await boxOf(page, '#reveal-art');
+      if (!(boxes.art?.w > 0)) throw new Error(`fusion ${round + 1}: the reveal's picture is not on screen`);
       boxes.reveal = await page.evaluate(() => { const b = document.querySelector('#reveal-art')?.closest('.section')?.getBoundingClientRect(); return b ? { x: b.left, y: b.top, w: b.width, h: b.height } : null; });
       const child = await page.evaluate(() => {
         const sec = document.querySelector('#reveal-art')?.closest('.section');

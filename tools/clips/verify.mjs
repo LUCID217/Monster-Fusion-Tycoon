@@ -137,7 +137,8 @@ export function checkPlan(plan, boxes, hookKey = null) {
   if (hook && plan.moment !== 'dex') { // (a Dex hook's band is solid: it hides the page's heading)
     const hits = new Set();
     plan.frames.forEach((f, i) => {
-      const r = i / fps < CLIP.hook.holdSec && f.revealed && f.scale === 1 && plan.reveals.find(x => x.label === f.revealed);
+      // (calm profile: the reveal's pop-in is on screen before it settles, with the same text around it)
+      const r = i / fps < CLIP.hook.holdSec && (f.revealed || f.popIn) && f.scale === 1 && plan.reveals.find(x => x.label === (f.revealed || f.popIn));
       if (r && r.text.some(b => overlap(boxUnder(b, f), hook))) hits.add(r.label);
     });
     for (const l of hits) bad.push(`${l}: the hook line overlaps the game's text`);

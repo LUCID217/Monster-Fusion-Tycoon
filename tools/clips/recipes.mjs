@@ -213,21 +213,27 @@ export const RECIPES = {
     if (rounds.length < 2) throw new Error('fusion capture needs at least two timed fusions');
     let bestI = 0;
     rounds.forEach((r, i) => { if (revealScore(r) >= revealScore(rounds[bestI])) bestI = i; });
-    const keep = rounds.slice(0, bestI + 1);
-    if (keep.length < 2) throw new FitError(`fusion: the best reveal is the first fusion (${rounds[0].rarity}); a clip ending on it is too short`);
+    // Calm profile (1x, each reveal's own pop-in shown): at most F.calmRounds rounds, ending on the best.
+    const keep = rounds.slice(CLIP.calm ? Math.max(0, bestI + 1 - (F.calmRounds ?? 3)) : 0, bestI + 1);
+    if (bestI < 1) throw new FitError(`fusion: the best reveal is the first fusion (${rounds[0].rarity}); a clip ending on it is too short`);
     const pieces = [], beats = [], reveals = [], panels = [];
     keep.forEach((r, k) => {
       const last = k === keep.length - 1, at = shownAt(r), c = F.cardCrop, press = r.fuseAt, tiles = k ? F.tilesLater : F.tiles;
       // The parents stay up until the screen's first change after the press.
       const gone = act.onsets.find(o => o > press - 0.05 && o < press + 0.5) ?? press + 0.05;
       const before = k ? F.beforeLaterSec : F.beforeSec, after = k ? F.afterLaterSec : F.afterSec;
-      pieces.push({ group: `${r.label} parents`, label: `${r.label} parents`, a: press - before, b: press + after, speed: HOLD, srcMax: Math.min(press, gone - 0.01), mode: 'parents', push: F.push,
+      // (calm profile: the two cards are a planned hold, like a settled creature: the den is still until the press)
+      pieces.push({ group: `${r.label} parents`, label: `${r.label} parents`, a: press - before, b: press + after, speed: HOLD, srcMax: Math.min(press, gone - 0.01), mode: 'parents', push: F.push, ...(CLIP.calm ? { hold: true } : {}),
         anchor: union(r.boxes.a, r.boxes.b),
         tiles: [r.boxes.a, r.boxes.b].map((b, i) => ({ from: { x: b.x + c.x, y: b.y + c.y, w: c.w, h: c.h }, to: { ...tiles[i], h: tiles[i].w * c.h / c.w } })),
         flex: k ? F.flexSec : 0, flexMax: Math.max(0, press - before - r.pairAt), flexBack: true });
       beats.push({ t: press, visual: 'punch', sfx: [['tap', 1], ['rise', 0.6]] });
       const piece = { group: r.label, label: `${r.label} reveal`, anchor: r.boxes.art, mode: 'reveal', share: CLIP.zoom.revealShare.fusion, art: r.boxes.art };
-      pieces.push({ ...piece, a: at - F.whipInSec, b: at, srcMin: at, speed: HOLD });   // the whip lands on it
+      // Weekly: the whip lands on the settled creature. Calm: a plain cut to the game's own pop-in at 1x, real
+      // motion, every frame new: its last run-in (popAt, settle.mjs: the live den can play the fade-in up to three
+      // times over, blank between), to just before it settles.
+      if (CLIP.calm) pieces.push({ ...piece, label: `${r.label} pop-in`, popIn: true, a: Math.min(r.popAt ?? Math.max(r.revealAt, r.artAt), at - 0.1), b: at, speed: HOLD });
+      else pieces.push({ ...piece, a: at - F.whipInSec, b: at, srcMin: at, speed: HOLD });   // the whip lands on it
       pieces.push(...revealPieces(r, last ? R.holdLastSec : R.holdMidSec, piece, last ? 0 : R.holdMidFlexSec));
       beats.push({ t: at, riser: true, sfx: [] });
       beats.push(...revealBeats(at, r));
@@ -239,7 +245,7 @@ export const RECIPES = {
       const cards = union(r.boxes.a, r.boxes.b), top = cards.y + cards.h + UI.fusion.statPanelGap;
       panels.push({ a: r.pairAt - 0.95, b: r.progressAt, box: { x: 0, y: top, w: CONFIG.capture.viewport.width, h: r.boxes.fuse.y + r.boxes.fuse.h - top } }, { a: r.fuseAt + 0.1, b: r.revealAt, box: r.boxes.progress });
     }
-    stretch(pieces);
+    stretch(pieces, F.targetSec ?? CLIP.targetSec);
     if (totalOf(pieces) < CLIP.minSec) throw new FitError(`fusion: ${totalOf(pieces).toFixed(2)} s at most, under ${CLIP.minSec} s`);
     return { pieces, beats, reveals, panels };
   },

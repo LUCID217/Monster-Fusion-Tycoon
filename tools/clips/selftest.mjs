@@ -18,7 +18,7 @@ import { stepsFor, countRepeats } from './capture.mjs';
 import { kindAt, perSecond, sourceRepeats } from './smooth.mjs';
 import { burnArgs, endCardFrom, popKind } from './burn.mjs';
 import { letterTracks, match, musicFilter } from './music.mjs';
-import { settleIndex } from './settle.mjs';
+import { settleIndex, lastRunIndex } from './settle.mjs';
 import { checkProbe, checkLoudness, checkPlan, overlayProbes, boxUnder } from './verify.mjs';
 import { SOUNDS, mixCues, RISER_SEC } from './sfx/synth.mjs';
 import { loadStrings, KINDS, POPS, POP_STEPS, HOOK_POOLS } from './overlays.mjs';
@@ -75,6 +75,16 @@ function steppedHatchCap(rarities) {
   return { ...cap, method: 'stepped', stepped: true };
 }
 
+/** A stepped fusion capture: the den is still until each press, the reveal pops in until it settles, then is still. */
+function steppedFusionCap(rarities) {
+  const cap = fusionCap(rarities);
+  const t0 = cap.frames[0].t, n = Math.round((cap.endT - t0) * 60);
+  const still = t => cap.events.findIndex(e => (t >= e.pairAt - 0.9 && t < e.fuseAt) || (t >= e.settledAt && t < e.endAt));
+  cap.frames = Array.from({ length: n }, (_, k) => { const t = t0 + k / 60, s = still(t); return { f: `${String(k).padStart(5, '0')}.png`, t, h: s >= 0 ? `still${s}${t < cap.events[s].fuseAt ? 'p' : 'r'}` : `h${k}` }; });
+  for (const e of cap.events) e.popAt = e.settledAt - 0.4;   // (settle.mjs: where the reveal's last run-in is visibly moving)
+  return { ...cap, method: 'stepped', stepped: true };
+}
+
 // One language's overlay boxes: the pill, and the pops as overlay.html draws them (growing down from their top).
 const POP_BOXES = Object.fromEntries(POPS.flatMap(p => POP_STEPS.map((s, i) => [`pop_${p}_${i}`, { x: 540 - 275 * s, y: CLIP.pop.top.hatch, w: 550 * s, h: (/_new/.test(p) ? 122 : 74) * s }])));
 const PILL = { pill: { x: 330, y: 1460, w: 280, h: 124 }, ...POP_BOXES };
@@ -101,6 +111,23 @@ if (process.argv.includes('--calm-hd')) {
   check('calm-hd hatch: in play no source frame is shown twice and none is skipped', stalls === 0 && skips === 0, `${stalls} shown twice, ${skips} skipped`);
   check(`calm-hd hatch: ${plan.reveals.length} eggs (3 or 4), one planned hold per reveal`, [3, 4].includes(plan.reveals.length) && plan.holds.length === plan.reveals.length && plan.holds.every(h => h.b - h.a >= 1));
   check('calm-hd hatch: the clip shows no repeated source picture in play', plan.sourceRepeats.play === 0, JSON.stringify(plan.sourceRepeats));
+  // Calm fusion (15 Dec): two rounds; parents held, a plain cut, the game's own pop-in at 1x, the settled creature held.
+  for (const [name, rar, bestName, firstName, n] of [['best last', [['common', true], ['uncommon', false], ['rare', true]], 'Kid3', 'Kid1', 3], ['best second', [['common', true], ['rare', true], ['uncommon', false]], 'Kid2', 'Kid1', 2]]) {
+    const fp = planClip(steppedFusionCap(rar));
+    const fbad = checkPlan(fp, PILL);
+    check(`calm-hd fusion, ${name}: passes the plan checks (${fp.total.toFixed(2)} s, inside 10-16 s)`, !fbad.length, fbad.join('; '));
+    check(`calm-hd fusion, ${name}: ${n} rounds, ending on the best reveal`, fp.reveals.length === n && fp.reveals[0].name === firstName && fp.reveals[n - 1].name === bestName, fp.reveals.map(r => r.name).join(','));
+    check(`calm-hd fusion, ${name}: opens on the two parents; no flash, kick or whip on any frame`, fp.frames[0].tiles?.length === 2 && fp.frames.every(f => !f.flash && !f.rot && !f.dx && !f.blur));
+    check(`calm-hd fusion, ${name}: each reveal's pop-in is play, each parents pair and settled creature a planned hold`, fp.pieces.filter(p => p.popIn).length === n && fp.pieces.filter(p => p.popIn).every(p => !p.hold && p.speed === 1 && p.b - p.a >= 0.1) && fp.holds.length === 2 * n);
+    const fb = fp.frames.slice(0, Math.round(fp.endCardFrom * 60));
+    const fplay = fb.map((f, i) => ({ f, i })).filter(({ i }) => kindAt(i / 60, fp.holds, fp.endCardFrom) === 'play');
+    check(`calm-hd fusion, ${name}: in play no source frame is shown twice, none skipped, none repeated`, fplay.length >= 30 && fplay.every(({ f, i }) => i === 0 || fb[i - 1].piece !== f.piece || Number(f.src.slice(0, 5)) - Number(fb[i - 1].src.slice(0, 5)) === 1) && fp.sourceRepeats.play === 0, JSON.stringify(fp.sourceRepeats));
+    check(`calm-hd fusion, ${name}: the stat panel and the progress screen are never on screen`, !fbad.some(b => /stat panel/.test(b)) && fp.panels.length > 0);
+  }
+  {
+    let threw = false; try { planClip(steppedFusionCap([['rare', true], ['common', false], ['common', false]])); } catch { threw = true; }
+    check('calm-hd fusion: a capture whose best reveal is its first is refused (captured again)', threw);
+  }
   console.log(failed ? `\nSELFTEST (calm-hd): ${failed} FAILED` : '\nSELFTEST (calm-hd): OK');
   process.exit(failed ? 1 : 0);
 }
@@ -291,6 +318,7 @@ check('pop overlay names', popKind({ kind: 'rare', isNew: true }, 2) === 'pop_ra
   check('music: a track is found at its level, another is not', match(x, y, 20).r > 0.99 && Math.abs(match(x, y, 20).gainDb + 6.02) < 0.1 && match(x, other, 20).r < 0.5);
   check('music: the bed is never sped up', !/atempo|asetrate/.test(musicFilter({ start: 0, gainDb: -12 }, 5, 9, 7.5)));
   check('settle: the last change counts, not the first quiet stretch', settleIndex([40, 0.2, 43, 20, 0.4, 0]) === 4);
+  check('settle: a reveal that fades in three times over: the last run starts at its last blank frame', lastRunIndex([50, 30, 5, 50, 30, 5, 50, 40, 20, 3, 0.4, 0]) === 6 && lastRunIndex([50, 30, 5, 0.3, 0]) === 0);
 }
 
 // --- Burn: hook from 0, logo only on the end card, pops ------------------------------------------

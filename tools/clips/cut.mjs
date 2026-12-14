@@ -197,7 +197,7 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
     const st = i < nBody ? beatState(i / fps, beats, fps) : { scale: 1, rot: 0, dx: 0, blur: 0, flash: 0, ring: null };
     const si = frameAt(frames, tc + 1e-6); // (a stepped capture's frames sit exactly on the 1/60 s grid: never fall a hair short of one)
     if (p.push && i < nBody) st.scale *= 1 + p.push * (t - p.out0) / (p.out1 - p.out0); // a slow push in
-    outFrames.push({ src: frames[si].f, srcT: frames[si].t, crop: p.crop, ...(p.tiles ? { tiles: p.tiles, backdrop: p.anchor } : {}), ...st, pushed: p.push ?? 0, art: p.art ? toClip(p.art, p.crop) : null, revealed: null, piece: p.label });
+    outFrames.push({ src: frames[si].f, srcT: frames[si].t, crop: p.crop, ...(p.tiles ? { tiles: p.tiles, backdrop: p.anchor } : {}), ...st, pushed: p.push ?? 0, art: p.art ? toClip(p.art, p.crop) : null, revealed: null, ...(p.popIn ? { popIn: p.group } : {}), piece: p.label });
   }
 
   // 4. Reveals: when each picture is on screen and how wide it is in the clip.

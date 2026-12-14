@@ -18,6 +18,7 @@ import { CONFIG, args, isMain } from './lib.mjs';
 const N = 96;                 // the picture box is compared at N x N grey pixels
 const BLANK = 235;            // mean grey of the egg's box over which the egg has gone (a white card; a full egg is far darker)
 const SAME = 1.0;             // mean difference (0-255) under which two frames show the same picture
+const MOVING = 48;            // a pixel of the picture box moving this much (0-255) from one frame to the next: the picture is visibly moving
 
 /** The picture box of one frame as N x N grey bytes. */
 function grabFile(file, box, width) {
@@ -44,12 +45,24 @@ export function settleIndex(diffs, same = SAME) {
   return i;
 }
 
+/**
+ * Where a reveal's last run-in starts (pure). The live den can play a fusion reveal's fade-in two or three
+ * times over (the card goes blank and comes in again). diffs: each frame's distance from the settled picture;
+ * settle: settleIndex(diffs). Returns the index of the frame the last run starts from (its blankest frame).
+ */
+export function lastRunIndex(diffs, settle = settleIndex(diffs)) {
+  let i = Math.min(settle, diffs.length - 1);
+  while (i > 0 && diffs[i - 1] >= diffs[i]) i--;
+  return i;
+}
+
 /** Adds settledAt to every reveal event of cap (frames in rawDir/frames). Returns true when anything was added. */
 export function addSettled(cap, rawDir) {
   let added = false;
   const width = cap.viewport.width * cap.viewport.deviceScaleFactor;
   for (const e of cap.events || []) {
-    if (!e.artAt || !e.boxes?.art || e.settledAt) continue;
+    const fusion = e.fuseAt !== undefined;
+    if (!e.artAt || !e.boxes?.art || (e.settledAt && (!fusion || e.popAt))) continue;
     const end = (e.doneAt ?? e.endAt) - 0.05;
     const inside = cap.frames.filter((f, i) => f.t <= end && (cap.frames[i + 1]?.t ?? Infinity) > e.artAt);
     const ref = grab(join(rawDir, 'frames', inside[inside.length - 1].f), e.boxes.art, width, inside[inside.length - 1].h);
@@ -59,7 +72,17 @@ export function addSettled(cap, rawDir) {
       for (let i = 0; i < g.length; i++) s += Math.abs(g[i] - ref[i]);
       return s / g.length;
     });
-    e.settledAt = Math.max(e.artAt, inside[settleIndex(diffs)].t);
+    const si = settleIndex(diffs);
+    e.settledAt = Math.max(e.artAt, inside[si].t);
+    // A fusion reveal (calm profile): popAt is where its last run-in is visibly moving: from the last time the card
+    // went blank, the first frame in which some pixel of the picture moves by MOVING or more.
+    if (fusion) {
+      const pix = k => grab(join(rawDir, 'frames', inside[k].f), e.boxes.art, width, inside[k].h);
+      const step = k => { const a = pix(k), b = pix(k - 1); let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m; };
+      let k = Math.max(1, lastRunIndex(diffs, si) + 1);
+      while (k < si && step(k) < MOVING) k++;
+      e.popAt = Math.min(e.settledAt, Math.max(e.artAt, inside[k].t));
+    }
     // A hatch: the egg leaves a blank card for a moment before the creature pops in. eggGoneAt: the first such frame.
     if (e.taps?.length && e.boxes.egg) {
       const gone = cap.frames.filter(f => f.t > e.taps[e.taps.length - 1] && f.t <= e.artAt + 0.1).find(f => {

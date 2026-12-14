@@ -26,6 +26,8 @@
       "length": { "minSec": 10, "maxSec": 16, "targetSec": 13 },
       "capture": { "tapGapMs": 400 },
       "hatch": { "eggs": [3, 4] },
+      "fusion": { "_about": "Calm fusion (15 Dec): up to calmRounds fusions, ending on the best (three is about 12.2 s, two stretch to about 10.1 s; targetSec 12 keeps a clip inside music track a, which is 12.0 s long). Each is its two parents held (a planned hold: the den is still until the press), a plain cut, the last run of the game's own reveal fade-in at 1x, then the settled creature held. The first parents end before the pill comes in.", "calmRounds": 3, "targetSec": 12, "beforeSec": 1.3, "afterSec": 0.6, "beforeLaterSec": 1.1, "afterLaterSec": 0.5, "flexSec": 0.9 },
+      "reveal": { "holdMidFlexSec": 0.6 },
       "firstRevealBySec": 4,
       "speed": { "action": 1, "hold": 1, "max": 1 },
       "beats": {
