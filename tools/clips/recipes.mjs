@@ -42,6 +42,14 @@ export function activity(frames, gapSec = CLIP.idle.gapSec) {
   return { active, onsets: active.map(r => r.a) };
 }
 
+/**
+ * The frames that show something new (pure). A stepped capture has a picture for every 1/60 s
+ * whether or not the game drew anything, each with the hash of its pixels: a frame with the same
+ * hash as the one before is the same picture. What is left reads like the old screencast (a frame
+ * only when the screen changed), which is what activity() looks at. Frames without hashes: all kept.
+ */
+export const changedFrames = frames => frames.filter((f, i) => !i || !f.h || f.h !== frames[i - 1].h);
+
 /** Idle stretches inside [a, b]: the gaps between active runs (a small tail after motion counts as active). */
 export function idleIn(act, a, b, settle = 0.1) {
   const out = [];
@@ -104,6 +112,13 @@ function revealBeats(t, r) {
 const shownAt = e => { if (!e.settledAt) throw new Error(`${e.label}: no settledAt (run settle.mjs on the capture)`); return e.settledAt - R.leadSec; };
 
 /**
+ * Where an egg's footage ends. Weekly: at the reveal, held on the last frame with the egg in it (the
+ * wait is short at 1.3x and sits under the flash). Calm profile (no flash, 1x): when the egg has
+ * gone, so no frame is frozen: the cut goes straight from the burst to the settled creature.
+ */
+const eggEnd = e => (CLIP.calm ? Math.min(e.revealAt, e.eggGoneAt ?? e.revealAt) : e.revealAt);
+
+/**
  * A reveal and its hold (brief 098): the tail of the game's own pop-in at ACTION speed (under the
  * flash), then still at HOLD speed, `outSec` on the clip. Past the footage it stays on the last
  * real frame (srcMax): the game's screen is still by then.
@@ -157,7 +172,7 @@ export const RECIPES = {
         const at = shownAt(e);
         // The first egg starts mid-tap (just after its first tap lands); later eggs a frame or two before theirs.
         const from = k === 0 ? tp[0] + H.firstAfterTapSec : tp[startTap] - H.leadSec;
-        pieces.push({ group: e.label, label: e.label, anchor: union(e.boxes.egg, e.boxes.art), mode: 'creature', art: e.boxes.art, egg: e.boxes.egg, ...(e.noShow ? { noShow: e.noShow } : {}), a: from, b: e.revealAt, srcMax: (e.eggGoneAt ?? e.revealAt) - 0.005, speed: ACTION });
+        pieces.push({ group: e.label, label: e.label, anchor: union(e.boxes.egg, e.boxes.art), mode: 'creature', art: e.boxes.art, egg: e.boxes.egg, ...(e.noShow ? { noShow: e.noShow } : {}), a: from, b: eggEnd(e), srcMax: (e.eggGoneAt ?? e.revealAt) - 0.005, speed: ACTION });
         pieces.push(...revealPieces(e, last ? R.holdLastSec : R.holdMidSec, { group: e.label, label: `${e.label} reveal`, anchor: e.boxes.art, mode: 'reveal', share: CLIP.zoom.revealShare.hatch, ...(e.boxes.showcase ? { revealY: CLIP.zoom.revealYCard } : {}), art: e.boxes.art }, last ? 0 : R.holdMidFlexSec));
         tp.forEach((t, i) => {
           if (t < from - H.firstAfterTapSec - 1e-6) return;
@@ -286,7 +301,7 @@ export class FitError extends Error {}
 export function recipeFor(cap) {
   const fn = RECIPES[cap.moment];
   if (!fn) throw new Error(`no clip recipe for moment "${cap.moment}"`);
-  const act = activity(cap.frames);
+  const act = activity(changedFrames(cap.frames));
   const r = fn(cap, act);
   const first = cap.frames[0].t, last = cap.endT ?? cap.frames[cap.frames.length - 1].t;
   for (const p of r.pieces) {

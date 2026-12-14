@@ -8,9 +8,14 @@
 // strings, the probe and loudness checks and the synthesised sounds. Exits non-zero on any failure.
 // ============================================================================
 
-import { CLIP, CONFIG, weekMix, hookKeys } from './lib.mjs';
-import { planClip, cropFor, eggCrop, frameAt } from './cut.mjs';
-import { popFor, chimeFor, revealScore, activity, idleIn, union } from './recipes.mjs';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { CLIP, CONFIG, HERE, weekMix, hookKeys, withProfile } from './lib.mjs';
+import { planClip, cropFor, eggCrop, frameAt, holdWindows } from './cut.mjs';
+import { popFor, chimeFor, revealScore, activity, idleIn, union, changedFrames } from './recipes.mjs';
+import { stepsFor, countRepeats } from './capture.mjs';
+import { kindAt, perSecond, sourceRepeats } from './smooth.mjs';
 import { burnArgs, endCardFrom, popKind } from './burn.mjs';
 import { letterTracks, match, musicFilter } from './music.mjs';
 import { settleIndex } from './settle.mjs';
@@ -61,10 +66,44 @@ function dexCap(rarities) {
   return { moment: 'dex', frames: framesFor(100, t + 3), endT: t + 3, segments: [{ a: 100.5, b: t, label: 'dex' }], events, payoffT: t - 2 };
 }
 
+// A stepped capture (15 Dec): a frame every 1/60 s with the hash of its pixels; the screen is still (same hash) while a creature is held.
+function steppedHatchCap(rarities) {
+  const cap = hatchCap(rarities);
+  const t0 = cap.frames[0].t, n = Math.round((cap.endT - t0) * 60);
+  const still = t => cap.events.some(e => t >= e.settledAt && t < e.doneAt);
+  cap.frames = Array.from({ length: n }, (_, k) => { const t = t0 + k / 60; return { f: `${String(k).padStart(5, '0')}.png`, t, h: still(t) ? `still${cap.events.findIndex(e => t >= e.settledAt && t < e.doneAt)}` : `h${k}` }; });
+  return { ...cap, method: 'stepped', stepped: true };
+}
+
 // One language's overlay boxes: the pill, and the pops as overlay.html draws them (growing down from their top).
 const POP_BOXES = Object.fromEntries(POPS.flatMap(p => POP_STEPS.map((s, i) => [`pop_${p}_${i}`, { x: 540 - 275 * s, y: CLIP.pop.top.hatch, w: 550 * s, h: (/_new/.test(p) ? 122 : 74) * s }])));
 const PILL = { pill: { x: 330, y: 1460, w: 280, h: 124 }, ...POP_BOXES };
 
+// --- The calm-hd profile, in its own process (CLIP_PROFILE is read once, when lib.mjs loads) ------------
+if (process.argv.includes('--calm-hd')) {
+  check('calm-hd: this process runs the profile', CLIP.profile === 'calm-hd' && CLIP.calm && CLIP.fps === 60);
+  check('calm-hd: CRF 15, preset slow, 60 fps, High, yuv420p, faststart; no bitrate or size cap', ['-crf 15', '-preset slow', '-r 60', '-profile:v high', '-pix_fmt yuv420p', '+faststart'].every(x => CLIP.encodeVideo.join(' ').includes(x)) && !/-b:v|-maxrate|-bufsize|-fs\b/.test(CLIP.encodeVideo.join(' ')));
+  check('calm-hd: 10-16 s, everything at 1x', CLIP.minSec === 10 && CLIP.maxSec === 16 && CLIP.speed.action === 1 && CLIP.speed.max === 1);
+  const plan = planClip(steppedHatchCap([['common', true], ['uncommon', true], ['common', false], ['common', true], ['common', false]]));
+  const bad = checkPlan(plan, PILL);
+  check(`calm-hd hatch: passes the plan checks (${plan.total.toFixed(2)} s)`, !bad.length, bad.join('; '));
+  check('calm-hd hatch: one drawn frame per 1/60 s', plan.frames.length === Math.round(plan.total * 60));
+  check('calm-hd hatch: no white flash, no rotation kick, no whip, on any frame', plan.frames.every(f => !f.flash && !f.rot && !f.dx && !f.blur) && !plan.flashes.length);
+  check('calm-hd hatch: the beats are punch, tap, cut, reveal and the end card only', plan.beats.every(b => ['punch', 'tap', 'cut', 'reveal', 'endcard'].includes(b.visual)) && plan.beats.some(b => b.visual === 'cut') && plan.beats.some(b => b.visual === 'reveal'));
+  check(`calm-hd hatch: the punch-in is gentle (at most ${CLIP.beats.punch.scale}x)`, plan.frames.every(f => f.scale <= CLIP.beats.punch.scale + 1e-9));
+  check('calm-hd hatch: no piece is sped up', plan.maxSpeed === 1);
+  check('calm-hd hatch: the rarity ring and pop are kept', plan.pops.length >= 1 && plan.frames.some(f => f.ring));
+  // Smooth by construction: outside the holds and the end card, every output frame is the next source frame.
+  const body = plan.frames.slice(0, Math.round(plan.endCardFrom * 60));
+  const play = body.map((f, i) => ({ f, i })).filter(({ i }) => kindAt(i / 60, plan.holds, plan.endCardFrom) === 'play');
+  const stalls = play.filter(({ f, i }) => i > 0 && body[i - 1].piece === f.piece && f.src === body[i - 1].src).length;
+  const skips = play.filter(({ f, i }) => i > 0 && body[i - 1].piece === f.piece && Number(f.src.slice(0, 5)) - Number(body[i - 1].src.slice(0, 5)) > 1).length;
+  check('calm-hd hatch: in play no source frame is shown twice and none is skipped', stalls === 0 && skips === 0, `${stalls} shown twice, ${skips} skipped`);
+  check(`calm-hd hatch: ${plan.reveals.length} eggs (3 or 4), one planned hold per reveal`, [3, 4].includes(plan.reveals.length) && plan.holds.length === plan.reveals.length && plan.holds.every(h => h.b - h.a >= 1));
+  check('calm-hd hatch: the clip shows no repeated source picture in play', plan.sourceRepeats.play === 0, JSON.stringify(plan.sourceRepeats));
+  console.log(failed ? `\nSELFTEST (calm-hd): ${failed} FAILED` : '\nSELFTEST (calm-hd): OK');
+  process.exit(failed ? 1 : 0);
+}
 // --- The plan for each moment -----------------------------------------------------------------
 const cases = [
   ['hatch, best in the middle', hatchCap([['common', true], ['uncommon', true], ['common', false], ['common', true], ['common', false]]), 'Egg2'],
@@ -172,6 +211,59 @@ check('rare, epic and legendary get their own pops, with the new line when new',
 check('chimes rise with rarity', chimeFor('common') === 'chimeCommon' && chimeFor('uncommon') === 'chimeUncommon' && chimeFor('legendary') === 'chimeRare');
 check('best reveal: rarity first, then a new species', revealScore({ rarity: 'uncommon', isNew: false }) > revealScore({ rarity: 'common', isNew: true }) && revealScore({ rarity: 'common', isNew: true }) > revealScore({ rarity: 'common', isNew: false }));
 check('pop overlay names', popKind({ kind: 'rare', isNew: true }, 2) === 'pop_rare_new_2' && popKind({ kind: 'new', isNew: true }, 0) === 'pop_new_0');
+
+// --- The stepped clock (15 Dec, port of Orbit Rush job 005) ---------------------------------------------
+{
+  check('stepped: a wait in ms is ms / 16.67 steps', stepsFor(1000) === 60 && stepsFor(480) === 29 && stepsFor(2200) === 132 && stepsFor(450) === 27 && stepsFor(100) === 6);
+  check('stepped: the shortest wait is still one step', stepsFor(1) === 1 && stepsFor(0) === 1);
+  const fr = [{ f: 'a', t: 0, h: 'x' }, { f: 'b', t: 1 / 60, h: 'x' }, { f: 'c', t: 2 / 60, h: 'y' }, { f: 'd', t: 3 / 60, h: 'y' }, { f: 'e', t: 1, h: 'y' }];
+  check('stepped: repeats are neighbours one step apart with the same hash', countRepeats(fr) === 2);
+  check('stepped: frames that show nothing new are left out of the motion reading', changedFrames(fr).map(f => f.f).join('') === 'ac' && changedFrames([{ t: 0 }, { t: 1 }]).length === 2);
+  const cap = steppedHatchCap([['common', true], ['uncommon', true], ['common', false], ['common', true], ['common', false]]);
+  const plan = planClip(cap);
+  check('stepped: a 60-a-second capture plans a weekly clip that passes', !checkPlan(plan, PILL).length && plan.total >= CLIP.minSec && plan.total <= CLIP.maxSec, checkPlan(plan, PILL).join('; '));
+  check('stepped: the plan lists its planned holds (one per reveal, each a second or more)', plan.holds.length === plan.reveals.length && holdWindows(plan).every(h => h.b - h.a >= 1));
+  check('stepped: a time a hair under a frame still lands on that frame', planClip({ ...cap }).frames.length > 0 && frameAt(cap.frames, cap.frames[30].t - 1e-9 + 1e-6) === 30);
+}
+
+// --- Profiles (config.json profiles) ----------------------------------------------------------------
+{
+  const base = JSON.parse(readFileSync(new URL('./config.json', import.meta.url), 'utf8'));
+  const weekly = withProfile(base, null), calm = withProfile(base, 'calm-hd');
+  check('profiles: the weekly settings are unchanged (30 fps, CRF 20, 7-10 s, 1.3x, 5 languages)', weekly.fps === 30 && weekly.encode.crf === 20 && weekly.length.minSec === 7 && weekly.length.maxSec === 10 && weekly.speed.action === 1.3 && weekly.langs.length === 5 && weekly.beats.flash.frames === 2 && !weekly.profiles);
+  check('profiles: calm-hd is 60 fps, CRF 15 slow, 10-16 s, 1x, EN', calm.fps === 60 && calm.encode.crf === 15 && calm.encode.preset === 'slow' && calm.length.minSec === 10 && calm.length.maxSec === 16 && calm.speed.max === 1 && calm.langs.join() === 'EN');
+  check('profiles: calm-hd has no flash, no rotation kick and no whip', calm.beats.flash.frames === 0 && calm.beats.flash.opacity === 0 && calm.beats.rotate.deg === 0 && calm.beats.whip.frames === 0);
+  check('profiles: what a profile does not name stays (hook, pill, end card, reveal holds, ring)', calm.hook.holdSec === weekly.hook.holdSec && calm.pillFromSec === weekly.pillFromSec && calm.endCardSec === weekly.endCardSec && calm.reveal.holdMidSec === weekly.reveal.holdMidSec && calm.beats.pop.ringTo === weekly.beats.pop.ringTo);
+  let threw = false; try { withProfile(base, 'nope'); } catch { threw = true; }
+  check('profiles: an unknown profile is refused', threw);
+  if (!CLIP.profile) {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--calm-hd'], { encoding: 'utf8', env: { ...process.env, CLIP_PROFILE: 'calm-hd' } });
+    process.stdout.write(r.stdout.split('\n').filter(l => /^[✓✗]/.test(l)).join('\n') + '\n');
+    check('profiles: the calm-hd plan checks pass in their own process', r.status === 0, (r.stderr || '').split('\n')[0]);
+  }
+}
+
+// --- Smoothness check (smooth.mjs) -------------------------------------------------------------------
+{
+  const holds = [{ a: 2, b: 3.5, label: 'egg 1 reveal' }];
+  check('smooth: a frame is play, hold or end card', kindAt(1.99, holds, 6) === 'play' && kindAt(2, holds, 6) === 'hold' && kindAt(3.49, holds, 6) === 'hold' && kindAt(3.5, holds, 6) === 'play' && kindAt(6, holds, 6) === 'end card');
+  // 8 s at 60 fps: play, a hold from 2 to 3.5 s (still), play, the end card from 6 s (still)
+  const isNew = Array.from({ length: 480 }, (_, k) => { const t = k / 60; return !((t > 2.05 && t < 3.5) || t > 6); });
+  const ok = perSecond(isNew, 60, holds, 6, 58);
+  check('smooth: a still hold and the end card do not fail the check', ok.low.length === 0 && ok.rows[2].kind === 'hold' && ok.rows[2].distinct < 10 && ok.rows[3].kind === 'play + hold' && ok.rows[7].kind === 'end card');
+  check('smooth: the table has one row per second with distinct frames and the kind', ok.rows.length === 8 && ok.rows[0].distinct === 60 && ok.rows[0].kind === 'play' && ok.rows[0].playDistinct === 60);
+  const none = perSecond(isNew, 60, [], 6, 58);
+  check('smooth: without the hold windows the same still second fails as play', none.low.some(r => r.second === 2));
+  const stall = isNew.map((v, k) => (k >= 70 && k < 75 ? false : v));
+  check('smooth: five repeated frames in a second of play fail (58 of 60 wanted)', perSecond(stall, 60, holds, 6, 58).low.map(r => r.second).join() === '1');
+  const two = isNew.map((v, k) => (k === 70 || k === 80 ? false : v));
+  check('smooth: two repeated frames in a second of play pass', perSecond(two, 60, holds, 6, 58).low.length === 0);
+  const part = isNew.map((v, k) => (k >= 212 && k < 216 ? false : v)); // second 3 is half hold: its play half has 4 repeats
+  check('smooth: a stall in the play part of a second that is partly a hold still fails', perSecond(part, 60, holds, 6, 58).low.map(r => r.second).join() === '3');
+  const src = [{ f: '0', h: 'a' }, { f: '1', h: 'a' }, { f: '2', h: 'b' }, { f: '3', h: 'b' }, { f: '4', h: 'c' }];
+  const rep2 = sourceRepeats(src, [{ src: '0', kind: 'play' }, { src: '1', kind: 'play' }, { src: '2', kind: 'play' }, { src: '3', kind: 'hold' }, { src: '3', kind: 'hold' }]);
+  check('smooth: source repeats are counted apart for play and for holds', rep2.all === 2 && rep2.play === 1 && rep2.hold === 1);
+}
 
 // --- The week's mix -------------------------------------------------------------------------------
 {

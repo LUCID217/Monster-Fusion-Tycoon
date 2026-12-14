@@ -28,6 +28,8 @@
 //   under every language file, at its level (or the missing-tracks flag set).
 // Brief 100: no egg-tap frame shows the game's odds, price or unlock lines, headings or counters (the
 //   no-show boxes in capture.json); a capture from before brief 100 has none, and its line says so.
+// Profile calm-hd (CLIP_PROFILE=calm-hd, config.json profiles): the same checks on the profile's own numbers
+// (60 fps, 10-16 s, its beat windows, everything at 1x, no flash at all, EN only). smooth.mjs checks its smoothness.
 // Any failure exits non-zero.
 // ============================================================================
 
@@ -237,7 +239,7 @@ export function checkStill(master, plan) {
   for (const r of plan.reveals) {
     if (plan.moment === 'dex' && r === plan.reveals[0]) continue; // the opener pushes in slowly
     const idx = plan.frames.map((f, i) => (f.revealed === r.label && !f.blur && !f.flash && Math.abs(f.scale - 1) < 1e-3 && i < Math.round(plan.endCardFrom * CLIP.fps) ? i : -1)).filter(i => i >= 0);
-    const a = idx[0] + 8, b = idx[idx.length - 1]; // (the rarity ring has faded 8 frames on)
+    const a = idx[0] + Math.round(8 * CLIP.fps / 30), b = idx[idx.length - 1]; // (the rarity ring has faded 8 frames of 1/30 s on)
     const p = psnrAt(master, master, (a - 0.5) / CLIP.fps, r.box, (b - 0.5) / CLIP.fps);
     if (!(p > 30)) bad.push(`${r.label}: the held creature still changes (PSNR ${p.toFixed(1)} dB)`);
   }

@@ -16,6 +16,9 @@
 //                    the overlays, hand-off, sheet, manifest and _upload/ are rebuilt for the whole
 //                    week. A clip that can't be made is dropped from the week, and said so.
 //   --moments a,b,c  a fixed moment cycle instead of the week's mix (config.json mix).
+//   --tries 2        captures per clip before giving up (default 4).
+// CLIP_PROFILE=calm-hd (run-calm-hd.sh): the calm HD shape (config.json profiles): 1080p60, CRF 15, 1x, no
+// flash, kick or whip, EN only; --week is then a plain name (calm-hd). Every capture is stepped (capture.mjs).
 // Brief 087 (the attention cut): 7-10 s; frame 0 is gameplay already moving, cropped to the
 // action; the hook line from frame 0; the first reveal by 1.5 s; the creature at least 55% of
 // the width at each reveal; attention beats (a visual change with its own sound) at least
@@ -37,7 +40,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameS
 import { join, relative } from 'node:path';
 import { CLIP, CONFIG, ROOT, playwright, rngFrom, args, run, weekMix, hookKeys } from './lib.mjs';
 import { preflight } from './preflight.mjs';
-import { CAPTURE, MOMENT_NAMES, prepareSave, captureMoment, launchCaptureBrowser } from './capture.mjs';
+import { CAPTURE, MOMENT_NAMES, TEST_KEEP_PAGE_TEXT, prepareSave, captureMoment, launchCaptureBrowser } from './capture.mjs';
 import { planClip, frameAt, cutMaster } from './cut.mjs';
 import { FitError } from './recipes.mjs';
 import { settleCapture } from './settle.mjs';
@@ -51,11 +54,12 @@ const STRIP_AT = [0, 1, 2, 5, 8];
 
 const a = args();
 const week = a.week;
-if (!week || !/^\d{4}-W\d{2}$/.test(week)) { console.log('usage: node tools/clips/make.mjs --week 2026-W51 --count 14 --seed 1'); process.exit(1); }
+if (!week || !(CLIP.profile ? /^[a-z0-9-]+$/ : /^\d{4}-W\d{2}$/).test(week)) { console.log('usage: node tools/clips/make.mjs --week 2026-W51 --count 14 --seed 1'); process.exit(1); }
 const count = Number(a.count ?? 6);
 const seed = String(a.seed ?? 1);
 const captureOnly = !!a['capture-only'];
 const reuse = !!a.reuse;
+const tries = Math.max(1, Number(a.tries ?? 4));   // captures per clip before giving up (--tries)
 const only = a.only ? new Set(String(a.only).split(',').map(Number)) : null;
 if (only && (captureOnly || ![...only].every(n => Number.isInteger(n) && n >= 1 && n <= count))) { console.log(`--only wants clip numbers from 1 to --count (${count}), and can't go with --capture-only`); process.exit(1); }
 const plan = a.moments ? String(a.moments).split(',').map(s => s.trim()) : null;
@@ -130,12 +134,13 @@ try {
           writeFileSync(join(rawDir, 'capture.json'), JSON.stringify(cap, null, 1));
           if (pf.ok) cap = settleCapture(rawDir, cap);
           cut = planClip(cap);
-          const bad = checkPlan(cut, boxes.EN);
+          // (a test take of the tool keeps the page's text in the egg frames: the self-check at the end still fails it)
+          const bad = checkPlan(cut, boxes.EN).filter(b => !(TEST_KEEP_PAGE_TEXT && /game's text is in the egg frames|the egg is \d+% of the width/.test(b)));
           if (bad.length) throw new FitError(bad.join('; '));
           break;
         } catch (e) {
           console.log(`${id}: attempt ${attempt} ${e instanceof FitError ? 'does not fit the shape' : 'failed'}: ${e.message.split('\n')[0]}`);
-          if (attempt < 4) continue;
+          if (attempt < tries) continue;
           if (!only) throw e;
           cut = null; break;
         }
@@ -145,7 +150,9 @@ try {
     const captureSec = (Date.now() - t0) / 1000;
     const cover = join(dir, 'cover.jpg');
     const best = cut.reveals[cut.reveals.length - 1];
-    copyFileSync(join(rawDir, 'frames', cap.frames[frameAt(cap.frames, cut.pieces.find(p => p.group === best.label && p.hold)?.a ?? cap.payoffT)].f), cover); // the best reveal, full size, straight from the capture
+    const coverSrc = join(rawDir, 'frames', cap.frames[frameAt(cap.frames, cut.pieces.find(p => p.group === best.label && p.hold)?.a ?? cap.payoffT)].f); // the best reveal, full size, straight from the capture
+    if (/\.png$/.test(coverSrc) && pf.ok) { const r = run('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', coverSrc, '-q:v', '2', cover]); if (!r.ok) throw new Error(`cover failed for ${id}: ${r.stderr.trim()}`); }
+    else copyFileSync(coverSrc, cover);
     const files = { master: null, langs: {} };
     const t1 = Date.now();
     const { key: hookKey, skipped: hookSkipped } = hooks[n - 1];
@@ -159,7 +166,7 @@ try {
       bed = burnt.music;
       for (const [lang, f] of Object.entries(burnt.files)) files.langs[lang] = rel(f);
       // The listening test (brief 098): clip 01 and the first fusion clip, EN, under every track.
-      if (music.tracks.length && (n === 1 || (moment === 'fusion' && !moments.slice(0, n - 1).includes('fusion')))) {
+      if (music.tracks.length && !CLIP.profile && (n === 1 || (moment === 'fusion' && !moments.slice(0, n - 1).includes('fusion')))) {
         const testDir = join(weekDir, '_music-test');
         mkdirSync(testDir, { recursive: true });
         for (const tr of music.tracks) burnAll(master, overlays, id, { moment, hookKey, pops: cut.pops, reveals: cut.reveals, track: tr, langs: ['EN'], name: l => join(testDir, `${id}_${l}_music-${tr.letter}.mp4`) });
@@ -176,6 +183,7 @@ try {
       best: { name: best.name, rarity: best.rarity, isNew: best.isNew },
       beats: cut.beats.map(b => ({ t: +b.t.toFixed(2), visual: b.visual, sound: b.sfx.map(x => x[0]).join(' + ') })),
       frame0: cut.frame0, maxSpeed: cut.maxSpeed, holdBeforeEndSec: cut.holdBeforeEnd,
+      capture: { method: cap.method ?? 'cdp-screencast', stepped: !!cap.stepped, msPerFrame: cap.msPerFrame ?? null, filmSec: cap.filmSec ?? null, frames: cap.frames.length, repeats: cap.repeats ?? null }, holds: cut.holds,
       sounds, captureSec: +captureSec.toFixed(1), encodeSec: +((Date.now() - t1) / 1000).toFixed(1),
       game: { frame0: cut.frame0, reveals: cut.reveals.map(r => ({ label: r.label, creature: r.box, text: r.text, buttons: r.buttons })) },
       cover: rel(cover), strip: strip ? rel(strip) : null, files,
@@ -206,7 +214,7 @@ if (ffmpeg) {
 writeFileSync(join(weekDir, 'handoff.md'), handoff(clips));
 const manifest = {
   week, seed, count, created: new Date().toISOString(),
-  source: CAPTURE.url, liveSaveSchema: liveVersion, captureMethod: `cdp-screencast at ${CAPTURE.viewport.width}x${CAPTURE.viewport.height} CSS px, device scale ${CAPTURE.deviceScaleFactor}`,
+  source: CAPTURE.url, liveSaveSchema: liveVersion, captureMethod: `stepped clock (one lossless PNG per 1/60 s of game time) at ${CAPTURE.viewport.width}x${CAPTURE.viewport.height} CSS px, device scale ${CAPTURE.deviceScaleFactor}`, profile: CLIP.profile ?? 'weekly', fps: CLIP.fps, encode: CONFIG.encode,
   mix: plan ? `fixed cycle ${plan.join(',')}` : CONFIG.mix, moments,
   shape: { minSec: CLIP.minSec, maxSec: CLIP.maxSec, hook: CLIP.hook, firstRevealBySec: CLIP.firstRevealBySec, zoom: CLIP.zoom, speed: CLIP.speed, pillFromSec: CLIP.pillFromSec, endCardSec: CLIP.endCardSec, beats: CLIP.beats },
   brand: { logo: 'tools/clips/brand/logo_2C.png (end card only)', watermark: 'tools/clips/brand/watermark_ets.png', madeBy: 'node tools/brand/make_logo.mjs --clip-assets tools/clips/brand' },

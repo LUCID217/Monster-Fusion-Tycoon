@@ -14,6 +14,11 @@
 // render.mjs draws each output frame (crop, zoom, kicks, flash, ring) in Chromium; ffmpeg
 // encodes them with the sound mix normalised to about -14 LUFS.
 // H.264 High, yuv420p (limited range), 30 fps, 1080×1920, -preset veryfast -crf 20, +faststart, AAC stereo 48 kHz.
+// Profile calm-hd (CLIP_PROFILE, config.json profiles): 60 fps, CRF 15 -preset slow, everything at 1x, and the
+// calm beats: a reveal is a small punch-in with its ring (no white flash), a crack is a small punch-in (no
+// rotation kick), a change of egg is a plain cut (no whip). The drawn frames are lossless PNGs.
+// The capture is stepped (one picture per 1/60 s of game time), so at 60 fps and 1x every output frame of a
+// piece is its own source frame. plan.holds lists the planned holds (for smooth.mjs).
 // ============================================================================
 
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,6 +27,7 @@ import { CLIP, CONFIG, args, run, isMain } from './lib.mjs';
 import { recipeFor, popFor } from './recipes.mjs';
 import { settleCapture } from './settle.mjs';
 import { mixCues, writeWav, RISER_SEC } from './sfx/synth.mjs';
+import { kindAt, sourceRepeats } from './smooth.mjs';
 
 const VW = CONFIG.capture.viewport.width, VH = CONFIG.capture.viewport.height;
 const ASPECT = CLIP.height / CLIP.width;
@@ -94,7 +100,8 @@ function beatState(t, beats, fps = CLIP.fps) {
   const s = { scale: 1, rot: 0, dx: 0, blur: 0, flash: 0, ring: null };
   for (const b of beats) {
     const k = Math.round((t - b.t) * fps); // frames since the beat
-    if (b.visual === 'punch' || b.visual === 'flash') {
+    const reveal = b.visual === 'flash' || b.visual === 'reveal';
+    if (b.visual === 'punch' || b.visual === 'tap' || reveal) {
       const n = B.punch.frames, peak = b.punchScale ?? B.punch.scale;
       if (k >= 0 && k < n) { const amp = k < 2 ? [0.65, 1][k] : (1 - (k - 1) / (n - 1)) ** 1.5; s.scale *= 1 + (peak - 1) * amp; }
     }
@@ -108,7 +115,7 @@ function beatState(t, beats, fps = CLIP.fps) {
       if (k >= -half && k < 0) { const u = (k + half + 1) / half; s.dx = -0.38 * u * u; s.blur = B.whip.blurPx * u; }
       else if (k >= 0 && k < half) { const u = 1 - k / half; s.dx = 0.38 * u * u; s.blur = B.whip.blurPx * u; }
     }
-    if (b.visual === 'flash' && b.pop && k >= 0 && k < B.pop.frames) {
+    if (reveal && b.pop && k >= 0 && k < B.pop.frames) {
       const u = k / (B.pop.frames - 1);
       s.ring = { color: b.ringColor, u, from: B.pop.ringFrom, to: B.pop.ringTo, box: b.artBox };
     }
@@ -117,6 +124,14 @@ function beatState(t, beats, fps = CLIP.fps) {
   if (s.rot) { const r = Math.abs(s.rot) * Math.PI / 180; s.scale *= Math.cos(r) + ASPECT * Math.sin(r); }
   return s;
 }
+
+/** Calm profile: what each beat looks like instead (no flash, no rotation kick, no whip). */
+export const CALM_VISUAL = { flash: 'reveal', rotate: 'tap', whip: 'cut' };
+const visualOf = v => (CLIP.calm ? CALM_VISUAL[v] ?? v : v);
+const isReveal = b => b.visual === 'flash' || b.visual === 'reveal';
+
+/** The planned holds of a plan or a cut.json (pure): [{ a, b, label }] on the clip's clock, each a settled reveal held still on purpose. */
+export const holdWindows = plan => plan.pieces.filter(p => p.hold).map(p => ({ a: +p.out0.toFixed(4), b: +p.out1.toFixed(4), label: p.label }));
 
 /**
  * Plan the clip (brief 087). Pure (no ffmpeg, no browser), so it can be tested.
@@ -154,9 +169,9 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
     if (t === null || t >= endCardFrom - 0.05) continue;
     if (b.riser) { cues.push({ t: +Math.max(0, t - RISER_SEC).toFixed(3), sfx: 'riser', gain: t - RISER_SEC < 0 ? 0 : 0.8 }); continue; }
     const p = pieceAtOut(Math.min(t + 1e-4, body - 1e-4));
-    const beat = { ...b, t: +t.toFixed(4) };
+    const beat = { ...b, t: +t.toFixed(4), visual: visualOf(b.visual) };
     if (b.visual === 'flash') {
-      beat.punchScale = { big: CLIP.beats.punch.scale, small: 1.1, none: 1.06 }[b.level] ?? 1.06;
+      beat.punchScale = CLIP.calm ? CLIP.beats.punch.scale : { big: CLIP.beats.punch.scale, small: 1.1, none: 1.06 }[b.level] ?? 1.06;
       beat.artBox = p.art ? toClip(p.art, p.crop) : null;
       beat.ringColor = b.pop ? (b.pop.kind === 'new' ? '#FFD23F' : CLIP.rarity.colors[b.rarity] || '#FFD23F') : null;
     }
@@ -164,7 +179,7 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
   }
   for (let i = 1; i < pieces.length; i++) {
     // (not where the footage already has a whip, such as a Dex page turn, within 0.1 s)
-    if (pieces[i].group !== pieces[i - 1].group && !beats.some(b => b.visual === 'whip' && Math.abs(b.t - pieces[i].out0) < 0.1)) beats.push({ t: +pieces[i].out0.toFixed(4), visual: 'whip', sfx: [['whoosh', 0.9]] });
+    if (pieces[i].group !== pieces[i - 1].group && !beats.some(b => (b.visual === 'whip' || b.visual === 'cut') && Math.abs(b.t - pieces[i].out0) < 0.1)) beats.push({ t: +pieces[i].out0.toFixed(4), visual: visualOf('whip'), sfx: [['whoosh', CLIP.calm ? 0.5 : 0.9]] });
   }
   beats.push({ t: endCardFrom, visual: 'endcard', sfx: [['chime', 1]] });
   beats.sort((x, y) => x.t - y.t);
@@ -180,7 +195,7 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
     // (a hold past its footage stays on the last real frame: srcMax)
     const tc = Math.max(p.srcMin ?? -Infinity, Math.min(p.srcMax ?? Infinity, p.a + (t - p.out0) * p.speed));
     const st = i < nBody ? beatState(i / fps, beats, fps) : { scale: 1, rot: 0, dx: 0, blur: 0, flash: 0, ring: null };
-    const si = frameAt(frames, tc);
+    const si = frameAt(frames, tc + 1e-6); // (a stepped capture's frames sit exactly on the 1/60 s grid: never fall a hair short of one)
     if (p.push && i < nBody) st.scale *= 1 + p.push * (t - p.out0) / (p.out1 - p.out0); // a slow push in
     outFrames.push({ src: frames[si].f, srcT: frames[si].t, crop: p.crop, ...(p.tiles ? { tiles: p.tiles, backdrop: p.anchor } : {}), ...st, pushed: p.push ?? 0, art: p.art ? toClip(p.art, p.crop) : null, revealed: null, piece: p.label });
   }
@@ -216,17 +231,21 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
     : egg ? { what: 'egg', share: +(egg.w / CLIP.width).toFixed(3), boxes: [egg] }
       : { what: 'species card', share: reveals[0]?.share ?? 0, cardShare: reveals[0]?.share ?? 0, settledAt: reveals[0]?.settledAt, boxes: [reveals[0]?.box] };
   // A pop stays at most beats.pop.textSec, and never past its own creature (the next cut).
-  const pops = beats.filter(b => b.visual === 'flash' && b.pop).map(b => {
+  const pops = beats.filter(b => isReveal(b) && b.pop).map(b => {
     const p = pieceAtOut(b.t + 1e-4);
     const groupEnd = Math.max(...pieces.filter(q => q.group === p.group).map(q => q.out1));
     return { t: b.t, until: +Math.min(b.t + CLIP.beats.pop.textSec, groupEnd, endCardFrom).toFixed(4), kind: b.pop.kind, isNew: b.pop.isNew, label: p.group };
   });
   const flashes = beats.filter(b => b.visual === 'flash').map(b => b.t);
-  return {
-    moment: cap.moment, pieces, body, total, endCardFrom, frames: outFrames, beats, cues, reveals, pops, flashes, frame0, panels: recipe.panels ?? [],
+  const plan = {
+    moment: cap.moment, fps, pieces, body, total, endCardFrom, frames: outFrames, beats, cues, reveals, pops, flashes, frame0, panels: recipe.panels ?? [],
     maxSpeed: Math.max(...pieces.map(p => p.speed)),
     holdBeforeEnd: reveals.length ? +(endCardFrom - reveals[reveals.length - 1].t).toFixed(3) : null,
   };
+  plan.holds = holdWindows(plan);
+  // Repeated source pictures (same hash as the one before) the clip shows, in play and in its planned holds.
+  plan.sourceRepeats = sourceRepeats(frames, outFrames.map((f, i) => ({ src: f.src, kind: kindAt(i / fps, plan.holds, endCardFrom) })));
+  return plan;
 }
 
 /** Two-pass loudness normalisation settings for ffmpeg's loudnorm (pass 1 measures); the limiter catches a peak it lets through. */
@@ -259,7 +278,7 @@ export async function cutMaster(rawDir, outFile, browser, cap = null) {
   writeWav(wav, mixCues(plan.cues, plan.total, CLIP.audio.sampleRate), CLIP.audio.sampleRate);
   writeFileSync(join(rawDir, 'cut.json'), JSON.stringify(planSummary(plan), null, 1));
   const r = run('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error',
-    '-framerate', String(CLIP.fps), '-i', join(outDir, '%05d.jpg'),
+    '-framerate', String(CLIP.fps), '-i', join(outDir, `%05d.${CLIP.drawnFrames}`),
     '-i', wav,
     '-vf', `scale=${CLIP.width}:${CLIP.height}:in_range=pc:out_range=tv,setsar=1,format=yuv420p`,
     '-af', loudnormFilter(wav),

@@ -28,8 +28,9 @@ export function letterTracks(names) {
 /** The tracks in tools/clips/music/: { tracks: [{ letter, name, file }], named, licence }. */
 export function listMusic() {
   // (found whatever the folder's case: Windows doesn't mind, Linux does)
+  // (CLIP_MUSIC_DIR: the tracks of another checkout of this repo, for a worktree, which has none of its own)
   const sub = readdirSync(HERE).find(n => n.toLowerCase() === 'music');
-  const dir = join(HERE, sub ?? 'music');
+  const dir = process.env.CLIP_MUSIC_DIR || join(HERE, sub ?? 'music');
   if (!existsSync(dir)) return { tracks: [], named: true, licence: false };
   const names = readdirSync(dir);
   const { named, tracks } = letterTracks(names);

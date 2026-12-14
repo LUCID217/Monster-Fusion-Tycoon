@@ -59,7 +59,7 @@ Ids: `mft-<week>-<nn>-<moment>`, for example `mft-2026-W50-03-dex`.
 | Script | Does |
 |---|---|
 | `preflight.mjs` | ffmpeg and ffprobe on PATH? Prints versions, or exits 2 |
-| `capture.mjs` | builds a keeper save on the live site, records one moment (`--moment hatch\|fusion\|dex --seed S --out dir`) |
+| `capture.mjs` | builds a keeper save on the live site, films one moment on the stepped clock (`--moment hatch\|fusion\|dex --seed S --out dir`) |
 | `settle.mjs` | measures when each captured reveal has stopped moving, into `capture.json` (`settledAt`) |
 | `recipes.mjs` | per moment: which windows of footage the clip keeps and where the sounds go |
 | `cut.mjs` | the clip plan (`planClip`) and raw capture → `_master-no-text.mp4` with the sound mix (`--raw <id>/raw --out <id>/_master-no-text.mp4`) |
@@ -71,8 +71,11 @@ Ids: `mft-<week>-<nn>-<moment>`, for example `mft-2026-W50-03-dex`.
 | `verify.mjs` | self-check of a week (`--week 2026-W51`): size, fps, codec, pixel format, length 7-10 s, audio at -14 LUFS ± 1.5 and not clipping; from the plan: first reveal by 1.5 s, creature ≥ 55% of the width at each reveal, the pill never over the creature, a beat (visual and sound) in each window and no gap over 3 s, ≤ 3 flashes a second, nothing over 1.3x, every reveal sharp for 1.0 s (the last 1.2 s), the pop over no game text, the pill over no game button, frame 0, no odds panel or progress bar in a fusion clip, no game text in a hatch clip's egg frames (captures from before brief 100 have no boxes, and their line says they were not checked); from the pictures: the hook line at 0.3 and 2.0 s, no title logo at 0.5 and 1.2 s, the pill mid-clip, the end card's logo and "link in bio" in the last second, each held creature still; from the sound: the manifest's track, at its level; all 5 languages |
 | `clean.mjs` | `--week 2026-W51`: after a passing self-check, deletes the week's raw frames (about 2 GB). `capture.json` stays, so the self-check still runs; cutting again needs a new capture |
 | `make.mjs` | all of the above in order |
-| `selftest.mjs` | checks the pure parts (cut plan and recipes, sound cues, synthesised sounds, ffconcat list, burn arguments, probe and loudness checks) without a browser or ffmpeg |
-| `compare_capture.mjs` | recordVideo vs CDP screencast on the same screen (why the tool uses screencast) |
+| `selftest.mjs` | checks the pure parts (step waits, repeats, profiles, the calm-hd plan, the smooth check's holds, cut plan and recipes, sound cues, synthesised sounds, ffconcat list, burn arguments, probe and loudness checks) without a browser or ffmpeg |
+| `clock.js` | the stepped clock, put into the recording page (see "Capture method") |
+| `smooth.mjs` | distinct frames per second of a clip, play, holds and end card apart |
+| `run-calm-hd.sh` | one calm HD sample clip per moment (profile `calm-hd`) |
+| `compare_capture.mjs` | history: recordVideo vs CDP screencast on the same screen (neither is used now: captures are stepped) |
 
 ## How a capture works
 
@@ -84,9 +87,38 @@ Ids: `mft-<week>-<nn>-<moment>`, for example `mft-2026-W50-03-dex`.
    - **dex**: the storybook Dex on its fullest element, two hybrid pages of silhouettes, then two more elements with a species opened on each.
 4. **Fails loudly** if the page logs any error, the dev kit is on screen, or Cinder's tutorial opens.
 
-### Capture method: CDP screencast, in real device pixels (brief 087)
+### Capture method: the stepped clock, lossless, in real device pixels (15 Dec, port of Orbit Rush job 005)
 
-Headless Chromium's screencast sends frames at the page's **CSS** size whatever `deviceScaleFactor` the context emulates: the W50 frames were 432×768, upscaled 2.5x, which is why those clips were soft. The capture browser is started with `--force-device-scale-factor=4`, so frames are real device pixels (1560×2772) on the same 390-wide layout, and the page is told a phone's pixel ratio (3) so the game draws its 256 px creature pictures. 5.54 (2160 wide) was tried: the live game then paints only ~16 frames a second; at 4 it paints ~29. Each timed event (taps, presses, reveals, page turns) is recorded with the on-screen boxes of the action (egg, picture, parents, Fuse button, timer, Dex book, species pictures) in `capture.json` `events`. A reveal's time is when its picture has decoded and painted, not when its card opened.
+**The kit never films in real time** (Eugene, 14 Dec). The old method (a CDP screencast of the live page, JPEG, brief 087) got about 29 pictures a second on this laptop and fewer when it was busy, so clips stuttered. Now:
+
+- `clock.js` goes into the **recording** context first, before the save seed and the game (`addInitScript`). It makes the page's time virtual: `requestAnimationFrame`, `performance.now`, `Date.now`, `new Date()`, `setTimeout` / `setInterval` and CSS animations and transitions all move exactly 1/60 s per step. The page boots with the clock running in real time; just before the moment the recorder freezes it. Building the keeper save stays in real time, in a context without the clock.
+- Each step is one `__clock.step()` and then one **lossless PNG** (`Page.captureScreenshot`) at the real device pixels: the browser is started with `--force-device-scale-factor=4`, so a frame is 1560×2772 on the 390-wide layout, and the page is told a phone's pixel ratio (3) so the game draws its 256 px creature pictures. One picture per step, 60 per second of game time, however slow the laptop is: filming speed only changes how long a capture takes.
+- A frozen clock never moves by itself, so every wait in the moment scripts is "step and grab": `wait(page, ms)` is `stepsFor(ms)` steps (ms / 16.67), `until(page, …)` steps until a condition with a step limit, and taps go straight to the mouse at the button's centre (Playwright's own click waits on page timers that no longer run). The same helpers fall back to Playwright's waits where a page is not being filmed. Watchdogs: a step or a picture that takes over `CAPTURE.stepHangMs` of real time, or a capture over `CAPTURE.maxSteps`, stops the capture with "stepped clock: …".
+- A picture file still downloads and decodes in real time between steps (it is not part of the page's clock), so a creature's picture is there a step or two after its card opens, sooner than on a phone.
+- The fusion timer (the cut never shows it) is stepped like everything else, but only one picture in `CAPTURE.sparseEvery` is kept (`capture.json` `sparse`). **The fusion and Dex moments have the stepped waits but have not been filmed yet** (the 15 Dec job filmed hatch only).
+- `capture.json`: `method: "stepped"`, `stepped: true`, `msPerFrame` and `filmSec` (filming time, real), `steps`, `frameSize`, and `repeats`: how many pictures have the same hash as the one before (the game drew nothing new in that 1/60 s; the egg's idle wobble keeps a hatch moving, a settled creature card is still). Each frame is `{ f, t, h }`: file, time (frame k is at k / 60 s) and hash. Event times (taps, reveals, marks) are on the same clock, so `settle.mjs`, `recipes.mjs`, `cut.mjs` and `verify.mjs` read the same schema as before; the recipes read motion from the frames whose hash changed.
+- Each timed event is recorded with the on-screen boxes of the action (egg, picture, parents, Fuse button, timer, Dex book, species pictures) in `events`. A reveal's time is when its picture has decoded and painted, not when its card opened.
+- `CLIP_TEST_KEEP_PAGE_TEXT=1` is for test takes of the tool only: when no place on the Shop page leaves the egg clear, it films anyway. The self-check still fails such a clip (game text in the egg frames); never post one.
+- `compare_capture.mjs` is the old recordVideo-vs-screencast comparison, kept as history.
+
+Disk: a hatch capture is about 1 500 lossless frames (several GB); `clean.mjs` frees them.
+
+### Profile calm-hd (15 Dec; Eugene approved the Orbit Rush calm clips on 14 Dec)
+
+`bash tools/clips/run-calm-hd.sh [folder name] [moments] [seed]` films one EN clip per moment given (default: one hatch clip, seed 52) with `CLIP_PROFILE=calm-hd` and writes `<main checkout>/output/clips/<folder>/`: the mp4, `sheet.jpg`, `summary.txt`, `verify.txt`, `run.log` and three stills at full size in `_check/`. A sample first, never a batch.
+
+The profile is `config.json` `profiles` → `calm-hd`, laid over the weekly settings (`lib.mjs` `withProfile`); the weekly settings are unchanged. It gives:
+
+- 1080×1920, **60 fps**, H.264 High, yuv420p, **CRF 15** `-preset slow`, `+faststart`; the drawn frames between the cut and ffmpeg are lossless PNGs. Nothing in the kit caps the bitrate or the file size, and a clip is never compressed to fit an upload limit.
+- A calm pace: everything at **1x**; **no white flash, no rotation kick, no whip**. A tap and a reveal are a small punch-in (1.04x), a change of egg is a plain cut, the rarity ring and pop stay, the reveal holds are the weekly ones. Hook line, watermark, pill and end card as the weekly clips. 10-16 s. Beats are named `punch`, `tap`, `cut`, `reveal`, `endcard`.
+- So that every second of play is new frames: the bot taps an egg again just as the game's 400 ms tap wobble ends (`capture.tapGapMs` 400; at the weekly 480 the egg sits still for 4 frames before each tap), an egg's footage ends when the egg has gone (the weekly cut holds its last frame until the reveal), and a hatch clip has 3 or 4 eggs (`hatch.eggs`), so it reaches its length with gameplay, not longer stills.
+- Sound: the game has none, so the clip's sounds are the kit's own effects (`sfx/`) on their real events, timed on the virtual clock, plus the music bed when licensed tracks with `LICENCE.md` are on the laptop (`tools/clips/music/`; a worktree borrows the main checkout's through `CLIP_MUSIC_DIR`).
+- `verify.mjs` checks the profile's own numbers when `CLIP_PROFILE=calm-hd` is set (60 fps, 10-16 s, its beat windows, 1x, no flash, EN only).
+- **Tuned and filmed for hatch only.** The fusion and Dex recipes do not reach 10 s at 1x yet (`CLIP_PROFILE=calm-hd node tools/clips/selftest.mjs` stops on the fusion plan).
+
+### Smoothness check: `smooth.mjs`
+
+`node tools/clips/smooth.mjs <mp4 or folder> --cut <id>/raw/cut.json --capture <id>/raw/capture.json [--min 58] [--diff 40]` decodes every frame and counts the frames that differ from the one before, per second, as a table: second, distinct / 60, and what the second is: **play**, **hold** (a planned hold: `cut.json` `holds`, a settled creature held still on purpose), **end card**, or a mix. The rule: in every second, at most 2 of the play frames repeat (58 of 60), and the frame count is duration × fps. Holds and the end card are listed, not failed. The exact count of stalls is the capture's `repeats` (hashes of the lossless source frames).
 
 ## Brand files (brief 066)
 

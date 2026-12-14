@@ -6,13 +6,48 @@
     "targetSec": 9
   },
   "endCardSec": 1.5,
+  "fps": 30,
+  "encode": {
+    "_about": "x264 quality of the master and the language files (H.264 High, yuv420p, +faststart). Nothing in the kit caps the bitrate or the file size.",
+    "crf": 20,
+    "preset": "veryfast"
+  },
+  "drawnFrames": "jpg",
+  "langs": ["EN", "ES", "PT-BR", "ID", "FIL"],
+  "profiles": {
+    "_about": "Other shapes beside the weekly one, picked with CLIP_PROFILE=<name> (lib.mjs withProfile: these keys are laid over the weekly settings). calm-hd (Eugene, 14 Dec, as Orbit Rush job 005): 1080x1920 at 60 fps, CRF 15 preset slow, never compressed to fit an upload limit; a calm, accessible pace: everything at 1x, no white flash, no rotation kick, no whip (plain cuts), a small punch-in on taps and reveals, the normal reveal holds; hook, watermark, pill and end card as the weekly clips; 10-16 s. Beat frame counts are doubled because a frame is 1/60 s. So that every second of play is new frames: the bot taps an egg again just as its 400 ms wobble ends (capture.tapGapMs), an egg's footage ends when the egg has gone (no frozen frame before the reveal), and a hatch clip has up to 4 eggs to reach its length with gameplay, not longer stills.",
+    "calm-hd": {
+      "calm": true,
+      "fps": 60,
+      "encode": { "crf": 15, "preset": "slow" },
+      "drawnFrames": "png",
+      "langs": ["EN"],
+      "upload": { "langs": ["EN"] },
+      "length": { "minSec": 10, "maxSec": 16, "targetSec": 13 },
+      "capture": { "tapGapMs": 400 },
+      "hatch": { "eggs": [3, 4] },
+      "firstRevealBySec": 4,
+      "speed": { "action": 1, "hold": 1, "max": 1 },
+      "beats": {
+        "windows": [[0, 3], [3, 7], [7, 12]],
+        "maxGapSec": 4,
+        "allowed": ["punch", "tap", "cut", "reveal", "pop", "endcard"],
+        "punch": { "scale": 1.04, "frames": 14 },
+        "rotate": { "deg": 0, "frames": 10 },
+        "whip": { "frames": 0, "blurPx": 0 },
+        "flash": { "frames": 0, "opacity": 0, "maxPerSec": 0 },
+        "pop": { "frames": 24 }
+      }
+    }
+  },
   "capture": {
-    "_about": "Brief 087: the 390-wide phone layout (9:16) in real device pixels (390 x 4 = 1560 x 2772), so the ~1.6-2x crop around the action is close to 1080 px of real pixels. 5.54 (2160 wide, the brief's 2x) was tried: the live game then paints only ~16 frames a second (taps and wobbles look steppy); at 4 it paints ~29. reportDevicePixelRatio: what the page is told, as a phone would (the game then uses its 256 px creature pictures).",
+    "_about": "Brief 087: the 390-wide phone layout (9:16) in real device pixels (390 x 4 = 1560 x 2772), so the ~1.6-2x crop around the action is close to 1080 px of real pixels. Filmed on the stepped clock since 15 Dec (one lossless PNG per 1/60 s step; jpegQuality is only used by compare_capture.mjs). History: with the old real-time screencast, 5.54 (2160 wide) painted only ~16 frames a second and 4 painted ~29. tapGapMs: the time between the bot's taps on an egg in a filmed hatch (the game's tap wobble lasts 400 ms, after which the egg sits still until the next tap). reportDevicePixelRatio: what the page is told, as a phone would (the game then uses its 256 px creature pictures).",
     "viewport": {
       "width": 390,
       "height": 693
     },
     "deviceScaleFactor": 4,
+    "tapGapMs": 480,
     "jpegQuality": 88,
     "reportDevicePixelRatio": 3
   },

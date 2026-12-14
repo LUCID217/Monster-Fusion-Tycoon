@@ -8,18 +8,22 @@
 // a new game on the live site, tutorial marked done and the purse topped up,
 // then eggs bought and hatched through the real Shop. The recording context
 // starts from that save (seeded before load with addInitScript), and a scripted
-// moment drives the real UI. Frames come from CDP Page.startScreencast (JPEG),
-// see README "Capture method". Fails if the page logs any error.
+// moment drives the real UI. The moment is filmed on a stepped clock (clock.js, port of
+// Orbit Rush job 005; README "Capture method"): the page's time is virtual, each step moves
+// it 1/60 s and one lossless PNG is taken per step (Page.captureScreenshot, real device
+// pixels). Filming speed only changes how long a capture takes, never how smooth it is.
+// The kit never films in real time (Eugene, 14 Dec). Fails if the page logs any error.
 //
-// Output in <dir>: frames/NNNNN.jpg and capture.json
-//   { method, viewport, frames:[{ f, t }], segments:[{ a, b, label }], hookT, midT, payoffT, shows }
-// Times are seconds on the screencast clock (frame metadata.timestamp).
+// Output in <dir>: frames/NNNNN.png and capture.json
+//   { method: 'stepped', stepped, msPerFrame, repeats, viewport, frames:[{ f, t, h }], segments:[{ a, b, label }], hookT, midT, payoffT, shows }
+// Times are seconds on the virtual clock: frame k is at k / 60.
 // ============================================================================
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { playwright, rngFrom, args, isMain, CONFIG } from './lib.mjs';
+import { playwright, rngFrom, args, isMain, CONFIG, HERE } from './lib.mjs';
 import { eggCrop } from './cut.mjs';
 
 // --- Config: the one place the target and the device live ----------------------
@@ -38,7 +42,22 @@ export const CAPTURE = {
   fusionRounds: 3,                        // fusions in a fusion capture (each newborn fused again)
   holdRevealMs: 2400,                     // hold on a reveal (~2 s, brief step 3)
   tailMs: 3000,                           // keep recording after the payoff (room for the cut)
+  stepHz: 60,                             // the stepped clock: one step and one picture per 1/60 s of game time
+  stepHangMs: 45_000,                     // watchdog: one step and its picture never take longer than this in real time
+  maxSteps: 60 * 240,                     // watchdog: a capture never runs longer than this in game time
+  sparseEvery: 10,                        // a long wait the cut never shows (the fusion timer): one picture per this many steps
 };
+
+/** Test takes of the tool only (see quietBehind): never for a clip to post. */
+export const TEST_KEEP_PAGE_TEXT = process.env.CLIP_TEST_KEEP_PAGE_TEXT === '1';
+
+/** A wall-clock wait as steps of the stepped clock (pure): ms / 16.67, at least one. */
+export const stepsFor = (ms, hz = CAPTURE.stepHz) => Math.max(1, Math.round(ms * hz / 1000));
+
+/** Repeated pictures (pure): frames whose hash is the same as the frame before, one step apart. */
+export function countRepeats(frames, hz = CAPTURE.stepHz) {
+  return frames.filter((f, i) => i > 0 && f.h && f.h === frames[i - 1].h && f.t - frames[i - 1].t < 1.5 / hz).length;
+}
 
 /** The hatched creature's picture: inside the showcase card (game brief 090), or the plain picture when the game's cards are off. */
 const HATCH_ART = '#hatch-art .sc-art, #hatch-art:not(:has(.sc-art))';
@@ -58,7 +77,7 @@ export function launchCaptureBrowser() {
   return playwright().chromium.launch({ args: [`--force-device-scale-factor=${CAPTURE.deviceScaleFactor}`] });
 }
 
-async function newContext(browser, save) {
+async function newContext(browser, save, { clock = false } = {}) {
   const ctx = await browser.newContext({
     viewport: CAPTURE.viewport,
     hasTouch: true,
@@ -67,6 +86,7 @@ async function newContext(browser, save) {
   });
   // The page then reports a device pixel ratio of 1, and the game would pick its 128 px
   // creature pictures; a phone reports 2-3 and gets the 256 px ones, so report what a phone does.
+  if (clock) await ctx.addInitScript({ path: join(HERE, 'clock.js') }); // first: the stepped clock, before the save seed and the game
   await ctx.addInitScript(dpr => { try { Object.defineProperty(window, 'devicePixelRatio', { get: () => dpr, configurable: true }); } catch { /* keep the browser's own */ } }, CONFIG.capture.reportDevicePixelRatio);
   if (save) {
     // Seed the save once per context (a reload keeps what the game saved since).
@@ -103,9 +123,50 @@ async function assertNoDevKit(page) {
 }
 
 async function tab(page, name) {
-  await page.click(`#tabs .tab[data-tab="${name}"]`);
-  await page.waitForTimeout(500);
+  await click(page, `#tabs .tab[data-tab="${name}"]`);
+  await wait(page, 500);
   await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+// --- One way to wait, tap and tell the time: stepped while filming, Playwright's own otherwise ---------
+// While a page is being filmed (page.__film, set by captureMoment) its clock is frozen: nothing
+// moves unless we step, so every wait is "step and grab", and taps go straight to the mouse
+// (Playwright's own click waits on page timers that no longer run). Building the keeper save
+// stays in real time and uses Playwright as before.
+
+/** Seconds: the virtual clock while filming (the time of the next picture), the wall clock otherwise. */
+const now = page => (page.__film ? page.__film.now() : Date.now() / 1000);
+
+/** Wait ms of game time. */
+const wait = (page, ms) => (page.__film ? page.__film.steps(stepsFor(ms)) : page.waitForTimeout(ms));
+
+/** Wait until fn(arg) is true in the page, at most timeoutMs of game time. Returns false when it never was (soft) or throws. */
+async function until(page, fn, arg, { timeoutMs = 10_000, what = 'the page', soft = false, sparse = false } = {}) {
+  if (!page.__film) {
+    const ok = await page.waitForFunction(fn, arg, { polling: 'raf', timeout: timeoutMs }).then(() => true, e => { if (soft) return false; throw e; });
+    return ok;
+  }
+  for (let k = stepsFor(timeoutMs); ; k--) {
+    if (await page.evaluate(fn, arg)) return true;
+    if (k <= 0) break;
+    await page.__film.steps(1, { sparse });
+  }
+  if (soft) return false;
+  throw new Error(`stepped clock: ${what} did not happen within ${stepsFor(timeoutMs)} steps (${timeoutMs / 1000} s of game time)`);
+}
+
+/** Tap the i-th match of a selector, with a real mouse press on its centre. */
+async function click(page, sel, i = 0) {
+  if (!page.__film) return i ? page.locator(sel).nth(i).click() : page.click(sel);
+  const p = await page.evaluate(([q, k]) => {
+    const n = document.querySelectorAll(q)[k];
+    if (!n) return null;
+    let b = n.getBoundingClientRect();
+    if (b.top < 0 || b.bottom > innerHeight) { n.scrollIntoView({ block: 'center', behavior: 'instant' }); b = n.getBoundingClientRect(); }
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  }, [sel, i]);
+  if (!p) throw new Error(`nothing to tap at ${sel}${i ? ` [${i}]` : ''}`);
+  await page.mouse.click(p.x, p.y);
 }
 
 /** A box on screen in CSS px (viewport coordinates), or null. */
@@ -168,9 +229,14 @@ async function quietBehind(page, egg) {
     const c = eggCrop(egg, noShowAt(t, s));
     if (c && (!best || c.w > best.w + 1e-6 || (c.w > best.w - 1e-6 && Math.abs(s - t.scroll) < Math.abs(best.s - t.scroll)))) best = { s, w: c.w };
   }
-  if (!best) throw new Error('no place on the Shop page leaves the egg clear of the game\'s text (the Shop layout changed, or a long name wraps)');
+  if (!best) {
+    // CLIP_TEST_KEEP_PAGE_TEXT=1: a test take of the tool itself (never a clip to post): film on with the page's text
+    // around the egg. The no-show boxes are still recorded, so verify.mjs fails the clip for it.
+    if (TEST_KEEP_PAGE_TEXT) { console.log('TEST TAKE: no place on the Shop page leaves the egg clear of the game\'s text; filming anyway (the self-check will fail this clip)'); return; }
+    throw new Error('no place on the Shop page leaves the egg clear of the game\'s text (the Shop layout changed, or a long name wraps)');
+  }
   await page.evaluate(y => window.scrollTo(0, y), best.s);
-  await page.waitForTimeout(150);
+  await wait(page, 150);
 }
 
 /**
@@ -179,18 +245,21 @@ async function quietBehind(page, egg) {
  * shows meanwhile), so also wait for the picture's own file to decode and two frames to paint.
  */
 async function artShown(page, sel) {
-  await page.waitForFunction(q => {
+  await until(page, q => {
     const n = document.querySelector(q);
     return !!n && n.dataset.artState === 'shown' && !!n.querySelector('img, svg, canvas');
-  }, sel, { polling: 'raf', timeout: 15_000 }).catch(() => null);
+  }, sel, { timeoutMs: 15_000, soft: true });
+  // The file's decode is real work outside the page's clock: wait for it in real time (3 s at most), then two painted frames.
   await page.evaluate(async q => {
     const n = document.querySelector(q);
     const pic = n?.querySelector('image[data-art], img');
     const url = pic ? (pic.getAttribute('href') || pic.getAttribute('src')) : null;
-    if (url) { const im = new Image(); im.src = url; await Promise.race([im.decode().catch(() => null), new Promise(r => setTimeout(r, 3000))]); }
-    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const real = ms => (window.__clock ? window.__clock.realWait(ms) : new Promise(r => setTimeout(r, ms)));
+    if (url) { const im = new Image(); im.src = url; await Promise.race([im.decode().catch(() => null), real(3000)]); }
+    if (!window.__clock?.frozen()) await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   }, sel).catch(() => null);
-  return now();
+  if (page.__film) await page.__film.steps(2);
+  return now(page);
 }
 
 /**
@@ -202,44 +271,42 @@ async function hatchOne(page, egg, { tapGapMs = 420, holdMs = 300, onShown, meas
   const sel = egg ? `#element-eggs button[data-el="${egg}"]` : '#buy-egg';
   // The Shop re-renders on every income tick, so find the button fresh each time.
   await page.evaluate(q => document.querySelector(q)?.scrollIntoView({ block: 'center' }), sel);
-  await page.click(sel);
-  await page.waitForSelector('#hatch:not(.hidden) #hatch-egg', { timeout: 20_000 });
-  const shownAt = now();
+  await click(page, sel);
+  await until(page, () => !!document.querySelector('#hatch:not(.hidden) #hatch-egg'), null, { timeoutMs: 20_000, what: 'the egg card opening' });
+  const shownAt = now(page);
   onShown?.(shownAt);
-  await page.waitForTimeout(450);
+  await wait(page, 450);
   const eggBox = measure ? await boxOf(page, '#hatch-egg') : null;
   if (measure) await quietBehind(page, eggBox);
   const noShow = measure ? noShowAt(await pageText(page)) : null;
   const taps = [];
   for (let i = 0; i < 3; i++) {
-    const btn = await page.$('#hatch-egg:not(.hidden)');
-    if (!btn) break;
+    if (!(await page.$('#hatch-egg:not(.hidden)'))) break;
     if (measure && i === 2) noShow.push(...noShowAt(await pageText(page)).filter(b => !noShow.some(o => o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h))); // (the page redraws on income ticks)
-    const t = now();
-    await btn.click({ force: true }); // the egg wobbles while tapped, so it is never "stable"
-    taps.push((t + now()) / 2);
-    await page.waitForTimeout(tapGapMs);
+    const t = now(page);
+    if (page.__film) await click(page, '#hatch-egg:not(.hidden)');
+    else await page.click('#hatch-egg:not(.hidden)', { force: true }); // the egg wobbles while tapped, so it is never "stable"
+    taps.push((t + now(page)) / 2);
+    await wait(page, tapGapMs);
   }
-  await page.waitForSelector('#hatch-result:not(.hidden)', { timeout: 10_000 });
-  const revealAt = now();
+  await until(page, () => !!document.querySelector('#hatch-result:not(.hidden)'), null, { timeoutMs: 10_000, what: 'the hatch result' });
+  const revealAt = now(page);
   const artAt = measure ? await artShown(page, HATCH_ART) : revealAt;
-  await page.waitForTimeout(holdMs);
+  await wait(page, holdMs);
   const info = await page.evaluate(() => {
     const r = document.querySelector('#hatch-result');
     return { name: r.querySelector('h2')?.textContent.trim(), meta: r.querySelector('.dim')?.textContent.trim(), isNew: !!r.querySelector('.gold') };
   });
   const boxes = measure ? { egg: eggBox, art: await boxOf(page, HATCH_ART), card: await boxOf(page, '.hatch-card'), showcase: await boxOf(page, '#hatch-art .show-card') } : null;
   const ui = measure ? { text: await boxesOf(page, ['.hatch-card h2', '.hatch-card .dim', '.hatch-card .sc-name', '.hatch-card .sc-meta']), buttons: await boxesOf(page, ['#hatch-done']) } : null;
-  const doneAt = now();
-  await page.click('#hatch-done');
-  await page.waitForTimeout(250);
+  const doneAt = now(page);
+  await click(page, '#hatch-done');
+  await wait(page, 250);
   return { ...info, rarity: rarityOf(info.meta), egg: egg || 'mystery', shownAt, taps, revealAt, artAt, doneAt, boxes, ui, noShow };
 }
 
 const rarityOf = meta => (/·\s*([a-z]+)/i.exec(meta || '') || [])[1] || null;
 
-// Wall clock in seconds; the screencast's metadata.timestamp is on the same clock (checked in capture.json: clockSkew).
-const now = () => Date.now() / 1000;
 
 // --- Keeper save -------------------------------------------------------------------
 /**
@@ -304,7 +371,7 @@ const MOMENTS = {
     for (let i = 0; i < n; i++) {
       const last = i === n - 1;
       const egg = rng.next() < 0.3 ? null : rng.pick(elements);
-      const h = await hatchOne(page, egg, { tapGapMs: 480, holdMs: last ? CAPTURE.holdRevealMs : 1200, measure: true });
+      const h = await hatchOne(page, egg, { tapGapMs: CONFIG.capture.tapGapMs, holdMs: last ? CAPTURE.holdRevealMs : 1200, measure: true });
       rec.segments.push({ a: h.shownAt - 0.05, b: h.doneAt, label: `egg ${i + 1}` });
       rec.events.push({ label: `egg ${i + 1}`, taps: h.taps, revealAt: h.revealAt, artAt: h.artAt, doneAt: h.doneAt, boxes: h.boxes, ...(h.ui ? { ui: h.ui } : {}), ...(h.noShow ? { noShow: h.noShow } : {}),
         name: h.name, rarity: h.rarity, isNew: h.isNew });
@@ -331,10 +398,10 @@ const MOMENTS = {
       // Later rounds fuse the newborn (newest first in the roster) with a seeded partner.
       let i = round === 0 ? rng.int(0, cards.length - 1) : 0;
       let j = rng.int(0, cards.length - 2); if (j >= i) j++;
-      await page.locator('#den-roster .creature-card').nth(i).click(); // the den re-renders on ticks: look the card up fresh
-      await page.waitForTimeout(350);
-      await page.locator('#den-roster .creature-card').nth(j).click();
-      await page.waitForSelector('#btn-fuse', { timeout: 5000 });
+      await click(page, '#den-roster .creature-card', i); // the den re-renders on ticks: look the card up fresh
+      await wait(page, 350);
+      await click(page, '#den-roster .creature-card', j);
+      await until(page, () => !!document.querySelector('#btn-fuse'), null, { timeoutMs: 5000, what: 'the Fuse button' });
       // Both parents and the Fuse button in view, the parents below the clip's hook band:
       // the den stage CONFIG.fusion.stageTopCss from the top of the screen.
       await page.evaluate(off => {
@@ -342,32 +409,33 @@ const MOMENTS = {
         const top = st ? st.getBoundingClientRect().top + window.scrollY - off : 0;
         window.scrollTo(0, Math.max(0, top));
       }, CONFIG.fusion.stageTopCss);
-      await page.waitForTimeout(900);
+      await wait(page, 900);
       const preview = await page.$eval('.den-preview', n => n.innerText.replace(/\s+/g, ' ').trim()).catch(() => null);
       const boxes = { parents: await boxOf(page, '.den-stage'), a: await boxOf(page, '#den-a'), b: await boxOf(page, '#den-b'), fuse: await boxOf(page, '#btn-fuse'), preview: await boxOf(page, '.den-preview') };
-      const pairAt = now();
-      await page.waitForTimeout(CONFIG.fusion.oddsWaitMs); // the parents and the odds on screen, a beat before the press
-      const t = now();
-      await page.click('#btn-fuse');
-      const fuseAt = (t + now()) / 2;
-      await page.waitForTimeout(100);
+      const pairAt = now(page);
+      await wait(page, CONFIG.fusion.oddsWaitMs); // the parents and the odds on screen, a beat before the press
+      const t = now(page);
+      await click(page, '#btn-fuse');
+      const fuseAt = (t + now(page)) / 2;
+      await wait(page, 100);
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.waitForTimeout(900);
-      const progressAt = now();
+      await wait(page, 900);
+      const progressAt = now(page);
       boxes.progress = await boxOf(page, '.fusion-progress');
-      await page.waitForSelector('#reveal-art', { timeout: 120_000 });
-      const revealAt = now();
+      // The fusion timer: game time still passes step by step, but the cut never shows it, so only one picture in CAPTURE.sparseEvery is kept.
+      await until(page, () => !!document.querySelector('#reveal-art'), null, { timeoutMs: 120_000, what: 'the fusion reveal', sparse: true });
+      const revealAt = now(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       const isNew = await page.evaluate(() => /New species discovered/.test(document.body.innerText));
       const artAt = await artShown(page, '#reveal-art');
-      await page.waitForTimeout(round === CAPTURE.fusionRounds - 1 ? CAPTURE.holdRevealMs + 600 : 2000);
+      await wait(page, round === CAPTURE.fusionRounds - 1 ? CAPTURE.holdRevealMs + 600 : 2000);
       boxes.art = await boxOf(page, '#reveal-art');
       boxes.reveal = await page.evaluate(() => { const b = document.querySelector('#reveal-art')?.closest('.section')?.getBoundingClientRect(); return b ? { x: b.left, y: b.top, w: b.width, h: b.height } : null; });
       const child = await page.evaluate(() => {
         const sec = document.querySelector('#reveal-art')?.closest('.section');
         return { name: sec?.querySelector('h2')?.textContent.trim(), meta: sec?.querySelectorAll('.dim')[1]?.textContent.trim() };
       });
-      const endAt = now();
+      const endAt = now(page);
       const label = `fusion ${round + 1}`;
       rec.segments.push({ a: pairAt, b: endAt, label });
       const rarity = rarityOf(child.meta);
@@ -387,50 +455,50 @@ const MOMENTS = {
    */
   async dex(page, rng, rec) {
     await tab(page, 'collection');
-    await page.waitForSelector('#dex-book');
+    await until(page, () => !!document.querySelector('#dex-book'), null, { what: 'the Dex book' });
     const order = rng.shuffle(await page.$$eval('.dex-tab', bs => bs.map(b => b.dataset.el)));
     const pages = [];
     const go = async el => {
-      await page.click(`.dex-tab[data-el="${el}"]`);
-      await page.waitForTimeout(300);
+      await click(page, `.dex-tab[data-el="${el}"]`);
+      await wait(page, 300);
       await page.evaluate(() => window.scrollTo(0, 0)); // the "N / 375 species" counter stays in shot
-      await page.waitForTimeout(150);
+      await wait(page, 150);
     };
     const counts = await page.$$eval('.dex-tab', bs => bs.map(b => ({ el: b.dataset.el, n: parseInt((b.querySelector('.num')?.textContent || '0').split('/')[0], 10) })));
     counts.sort((x, y) => y.n - x.n);
     const first = counts[0].el;
     await go(first);
-    const t0 = now();
+    const t0 = now(page);
     rec.hookT = t0 + 0.5;
-    await page.waitForTimeout(1200);
+    await wait(page, 1200);
     pages.push({ element: first, page: 'Base' });
     const book = await boxOf(page, '#dex-book');
     for (let k = 0; k < 2; k++) {               // turn to the hybrid pages: silhouettes to discover
-      const t = now();
-      await page.click('#dex-next');
-      rec.events.push({ label: `turn ${k + 1}`, kind: 'turn', at: (t + now()) / 2, boxes: { book } });
-      await page.waitForTimeout(1400);
-      pages.push({ element: first, page: await page.textContent('#dex-page-title') });
+      const t = now(page);
+      await click(page, '#dex-next');
+      rec.events.push({ label: `turn ${k + 1}`, kind: 'turn', at: (t + now(page)) / 2, boxes: { book } });
+      await wait(page, 1400);
+      pages.push({ element: first, page: await page.evaluate(() => document.querySelector('#dex-page-title')?.textContent ?? null) });
     }
     const opened = [];
     for (const el of order.filter(e => e !== first).slice(0, 3)) {
       if (opened.length >= 3) break;
       await go(el);
-      await page.waitForTimeout(500);
-      await page.click('.dex-dot[data-page="0"]');
-      await page.waitForTimeout(900);
+      await wait(page, 500);
+      await click(page, '.dex-dot[data-page="0"]');
+      await wait(page, 900);
       pages.push({ element: el, page: 'Base' });
-      const found = page.locator('.dex-page[data-page="0"] .dex-cell.found');
-      const nFound = await found.count();
+      const FOUND = '.dex-page[data-page="0"] .dex-cell.found';
+      const nFound = await page.locator(FOUND).count();
       if (!nFound) continue;
-      const t = now();
-      await found.nth(rng.int(0, nFound - 1)).click();
-      const tapAt = (t + now()) / 2;
-      await page.waitForSelector('#sp-close', { timeout: 5000 });
-      const openAt = now();
+      const t = now(page);
+      await click(page, FOUND, rng.int(0, nFound - 1));
+      const tapAt = (t + now(page)) / 2;
+      await until(page, () => !!document.querySelector('#sp-close'), null, { timeoutMs: 5000, what: 'the species card' });
+      const openAt = now(page);
       // The live species window shows the species' stages side by side (baby, kid, teen): its pictures are those.
       const artAt = await artShown(page, '#modal .stage-art, #modal .art-big');
-      await page.waitForTimeout(CAPTURE.holdRevealMs);
+      await wait(page, CAPTURE.holdRevealMs);
       const info = await page.evaluate(() => {
         const box = document.querySelector('#sp-close').closest('div').parentElement;
         return { name: box?.querySelector('h2')?.textContent.trim(), rarity: box?.querySelector('.rarity-tag')?.textContent.trim() };
@@ -441,14 +509,14 @@ const MOMENTS = {
         const x = Math.min(...ns.map(b => b.left)), y = Math.min(...ns.map(b => b.top));
         return { x, y, w: Math.max(...ns.map(b => b.right)) - x, h: Math.max(...ns.map(b => b.bottom)) - y };
       }), card: await boxOf(page, '#modal') };
-      const endAt = now();
+      const endAt = now(page);
       rec.events.push({ label: `species ${opened.length + 1}`, kind: 'species', tapAt, openAt, artAt, endAt, boxes, name: info.name, rarity: info.rarity, isNew: false });
       opened.push(info);
       rec.payoffT = artAt + 1.0;
-      await page.click('#sp-close'); await page.waitForTimeout(400);
+      await click(page, '#sp-close'); await wait(page, 400);
     }
     if (!opened.length) throw new Error('the Dex capture opened no species');
-    rec.segments.push({ a: t0, b: now(), label: 'dex' });
+    rec.segments.push({ a: t0, b: now(page), label: 'dex' });
     const dexCount = await page.evaluate(() => {
       const t = document.querySelector('#tab-collection .section')?.innerText || '';
       const m = /(\d+)\s*\/\s*(\d+) species/.exec(t);
@@ -469,65 +537,91 @@ export async function captureMoment(browser, { moment, save, rng, outDir }) {
   if (!MOMENTS[moment]) throw new Error(`unknown moment "${moment}" (one of ${MOMENT_NAMES.join(', ')})`);
   const framesDir = join(outDir, 'frames');
   mkdirSync(framesDir, { recursive: true });
-  const ctx = await newContext(browser, save);
-  const { page, errors } = await openGame(ctx);
+  const ctx = await newContext(browser, save, { clock: true });
+  const { page, errors } = await openGame(ctx);   // (the clock still runs in real time here)
   if (await page.$('#tut-skip')) throw new Error('Cinder\'s tutorial opened on the keeper save');
   await assertNoDevKit(page);
   await page.waitForTimeout(400);
 
+  // From here the page's time only moves when we step it: one step, one lossless picture.
   const cdp = await ctx.newCDPSession(page);
   const frames = [];
-  const writes = [];
-  let skew = null;
-  cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
-    const f = `${String(frames.length).padStart(5, '0')}.jpg`;
-    const t = metadata.timestamp ?? now();
-    if (skew === null) skew = now() - t;
-    frames.push({ f, t });
-    writes.push(writeFile(join(framesDir, f), Buffer.from(data, 'base64')));
-    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
-  });
-  await cdp.send('Page.startScreencast', {
-    format: 'jpeg', quality: CAPTURE.jpegQuality,
-    maxWidth: Math.ceil(CAPTURE.viewport.width * CAPTURE.deviceScaleFactor),
-    maxHeight: Math.ceil(CAPTURE.viewport.height * CAPTURE.deviceScaleFactor),
-    everyNthFrame: 1,
-  });
-  await page.waitForTimeout(300);
+  const sparse = [];
+  let writing = Promise.resolve(), steps = 0;
+  if (!(await page.evaluate(() => !!window.__clock))) throw new Error('the stepped clock is not in the page');
+  await page.evaluate(() => { window.__clock.freeze(); });
+  const hang = (p, what) => {
+    let timer;
+    return Promise.race([p, new Promise((_, no) => { timer = setTimeout(() => no(new Error(`stepped clock: ${what} took over ${CAPTURE.stepHangMs / 1000} s at step ${steps} (the page is stuck)`)), CAPTURE.stepHangMs); })]).finally(() => clearTimeout(timer));
+  };
+  const realT0 = Date.now();
+  page.__film = {
+    now: () => steps / CAPTURE.stepHz,           // the time of the next picture
+    async steps(n, { sparse: thin = false } = {}) {
+      for (let k = 0; k < n; k++) {
+        if (steps >= CAPTURE.maxSteps) throw new Error(`stepped clock: over ${CAPTURE.maxSteps} steps (${CAPTURE.maxSteps / CAPTURE.stepHz} s of game time); the capture is stuck`);
+        const t = steps / CAPTURE.stepHz;
+        await hang(page.evaluate(() => window.__clock.step()), 'a step');
+        steps++;
+        if (thin && steps % CAPTURE.sparseEvery) { if (!sparse.length || sparse[sparse.length - 1].b < t - 1e-9) sparse.push({ a: t, b: t + 1 / CAPTURE.stepHz }); else sparse[sparse.length - 1].b = t + 1 / CAPTURE.stepHz; continue; }
+        const shot = await hang(cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true }), 'a picture');
+        const buf = Buffer.from(shot.data, 'base64');
+        const f = `${String(frames.length).padStart(5, '0')}.png`;
+        // hash of the lossless picture: two steps in a row with the same hash are a repeated frame
+        frames.push({ f, t, h: createHash('sha1').update(buf).digest('hex').slice(0, 16) });
+        writing = writing.then(() => writeFile(join(framesDir, f), buf));
+      }
+    },
+  };
+  await page.__film.steps(stepsFor(300));
 
   const rec = { segments: [], events: [], hookT: null, midT: null, payoffT: null, shows: {}, angle: 'calm' };
   await MOMENTS[moment](page, rng, rec);
-  await page.waitForTimeout(CAPTURE.tailMs);
-  const endT = now();
-  await cdp.send('Page.stopScreencast').catch(() => {});
-  await Promise.all(writes);
+  await page.__film.steps(stepsFor(CAPTURE.tailMs));
+  const endT = now(page);
+  const filmMs = Date.now() - realT0;
+  await writing;
+  delete page.__film;
   await assertNoDevKit(page);
   assertClean(page, errors, `the ${moment} capture`);
   await ctx.close();
 
   if (frames.length < 10) throw new Error(`only ${frames.length} frames were captured`);
-  // Marks were taken on the wall clock; move them onto the frame clock if the two differ.
-  const d = skew || 0;
-  const onFrameClock = t => (t == null ? null : t - d);
+  const size = pngSize(join(framesDir, frames[0].f));
+  const want = { w: Math.round(CAPTURE.viewport.width * CAPTURE.deviceScaleFactor), h: Math.round(CAPTURE.viewport.height * CAPTURE.deviceScaleFactor) };
+  if (size.w !== want.w || size.h !== want.h) throw new Error(`the pictures are ${size.w}×${size.h}, not the real device pixels ${want.w}×${want.h}`);
   const out = {
-    method: 'cdp-screencast',
+    method: 'stepped',
+    stepped: true,
+    stepHz: CAPTURE.stepHz,
+    msPerFrame: Math.round(filmMs / Math.max(1, steps)),   // filming time per step (real time); says nothing about smoothness
+    filmSec: +(filmMs / 1000).toFixed(1),
+    steps,
+    repeats: countRepeats(frames),                          // two lossless pictures in a row with the same hash (the game drew nothing new)
+    ...(sparse.length ? { sparse: sparse.map(x => ({ a: +x.a.toFixed(4), b: +x.b.toFixed(4) })) } : {}),
+    frameFormat: 'png',
+    frameSize: size,
     url: CAPTURE.url,
     viewport: { ...CAPTURE.viewport, deviceScaleFactor: CAPTURE.deviceScaleFactor },
-    jpegQuality: CAPTURE.jpegQuality,
     moment,
-    clockSkew: d,
+    clockSkew: 0,
     frames,
-    endT: onFrameClock(endT),
-    segments: rec.segments.map(s => ({ ...s, a: onFrameClock(s.a), b: onFrameClock(s.b) })),
+    endT,
+    segments: rec.segments,
     // Brief 087: every timed thing (taps, presses, reveals, page turns) on the frame clock, with its boxes (CSS px).
-    events: rec.events.map(e => Object.fromEntries(Object.entries(e).map(([k, v]) =>
-      [k, typeof v === 'number' && /At$|^at$/.test(k) ? onFrameClock(v) : (k === 'taps' ? v.map(onFrameClock) : v)]))),
-    hookT: onFrameClock(rec.hookT), midT: onFrameClock(rec.midT), payoffT: onFrameClock(rec.payoffT),
+    events: rec.events,
+    hookT: rec.hookT, midT: rec.midT, payoffT: rec.payoffT,
     angle: rec.angle,
     shows: rec.shows,
   };
   writeFileSync(join(outDir, 'capture.json'), JSON.stringify(out, null, 1));
   return out;
+}
+
+/** Width and height of a PNG file (its IHDR). */
+function pngSize(file) {
+  const b = readFileSync(file);
+  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
 }
 
 // --- CLI: one capture, for working on a single moment ---------------------------------------
@@ -542,7 +636,7 @@ if (isMain(import.meta.url)) {
     const prep = await prepareSave(browser, rng, moment);
     console.log(`keeper save: schema ${prep.liveVersion}, ${prep.creatures} creatures, ${prep.discovered} species (${((Date.now() - t) / 1000).toFixed(1)} s)`);
     const rec = await captureMoment(browser, { moment, save: prep.save, rng, outDir });
-    console.log(`${moment}: ${rec.frames.length} frames, ${rec.segments.length} segments → ${outDir}`);
+    console.log(`${moment}: ${rec.frames.length} frames (stepped, ${rec.msPerFrame} ms a frame to film, ${rec.repeats} repeated), ${rec.segments.length} segments → ${outDir}`);
     console.log(JSON.stringify(rec.shows));
   } finally { await browser.close(); }
 }

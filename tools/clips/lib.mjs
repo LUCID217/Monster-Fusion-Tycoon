@@ -19,11 +19,35 @@ export function playwright() {
 }
 
 /** Clip shape and sound settings (brief 063): lengths and timings live in config.json, not in code. */
-export const CONFIG = JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8'));
+const BASE = JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8'));
+
+/**
+ * A profile's settings laid over the weekly ones (pure): objects merge key by key, anything else
+ * (numbers, lists) replaces. The weekly settings are what config.json says outside "profiles".
+ */
+export function withProfile(base, name) {
+  const { profiles = {}, ...weekly } = base;
+  if (!name) return weekly;
+  if (!profiles[name]) throw new Error(`no clip profile "${name}" in config.json (profiles: ${Object.keys(profiles).join(', ') || 'none'})`);
+  const merge = (a, b) => {
+    if (!b || typeof b !== 'object' || Array.isArray(b) || !a || typeof a !== 'object' || Array.isArray(a)) return b;
+    const out = { ...a };
+    for (const k of Object.keys(b)) out[k] = k in a ? merge(a[k], b[k]) : b[k];
+    return out;
+  };
+  return merge(weekly, profiles[name]);
+}
+
+/** CLIP_PROFILE=calm-hd picks a profile from config.json "profiles"; unset: the weekly settings. */
+export const PROFILE = process.env.CLIP_PROFILE || null;
+export const CONFIG = withProfile(BASE, PROFILE);
 
 /** The pipeline's settings, in one place (brief 087: the shape, zoom, speed and beats are in config.json). */
 export const CLIP = {
-  fps: 30,
+  profile: PROFILE,
+  calm: !!CONFIG.calm,                // calm profile: no flash, no rotation kick, no whip (plain cuts)
+  fps: CONFIG.fps,
+  drawnFrames: CONFIG.drawnFrames,   // the drawn frames between the cut and ffmpeg: jpg (weekly) or png (lossless)
   width: 1080,
   height: 1920,
   minSec: CONFIG.length.minSec,
@@ -47,10 +71,10 @@ export const CLIP = {
   idle: CONFIG.idle,
   audio: CONFIG.audio,
   // ffmpeg encode for the master and every language file (brief 060 step 4).
-  encodeVideo: ['-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
-    '-preset', 'veryfast', '-crf', '20', '-movflags', '+faststart'],
+  encodeVideo: ['-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', String(CONFIG.fps),
+    '-preset', CONFIG.encode.preset, '-crf', String(CONFIG.encode.crf), '-movflags', '+faststart'],
   encodeAudio: ['-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-ar', String(CONFIG.audio.sampleRate)],
-  langs: ['EN', 'ES', 'PT-BR', 'ID', 'FIL'],
+  langs: CONFIG.langs,
 };
 
 /** Rank of a rarity in the game's order (unknown: -1). */

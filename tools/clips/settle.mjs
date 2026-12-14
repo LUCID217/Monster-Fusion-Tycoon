@@ -20,12 +20,21 @@ const BLANK = 235;            // mean grey of the egg's box over which the egg h
 const SAME = 1.0;             // mean difference (0-255) under which two frames show the same picture
 
 /** The picture box of one frame as N x N grey bytes. */
-function grab(file, box, width) {
+function grabFile(file, box, width) {
   const k = width / CONFIG.capture.viewport.width;
   const crop = `crop=${Math.floor(box.w * k)}:${Math.floor(box.h * k)}:${Math.ceil(box.x * k)}:${Math.ceil(box.y * k)},scale=${N}:${N}:flags=area,format=gray`;
   const r = spawnSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-vf', crop, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 20, windowsHide: true });
   if (r.status !== 0 || r.stdout.length !== N * N) throw new Error(`could not read ${file}: ${r.stderr}`);
   return r.stdout;
+}
+
+/** The same, read once per picture: stepped frames with the same hash are the same pixels. */
+const seen = new Map();
+function grab(file, box, width, hash = null) {
+  if (!hash) return grabFile(file, box, width);
+  const key = `${hash}:${box.x},${box.y},${box.w},${box.h}`;
+  if (!seen.has(key)) { if (seen.size > 4000) seen.clear(); seen.set(key, grabFile(file, box, width)); }
+  return seen.get(key);
 }
 
 /** First index from which every later difference is at most `same` (pure). */
@@ -43,9 +52,9 @@ export function addSettled(cap, rawDir) {
     if (!e.artAt || !e.boxes?.art || e.settledAt) continue;
     const end = (e.doneAt ?? e.endAt) - 0.05;
     const inside = cap.frames.filter((f, i) => f.t <= end && (cap.frames[i + 1]?.t ?? Infinity) > e.artAt);
-    const ref = grab(join(rawDir, 'frames', inside[inside.length - 1].f), e.boxes.art, width);
+    const ref = grab(join(rawDir, 'frames', inside[inside.length - 1].f), e.boxes.art, width, inside[inside.length - 1].h);
     const diffs = inside.map(f => {
-      const g = grab(join(rawDir, 'frames', f.f), e.boxes.art, width);
+      const g = grab(join(rawDir, 'frames', f.f), e.boxes.art, width, f.h);
       let s = 0;
       for (let i = 0; i < g.length; i++) s += Math.abs(g[i] - ref[i]);
       return s / g.length;
@@ -54,7 +63,7 @@ export function addSettled(cap, rawDir) {
     // A hatch: the egg leaves a blank card for a moment before the creature pops in. eggGoneAt: the first such frame.
     if (e.taps?.length && e.boxes.egg) {
       const gone = cap.frames.filter(f => f.t > e.taps[e.taps.length - 1] && f.t <= e.artAt + 0.1).find(f => {
-        const g = grab(join(rawDir, 'frames', f.f), e.boxes.egg, width), mean = g.reduce((s, v) => s + v, 0) / g.length;
+        const g = grab(join(rawDir, 'frames', f.f), e.boxes.egg, width, f.h), mean = g.reduce((s, v) => s + v, 0) / g.length;
         return mean > BLANK;
       });
       e.eggGoneAt = gone?.t ?? e.revealAt;

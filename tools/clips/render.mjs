@@ -5,7 +5,7 @@
 // action, zoomed to 1080×1920, with the beat state on top: punch-in scale, rotation kick,
 // whip slide and blur, the white flash and the rarity ring. Drawn on a canvas in Chromium
 // (the frames are served to the page from disk through a route, so the canvas is never
-// tainted), written as JPEGs for ffmpeg. Only real footage is drawn: nothing is invented
+// tainted), written as JPEGs for ffmpeg (lossless PNGs in the calm-hd profile). Only real footage is drawn: nothing is invented
 // on top of it but the camera moves, the flash and the ring.
 // ============================================================================
 
@@ -77,7 +77,7 @@ window.draw = async (f, sx) => {
     g.restore();
   }
   if (f.flash > 0) { g.fillStyle = 'rgba(255,255,255,' + f.flash.toFixed(3) + ')'; g.fillRect(0, 0, W, H); }
-  return c.toDataURL('image/jpeg', 0.93).slice(23);
+  return ${JSON.stringify(CLIP.drawnFrames)} === 'png' ? c.toDataURL('image/png').slice(22) : c.toDataURL('image/jpeg', 0.93).slice(23);
 };
 </script></body></html>`;
 
@@ -89,7 +89,7 @@ export async function renderFrames(browser, framesDir, planFrames, outDir) {
   await page.route(`${HOST}/**`, route => {
     const url = new URL(route.request().url());
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: PAGE });
-    if (url.pathname.startsWith('/f/')) return route.fulfill({ contentType: 'image/jpeg', body: readFileSync(join(framesDir, decodeURIComponent(url.pathname.slice(3)))) });
+    if (url.pathname.startsWith('/f/')) return route.fulfill({ contentType: /\.png$/.test(url.pathname) ? 'image/png' : 'image/jpeg', body: readFileSync(join(framesDir, decodeURIComponent(url.pathname.slice(3)))) });
     return route.fulfill({ status: 404, body: '' });
   });
   await page.goto(`${HOST}/`);
@@ -98,7 +98,7 @@ export async function renderFrames(browser, framesDir, planFrames, outDir) {
   const sx = await page.evaluate(async n => (await (await fetch('/f/' + n)).blob().then(b => createImageBitmap(b))).width, first) / (await import('./lib.mjs')).CONFIG.capture.viewport.width;
   for (let i = 0; i < planFrames.length; i++) {
     const b64 = await page.evaluate(([f, k]) => window.draw(f, k), [planFrames[i], sx]);
-    writeFileSync(join(outDir, `${String(i).padStart(5, '0')}.jpg`), Buffer.from(b64, 'base64'));
+    writeFileSync(join(outDir, `${String(i).padStart(5, '0')}.${CLIP.drawnFrames}`), Buffer.from(b64, 'base64'));
   }
   await page.close();
   if (errors.length) throw new Error('render errors: ' + errors.join(' | '));
