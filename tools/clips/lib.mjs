@@ -41,6 +41,8 @@ export function withProfile(base, name) {
 /** CLIP_PROFILE=calm-hd picks a profile from config.json "profiles"; unset: the weekly settings. */
 export const PROFILE = process.env.CLIP_PROFILE || null;
 export const CONFIG = withProfile(BASE, PROFILE);
+// CLIP_LANGS=EN,ES,PT-BR: the languages of this run, whatever the profile says (they are also the upload set).
+if (process.env.CLIP_LANGS) { CONFIG.langs = process.env.CLIP_LANGS.split(','); CONFIG.upload = { ...CONFIG.upload, langs: CONFIG.langs }; }
 
 /** The pipeline's settings, in one place (brief 087: the shape, zoom, speed and beats are in config.json). */
 export const CLIP = {

@@ -26,8 +26,21 @@
       "length": { "minSec": 10, "maxSec": 16, "targetSec": 13 },
       "capture": { "tapGapMs": 400 },
       "hatch": { "eggs": [3, 4] },
-      "fusion": { "_about": "Calm fusion (15 Dec): up to calmRounds fusions, ending on the best (three is about 12.2 s, two stretch to about 10.1 s; targetSec 12 keeps a clip inside music track a, which is 12.0 s long). Each is its two parents held (a planned hold: the den is still until the press), a plain cut, the last run of the game's own reveal fade-in at 1x, then the settled creature held. The first parents end before the pill comes in.", "calmRounds": 3, "targetSec": 12, "beforeSec": 1.3, "afterSec": 0.6, "beforeLaterSec": 1.1, "afterLaterSec": 0.5, "flexSec": 0.9 },
+      "fusion": { "_about": "Calm fusion (15 Dec): up to calmRounds fusions, ending on the best (three is about 12.2 s, two stretch to about 10.1 s; targetSec 12 keeps a clip inside music track a, which is 12.0 s long). Each is its two parents held (a planned hold: the den is still until the press), a plain cut, the last run of the game's own reveal fade-in at 1x, then the settled creature held. The first parents end before the pill comes in.", "calmRounds": 3, "targetSec": 12, "beforeSec": 1.3, "afterSec": 0.6, "beforeLaterSec": 1.1, "afterLaterSec": 0.5, "flexSec": 0.9,
+        "_planned": "Calm week (15 Dec): a fusion clip whose parents were chosen with scout.mjs, by its number of fusions. 1: each parent alone (alone), the two together, the reveal, then a close-up of the newborn (close). 2: as the sample, with the close-up. 3: the sample's own shape (stretch). limits: what verify.mjs allows for that shape.",
+        "planned": {
+          "1": { "last": { "alone": 1.8, "before": 1.3, "after": 0.5, "hold": 2.1, "close": 1.8 }, "limits": { "firstRevealBySec": 6.2, "holdBeforeEndMaxSec": 4.2 } },
+          "2": { "mid": { "before": 1.4, "after": 0.5, "hold": 1.7 }, "last": { "before": 1.3, "after": 0.5, "hold": 1.8, "close": 1.7 }, "limits": { "holdBeforeEndMaxSec": 3.8 } },
+          "3": { "stretch": true }
+        },
+        "tileAlone": { "x": 90, "y": 540, "w": 900 }, "closeUp": { "x": 90, "y": 300, "w": 900, "h": 1120 } },
+      "scenes": { "_about": "Calm week: the shots shared by the scene moments (sparring, growup, dexfill, dexpan). card: where a creature card's name and picture go, under the hook and above the pill.", "card": { "x": 90, "y": 495, "w": 900, "h": 920 }, "limits": { "firstRevealBySec": 4.6, "holdBeforeEndMaxSec": 99 } },
+      "sparring": { "youSec": 1.6, "rivalSec": 1.4, "leadSec": 0.8, "tailSec": 1.9, "finishSec": 2.4, "winSec": 2.3, "push": 0.06, "tile": { "x": 100, "y": 530, "w": 880 }, "arena": { "x": 60, "y": 200, "w": 960, "h": 1230 } },
+      "growup": { "ageSec": [2.5, 2.6, 2.9], "threeSec": 2, "three": { "x": 40, "y": 400, "w": 1000, "h": 1000 } },
+      "dexfill": { "tilesDown": 85, "parentsSec": 1.9, "emptySec": 1.7, "revealSec": 2, "filledSec": 2, "countSec": 1.6, "cellViewCss": 140, "push": 0.06, "counter": { "x": 40, "y": 150, "w": 1000, "h": 1280 } },
+      "dexpan": { "cardSec": 2.5, "panSec": [3.5, 2.7], "countSec": 1.6, "viewCss": 185, "counter": { "x": 40, "y": 150, "w": 1000, "h": 1280 } },
       "reveal": { "holdMidFlexSec": 0.6 },
+      "music": { "_about": "A slow Dex clip has few sounds: the mix may be lifted further to reach audio.lufs (weekly: 2.5 dB).", "maxMakeupDb": 5 },
       "firstRevealBySec": 4,
       "speed": { "action": 1, "hold": 1, "max": 1 },
       "beats": {
@@ -242,7 +255,11 @@
     "top": {
       "hatch": 530,
       "fusion": 520,
-      "dex": 200
+      "dex": 200,
+      "dexfill": 520,
+      "dexpan": 530,
+      "sparring": 530,
+      "growup": 530
     },
     "fontPx": 70
   },

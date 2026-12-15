@@ -56,7 +56,17 @@ window.draw = async (f, sx) => {
       g.drawImage(im, s.x * k, s.y * k, s.w * k, s.h * k, x, y, d.w, d.h);
       g.restore();
     }
-  } else g.drawImage(im, f.crop.x * k, f.crop.y * k, f.crop.w * k, f.crop.h * k, -W / 2, -H / 2, W, H);
+  } else {
+    g.drawImage(im, f.crop.x * k, f.crop.y * k, f.crop.w * k, f.crop.h * k, -W / 2, -H / 2, W, H);
+    const my = f.maskFrom ? (f.maskFrom - f.crop.y) * W / f.crop.w - H / 2 : H;
+    if (my < H / 2) {
+      // Calm week: under the reveal card the page is drawn plain (its own colour, read beside the card), so no heading is cut off mid-word.
+      const s = new OffscreenCanvas(1, 1).getContext('2d'); s.drawImage(im, 4 * k, (f.maskFrom + 2) * k, 1, 1, 0, 0, 1, 1);
+      const [r, gr, b2] = s.getImageData(0, 0, 1, 1).data, fade = g.createLinearGradient(0, my, 0, my + 24);
+      fade.addColorStop(0, 'rgba(' + r + ',' + gr + ',' + b2 + ',0)'); fade.addColorStop(1, 'rgb(' + r + ',' + gr + ',' + b2 + ')');
+      g.fillStyle = fade; g.fillRect(-W / 2 - 4, my, W + 8, H / 2 - my + 4);
+    }
+  }
   g.restore();
   if (f.ring && f.ring.box) {
     const b = f.ring.box, u = f.ring.u;

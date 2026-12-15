@@ -17,6 +17,11 @@
 //                    week. A clip that can't be made is dropped from the week, and said so.
 //   --moments a,b,c  a fixed moment cycle instead of the week's mix (config.json mix).
 //   --tries 2        captures per clip before giving up (default 4).
+//   --plan plan.json a planned week (calm week, 15 Dec): { clips: [{ moment, hook, keeper, pick, clockDays }] } says, per
+//                    clip, the moment, the hook line key, the keeper save (keepers.mjs) and what to film (scout.mjs).
+//                    --count is then the plan's length. A clip that can't be made is dropped, and said so.
+//   --resume         with --jobs: only the clips that are not finished yet (their raw/clip.json is missing); the rest stay.
+//   --jobs 4         film and cut this many clips at once, each in its own process (--worker <n>, used by this file only).
 // CLIP_PROFILE=calm-hd (run-calm-hd.sh): the calm HD shape (config.json profiles): 1080p60, CRF 15, 1x, no
 // flash, kick or whip, EN only; --week is then a plain name (calm-hd). Every capture is stepped (capture.mjs).
 // Brief 087 (the attention cut): 7-10 s; frame 0 is gameplay already moving, cropped to the
@@ -36,8 +41,10 @@
 // Without ffmpeg and ffprobe on PATH it stops before doing anything (unless --capture-only).
 // ============================================================================
 
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { CLIP, CONFIG, ROOT, playwright, rngFrom, args, run, weekMix, hookKeys } from './lib.mjs';
 import { preflight } from './preflight.mjs';
 import { CAPTURE, MOMENT_NAMES, TEST_KEEP_PAGE_TEXT, prepareSave, captureMoment, launchCaptureBrowser } from './capture.mjs';
@@ -45,7 +52,7 @@ import { planClip, frameAt, cutMaster } from './cut.mjs';
 import { FitError } from './recipes.mjs';
 import { settleCapture } from './settle.mjs';
 import { listMusic } from './music.mjs';
-import { renderOverlays, loadStrings, HOOK_POOLS } from './overlays.mjs';
+import { renderOverlays, loadStrings, HOOK_POOLS, KINDS } from './overlays.mjs';
 import { burnAll } from './burn.mjs';
 import { verifyWeek, checkPlan } from './verify.mjs';
 
@@ -55,7 +62,10 @@ const STRIP_AT = [0, 1, 2, 5, 8];
 const a = args();
 const week = a.week;
 if (!week || !(CLIP.profile ? /^[a-z0-9-]+$/ : /^\d{4}-W\d{2}$/).test(week)) { console.log('usage: node tools/clips/make.mjs --week 2026-W51 --count 14 --seed 1'); process.exit(1); }
-const count = Number(a.count ?? 6);
+const planFile = a.plan ? resolve(String(a.plan)) : null;
+const wk = planFile ? JSON.parse(readFileSync(planFile, 'utf8')).clips : null;
+const worker = a.worker ? Number(a.worker) : null, jobs = Math.max(1, Number(a.jobs ?? 1)), resume = !!a.resume;
+const count = wk ? wk.length : Number(a.count ?? 6);
 const seed = String(a.seed ?? 1);
 const captureOnly = !!a['capture-only'];
 const reuse = !!a.reuse;
@@ -63,8 +73,8 @@ const tries = Math.max(1, Number(a.tries ?? 4));   // captures per clip before g
 const only = a.only ? new Set(String(a.only).split(',').map(Number)) : null;
 if (only && (captureOnly || ![...only].every(n => Number.isInteger(n) && n >= 1 && n <= count))) { console.log(`--only wants clip numbers from 1 to --count (${count}), and can't go with --capture-only`); process.exit(1); }
 const plan = a.moments ? String(a.moments).split(',').map(s => s.trim()) : null;
-for (const m of plan || []) if (!MOMENT_NAMES.includes(m)) { console.log(`unknown moment ${m}`); process.exit(1); }
-const moments = plan ? Array.from({ length: count }, (_, i) => plan[i % plan.length]) : weekMix(count, CONFIG.mix);
+for (const m of wk ? wk.map(c => c.moment) : plan || []) if (!MOMENT_NAMES.includes(m)) { console.log(`unknown moment ${m}`); process.exit(1); }
+const moments = wk ? wk.map(c => c.moment) : plan ? Array.from({ length: count }, (_, i) => plan[i % plan.length]) : weekMix(count, CONFIG.mix);
 
 // 1. Preflight: stop before anything if ffmpeg is missing (brief 060 step 2).
 const pf = preflight();
@@ -82,10 +92,10 @@ console.log(music.tracks.length ? `music: ${music.tracks.map(t => `${t.letter} =
 const weekDir = join(ROOT, 'output', 'clips', week);
 mkdirSync(weekDir, { recursive: true });
 const rel = p => relative(weekDir, p).replace(/\\/g, '/');
-const clipId = n => `mft-${week}-${String(n).padStart(2, '0')}-${moments[n - 1]}`;
+const clipId = n => `${week.startsWith('mft-') ? '' : 'mft-'}${week}-${String(n).padStart(2, '0')}-${moments[n - 1].replace(/^dex.*/, 'dex')}`;
 // --only: the week as it stands, for the clips that stay.
 const kept = only ? keptWeek() : null;
-const replaced = captureOnly ? null : setAsideOld(weekDir, only && new Set([...only].map(clipId)));
+const replaced = captureOnly || worker || resume ? null : setAsideOld(weekDir, only && new Set([...only].map(clipId)));
 if (replaced) console.log(`earlier files moved to ${rel(replaced.dir)} (${replaced.count} files; nothing deleted)`);
 const started = Date.now();
 const browser = await playwright().chromium.launch();        // overlays, drawing frames, the sheet
@@ -97,21 +107,31 @@ let overlays = null;
 try {
   // 2. Overlays, one set per language (they don't depend on the clip).
   const ovDir = join(weekDir, '_overlays');
-  overlays = await renderOverlays(ovDir, browser);
+  if (worker) overlays = Object.fromEntries(CLIP.langs.map(l => [l, Object.fromEntries(KINDS.map(k => [k, join(ovDir, `${l}_${k}.png`)]))]));
+  else overlays = await renderOverlays(ovDir, browser);
   const boxes = JSON.parse(readFileSync(join(ovDir, 'boxes.json'), 'utf8'));
   console.log(`overlays: ${CLIP.langs.join(', ')}`);
   console.log(`moments: ${moments.join(', ')}`);
 
   // The hook line of each clip: its moment's pool in turn (brief 098).
   const fits = key => CLIP.langs.every(l => boxes[l].hookFits[key]);
-  const hooks = hookKeys(moments.map(m => ({ moment: m, eggs: m === 'hatch' ? CONFIG.hatch.eggs[1] : null })), HOOK_POOLS, fits);
+  const hooks = wk ? wk.map(c => ({ key: c.hook, skipped: [] })) : hookKeys(moments.map(m => ({ moment: m, eggs: m === 'hatch' ? CONFIG.hatch.eggs[1] : null })), HOOK_POOLS, fits);
 
   // 3. Each clip: capture (or reuse), plan (captured again if it can't be cut to the shape), cut, burn, cover.
+  if (wk) for (const { hook } of wk) if (!hook.startsWith('dex') && !fits(hook)) throw new Error(`the plan's hook line ${hook} does not fit its box in every language: pick another`);
+  const spec = n => wk?.[n - 1] ?? {};
+  if (jobs > 1 && !worker) await runWorkers();
   for (let n = 1; n <= count; n++) {
+    if (worker && n !== worker) continue;
     const moment = moments[n - 1];
     const id = clipId(n);
     if (only && !only.has(n)) { if (kept.clips[id]) clips.push({ ...kept.clips[id], game: kept.boxes[id] }); continue; }
     const dir = join(weekDir, id);
+    if (jobs > 1 && !worker) {
+      const f = join(dir, 'raw', 'clip.json');
+      if (existsSync(f)) clips.push(JSON.parse(readFileSync(f, 'utf8'))); else { dropped.push(id); console.log(`${id}: DROPPED, it could not be made`); }
+      continue;
+    }
     const rawDir = join(dir, 'raw');
     mkdirSync(dir, { recursive: true });
     const t0 = Date.now();
@@ -127,21 +147,21 @@ try {
       for (let attempt = 1; ; attempt++) {
         const rng = rngFrom(`${seed}:${week}:${n}:${attempt}`);
         try {
-          const prep = await prepareSave(capBrowser, rng, moment);
+          const prep = spec(n).keeper ? keeperOf(spec(n).keeper) : await prepareSave(capBrowser, rng, moment);
           liveVersion = prep.liveVersion;
-          cap = await captureMoment(capBrowser, { moment, save: prep.save, rng, outDir: rawDir });
+          cap = await captureMoment(capBrowser, { moment, save: prep.save, rng, outDir: rawDir, pick: pickOf(spec(n)), clockShiftMs: (spec(n).clockDays ?? 0) * 86400e3 });
           cap.keeper = { creatures: prep.creatures, species: prep.discovered, schema: prep.liveVersion };
           writeFileSync(join(rawDir, 'capture.json'), JSON.stringify(cap, null, 1));
           if (pf.ok) cap = settleCapture(rawDir, cap);
           cut = planClip(cap);
           // (a test take of the tool keeps the page's text in the egg frames: the self-check at the end still fails it)
-          const bad = checkPlan(cut, boxes.EN).filter(b => !(TEST_KEEP_PAGE_TEXT && /game's text is in the egg frames|the egg is \d+% of the width/.test(b)));
+          const bad = [...new Set(CLIP.langs.flatMap(l => checkPlan(cut, boxes[l], hooks[n - 1].key)))].filter(b => !(TEST_KEEP_PAGE_TEXT && /game's text is in the egg frames|the egg is \d+% of the width/.test(b)));
           if (bad.length) throw new FitError(bad.join('; '));
           break;
         } catch (e) {
           console.log(`${id}: attempt ${attempt} ${e instanceof FitError ? 'does not fit the shape' : 'failed'}: ${e.message.split('\n')[0]}`);
           if (attempt < tries) continue;
-          if (!only) throw e;
+          if (!only && !wk) throw e;
           cut = null; break;
         }
       }
@@ -191,6 +211,12 @@ try {
     console.log(`${id}: ${cut.total.toFixed(1)} s, first reveal ${cut.reveals[0].t.toFixed(2)} s, sharp ${cut.reveals.map(r => r.sharpSec.toFixed(2)).join(' / ')} s, hook ${hookKey}, music ${track?.letter ?? 'none'}, ${cut.beats.length} beats, best ${best.name} (${best.rarity}${best.isNew ? ', new' : ''}), capture ${captureSec.toFixed(0)} s${ffmpeg ? `, ${Object.keys(files.langs).length} language files` : ' (no ffmpeg: not cut)'}`);
   }
 
+  if (worker) {
+    if (clips[0]) writeFileSync(join(weekDir, clips[0].id, 'raw', 'clip.json'), JSON.stringify(clips[0], null, 1));
+    await browser.close(); await capBrowser.close();
+    process.exit(clips[0] ? 0 : 1);
+  }
+
   // The game's own text, buttons and frame-0 subject per clip (clip px), beside the overlay boxes.
   boxes.clips = Object.fromEntries(clips.map(c => [c.id, c.game]));
   writeFileSync(join(ovDir, 'boxes.json'), JSON.stringify(boxes, null, 1));
@@ -215,7 +241,7 @@ writeFileSync(join(weekDir, 'handoff.md'), handoff(clips));
 const manifest = {
   week, seed, count, created: new Date().toISOString(),
   source: CAPTURE.url, liveSaveSchema: liveVersion, captureMethod: `stepped clock (one lossless PNG per 1/60 s of game time) at ${CAPTURE.viewport.width}x${CAPTURE.viewport.height} CSS px, device scale ${CAPTURE.deviceScaleFactor}`, profile: CLIP.profile ?? 'weekly', fps: CLIP.fps, encode: CONFIG.encode,
-  mix: plan ? `fixed cycle ${plan.join(',')}` : CONFIG.mix, moments,
+  mix: wk ? 'planned' : plan ? `fixed cycle ${plan.join(',')}` : CONFIG.mix, moments,
   shape: { minSec: CLIP.minSec, maxSec: CLIP.maxSec, hook: CLIP.hook, firstRevealBySec: CLIP.firstRevealBySec, zoom: CLIP.zoom, speed: CLIP.speed, pillFromSec: CLIP.pillFromSec, endCardSec: CLIP.endCardSec, beats: CLIP.beats },
   brand: { logo: 'tools/clips/brand/logo_2C.png (end card only)', watermark: 'tools/clips/brand/watermark_ets.png', madeBy: 'node tools/brand/make_logo.mjs --clip-assets tools/clips/brand' },
   audio: { ...CLIP.audio, source: 'tools/clips/sfx/synth.mjs (generated by our own code, no samples)' },
@@ -241,6 +267,29 @@ if (ffmpeg) {
 }
 
 // --- helpers ------------------------------------------------------------------------------
+
+/** A planned clip's keeper save (a file beside the plan), as prepareSave() returns one. */
+function keeperOf(file) {
+  const text = readFileSync(join(dirname(planFile), file), 'utf8'), s = JSON.parse(text);
+  return { save: text, liveVersion: s.version, creatures: Object.keys(s.creatures).length, discovered: Object.keys(s.discovered).length };
+}
+/** What to film, with any save files it names read in (growup: one per age). */
+function pickOf({ pick = null }) {
+  return pick?.saves ? { ...pick, saves: Object.fromEntries(Object.entries(pick.saves).map(([k, f]) => [k, readFileSync(join(dirname(planFile), f), 'utf8')])) } : pick;
+}
+/** --jobs: every clip in its own process, `jobs` at a time; each leaves raw/clip.json (its manifest row). */
+async function runWorkers() {
+  const todo = Array.from({ length: count }, (_, i) => i + 1).filter(n => !only || only.has(n)).filter(n => !resume || !existsSync(join(weekDir, clipId(n), 'raw', 'clip.json')));
+  const argv = ['--week', week, '--seed', seed, '--tries', String(tries), ...(wk ? ['--plan', planFile] : ['--count', String(count), ...(plan ? ['--moments', plan.join(',')] : [])])];
+  const one = n => new Promise(done => {
+    const f = join(weekDir, clipId(n), 'raw', 'clip.json');
+    if (existsSync(f)) renameSync(f, `${f}.old`);
+    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), ...argv, '--worker', String(n), ...(reuse ? ['--reuse'] : [])], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const say = b => String(b).split('\n').filter(l => l.includes(clipId(n)) || /Error/.test(l)).forEach(l => console.log(l.trimEnd()));
+    p.stdout.on('data', say); p.stderr.on('data', say); p.on('close', done);
+  });
+  await Promise.all(Array.from({ length: jobs }, async () => { while (todo.length) await one(todo.shift()); }));
+}
 
 /** --only: the week's manifest and game boxes, refused when the week was made with other settings. */
 function keptWeek() {
@@ -333,11 +382,38 @@ function hookNote(list) {
   return skipped.length ? `**Hook lines skipped** (too long for the hook box at full size in at least one language, so the next line in the pool was used): ${skipped.map(k => `hook.${k}`).join(', ')}.` : 'Every hook line in the pools fits its box in every language.';
 }
 
+/** What a planned clip shows, in words. */
+function plannedRow(c, shown) {
+  const s = c.shows;
+  if (s.bout) return `${s.bout.you} beats ${s.bout.rival} in a ${s.bout.seconds} s bout: an exchange, the last blow and the win`;
+  if (s.grown) return `${s.grown.name} (${s.grown.rarity}) at Lv ${Object.values(s.grown.levels).join(', ')}: baby, kid, teen; trained in ${s.grown.fights.replace(/^\S+: /, '')}`;
+  if (s.pages) return `${s.opened}'s card, then across the ${s.pages.join(' and ')} pages; count ${s.dexCount}`;
+  const made = (s.fusions ?? []).map(f => `${f.parents.join(' + ')} → ${f.child.name} (${f.child.rarity}${f.child.isNew ? ', new species' : ''})`).join('; ');
+  return `${made || shown}${s.dexCount ? `; the Dex count goes ${s.dexCount}` : ''}`;
+}
+
 function handoff(list) {
   const strings = loadStrings();
   const drafts = CLIP.langs.filter(l => strings.langs[l].draft);
   const done = list.length && list[0].files.master ? CLIP.langs.map(l => (strings.langs[l].draft ? `${l} (draft strings)` : l)).join(', ') : 'none yet (not cut: ffmpeg missing)';
-  const head = `# Clips ${week}: hand-off (ets-creative)
+  const table = `
+| id | game | type | hook key | music | reveal holds (sharp s) | source | languages done | file paths | hook or angle | real-gameplay check | CTA pill and end card present | anything unchecked |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+`;
+  const head = wk ? `# Clips ${week}: hand-off (ets-creative)
+
+Made by \`bash tools/clips/run-calm-week.sh ${week} <plan.json>\` on ${new Date().toISOString().slice(0, 10)}, profile ${CLIP.profile ?? 'weekly'}, languages ${CLIP.langs.join(', ')}.
+Source: the live game (${CAPTURE.url}), a throwaway browser per clip, real taps on the real UI, filmed on a stepped clock (one lossless picture per 1/60 s of game time).
+Nothing here has been posted or scheduled. Every sound effect is synthesised by our own code (tools/clips/sfx/). ${musicNote()}
+
+**Shape (calm-hd):** about 11-12 s at ${CLIP.fps} fps, everything at 1x, plain cuts, a slow push-in, no flash, whip, kick or speed ramp; a creature big and sharp at frame 0; the hook line for ${CLIP.hook.holdSec} s; the pill from ${CLIP.pillFromSec} s; the 2C logo on the end card only (the last ${CLIP.endCardSec} s). The den's reveal plays its fade-in three times in the live game: only the last one is shown.
+**What was chosen, and what was not changed:** the parents were picked beforehand for what they really make (a fusion is sealed by its parents, and the capture stops if the game makes anything else), so the week has more high rarities than a player would see in a row. The keeper saves were built by playing: eggs hatched with a topped-up purse, and the growing-up creatures raised to Lv 11 by real sparring wins with the page's clock moved on over days. The bouts shown are ones that were won.
+**One thing is covered up:** under a fusion's reveal card the page is drawn plain, so the den's next heading is not cut off mid-word.
+**Rarity pops are the game's own** rarity and new-species flag. Where a language has no line for a rarity yet (LEGENDARY! is EN only), its file shows the new-species line alone.
+**There are no hook lines yet for sparring or growing up**, so those clips borrow a line from the Dex and hatch pools.
+
+**Watch and post the language files (\`<id>_<LANG>.mp4\`).** Each clip folder also has \`_master-no-text.mp4\` (the source: don't post it), \`cover.jpg\` and \`strip.jpg\` (the EN file at ${STRIP_AT.join(', ')} s). \`_check/\` has full-size stills of every shot.
+${table}` : `# Clips ${week}: hand-off (ets-creative)
 
 Made by \`node tools/clips/make.mjs --week ${week} --count ${count} --seed ${seed}${only ? ` --only ${a.only}` : ''}\` on ${new Date().toISOString().slice(0, 10)}${only ? ` (the other clips on ${(kept.manifest.firstMade ?? kept.manifest.created).slice(0, 10)})` : ''}.
 Source: the live game (${CAPTURE.url}), a throwaway browser per clip, real taps on the real UI, captured at ${CAPTURE.viewport.width}×${CAPTURE.viewport.height} CSS px in real device pixels (×${CAPTURE.deviceScaleFactor}).
@@ -358,10 +434,16 @@ ${hookNote(list)}
     const paths = c.files.master
       ? [...CLIP.langs.map(l => `\`${c.files.langs[l]}\``), `\`${c.cover}\``, `\`${c.strip}\``, `(source, not for posting: \`${c.files.master}\`)`].join('<br>')
       : `\`${c.cover}\` (MP4s not made yet)`;
-    const hook = `"${strings.langs.EN.hook[c.moment][c.hookKey.split('.')[1]]}"`;
+    const hook = `"${strings.langs.EN.hook[c.hookKey.split('.')[0]][c.hookKey.split('.')[1]]}"`;
     const shown = c.reveals.map(r => `${r.name} (${r.rarity}${r.isNew ? ', new species' : ''})`).join(' → ');
-    const unchecked = [`${drafts.join(' and ')} strings not native-checked`, 'not watched on a phone yet'];
-    for (const r of c.reveals) if (r.pop === 'legendary') unchecked.push(`LEGENDARY! pop is EN only: missing in ${CLIP.langs.filter(l => !strings.langs[l].pop.legendary).join(', ')}`);
+    const unchecked = [...(drafts.length ? [`${drafts.join(' and ')} strings not native-checked`] : []), 'not watched on a phone yet'];
+    if (wk) {
+      const row = plannedRow(c, shown);
+      if (c.reveals.some(r => r.pop === 'legendary')) unchecked.push(`no LEGENDARY! line yet in ${CLIP.langs.filter(l => !strings.langs[l].pop.legendary).join(', ')}`);
+      if (!c.hookKey.startsWith(c.moment.slice(0, 3))) unchecked.push('borrowed hook line');
+      return `| ${c.id} | Monster Fusion Tycoon | ${c.moment} (${c.durationSec} s) | ${c.hookKey} | ${c.music?.letter ?? 'none'} | ${c.reveals.map(r => r.sharpSec.toFixed(2)).join(' / ')} | live site, scripted capture | ${done} | ${paths} | ${hook}; calm. ${row} | yes: real game, real taps, 1x; cuts drop the waits | yes, burnt in (hook 0-${CLIP.hook.holdSec} s, watermark, pill from ${c.pillFromSec} s, end card from ${c.endCardFromSec} s) | ${unchecked.join('; ')} |`;
+    }
+    for (const r of c.reveals) if (r.pop === 'legendary') unchecked.push(`no LEGENDARY! line yet in ${CLIP.langs.filter(l => !strings.langs[l].pop.legendary).join(', ')}: those files show the new-species line alone`);
     if (!c.files.master) unchecked.push('MP4s not cut (ffmpeg missing)');
     return `| ${c.id} | Monster Fusion Tycoon | ${c.moment} (${c.durationSec} s) | ${c.hookKey} | ${c.music?.letter ?? 'none'} | ${c.reveals.map(r => r.sharpSec.toFixed(2)).join(' / ')} | live site, scripted capture | ${done} | ${paths} | ${hook}; ${c.angle}. Reveals: ${shown}; ends on the best | yes: real game, real taps; cuts drop waits (the fusion timer, still screens); ${c.moment === 'fusion' ? 'the parents are two zoomed crops of their own den cards; ' : ''} taps and reveals at ${c.maxSpeed}x at most; eggs or species reordered so the best is last, each one real; keeper save built by hatching eggs in the game with a topped-up purse | ${c.files.master ? `yes, burnt in (hook 0-${CLIP.hook.holdSec} s, watermark, pill from ${c.pillFromSec} s, end card with the 2C logo from ${c.endCardFromSec} s)` : 'overlays rendered, not burnt in yet'} | ${unchecked.join('; ')} |`;
   });
@@ -373,5 +455,5 @@ ${c.strip ? `![contact strip: 0, 1, 2, 5, 8 s](${c.strip})\n\n` : ''}| time | vi
 |---|---|---|
 ${c.beats.map(b => `| ${b.t.toFixed(2)} s | ${b.visual} | ${b.sound} |`).join('\n')}
 `).join('\n');
-  return head + rows.join('\n') + `\n\n## Beat lists and contact strips\n\nEvery beat is a visual change with a new sound on a real event in the capture. punch: a punch-in on a tap or press; rotate: a ${CLIP.beats.rotate.deg}° kick on a crack; whip: a slide between eggs, rounds or pages; flash: a ${CLIP.beats.flash.frames}-frame white flash on a reveal (with the rarity ring and pop when it earns one); endcard: the end card.\n\n${beatLists}`;
+  return head + rows.join('\n') + `\n\n## Beat lists and contact strips\n\n${CLIP.calm ? 'Every beat is a visual change with its own sound: punch, a small punch-in; cut, a plain cut; reveal, the punch-in with the rarity ring and pop; endcard, the end card.' : `Every beat is a visual change with a new sound on a real event in the capture. punch: a punch-in on a tap or press; rotate: a ${CLIP.beats.rotate.deg}° kick on a crack; whip: a slide between eggs, rounds or pages; flash: a ${CLIP.beats.flash.frames}-frame white flash on a reveal (with the rarity ring and pop when it earns one); endcard: the end card.`}\n\n${beatLists}`;
 }

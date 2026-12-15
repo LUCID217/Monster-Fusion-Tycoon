@@ -103,7 +103,7 @@ export function checkPlan(plan, boxes, hookKey = null) {
   const B = CLIP.beats, fps = CLIP.fps;
   if (!(plan.total >= CLIP.minSec - 1e-6 && plan.total <= CLIP.maxSec + 1e-6)) bad.push(`planned ${plan.total.toFixed(2)} s`);
   if (!plan.reveals.length) bad.push('no reveal');
-  else if (plan.reveals[0].t > CLIP.firstRevealBySec + 1e-6) bad.push(`first reveal at ${plan.reveals[0].t.toFixed(2)} s (want ≤ ${CLIP.firstRevealBySec} s)`);
+  else if (plan.reveals[0].t > (plan.limits?.firstRevealBySec ?? CLIP.firstRevealBySec) + 1e-6) bad.push(`first reveal at ${plan.reveals[0].t.toFixed(2)} s (want ≤ ${plan.limits?.firstRevealBySec ?? CLIP.firstRevealBySec} s)`);
   for (const r of plan.reveals) if (r.share < CLIP.zoom.minShare) bad.push(`${r.label}: creature ${(r.share * 100).toFixed(0)}% of the width at its reveal (want ≥ ${CLIP.zoom.minShare * 100}%)`);
   // The pill against the creature picture, frame by frame.
   let hits = 0;
@@ -162,7 +162,7 @@ export function checkPlan(plan, boxes, hookKey = null) {
   if (z.cardShare !== undefined && !(z.cardShare >= F0.cardShare)) bad.push(`frame 0: the first card fills ${pct(z.cardShare)} of the width`);
   // No fusion frame shows the stat panel or the progress screen (source boxes, CSS px).
   if (plan.moment === 'fusion') {
-    if (z.what !== 'two parents' || !plan.panels.length) bad.push('a fusion clip must open on its two parents');
+    if (!['two parents', 'the first parent'].includes(z.what) || !plan.panels.length) bad.push('a fusion clip must open on its two parents');
     const shows = f => (f.tiles ? [f.backdrop, ...f.tiles.map(x => x.from)] : [f.crop]);
     const n = plan.frames.filter(f => shows(f).some(c => plan.panels.some(p => f.srcT >= p.a && f.srcT < p.b && overlap(c, p.box)))).length;
     if (n) bad.push(`the stat panel or the progress bar is on screen on ${n} frame(s)`);
@@ -185,7 +185,7 @@ export function checkPlan(plan, boxes, hookKey = null) {
     if (n > B.flash.maxPerSec) { bad.push(`${n} flashes in the second from ${t.toFixed(2)} s (max ${B.flash.maxPerSec})`); break; }
   }
   if (plan.maxSpeed > CLIP.speed.max + 1e-9) bad.push(`a piece plays at ${plan.maxSpeed}x (max ${CLIP.speed.max}x)`);
-  if (plan.holdBeforeEnd !== null && plan.holdBeforeEnd > CLIP.holdBeforeEndMaxSec + 1e-6) bad.push(`held ${plan.holdBeforeEnd.toFixed(2)} s on the last reveal before the end card (max ${CLIP.holdBeforeEndMaxSec} s)`);
+  if (plan.holdBeforeEnd !== null && plan.holdBeforeEnd > (plan.limits?.holdBeforeEndMaxSec ?? CLIP.holdBeforeEndMaxSec) + 1e-6) bad.push(`held ${plan.holdBeforeEnd.toFixed(2)} s on the last reveal before the end card (max ${plan.limits?.holdBeforeEndMaxSec ?? CLIP.holdBeforeEndMaxSec} s)`);
   return bad;
 }
 
@@ -238,6 +238,7 @@ export function checkMusic(file, master, duration, clip, manifest, tracks) {
 export function checkStill(master, plan) {
   const bad = [];
   for (const r of plan.reveals) {
+    if (r.opener) continue; // (a card that is meant to move, or a slow push in)
     if (plan.moment === 'dex' && r === plan.reveals[0]) continue; // the opener pushes in slowly
     const idx = plan.frames.map((f, i) => (f.revealed === r.label && !f.blur && !f.flash && Math.abs(f.scale - 1) < 1e-3 && i < Math.round(plan.endCardFrom * CLIP.fps) ? i : -1)).filter(i => i >= 0);
     const a = idx[0] + Math.round(8 * CLIP.fps / 30), b = idx[idx.length - 1]; // (the rarity ring has faded 8 frames of 1/30 s on)
@@ -263,7 +264,7 @@ export function verifyWeek(weekDir) {
   manifest.clips.forEach((clip, i) => {
     if (i && clip.hookKey === manifest.clips[i - 1].hookKey) fail(`FAIL ${clip.id}: same hook line as the clip before it (${clip.hookKey})`);
     if (clip.hookKey === 'hatch.4' && clip.reveals.length !== 3) fail(`FAIL ${clip.id}: a "3 EGGS" line on ${clip.reveals.length} eggs`);
-    if (clip.moment !== 'dex') for (const l of CLIP.langs) if (!boxes[l].hookFits?.[clip.hookKey]) fail(`FAIL ${clip.id} ${l}: hook line ${clip.hookKey} does not fit its box at ${CLIP.hook.fontPx} px`);
+    if (!clip.hookKey.startsWith('dex')) for (const l of CLIP.langs) if (!boxes[l].hookFits?.[clip.hookKey]) fail(`FAIL ${clip.id} ${l}: hook line ${clip.hookKey} does not fit its box at ${CLIP.hook.fontPx} px`);
   });
   for (const clip of manifest.clips) {
     const dir = join(weekDir, clip.id);

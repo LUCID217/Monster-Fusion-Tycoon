@@ -49,6 +49,8 @@ export function textFor(kind, row, strings) {
   if (m) return { ...t, hook: row.hook[m[1]][m[2]], draw: 'hook', solidBand: m[1] === 'dex' };
   const p = /^pop_(uncommon|rare|epic|legendary|new)(_new)?_(\d)$/.exec(kind);
   if (p) {
+    // A rarity with no line in this language yet (legendary: EN only): the new-species line alone, never an English word.
+    if (!row.pop[p[1]] && p[2]) return { ...t, draw: 'pop', popText: row.pop.new, popNew: null, popColor: '#FFD23F', popScale: POP_STEPS[Number(p[3])] };
     const k = p[1], color = k === 'new' ? '#FFD23F' : CLIP.rarity.colors[k];
     return { ...t, draw: 'pop', popText: row.pop[k] ?? strings.langs.EN.pop[k], // legendary: EN only for now (the hand-off flags it)
       popNew: p[2] ? row.pop.new : null, popColor: color, popScale: POP_STEPS[Number(p[3])] };

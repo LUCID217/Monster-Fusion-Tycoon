@@ -210,31 +210,38 @@ export const RECIPES = {
    */
   fusion(cap, act) {
     const rounds = (cap.events || []).filter(e => /^fusion \d+$/.test(e.label) && e.boxes?.art);
-    if (rounds.length < 2) throw new Error('fusion capture needs at least two timed fusions');
+    if (rounds.length < 2 && !cap.planned) throw new Error('fusion capture needs at least two timed fusions');
+    const planned = cap.planned ? F.planned[rounds.length] : null;
     let bestI = 0;
     rounds.forEach((r, i) => { if (revealScore(r) >= revealScore(rounds[bestI])) bestI = i; });
     // Calm profile (1x, each reveal's own pop-in shown): at most F.calmRounds rounds, ending on the best.
     const keep = rounds.slice(CLIP.calm ? Math.max(0, bestI + 1 - (F.calmRounds ?? 3)) : 0, bestI + 1);
-    if (bestI < 1) throw new FitError(`fusion: the best reveal is the first fusion (${rounds[0].rarity}); a clip ending on it is too short`);
+    if (planned && bestI !== rounds.length - 1) throw new FitError('a planned fusion clip must end on its best reveal');
+    if (bestI < 1 && !planned) throw new FitError(`fusion: the best reveal is the first fusion (${rounds[0].rarity}); a clip ending on it is too short`);
     const pieces = [], beats = [], reveals = [], panels = [];
     keep.forEach((r, k) => {
-      const last = k === keep.length - 1, at = shownAt(r), c = F.cardCrop, press = r.fuseAt, tiles = k ? F.tilesLater : F.tiles;
+      const last = k === keep.length - 1, at = shownAt(r), c = F.cardCrop, press = r.fuseAt, tiles = k || planned?.last?.alone ? F.tilesLater : F.tiles; // (later: higher, clear of the pill)
       // The parents stay up until the screen's first change after the press.
       const gone = act.onsets.find(o => o > press - 0.05 && o < press + 0.5) ?? press + 0.05;
-      const before = k ? F.beforeLaterSec : F.beforeSec, after = k ? F.afterLaterSec : F.afterSec;
+      const T = { before: k ? F.beforeLaterSec : F.beforeSec, after: k ? F.afterLaterSec : F.afterSec, hold: last ? R.holdLastSec : R.holdMidSec, close: 0, ...planned?.[last ? 'last' : 'mid'] };
+      const before = T.before, after = T.after;
+      const cardTile = (b, to) => ({ from: { x: b.x + c.x, y: b.y + c.y, w: c.w, h: c.h }, to: { ...to, h: to.w * c.h / c.w } });
+      // A single fusion (planned): each parent on its own first, then the two together.
+      if (T.alone) [r.boxes.a, r.boxes.b].forEach((b, i) => pieces.push({ group: `${r.label} parent ${i + 1}`, label: `${r.label} parent ${i + 1}`, a: r.pairAt, b: r.pairAt + T.alone, srcMax: press - 0.1, speed: HOLD, mode: 'parents', push: F.push, hold: true, anchor: b, tiles: [cardTile(b, F.tileAlone)] }));
       // (calm profile: the two cards are a planned hold, like a settled creature: the den is still until the press)
       pieces.push({ group: `${r.label} parents`, label: `${r.label} parents`, a: press - before, b: press + after, speed: HOLD, srcMax: Math.min(press, gone - 0.01), mode: 'parents', push: F.push, ...(CLIP.calm ? { hold: true } : {}),
         anchor: union(r.boxes.a, r.boxes.b),
-        tiles: [r.boxes.a, r.boxes.b].map((b, i) => ({ from: { x: b.x + c.x, y: b.y + c.y, w: c.w, h: c.h }, to: { ...tiles[i], h: tiles[i].w * c.h / c.w } })),
-        flex: k ? F.flexSec : 0, flexMax: Math.max(0, press - before - r.pairAt), flexBack: true });
+        tiles: [r.boxes.a, r.boxes.b].map((b, i) => cardTile(b, tiles[i])),
+        flex: planned && !planned.stretch ? 0 : k ? F.flexSec : 0, flexMax: Math.max(0, press - before - r.pairAt), flexBack: true });
       beats.push({ t: press, visual: 'punch', sfx: [['tap', 1], ['rise', 0.6]] });
-      const piece = { group: r.label, label: `${r.label} reveal`, anchor: r.boxes.art, mode: 'reveal', share: CLIP.zoom.revealShare.fusion, art: r.boxes.art };
+      const piece = { group: r.label, label: `${r.label} reveal`, anchor: r.boxes.art, mode: 'reveal', share: CLIP.zoom.revealShare.fusion, art: r.boxes.art, ...maskOf(r, cap) };
       // Weekly: the whip lands on the settled creature. Calm: a plain cut to the game's own pop-in at 1x, real
       // motion, every frame new: its last run-in (popAt, settle.mjs: the live den can play the fade-in up to three
       // times over, blank between), to just before it settles.
       if (CLIP.calm) pieces.push({ ...piece, label: `${r.label} pop-in`, popIn: true, a: Math.min(r.popAt ?? Math.max(r.revealAt, r.artAt), at - 0.1), b: at, speed: HOLD });
       else pieces.push({ ...piece, a: at - F.whipInSec, b: at, srcMin: at, speed: HOLD });   // the whip lands on it
-      pieces.push(...revealPieces(r, last ? R.holdLastSec : R.holdMidSec, piece, last ? 0 : R.holdMidFlexSec));
+      pieces.push(...revealPieces(r, T.hold, piece, last || (planned && !planned.stretch) ? 0 : R.holdMidFlexSec));
+      if (T.close) pieces.push(closeUp(r, at + T.hold, T.close));
       beats.push({ t: at, riser: true, sfx: [] });
       beats.push(...revealBeats(at, r));
       reveals.push({ t: at, settledAt: r.settledAt, box: r.boxes.art, ui: uiOf(r, 'fusion'), rarity: r.rarity, isNew: !!r.isNew, name: r.name, label: r.label });
@@ -245,9 +252,9 @@ export const RECIPES = {
       const cards = union(r.boxes.a, r.boxes.b), top = cards.y + cards.h + UI.fusion.statPanelGap;
       panels.push({ a: r.pairAt - 0.95, b: r.progressAt, box: { x: 0, y: top, w: CONFIG.capture.viewport.width, h: r.boxes.fuse.y + r.boxes.fuse.h - top } }, { a: r.fuseAt + 0.1, b: r.revealAt, box: r.boxes.progress });
     }
-    stretch(pieces, F.targetSec ?? CLIP.targetSec);
+    if (!planned || planned.stretch) stretch(pieces, F.targetSec ?? CLIP.targetSec);
     if (totalOf(pieces) < CLIP.minSec) throw new FitError(`fusion: ${totalOf(pieces).toFixed(2)} s at most, under ${CLIP.minSec} s`);
-    return { pieces, beats, reveals, panels };
+    return { pieces, beats, reveals, panels, ...(planned ? { limits: planned.limits } : {}) };
   },
 
   /**
@@ -298,7 +305,114 @@ export const RECIPES = {
     stretch(r.pieces);
     return r;
   },
+
+  // --- Scene moments (calm week, 15 Dec): the capture says what each shot shows; plain cuts between them --------
+  // piece.view: the crop itself (CSS px); piece.viewTo: where a slow camera move ends. clipArt: the creature in clip px.
+
+  /** Sparring: each fighter big, one exchange, then the last blow and the win, all real time. */
+  sparring(cap) {
+    const b = cap.bout, P = CONFIG.sparring, pieces = [], beats = [];
+    const face = (box, to) => { const f = { x: box.x - 8, y: box.y - 6, w: 100, h: 96 }; return { from: f, to: { ...to, h: to.w * f.h / f.w } }; };
+    const mine = face(b.you.art, P.tile), theirs = face(b.foe.art, P.tile);
+    const arena = [{ from: b.ring, to: fitTile(b.ring, P.arena) }];
+    const look = (label, art, t, sec) => ({ group: label, label, a: b.t0, b: b.t0 + sec, srcMax: b.t0 + 0.4, speed: HOLD, hold: true, mode: 'tiles', anchor: art, tiles: [t], push: F.push, clipArt: inTile(art, t) });
+    pieces.push(look('the fighter', b.you.art, mine, P.youSec), look('the rival', b.foe.art, theirs, P.rivalSec));
+    beats.push({ t: b.t0 + 0.05, visual: 'punch', sfx: [['pop', 0.7], ['rise', 0.6]] });
+    // The exchange: an answered wind-up if there was one, else the hardest hit, clear of the finish.
+    const from = b.t0 + 0.5 + P.leadSec, to = b.end - P.finishSec - P.tailSec;
+    const inside = b.marks.filter(m => m.t >= from && m.t <= to);
+    const mineFirst = m => (m.line?.startsWith(b.you.name) ? 1 : 0);
+    const best = [...inside].sort((x, y) => (Number(!!y.counter) - Number(!!x.counter)) || (mineFirst(y) - mineFirst(x)) || (y.dmg - x.dmg))[0];
+    if (!best) throw new FitError(`sparring: the bout was over in ${(b.end - b.t0).toFixed(1)} s, too short for an exchange and the finish`);
+    const shot = { mode: 'tiles', anchor: b.ring, tiles: arena, push: P.push, speed: HOLD };
+    pieces.push({ ...shot, group: 'exchange', label: 'an exchange', a: best.t - P.leadSec, b: best.t + P.tailSec });
+    beats.push({ t: best.t, visual: 'punch', sfx: [['tap', 1], ['thump', 0.6]] });
+    pieces.push({ ...shot, group: 'finish', label: 'the last blow and the win', a: b.end - P.finishSec, b: b.end });
+    const win = { from: b.winBox }; win.to = fitTile(win.from, P.arena);
+    pieces.push({ ...shot, tiles: [win], anchor: b.winBox, group: 'finish', label: 'the win', a: b.end, b: b.end + P.winSec });
+    beats.push({ t: b.end, visual: 'punch', sfx: [['thump', 1], ['chimeRare', 1], ['sparkle', 1]] });
+    const reveals = [{ t: b.t0, settledAt: b.t0, label: 'the fighter', name: b.you.name, rarity: cap.pick?.rarity ?? 'common', isNew: false, opener: true, clipBox: pieces[0].clipArt, ui: { text: [], buttons: [] } }];
+    return { pieces, beats, reveals, scenes: true, limits: CONFIG.scenes.limits, frame0: { what: 'the fighter', boxes: [mine.to] } };
+  },
+
+  /** Growing up: the same creature at each age, its card tilting, then the three ages side by side. */
+  growup(cap) {
+    const G = CONFIG.growup, pieces = [], beats = [], reveals = [];
+    cap.ages.forEach((s, k) => {
+      const t = cardTile(s), label = s.age, clipArt = inTile(s.art, t);
+      pieces.push({ group: label, label, a: s.a, b: s.a + G.ageSec[k], speed: HOLD, mode: 'tiles', anchor: s.card, tiles: [t], push: F.push, clipArt });
+      beats.push({ t: s.a + 0.02, visual: 'punch', sfx: k ? [['pop', 0.8], [chimeFor(['common', 'uncommon', 'rare'][k]), 1], ['sparkle', 0.8]] : [['pop', 0.7], ['chimeCommon', 0.8]] });
+      reveals.push({ t: s.a, settledAt: s.a, label, name: `${cap.pick.name} (${s.age}, Lv ${s.level})`, rarity: cap.pick.rarity, isNew: false, opener: true, clipBox: clipArt, ui: { text: [], buttons: [] } });
+    });
+    const three = { from: grow(cap.three.box, 4), to: null }; three.to = fitTile(three.from, G.three);
+    pieces.push({ group: 'three ages', label: 'the three ages', a: cap.three.a, b: cap.three.a + G.threeSec, speed: HOLD, hold: true, mode: 'tiles', anchor: cap.three.box, tiles: [three], push: F.push });
+    return { pieces, beats, reveals, scenes: true, limits: CONFIG.scenes.limits };
+  },
+
+  /** A new Dex entry: the parents, the "?" in the Dex, the fusion, the same place filled, the count. */
+  dexfill(cap) {
+    const D2 = CONFIG.dexfill, r = cap.events[0], f = cap.fill, c = F.cardCrop, at = shownAt(r), pieces = [], beats = [];
+    const tiles = [r.boxes.a, r.boxes.b].map((b, i) => ({ from: { x: b.x + c.x, y: b.y + c.y, w: c.w, h: c.h }, to: { ...F.tiles[i], y: F.tiles[i].y + D2.tilesDown, h: F.tiles[i].w * c.h / c.w } })); // (lower: the Dex hook line sits on a solid band)
+    const still = { speed: HOLD, hold: true, push: F.push };
+    pieces.push({ ...still, group: 'parents', label: 'the two parents', a: r.pairAt, b: r.pairAt + D2.parentsSec, srcMax: r.heldTo - 0.05, mode: 'tiles', anchor: union(r.boxes.a, r.boxes.b), tiles });
+    beats.push({ t: r.pairAt + 0.05, visual: 'punch', sfx: [['pop', 0.7], ['rise', 0.6]] });
+    const cell = b => { const w = D2.cellViewCss, h = w * CLIP.height / CLIP.width, V = CONFIG.capture.viewport; return { x: Math.min(V.width - w, Math.max(0, b.x + b.w / 2 - w / 2)), y: Math.min(V.height - h, Math.max(0, b.y + b.h / 2 - 0.5 * h)), w, h }; };
+    const entry = (s, label, sec) => ({ ...still, group: label, label, a: s.a, b: s.a + sec, srcMax: s.b - 0.05, mode: 'view', anchor: s.box, view: cell(s.box), push: D2.push });
+    pieces.push(entry(f.before, 'the empty entry', D2.emptySec));
+    const piece = { group: r.label, label: `${r.label} reveal`, anchor: r.boxes.art, mode: 'reveal', share: CLIP.zoom.revealShare.fusion, art: r.boxes.art, ...maskOf(r, cap) };
+    pieces.push({ ...piece, label: `${r.label} pop-in`, popIn: true, a: Math.min(r.popAt ?? r.artAt, at - 0.1), b: at, speed: HOLD });
+    pieces.push(...revealPieces(r, D2.revealSec, piece));
+    beats.push({ t: at, riser: true, sfx: [] }, ...revealBeats(at, r));
+    pieces.push(entry(f.after, 'the entry filled in', D2.filledSec));
+    beats.push({ t: f.after.a + 0.02, visual: 'punch', sfx: [['flip', 1], ['chimeUncommon', 0.9], ['sparkle', 0.8]] });
+    const head = { from: grow(f.after.head, -3) }; head.to = fitTile(head.from, D2.counter);
+    pieces.push({ ...still, group: 'the count', label: 'the count', a: f.after.headA, b: f.after.headA + D2.countSec, srcMax: f.after.headB - 0.05, mode: 'tiles', anchor: f.after.head, tiles: [head] });
+    const reveals = [{ t: at, settledAt: r.settledAt, box: r.boxes.art, ui: uiOf(r, 'fusion'), rarity: r.rarity, isNew: !!r.isNew, name: r.name, label: r.label }];
+    return { pieces, beats, reveals, scenes: true, limits: CONFIG.scenes.limits, frame0: { what: 'two parents', share: F.artCss * F.tiles[0].w / c.w / CLIP.width, boxes: tiles.map(t => t.to) } };
+  },
+
+  /** The Dex, calmly: a creature's card, slowly across a nearly full page, the count, a second page. */
+  dexpan(cap) {
+    const P = CONFIG.dexpan, s = cap.card, t = cardTile(s), pieces = [], beats = [], clipArt = inTile(s.art, t);
+    pieces.push({ group: 'card', label: 'a creature card', a: s.a, b: s.a + P.cardSec, speed: HOLD, mode: 'tiles', anchor: s.card, tiles: [t], push: F.push, clipArt });
+    beats.push({ t: s.a + 0.02, visual: 'punch', sfx: [['pop', 0.7], ['chimeCommon', 0.8]] });
+    cap.pages.forEach((g, k) => {
+      const w = P.viewCss, h = w * CLIP.height / CLIP.width, top = g.grid.y - 8, low = Math.max(top, g.grid.y + g.grid.h + 8 - h), right = g.grid.x + g.grid.w + 4 - w;
+      const A = { x: g.grid.x - 4, y: top, w, h }, B = { x: right, y: low, w, h };
+      const pan = k % 2 ? { view: { ...A, x: B.x }, viewTo: { ...B, x: A.x } } : { view: A, viewTo: B };
+      if (k) pieces.push(count(cap.pages[0]));
+      pieces.push({ group: `page ${k + 1}`, label: `across the ${g.el} page`, a: g.a, b: g.a + P.panSec[k], srcMax: g.b - 0.05, speed: HOLD, mode: 'view', anchor: g.grid, ...pan });
+      beats.push({ t: g.a + 0.02, visual: 'punch', punchScale: 1.0001, sfx: [['flip', 1], ['whoosh', 0.4]] });
+    });
+    function count(g) { const head = { from: grow(g.head, -3) }; head.to = fitTile(head.from, P.counter); return { group: 'the count', label: 'the count', a: g.headA, b: g.headA + P.countSec, srcMax: g.headB - 0.05, speed: HOLD, hold: true, mode: 'tiles', anchor: g.head, tiles: [head], push: F.push }; }
+    return { pieces, beats, reveals: [{ t: s.a, settledAt: s.a, label: 'card', name: s.name, rarity: s.rarity, isNew: false, opener: true, clipBox: clipArt, ui: { text: [], buttons: [] } }], scenes: true, limits: CONFIG.scenes.limits };
+  },
 };
+
+/** The largest tile for a source box inside a clip box ({ x, y, w, h }), centred (pure). */
+export function fitTile(from, into) {
+  const k = Math.min(into.w / from.w, into.h / from.h), w = from.w * k, h = from.h * k;
+  return { x: into.x + (into.w - w) / 2, y: into.y + (into.h - h) / 2, w, h };
+}
+/** A CSS box as it lands in a tile, in clip px (pure). */
+export function inTile(box, { from, to }) { const k = to.w / from.w; return { x: to.x + (box.x - from.x) * k, y: to.y + (box.y - from.y) * k, w: box.w * k, h: box.h * k }; }
+const grow = (b, d) => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
+
+/** A creature card's name and picture as a tile: its stat bars, under the picture, are never in the frame. */
+function cardTile(s) {
+  const y = s.head.y - 4, from = { x: s.card.x + 7, y, w: s.card.w - 14, h: s.win.y + s.win.h + 5 - y };
+  return { from, to: fitTile(from, CONFIG.scenes.card) };
+}
+
+/** A planned fusion's last look: the newborn's picture and name, cut out of its own reveal card. */
+function closeUp(r, from, sec) {
+  const b = r.boxes.art, name = uiOf(r, 'fusion').text[1] ?? { y: b.y + b.h + 8, h: 24 };
+  const src = { x: b.x - 22, y: b.y - 4, w: b.w + 44, h: Math.max(b.h + 40, name.y + name.h + 4 - b.y) };
+  return { group: `${r.label} close`, label: `${r.label} close-up`, a: from, b: from + sec, srcMin: r.settledAt, srcMax: r.endAt - 0.05, speed: HOLD, hold: true, mode: 'tiles', anchor: b, push: F.push, tiles: [{ from: src, to: fitTile(src, F.closeUp) }] };
+}
+
+/** The den's next heading starts under the reveal card and was cut off mid-word: a planned clip shows plain page there instead. */
+const maskOf = (r, cap) => (cap.pick && r.boxes.reveal ? { maskFrom: r.boxes.reveal.y + r.boxes.reveal.h + 5 } : {});
 
 /** A capture the recipe cannot cut to the brief's shape; make.mjs captures again. */
 export class FitError extends Error {}

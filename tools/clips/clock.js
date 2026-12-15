@@ -24,7 +24,7 @@
     setTimeout: window.setTimeout.bind(window),
     dateNow: RealDate.now.bind(RealDate),
   };
-  const EPOCH = real.dateNow();
+  const EPOCH = real.dateNow() + (window.__clipClockShift || 0);
   let n = 0, vt = 0;                       // step count, virtual ms since page start
   let frozen = false;
   let rafQ = [], rafId = 0;

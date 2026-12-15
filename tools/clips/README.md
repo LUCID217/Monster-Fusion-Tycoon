@@ -118,6 +118,21 @@ The profile is `config.json` `profiles` → `calm-hd`, laid over the weekly sett
 - `CLIP_REUSE=1 bash tools/clips/run-calm-hd.sh …` cuts the capture already in the worktree again, without filming.
 - **Not tuned for Dex.** Its recipe has not been cut at 1x.
 
+### A planned calm week (15 Dec, `mft-calm-w52`)
+
+A week where every clip is chosen beforehand, so parents, elements and bodies differ and the rolls are known. Set `NODE_PATH` (playwright) and `CLIP_PROFILE=calm-hd` first, then:
+
+1. `keepers.mjs --out <dir> --only main,page --seed 1` builds the keeper saves by playing the live site (the purse is topped up while hatching). `--train <name>=<creature id>` raises one of `main`'s creatures from baby to teen with real Sparring Ring wins, moving the page's clock on by days.
+2. `scout.mjs --src <folder with the live game's js/> --keeper main.json --seed N --out picks.json` uses the game's own fusion code to say what each pair will make. Nothing is forced: the capture fuses the pair in the live game and stops if it makes anything else. `--keep old.json --keep-keys a,b` keeps picks already filmed. `chance` is how likely a run at least that good was.
+3. Write `plan.json` beside the saves: `{ "clips": [{ "moment", "hook", "keeper", "pick", "clockDays"? }] }`. This step has no tool yet: the plan is put together from `picks.json` and the saves. `hook` is a pool key (`fusion.1`); no two neighbours may share one.
+4. `bash tools/clips/run-calm-week.sh <week> <plan.json> [jobs]` films, cuts, checks and copies to `<main checkout>/output/clips/<week>/`. `CLIP_RESUME=1` makes only unfinished clips, `CLIP_REUSE=1` recuts without filming, `CLIP_ONLY=3,8` makes only those, `CLIP_SKIP_MAKE=1` only checks and copies, `CLIP_LANGS` picks languages (default EN, ES, PT-BR).
+
+Moments besides `fusion` (1, 2 or 3 rounds): `dexfill` (a fusion's new Dex entry fills in), `dexpan` (a card, then a camera move over two nearly full, still Dex pages), `sparring` (both fighters, an exchange, the last blow, the win; a lost bout is filmed again) and `growup` (baby, kid, teen). Sparring and growing up have no hook pool of their own yet and borrow a line. A language with no line for a rarity shows the new-species line alone. Under a reveal card the page is drawn plain, so the next heading is not cut mid-word.
+
+Raw frames: about 46 GB for 14 clips. `clean.mjs` only accepts week names like `2026-W51`, so it refuses `mft-calm-w52`: its raw frames have to be cleared another way until that is widened.
+
+Run `selftest.mjs` **without** `CLIP_PROFILE`: it checks the weekly shape, then starts itself again for calm-hd. With the variable set, 10 weekly checks fail because they are run on calm settings.
+
 ### Smoothness check: `smooth.mjs`
 
 `node tools/clips/smooth.mjs <mp4 or folder> --cut <id>/raw/cut.json --capture <id>/raw/capture.json [--min 58] [--diff 40]` decodes every frame and counts the frames that differ from the one before, per second, as a table: second, distinct / 60, and what the second is: **play**, **hold** (a planned hold: `cut.json` `holds`, a settled creature held still on purpose), **end card**, or a mix. The rule: in every second, at most 2 of the play frames repeat (58 of 60), and the frame count is duration × fps. Holds and the end card are listed, not failed. The exact count of stalls is the capture's `repeats` (hashes of the lossless source frames).

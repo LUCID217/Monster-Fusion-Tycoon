@@ -128,6 +128,45 @@ if (process.argv.includes('--calm-hd')) {
     let threw = false; try { planClip(steppedFusionCap([['rare', true], ['common', false], ['common', false]])); } catch { threw = true; }
     check('calm-hd fusion: a capture whose best reveal is its first is refused (captured again)', threw);
   }
+  // Calm week (15 Dec): planned fusions of one, two and three rounds, and the scene moments.
+  const calm = p => p.frames.every(f => !f.flash && !f.rot && !f.dx && !f.blur) && p.maxSpeed === 1 && !p.flashes.length;
+  for (const [n, rar] of [[1, [['rare', true]]], [2, [['uncommon', true], ['epic', true]]], [3, [['uncommon', true], ['rare', true], ['legendary', true]]]]) {
+    const c = { ...steppedFusionCap(rar), planned: { shape: null }, pick: {} };
+    for (const e of c.events) e.boxes.reveal = { x: 10, y: 60, w: 370, h: 240 };
+    const p = planClip(c), bad = checkPlan(p, PILL);
+    check(`planned fusion, ${n} round(s): passes the plan checks (${p.total.toFixed(2)} s, at most 12.04 s)`, !bad.length && p.total <= 12.04, bad.join('; '));
+    check(`planned fusion, ${n} round(s): every fusion shown, the last is the best, calm, the heading under the card masked`, p.reveals.length === n && calm(p) && p.frames.filter(f => f.revealed && !f.tiles).every(f => f.maskFrom === 305));
+    if (n < 3) check(`planned fusion, ${n} round(s): the newborn's close-up is a hold of 1.5 s or more`, p.pieces.some(q => /close-up/.test(q.label) && q.hold && q.out1 - q.out0 >= 1.5));
+    if (n === 1) check('planned fusion, one round: each parent alone first', p.frames[0].tiles.length === 1 && p.frame0.what === 'the first parent');
+  }
+  {
+    let threw = false; try { planClip({ ...steppedFusionCap([['rare', true], ['common', false]]), planned: {}, pick: {} }); } catch { threw = true; }
+    check('planned fusion: one that does not end on its best is refused', threw);
+  }
+  const stepped = sec => Array.from({ length: sec * 60 }, (_, k) => ({ f: `${String(k).padStart(5, '0')}.png`, t: k / 60, h: `h${k}` }));
+  const CARD = { card: { x: 87, y: 57, w: 216, h: 384 }, art: { x: 109, y: 124, w: 171, h: 171 }, head: { x: 100, y: 69, w: 190, h: 39 }, win: { x: 100, y: 115, w: 190, h: 190 } };
+  const top = { x: 10, y: 60, w: 370, h: 540 }, grid = { x: 22, y: 70, w: 345, h: 400 };
+  const fus = steppedFusionCap([['uncommon', true]]).events[0], d0 = fus.pairAt;
+  const bout = { t0: 1, end: 15, you: { name: 'A B', art: { x: 58, y: 365, w: 84, h: 84 } }, foe: { name: 'C D', art: { x: 248, y: 90, w: 84, h: 84 } }, ring: { x: 44, y: 76, w: 302, h: 395 }, winBox: { x: 35, y: 130, w: 320, h: 420 }, marks: [{ t: 4, line: 'A B: x', dmg: 20 }, { t: 6, line: 'C D: y', counter: true, dmg: 5 }, { t: 14.5, line: 'A B: z', dmg: 50 }] };
+  const shots = {
+    sparring: { events: [], bout, frames: stepped(20) },
+    growup: { events: [], pick: { name: 'A B', rarity: 'common' }, ages: ['baby', 'kid', 'teen'].map((age, i) => ({ age, level: 1 + 5 * i, a: 1 + 5 * i, b: 4.4 + 5 * i, ...CARD })), three: { a: 16, b: 19, box: { x: 40, y: 200, w: 300, h: 150 } }, frames: stepped(20) },
+    dexfill: { events: [{ ...fus, heldTo: d0 + 2.2, boxes: { ...fus.boxes, reveal: { x: 10, y: 60, w: 370, h: 240 } } }], pick: {}, fill: { before: { a: d0 + 2.3, b: d0 + 2.35 + 2.6, box: { x: 75, y: 300, w: 58, h: 70 } }, after: { headA: d0 + 9, headB: d0 + 11, head: top, a: d0 + 11.2, b: d0 + 13.8, box: { x: 75, y: 300, w: 58, h: 70 } } }, frames: stepped(20).map(f => ({ ...f, t: f.t + 99 })) },
+    dexpan: { events: [], card: { a: 1, b: 4, name: 'A B', rarity: 'common', ...CARD }, pages: [0, 1].map(k => ({ el: 'tide', head: top, headA: 5 + 8 * k, headB: 7 + 8 * k, a: 8 + 8 * k, b: 12 + 8 * k, grid })), frames: stepped(24) },
+  };
+  for (const [moment, c] of Object.entries(shots)) {
+    const p = planClip({ moment, method: 'stepped', segments: [], ...c }), bad = checkPlan(p, PILL);
+    check(`${moment}: passes the plan checks (${p.total.toFixed(2)} s, at most 12.04 s)`, !bad.length && p.total <= 12.04, bad.join('; '));
+    check(`${moment}: calm, and every shot at least 1.4 s`, calm(p) && [...new Set(p.pieces.map(q => q.group))].every(g => p.pieces.filter(q => q.group === g).reduce((n, q) => n + q.out1 - q.out0, 0) >= 1.4 - 1e-6));
+  }
+  {
+    const p = planClip({ moment: 'sparring', method: 'stepped', segments: [], ...shots.sparring });
+    check('sparring: the answered wind-up is the exchange; the win is the last shot', p.pieces.some(q => /exchange/.test(q.label) && q.a < 6 && q.b > 6) && p.pieces[p.pieces.length - 1].label === 'the win');
+    const early = { ...bout, end: 4 }; let threw = false; try { planClip({ moment: 'sparring', segments: [], events: [], bout: early, frames: stepped(20) }); } catch { threw = true; }
+    check('sparring: a bout too short for an exchange and the finish is refused', threw);
+    const q = planClip({ moment: 'dexpan', method: 'stepped', segments: [], ...shots.dexpan }), pan = q.frames.slice(0, Math.round(q.endCardFrom * 60)).filter(f => /across/.test(f.piece));
+    check('dexpan: the camera moves on every frame of a page, at an even pace, inside the screen', pan.every((f, i) => !i || pan[i - 1].piece !== f.piece || f.crop.x !== pan[i - 1].crop.x) && pan.every(f => f.crop.x >= 0 && f.crop.x + f.crop.w <= 390 && f.crop.y >= 0 && f.crop.y + f.crop.h <= 693));
+  }
   console.log(failed ? `\nSELFTEST (calm-hd): ${failed} FAILED` : '\nSELFTEST (calm-hd): OK');
   process.exit(failed ? 1 : 0);
 }

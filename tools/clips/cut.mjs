@@ -51,6 +51,7 @@ export function frameAt(frames, t) {
  */
 export function cropFor(piece, zoom = CLIP.zoom) {
   const A = piece.anchor;
+  if (piece.view) return piece.view;
   if (piece.noShow) { const c = eggCrop(piece.egg, piece.noShow, zoom); if (c) return c; } // (none: the old framing, which the self-check then fails)
   let w;
   if (piece.mode === 'creature') w = piece.art.w / zoom.creatureShare;
@@ -197,7 +198,9 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
     const st = i < nBody ? beatState(i / fps, beats, fps) : { scale: 1, rot: 0, dx: 0, blur: 0, flash: 0, ring: null };
     const si = frameAt(frames, tc + 1e-6); // (a stepped capture's frames sit exactly on the 1/60 s grid: never fall a hair short of one)
     if (p.push && i < nBody) st.scale *= 1 + p.push * (t - p.out0) / (p.out1 - p.out0); // a slow push in
-    outFrames.push({ src: frames[si].f, srcT: frames[si].t, crop: p.crop, ...(p.tiles ? { tiles: p.tiles, backdrop: p.anchor } : {}), ...st, pushed: p.push ?? 0, art: p.art ? toClip(p.art, p.crop) : null, revealed: null, ...(p.popIn ? { popIn: p.group } : {}), piece: p.label });
+    const u = p.viewTo ? (t - p.out0) / (p.out1 - p.out0) : 0, A = p.view, Z = p.viewTo;   // a slow, even camera move
+    const crop = p.viewTo ? { x: A.x + (Z.x - A.x) * u, y: A.y + (Z.y - A.y) * u, w: A.w + (Z.w - A.w) * u, h: A.h + (Z.h - A.h) * u } : p.crop;
+    outFrames.push({ src: frames[si].f, srcT: frames[si].t, crop, ...(p.maskFrom ? { maskFrom: p.maskFrom } : {}), ...(p.tiles ? { tiles: p.tiles, backdrop: p.anchor } : {}), ...st, pushed: p.push ?? 0, art: p.clipArt ?? (p.art ? toClip(p.art, p.crop) : null), revealed: null, ...(p.popIn ? { popIn: p.group } : {}), piece: p.label });
   }
 
   // 4. Reveals: when each picture is on screen and how wide it is in the clip.
@@ -205,8 +208,8 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
     const t = toOut(r.t);
     if (t === null) return null;
     const p = pieceAtOut(t + 1e-4);
-    const box = toClip(r.box, p.crop);
-    return { t: +t.toFixed(3), share: +(box.w / CLIP.width).toFixed(3), box, rarity: r.rarity, isNew: r.isNew, name: r.name, label: r.label, pop: r.opener ? null : popFor(r), settledAt: r.settledAt,
+    const box = r.clipBox ?? toClip(r.box, p.crop);
+    return { t: +t.toFixed(3), share: +(box.w / CLIP.width).toFixed(3), box, rarity: r.rarity, isNew: r.isNew, name: r.name, label: r.label, ...(r.opener ? { opener: true } : {}), pop: r.opener ? null : popFor(r), settledAt: r.settledAt,
       text: r.ui.text.map(b => toClip(b, p.crop)), buttons: r.ui.buttons.map(b => toClip(b, p.crop)) };
   }).filter(Boolean);
   // The picture counts as on screen from its reveal to the end of its group.
@@ -226,7 +229,10 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
   }
   // Frame 0's subject (brief 098): the egg, the two parents, or the opening Dex card.
   const p0 = pieces[0], egg = p0.egg ? toClip(p0.egg, p0.crop) : null;
-  const frame0 = p0.tiles
+  const frame0 = recipe.frame0 ? { share: reveals[0]?.share, ...recipe.frame0, share: +(recipe.frame0.share ?? reveals[0]?.share).toFixed(3) }
+    : recipe.scenes ? { what: 'a creature card', share: reveals[0]?.share ?? 0, boxes: p0.tiles.map(x => x.to) }
+    : p0.tiles?.length === 1 ? { what: 'the first parent', share: +(CONFIG.fusion.artCss * p0.tiles[0].to.w / p0.tiles[0].from.w / CLIP.width).toFixed(3), boxes: p0.tiles.map(x => x.to) }
+    : p0.tiles
     ? { what: 'two parents', share: +(CONFIG.fusion.artCss * p0.tiles[0].to.w / p0.tiles[0].from.w / CLIP.width).toFixed(3), pairShare: +((Math.max(...p0.tiles.map(x => x.to.x + x.to.w)) - Math.min(...p0.tiles.map(x => x.to.x))) / CLIP.width).toFixed(3), boxes: p0.tiles.map(x => x.to) }
     : egg ? { what: 'egg', share: +(egg.w / CLIP.width).toFixed(3), boxes: [egg] }
       : { what: 'species card', share: reveals[0]?.share ?? 0, cardShare: reveals[0]?.share ?? 0, settledAt: reveals[0]?.settledAt, boxes: [reveals[0]?.box] };
@@ -238,7 +244,7 @@ export function planClip(cap, { fps = CLIP.fps } = {}) {
   });
   const flashes = beats.filter(b => b.visual === 'flash').map(b => b.t);
   const plan = {
-    moment: cap.moment, fps, pieces, body, total, endCardFrom, frames: outFrames, beats, cues, reveals, pops, flashes, frame0, panels: recipe.panels ?? [],
+    moment: cap.moment, fps, pieces, body, total, endCardFrom, frames: outFrames, beats, cues, reveals, pops, flashes, frame0, panels: recipe.panels ?? [], limits: { firstRevealBySec: CLIP.firstRevealBySec, holdBeforeEndMaxSec: CLIP.holdBeforeEndMaxSec, ...recipe.limits },
     maxSpeed: Math.max(...pieces.map(p => p.speed)),
     holdBeforeEnd: reveals.length ? +(endCardFrom - reveals[reveals.length - 1].t).toFixed(3) : null,
   };
