@@ -35,7 +35,7 @@ const { chromium } = require('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // --- tiny static server ------------------------------------------------------
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 const server = createServer(async (req, res) => {
   const path = join(ROOT, decodeURIComponent(req.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html'));
   if (!path.startsWith(ROOT) || !existsSync(path)) { res.writeHead(404); return res.end(); }
@@ -4413,6 +4413,28 @@ await test('shipped build over http (1): the service worker installs, precaches 
     assert(s, `${SHELL_A} should hold all ${SW_PRECACHE.length} precache entries`);
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).active.scriptURL);
     assert(scope === base + 'sw.js', 'worker script should be /sw.js, got ' + scope);
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); stop(); }
+});
+
+await test('add to home screen: the shipped page links a manifest whose icons load (192 and 512), one apple-touch-icon, standalone', async () => {
+  const { stop, base } = await shippedServer();
+  const { ctx, page, errors } = await shippedOpen(base);
+  try {
+    const head = await page.evaluate(() => ({
+      manifest: [...document.querySelectorAll('link[rel="manifest"]')].map(l => l.href),
+      touch: [...document.querySelectorAll('link[rel="apple-touch-icon"]')].map(l => l.href),
+      theme: document.querySelector('meta[name="theme-color"]')?.content,
+    }));
+    assert(head.manifest.length === 1 && head.touch.length === 1, 'want one manifest link and one apple-touch-icon: ' + JSON.stringify(head));
+    assert(/^#[0-9a-f]{6}$/i.test(head.theme || ''), 'theme-color meta missing');
+    const m = await page.evaluate(async u => (await fetch(u)).json(), head.manifest[0]);
+    assert(m.display === 'standalone' && m.name && m.short_name && m.theme_color === head.theme, 'manifest fields: ' + JSON.stringify(m));
+    for (const want of ['192x192', '512x512']) assert(m.icons.some(i => i.sizes === want), 'manifest has no ' + want + ' icon');
+    for (const u of [...m.icons.map(i => new URL(i.src, head.manifest[0]).href), head.touch[0]]) {
+      const r = await page.evaluate(async x => { const r = await fetch(x); return { ok: r.ok, type: r.headers.get('content-type') }; }, u);
+      assert(r.ok && /image\/png/.test(r.type || ''), u + ' did not load as a PNG: ' + JSON.stringify(r));
+    }
     assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   } finally { await ctx.close(); stop(); }
 });

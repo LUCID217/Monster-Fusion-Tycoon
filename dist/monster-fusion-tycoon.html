@@ -2,11 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="4593388c72">
+<meta name="mft-build" content="7250957a4a">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Fusion Tycoon</title>
 <!-- Inline favicon: no external fetches, and no favicon.ico 404 in console. -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AC%3C/text%3E%3C/svg%3E">
+<!-- Add to Home Screen (light install: manifest + icons only, no new worker; the game's own sw.js is unchanged). -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+<meta name="theme-color" content="#fff4e8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Monster Fusion">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 /* ============================================================================
    Monster Fusion Tycoon — all styling.
