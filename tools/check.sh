@@ -34,7 +34,7 @@ fi
 DIST=dist/monster-fusion-tycoon.html
 bash tools/release_guard.sh   # brief 026: no provisional art on main
 bash tools/browser_floor.sh   # briefs 056, 061: nothing newer than Chrome 89 / iOS 16.4 in js/ or the service worker; floor line vs import map
-SOURCES=(js css index.html moved.html tools/build-single.mjs tools/sw.template.js tools/sw.kill.js assets/creatures)
+SOURCES=(js css index.html moved.html manifest.webmanifest tools/build-single.mjs tools/sw.template.js tools/sw.kill.js assets/creatures assets/app)
 MOVED=dist-moved/index.html   # brief 085: the old address's hand-over build, rebuilt and checked with dist/
 before=$(git hash-object "$DIST" 2>/dev/null || echo none)
 moved_before=$(git hash-object "$MOVED" 2>/dev/null || echo none)

@@ -196,6 +196,10 @@ html = html.replace(
   `<script type="module">import 'main';</script>`,
 );
 
+// Add to Home Screen (light install): the manifest and its icons ship as plain files next to the page. The one-file
+// offline build has nowhere to fetch them from, so it drops those two links (no 404 in the console).
+const APP_FILES = ['manifest.webmanifest', 'assets/app/icon-192.png', 'assets/app/icon-512.png', 'assets/app/apple-touch-icon.png'];
+if (OFFLINE) html = html.replace(/<link rel="manifest"[^>]*>\n/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n/, '');
 const page = OFFLINE ? 'monster-fusion-tycoon-offline.html' : 'monster-fusion-tycoon.html';
 put(join(outDir, page), html);
 
@@ -221,6 +225,7 @@ if (!OFFLINE) {
   // Pictures carry a content hash (?v=...), so they keep a year; the worker and the page are always checked.
   // The kill build writes the same file: its sw.js must never be cached either (ADR 0012).
   put(join(outDir, '_headers'), HEADERS);
+  for (const f of APP_FILES) put(join(outDir, f), readFileSync(join(root, f)));
 }
 
 const kb = n => (n / 1024).toFixed(0);
