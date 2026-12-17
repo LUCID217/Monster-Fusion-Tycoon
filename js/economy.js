@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, creaturesInHabitat, habitatCapacity, ownedCreatureCount } from './state.js';
+import { S, session, creaturesInHabitat, habitatCapacity, ownedCreatureCount } from './state.js';
 import { earnCoins, grant, spendCost } from './wallet.js';
 import { useAllowance, windowNo, clockBehind, noteClock } from './limits.js';
 import { baseRevenuePerSec, maintenancePerSec, grownStats } from './creature.js';
@@ -426,6 +426,19 @@ export function buyKeeper(h) {
   return { ok: true, level: h.keeper };
 }
 
+// --- Coins that wait for the keeper's tap (Eugene, report 126 E2: no) -------------
+// Whatever a chest holds when the page loads (away time included) waits for the keeper's own tap: the Keeper banks
+// only what the chest gains while the game is open. Kept in state.js `session` for this page load only (no save
+// field): after a reload, what is in the chest waits again.
+const held = session.heldForTap; // habitat id -> whole coins waiting for a tap
+/** Call once on boot, after offline progress: every chest's current coins wait for a tap. */
+export function holdChestsForTap() {
+  held.clear();
+  for (const hid of S.habitatOrder) if (S.habitats[hid]) held.set(hid, Math.floor(S.habitats[hid].pool || 0));
+}
+/** Coins in this chest waiting for the keeper's tap (the Keeper leaves them). */
+export function heldForTap(h) { return h ? Math.min(held.get(h.id) || 0, Math.floor(h.pool || 0)) : 0; }
+
 // --- The tick ----------------------------------------------------------------
 
 /**
@@ -447,8 +460,9 @@ export function economyTick(dt, { keepers = true, now = Date.now() } = {}) {
     // A chest already over its cap (a Joyful island turned Content) keeps what it holds but gains no more.
     h.pool = Math.max(0, net >= 0 ? Math.max(before, Math.min(cap, before + net * dt)) : before + net * dt);
     gained += h.pool - before;
-    if (keepers && h.keeper >= 1 && h.pool >= 1) {
-      const move = Math.floor(Math.min(h.pool, keeperBudgetLeft(h, now)));
+    if (held.has(hid)) held.set(hid, heldForTap(h)); // upkeep may have eaten into what waits
+    if (keepers && h.keeper >= 1 && h.pool - heldForTap(h) >= 1) {
+      const move = Math.floor(Math.min(h.pool - heldForTap(h), keeperBudgetLeft(h, now)));
       if (move >= 1) {
         h.pool -= move;
         h.kBanked += move;
@@ -471,6 +485,7 @@ export function collectHabitat(h, { essence = true } = {}) {
   const amount = Math.floor(h.pool);
   if (amount <= 0) return 0;
   h.pool -= amount;
+  held.delete(h.id);
   earnCoins(amount, 'collect');
   if (essence) countCollect();
   return amount;

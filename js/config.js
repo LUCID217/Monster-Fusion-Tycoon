@@ -570,6 +570,12 @@ export const CONFIG = {
     },
     revealPops: 3,             // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
+    // Chest burst (report 126 E2): tapping Collect pops the island's chest open and coins fly to the purse.
+    // Presentation only. Coins = min + perDecade × log10(amount), capped (maxBig for Collect all); none under reduced motion.
+    // Sparkles = coins × sparkleRatio. Sound: a chest pop and a shower of coin chinks (more chinks for more coins), at
+    // volume × (1 + volumePerDecade × log10(amount)), capped at volumeMax; follows fusionReveal.sound.
+    coinBurst: { min: 5, perDecade: 3, max: 16, maxBig: 28, spreadPx: 64, durationMs: 750, staggerMs: 22, sparkleRatio: 0.8, tapShieldMs: 350, tapShieldPx: 40,
+      volume: 0.05, volumePerDecade: 0.12, volumeMax: 0.08, chinksMin: 5, chinksMax: 16 },
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
     moneyHintMs: 15000,         // brief 053: Cinder's one-time currency hint stays this long unless tapped away
     // Storybook Dex (brief 046): turning a page by swipe or drag.

@@ -12,7 +12,7 @@ import {
 } from './save.js';
 import { showExportModal, showImportModal, showRestoreModal, sayTransferDone, handleImportHash } from './ui_transfer.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
-import { ensureStarterHabitat, applyOfflineProgress, placeCreature } from './economy.js';
+import { ensureStarterHabitat, applyOfflineProgress, placeCreature, holdChestsForTap } from './economy.js';
 import { setAwayReport } from './ui_menagerie.js';
 import { noteClock } from './limits.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
@@ -197,6 +197,7 @@ function boot() {
     const rep = applyOfflineProgress(offlineSec);
     if (rep && rep.earned >= 1) setAwayReport(rep);
   }
+  holdChestsForTap(); // report 126 E2: what the chests hold now (away time included) waits for the keeper's tap
 
   wireHelpButton();
 

@@ -19,6 +19,7 @@ import {
 } from './ui.js';
 import { saveGame } from './save.js';
 import { allowanceText, spanText } from './limits.js';
+import { chestBurst, tapShield } from './ui_burst.js';
 import { artImage } from './art.js';
 import { showShareModal } from './ui_share.js';
 import { displayName } from './creature.js';
@@ -41,13 +42,21 @@ function awayHtml() {
   const r = awayReport, E = CONFIG.economy;
   const counted = r.away > r.seconds ? ` (${spanText(r.seconds * 1000)} counted)` : '';
   const full = r.full.length ? `<div class="good" style="font-size:.8rem">Full: ${r.full.map(esc).join(', ')}. A full chest stops filling until you collect.</div>` : '';
+  // What waits for the keeper's tap now (report 126 E2: the Keeper never banks what came in while away).
+  const waiting = S.habitatOrder.map(hid => S.habitats[hid]).filter(h => h && Math.floor(h.pool) >= 1);
+  const total = waiting.reduce((n, h) => n + Math.floor(h.pool), 0);
+  const list = waiting.length ? `<div class="away-list num" style="font-size:.8rem;margin-top:4px">${waiting.map(h =>
+    `<div class="row spread"><span>🧰 ${esc(h.name)}</span><b class="gold">${fmt(Math.floor(h.pool))}</b></div>`).join('')}</div>` : '';
   return `<div class="section away-panel" id="away-panel">
     <h3 style="margin:0 0 4px">⏳ While you were away${r.away ? ` · ${spanText(r.away * 1000)}` : ''}${counted}</h3>
     <div><b class="gold num">+${fmt(Math.floor(r.earned))}</b> 🪙 went into your island chests.</div>
-    ${full}
+    ${full}${list}
     <div class="dim" style="font-size:.78rem;margin-top:4px">Away time fills chests only: up to one full chest per island, and at most
-      ${spanText(E.offlineCapSeconds * 1000)} counted. A Keeper banks it for you while the game is open (up to one chest every 4 h); otherwise tap Collect.</div>
-    <div class="row" style="justify-content:flex-end;margin-top:6px"><button id="away-ok" class="primary">OK</button></div>
+      ${spanText(E.offlineCapSeconds * 1000)} counted. It waits in the chests for your tap; Keepers only bank what comes in while you play.</div>
+    <div class="row" style="justify-content:flex-end;gap:6px;margin-top:6px">
+      <button id="away-ok" class="ghost">Later</button>
+      ${total >= 1 ? `<button id="away-collect" class="primary">🧰 Collect all ${fmt(total)}</button>` : ''}
+    </div>
   </div>`;
 }
 
@@ -157,11 +166,22 @@ function render(panel) {
   }
 
   panel.querySelector('#away-ok')?.addEventListener('click', () => { awayReport = null; render(panel); });
+  panel.querySelector('#away-collect')?.addEventListener('click', e => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true; tapShield(e); // pays once; a quick second tap lands nowhere
+    const got = collectRevenue();
+    if (got > 0) { chestBurst(btn, got, { big: true }); toast(`Collected <b class="gold">${fmt(got)}</b> 🪙`, 'gold'); }
+    awayReport = null; renderResources(); render(panel);
+  });
 
   // -- wire: collect
-  panel.querySelector('#btn-collect')?.addEventListener('click', () => {
+  panel.querySelector('#btn-collect')?.addEventListener('click', e => {
+    if (e.currentTarget.disabled) return;
+    e.currentTarget.disabled = true; tapShield(e); // pays once
     const ess0 = S.resources.essence;
     const got = collectRevenue();
+    if (got > 0) chestBurst(panel.querySelector('#btn-collect'), got, { big: true });
     const ess = S.resources.essence - ess0; // 0 once the 4-hour collectEssence allowance is used (brief 076)
     if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> 🪙${ess > 0 ? ` (+${ess} 💠)` : ''}`, 'gold');
     renderResources(); render(panel);
@@ -320,9 +340,13 @@ function chestHtml(h) {
 function wireHabitat(panel, h) {
   const root = panel.querySelector(`[data-habitat="${h.id}"]`);
   if (!root) return;
-  root.querySelector('.hb-collect')?.addEventListener('click', () => {
-    const ess0 = S.resources.essence;
+  root.querySelector('.hb-collect')?.addEventListener('click', e => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true; tapShield(e); // pays once: the chest is emptied below and the panel redrawn
+    const ess0 = S.resources.essence, fill = Math.min(1, (h.pool || 0) / Math.max(1, chestCap(h)));
     const got = collectHabitat(h);
+    if (got > 0) chestBurst(btn, got, { fill });
     const ess = S.resources.essence - ess0;
     if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> 🪙${ess > 0 ? ` (+${ess} 💠)` : ''}`, 'gold');
     renderResources(); render(panel);

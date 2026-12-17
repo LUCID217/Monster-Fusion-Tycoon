@@ -100,6 +100,10 @@ export function newDeviceId() {
 
 /** The live state. Replaced wholesale by load/wipe via setState(). */
 export let S = freshState();
+/** Session-only state: lives for one page load and is never saved (no save field, report 126 E2).
+ *  heldForTap: habitat id -> whole coins that were in the chest at boot (away time included); they wait for the
+ *  keeper's tap, and the Keeper banks only what the chest gains while the game is open. */
+export const session = { heldForTap: new Map() };
 
 export function setState(next) { S = next; }
 

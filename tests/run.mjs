@@ -9049,6 +9049,74 @@ await test('economy A: away time fills chests only (1 h, 4 h, 3 weeks capped at 
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
 });
 
+await test('economy follow-up (report 126 E1/E2): away coins wait for the tap (the Keeper banks only in-session gains); Collect and Collect all pay exactly once, double taps too, with a chest burst; no particles under reduced motion', async () => {
+  // A v14 save last seen an hour ago, Keeper 1 with its whole window budget free.
+  const made = await (async () => {
+    const p = await openPage();
+    await econSetup(p.page, { rarity: 'rare', n: 3, element: 'ember' });
+    const raw = await p.page.evaluate(async () => {
+      const { S } = await import('/js/state.js');
+      const h = S.habitats[S.habitatOrder[0]];
+      h.keeper = 1; h.kBanked = 0; h.decorations = 2; S.counters.collects = 20;
+      S.lastSeen = Date.now() - 3600 * 1000; S.clock.maxSeen = S.lastSeen;
+      return JSON.stringify(S);
+    });
+    await p.ctx.close();
+    return raw;
+  })();
+  const coinsSeeded = JSON.parse(made).resources.coins;
+  const back = await openPage(BASE, { init: seedOnce(made), scale: 3 });
+  const pg = back.page;
+  const s1 = await pg.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const Ec = await import('/js/economy.js');
+    const h = S.habitats[S.habitatOrder[0]], pool0 = Math.floor(h.pool), c0 = S.resources.coins;
+    for (let i = 0; i < 5; i++) Ec.economyTick(0.001);
+    const afterTicks = S.resources.coins - c0;
+    h.pool += 100; Ec.economyTick(0.001); // an in-session gain: the Keeper banks it
+    return { pool0, afterTicks, inSession: S.resources.coins - c0 - afterTicks, waits: Math.floor(h.pool), coins: S.resources.coins };
+  });
+  assert(s1.pool0 > 100 && s1.afterTicks === 0, `away coins must wait for the tap: ${JSON.stringify(s1)}`);
+  assert(s1.inSession === 100 && s1.waits >= s1.pool0, `the Keeper banks in-session gains only: ${JSON.stringify(s1)}`);
+  // The away panel lists the island and Collect all pays once, double tap included.
+  const panel = await pg.$eval('#away-panel', el => el.innerText);
+  const islandName = await pg.evaluate(async () => { const { S } = await import('/js/state.js'); return S.habitats[S.habitatOrder[0]].name; });
+  assert(/Collect all/.test(panel) && panel.includes(islandName), 'away panel lists what waits per island: ' + panel);
+  const waitingTotal = await pg.evaluate(async () => { const { S } = await import('/js/state.js'); return S.habitatOrder.reduce((n, id) => n + Math.floor(S.habitats[id].pool), 0); });
+  // A real double tap: the second tap must neither pay again nor land on the button that slides under the finger.
+  await pg.dblclick('#away-collect');
+  await pg.waitForTimeout(250);
+  const mid = await pg.evaluate(() => ({ coins: document.querySelectorAll('.coin-burst').length, sparks: document.querySelectorAll('.spark-burst').length,
+    chest: document.querySelectorAll('.chest-pop').length, pe: [...document.querySelectorAll('.coin-burst,.spark-burst,.chest-pop')].every(e => getComputedStyle(e).pointerEvents === 'none') }));
+  assert(mid.coins >= 5 && mid.sparks >= 1 && mid.chest === 1 && mid.pe, 'Collect all burst: ' + JSON.stringify(mid));
+  assert(await pg.$eval('#tabs .tab.active', b => b.dataset.tab) === 'menagerie', 'the second tap of a double tap opened another tab');
+  if (process.env.SHOT_ECON) await pg.screenshot({ path: join(process.env.SHOT_ECON, 'econ-collect-all-burst-390-dpr3.png') });
+  const s2 = await pg.evaluate(async () => { const { S } = await import('/js/state.js'); return S.resources.coins; });
+  // Live ticks between the read and the tap may add a coin or two (the Keeper banks in-session gains); a second pay would double it.
+  assert(s2 - s1.coins >= waitingTotal && s2 - s1.coins <= waitingTotal + 10, `Collect all must pay exactly once: +${s2 - s1.coins}, waiting ${waitingTotal}`);
+  await pg.waitForTimeout(1500);
+  assert(await pg.evaluate(() => document.querySelectorAll('.coin-burst,.spark-burst,.chest-pop').length) === 0, 'burst pieces must be removed');
+  // Island Collect: a fuller chest, a rapid double tap, pays once.
+  const c3 = await pg.evaluate(async () => { const { S } = await import('/js/state.js'); S.habitats[S.habitatOrder[0]].keeper = 0; S.habitats[S.habitatOrder[0]].pool = 1200.4; (await import('/js/ui.js')).renderActiveTab(); return S.resources.coins; });
+  await pg.waitForTimeout(100);
+  await pg.$eval('#tab-menagerie .hb-collect', b => { b.click(); b.click(); });
+  await pg.waitForTimeout(200);
+  const c4 = await pg.evaluate(async () => (await import('/js/state.js')).S.resources.coins);
+  assert(c4 - c3 >= 1200 && c4 - c3 <= 1205, `island Collect must pay exactly once: +${c4 - c3}`);
+  assert(await pg.evaluate(() => document.querySelectorAll('.coin-burst').length) >= 5, 'island Collect should burst');
+  // Reduced motion: no particles; the coins still pay.
+  await pg.waitForTimeout(1500);
+  await pg.emulateMedia({ reducedMotion: 'reduce' });
+  const c5 = await pg.evaluate(async () => { const { S } = await import('/js/state.js'); S.habitats[S.habitatOrder[0]].pool = 300; (await import('/js/ui.js')).renderActiveTab(); return S.resources.coins; });
+  await pg.waitForTimeout(100);
+  await pg.click('#tab-menagerie .hb-collect');
+  await pg.waitForTimeout(150);
+  const rm = await pg.evaluate(async () => ({ parts: document.querySelectorAll('.coin-burst,.spark-burst,.chest-pop').length, coins: (await import('/js/state.js')).S.resources.coins }));
+  assert(rm.parts === 0 && rm.coins - c5 >= 300 && rm.coins - c5 <= 305, 'reduced motion: ' + JSON.stringify(rm));
+  assert(coinsSeeded <= s1.coins, 'purse');
+  assert(back.errors.length === 0, 'console errors: ' + back.errors.join(' | '));
+  await back.ctx.close();
+});
+
 await test('economy A migration: a v13 save boots as v14 (collect pool paid in, Auto-Collector → Keeper 1 on every island, trainers, class moves kept); backed up first; idempotent; transfer round-trips v14 and still reads v13; a v15 save is left untouched', async () => {
   const v13 = JSON.parse(dexV12Raw(s => {
     s.version = 13; s.shop = { r: Math.floor(Date.now() / 1000 / 14400), bought: [0, 0] };
