@@ -11,7 +11,7 @@
 
 import { CONFIG, ELEMENTS, ELEMENT_CYCLE, TYPES, CLASS_KEYS, CLASSES } from './config.js';
 import { S } from './state.js';
-import { registerTab, mountArt, mountShowcase, mountListCard, listCardsOn, esc, openModal, closeModal, setDexWarmList, currentTab } from './ui.js';
+import { registerTab, mountArt, mountShowcase, mountListCard, listCardsOn, esc, openModal, closeModal, setDexWarmList, currentTab, openCardView } from './ui.js';
 import { tryImportString } from './ui_share.js';
 import { displayName, bodyLabel, hybridFamily } from './creature.js';
 import { DEX_PAGES, DEX_PER_ELEMENT, DEX_TOTAL, dexKey } from './dex.js';
@@ -250,6 +250,8 @@ if (typeof document !== 'undefined') {
 /** Brief 090: the Dex window's line under a species card: its best find (Dex records keep no stats). */
 const bestMeta = (sp, e) => `${ELEMENTS[sp.element].icon}${CLASSES[sp.cls].icon} Best: <span class="sc-rarity">${e.rarity}</span> · Lv ${bestLevelOf(e)}`;
 
+const stageMeta = (sp, s) => `${ELEMENTS[sp.element].icon}${CLASSES[sp.cls].icon} ${s.label} · Lv ${s.minLevel}`;
+
 /** The species window for a Dex cell: a hybrid shows its family name, both bodies and its hybrid picture.
  *  Brief 090: with showcase cards on, the hybrid's picture is a card, and a base species' stage cards are small
  *  cards (an unreached stage blacked out, with its unlock hint). */
@@ -269,12 +271,20 @@ function showBookSpecies(sp, e) {
       <div class="dim" style="margin-top:4px">Seen ${e.count} time${e.count === 1 ? '' : 's'}</div>
     </div>
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="sp-close">Close</button></div>`);
-  if (sp.pair) mountShowcase(m.querySelector('#dex-showcase'), c, { meta: bestMeta(sp, e) });
+  const own = Object.values(S.creatures).find(x => dexKey(x) === dexKey(sp));
+  if (sp.pair) mountShowcase(m.querySelector('#dex-showcase'), c, { meta: bestMeta(sp, e), full: true });
   else for (const s of STAGE_CARDS()) {
     const slot = m.querySelector(`.stage-card[data-stage="${s.stage}"]`);
-    const stageC = { ...c, level: s.minLevel };
-    if (!cards) { mountArt(slot.querySelector('.stage-art'), stageC); continue; }
+    const stageC = { ...c, level: s.minLevel, stats: own?.stats }; // stats: one the keeper owns (Dex records keep none)
     const locked = slot.classList.contains('locked');
+    if (!locked) { // ship item 5: a reached stage opens its full card; Back returns here
+      const open = () => openCardView(stageC, stageMeta(sp, s), () => showBookSpecies(sp, e));
+      slot.setAttribute('role', 'button');
+      slot.tabIndex = 0;
+      slot.onclick = open;
+      slot.onkeydown = ev => { if (ev.key === 'Enter') open(); };
+    }
+    if (!cards) { mountArt(slot.querySelector('.stage-art'), stageC); continue; }
     // The slot keeps its .stage-card hooks; its contents become a small showcase card (the picture box keeps .stage-art).
     const host = document.createElement('div');
     slot.replaceChildren(host);

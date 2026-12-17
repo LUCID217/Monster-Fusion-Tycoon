@@ -1,19 +1,13 @@
 // ============================================================================
-// ui_card.js — the showcase card (briefs 047, 090): a creature as a collectible card, ETS's own design.
-// The existing 2D picture sits in a window inside a frame built from its element colours, with the rarity on
-// the edge, name and class at the top, power / charm / vitality bars and a one-line blurb from data
-// (CONFIG.cards.blurb). Faux 3D, all 2D: the card tilts towards the finger, pointer or arrow keys and springs
-// back; the creature layer slides against the frame (parallax); a glare follows the tilt, rare and above get a
-// foil sheen in their element colour; a thin edge and the shadow move with it. Only `transform` and `opacity`
-// change while it moves (no blur, no backdrop-filter, no layout per frame). Under prefers-reduced-motion the card
-// stands still with no glare or sheen.
-// Registered into ui.js on import (like ui_lineage.js), so ui.js never imports a ui_* module; callers use
-// mountShowcase() in ui.js, which falls back to the plain picture when CONFIG.cards.enabled is off.
+// ui_card.js: the showcase card (briefs 047, 090, 102; ship item 5): the creature as a collectible card. Element
+// frame, rarity edge, name and class, stat bars, blurb from data. Faux 3D tilt, parallax, glare and foil, all 2D
+// (transform and opacity only); still under prefers-reduced-motion. Registered into ui.js on import; callers use
+// mountShowcase() / mountListCard() / openCardView() in ui.js.
 // ============================================================================
 
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { displayName, grownStats, hybridFamily } from './creature.js';
-import { hybridPairOf } from './art.js';
+import { hybridPairOf, creatureHiUrl } from './art.js';
 import { setShowcaseBuilder, esc, elementIcons, levelText } from './ui.js';
 
 const PLUM = '#2A2238'; // the art's outline colour (README art direction), not tuning
@@ -36,23 +30,18 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
 
 const STAT_ROWS = [['power', 'Power'], ['charm', 'Charm'], ['vitality', 'Vitality']];
 
-/**
- * Build a showcase card for a creature (or a creature-shaped Dex record). Returns { card, art }: the caller puts
- * `card` on the page and mounts the picture into `art` (ui.js mountShowcase does both).
- * opts: mini (a small stage card: title, picture, hint only; no tilt), locked (the picture drawn dark), title,
- * hint, meta (HTML for the line under the window; default "🔥 Lv 3 · rare"; '' for none), artClass (the picture box's
- * class), className (extra classes on the card), list (brief 102: a list card for the menagerie and the Dex: a mini
- * card with the name (ellipsis), the meta line and `foot`, never tilting; rare and above show the foil at rest, still),
- * foot (HTML under the meta line, list cards only).
- */
+/** A showcase card for a creature or Dex record: { card, art } (the caller mounts the picture into art).
+ *  opts: mini, locked (drawn dark), title, hint, meta ('' none), artClass, className, list (brief 102: still list
+ *  card), foot (list only), full (ship item 5: the one full card, 1024 px picture). */
 function showcaseCard(c, opts = {}) {
   const { list = false, locked = false } = opts;
   const mini = opts.mini || list;
+  const full = !!opts.full && !mini && !locked;
   const el = ELEMENTS[c.element] || ELEMENTS.ember;
   const rarity = CONFIG.rarity.colors[c.rarity] ? c.rarity : 'common';
   const foil = (!mini || list) && !locked && isFoil(rarity);
   const card = document.createElement('div');
-  card.className = `show-card${mini ? ' mini' : ''}${list ? ' list' : ''}${foil ? ' foil' : ''}${locked ? ' locked' : ''}${opts.className ? ' ' + opts.className : ''}`;
+  card.className = `show-card${mini ? ' mini' : ''}${list ? ' list' : ''}${foil ? ' foil' : ''}${locked ? ' locked' : ''}${full ? ' full' : ''}${opts.className ? ' ' + opts.className : ''}`;
   card.dataset.rarity = rarity;
   card.style.cssText = `--el:${el.palette[0]};--el-dark:${el.dark};--el-light:${el.palette[3]};--el-accent:${el.palette[2]};--rar:${CONFIG.rarity.colors[rarity]};--plum:${PLUM}`;
   const name = opts.title ?? esc(displayName(c));
@@ -77,9 +66,22 @@ function showcaseCard(c, opts = {}) {
         ${mini || locked ? '' : '<div class="sc-glare" aria-hidden="true"></div>'}
       </div>
     </div>`;
+  if (full) addHiPicture(card, c);
   if (!locked && !list && !reducedMotion()) wireTilt(card, displayName(c)); // list cards stay still (brief 102)
   else card.dataset.still = '1';
   return { card, art: card.querySelector('.sc-art') };
+}
+
+// Ship item 5: the 1024 px picture over the 256 one (outside the art pool), shown once decoded; on failure removed.
+function addHiPicture(card, c) {
+  const url = creatureHiUrl(c);
+  if (!url) return;
+  const img = new Image();
+  img.className = 'sc-hi';
+  img.alt = '';
+  card.querySelector('.sc-layer').appendChild(img);
+  img.src = url;
+  img.decode().then(() => img.classList.add('ready'), () => img.remove());
 }
 
 // --- Tilt: one shared animation loop for the cards that are moving --------------------------------------------

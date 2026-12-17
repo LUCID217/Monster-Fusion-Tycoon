@@ -8,7 +8,7 @@ import { S } from './state.js';
 import { fusionCost, fusionTimeSec, canFuse, startFusion, fusionOdds } from './fusion.js';
 import { classRecipeTableHtml, elementCycleHtml } from './ui_help.js';
 import {
-  registerTab, creatureCard, fmt, esc, toast, renderResources, warmSoon, currentTab, COIN, ESS, REL } from './ui.js';
+  registerTab, creatureCard, showCreatureModal, fmt, esc, toast, renderResources, warmSoon, currentTab, COIN, ESS, REL } from './ui.js';
 import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf } from './creature.js';
 import { saveGame } from './save.js';
 import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix } from './ui_fusion_reveal.js';
@@ -102,14 +102,15 @@ function render(panel) {
     </div>`;
 
   // Selected parents in the stage slots.
-  if (a) panel.querySelector('#den-a').appendChild(creatureCard(a, { onClick: () => { pickA = null; render(panel); } }));
-  if (b) panel.querySelector('#den-b').appendChild(creatureCard(b, { onClick: () => { pickB = null; render(panel); } }));
+  if (a) panel.querySelector('#den-a').appendChild(creatureCard(a, { onClick: () => { pickA = null; render(panel); }, onInfo: cc => showCreatureModal(cc) }));
+  if (b) panel.querySelector('#den-b').appendChild(creatureCard(b, { onClick: () => { pickB = null; render(panel); }, onInfo: cc => showCreatureModal(cc) }));
 
   // Roster picker.
   const grid = panel.querySelector('#den-roster');
   for (const c of roster) {
     grid.appendChild(creatureCard(c, {
       selected: c.id === pickA || c.id === pickB,
+      onInfo: cc => showCreatureModal(cc),
       onClick: cc => {
         if (cc.id === pickA) pickA = null;
         else if (cc.id === pickB) pickB = null;

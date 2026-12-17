@@ -523,11 +523,8 @@ function keepImages(panel, before) {
 let showcaseBuilder = null;
 export function setShowcaseBuilder(fn) { showcaseBuilder = fn; }
 
-/**
- * Show a creature in `host` (an empty box): a showcase card while CONFIG.cards.enabled is on, else the plain
- * picture (the box becomes the old `.art-big`). Returns the card element, or null for the plain picture.
- * opts go to the card (see ui_card.js): mini, locked, title, hint, meta, artClass, className.
- */
+/** A creature in the empty box `host`: a showcase card (opts: see ui_card.js), or with cards off the plain picture
+ *  (.art-big). Returns the card, or null. */
 export function mountShowcase(host, c, opts = {}) {
   if (CONFIG.cards.enabled && showcaseBuilder) {
     const { card, art } = showcaseBuilder(c, opts);
@@ -542,15 +539,20 @@ export function mountShowcase(host, c, opts = {}) {
   return null;
 }
 
-/** Brief 102: whether the menagerie grid and the Dex pages show list cards (CONFIG.cards.lists, under cards.enabled). */
+/** Ship item 5: the one full card alone in a window (Bestiary stages); back() runs on its Back button. */
+export function openCardView(c, meta, back) {
+  const m = openModal(`<div class="showcase-host" id="card-view-host"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="card-view-close">Back</button></div>`);
+  mountShowcase(m.querySelector('#card-view-host'), c, { full: true, meta });
+  m.querySelector('#card-view-close').onclick = back;
+}
+
+/** Brief 102: list cards in the menagerie and Dex (CONFIG.cards.lists under cards.enabled). */
 export function listCardsOn() {
   return !!(CONFIG.cards.enabled && CONFIG.cards.lists === true && showcaseBuilder);
 }
 
-/**
- * Brief 102: put a list card (ui_card.js, opts.list) for `c` into `host` and mount its picture through the art node
- * pool (thumb: the Dex's 128px picture). Still: no tilt, no listeners of its own. Returns the card element.
- */
+/** Brief 102: a still list card for `c` in `host`, picture through the art pool (thumb: 128 px). */
 export function mountListCard(host, c, { thumb = false, ...opts } = {}) {
   const { card, art } = showcaseBuilder(c, { ...opts, list: true });
   host.replaceChildren(card);
@@ -560,11 +562,8 @@ export function mountListCard(host, c, { thumb = false, ...opts } = {}) {
 
 // --- Creature card widget ----------------------------------------------------
 
-/**
- * Build a creature card element. opts: { onClick(c), selected, showNet, list }.
- * Used by menagerie, den parent picker, and reserve lists. Brief 102: with `list` (the menagerie) and list cards on,
- * the tile is a small showcase card; it keeps the .creature-card hooks (.art, .cname, .cmeta, .net).
- */
+/** A creature tile. opts: onClick(c), selected, showNet, list (brief 102: a list card, same hooks), onInfo(c) (ship
+ *  item 5: an "i" button opening the card, where a tap on the tile picks: the fusion list). */
 export function creatureCard(c, opts = {}) {
   const card = document.createElement('div');
   card.className = 'creature-card' + (opts.selected ? ' selected' : '');
@@ -586,6 +585,12 @@ export function creatureCard(c, opts = {}) {
     ${netHtml}`;
   mountArt(card.querySelector('.art'), c);
   if (opts.onClick) card.addEventListener('click', () => opts.onClick(c));
+  if (opts.onInfo) {
+    const b = card.appendChild(document.createElement('button'));
+    b.className = 'cc-info';
+    b.textContent = 'i';
+    b.onclick = e => { e.stopPropagation(); opts.onInfo(c); };
+  }
   return card;
 }
 
@@ -654,6 +659,7 @@ const modalEl = () => document.getElementById('modal');
 export function openModal(html) {
   modalEl().innerHTML = html;
   backdrop().classList.remove('hidden');
+  modalEl().scrollTop = 0; // a new window opens at its top, with its card in view
   return modalEl();
 }
 export function closeModal() { backdrop().classList.add('hidden'); }
@@ -742,9 +748,9 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
       ${lineageOpener ? `<div style="margin-top:6px"><button id="btn-lineage" class="ghost">🌳 Lineage</button></div>` : ''}
     </div>
     ${growthHtml(c)}
-    <div style="margin:12px 0">
+    ${CONFIG.cards.enabled ? '' : `<div style="margin:12px 0">
       ${(gs => `${stat('Power', gs.power)}${stat('Charm', gs.charm)}${stat('Vitality', gs.vitality)}`)(grownStats(c))}
-    </div>
+    </div>`}
     ${traitsOf(c).length ? `<div class="section" style="margin-bottom:10px">
       ${traitsOf(c).map(t => `<div class="row spread" style="margin:2px 0">
         <span>${t.icon} <b>${t.name}</b> <span class="dim" style="font-size:.72rem">${t.boon ? '' : 'burden'}</span></span>
@@ -777,7 +783,7 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button id="modal-close">Close</button>
     </div>`);
-  mountShowcase(m.querySelector('#creature-showcase'), c);
+  mountShowcase(m.querySelector('#creature-showcase'), c, { full: true });
   m.querySelector('#modal-close').addEventListener('click', closeModal);
   m.querySelector('#btn-lineage')?.addEventListener('click', () => lineageOpener(c));
   if (wireExtra) wireExtra(m);
