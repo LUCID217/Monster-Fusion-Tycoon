@@ -74,7 +74,14 @@ export const artOptions = { allowProvisional: ART_ALLOW_PROVISIONAL, creatureIma
 export function creatureArtUrl(key, size = 256) {
   const e = CREATURE_ART[key];
   if (!e) return null;
+  if (size === 1024) return CREATURE_ART_INLINE ? null : `${CREATURE_ART_DIR}/1024/${key}.webp?v=${e[1]}`;
   return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${size === 128 ? 128 : 256}/${key}.webp?v=${e[1]}`;
+}
+
+/** Ship item 5: the full card's 1024 px picture (build_creature_art_hi.py), or null. */
+export function creatureHiUrl(c) {
+  const r = resolveCreatureArt(c);
+  return r ? creatureArtUrl(r.key, 1024) : null;
 }
 
 function artEntry(key) {
