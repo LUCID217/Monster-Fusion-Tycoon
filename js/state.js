@@ -17,10 +17,10 @@ export function freshState() {
       relics: CONFIG.economy.startingRelics,
     },
     creatures: {},        // id -> creature (see creature.js); v11 adds level, xp, xpTotal, copies, skills
-    habitats: {},         // id -> { id, biome, level, decorations, name, fixture (v11) }
+    habitats: {},         // id -> { id, biome, level, decorations, name, fixture (v11),
+                          //        keeper, pool, kW, kBanked, tendW (v14: the island's chest, Keeper and Tend) }
     habitatOrder: [],     // display order of habitat ids
     pendingFusion: null,  // { parentSnapshotA, parentSnapshotB, startedAt, resolveAt, childSeed } | null
-    collectPool: 0,       // uncollected coins (manual-collect grind loop)
     discovered: {},       // the Dex: speciesSignature -> { name, element, type, cls, rarity, tier, seed, firstAt, count }.
                           // Base species 'element|type|cls'; hybrid species 'element|hybrid:<pair>|cls', whose entry also
                           // holds `pair` (v10+, ADR 0013). Saves that came through v9 also carry `dexV9` (the v9 discovery
@@ -28,7 +28,6 @@ export function freshState() {
                           // v11: each entry holds `bestLevel`, the best level a creature of the species reached.
     lineage: {},          // childId -> { at, a: parentSnap, b: parentSnap } — ancestry ledger (v4+)
     upgrades: {           // one-time shop purchases
-      autoCollector: false,
       groundskeeper: false,
       fusionRitualist: false,
     },
@@ -87,6 +86,7 @@ export function freshState() {
     // v13 (brief 087): the rotating shop. `r` is the latest rotation the shop has seen (rotating_shop.js), `bought`
     // the copies bought from each slot in it (CONFIG.shop.rotating.slots long).
     shop: { r: Math.floor(Date.now() / 1000 / CONFIG.limits.windowSeconds), bought: new Array(CONFIG.shop.rotating.slots).fill(0) },
+    trainers: {},         // v14: class -> true once that class trainer is hired (trainers brief B)
     lastSeen: Date.now(), // for offline progress on load
   };
 }
@@ -100,6 +100,10 @@ export function newDeviceId() {
 
 /** The live state. Replaced wholesale by load/wipe via setState(). */
 export let S = freshState();
+/** Session-only state: lives for one page load and is never saved (no save field, report 126 E2).
+ *  heldForTap: habitat id -> whole coins that were in the chest at boot (away time included); they wait for the
+ *  keeper's tap, and the Keeper banks only what the chest gains while the game is open. */
+export const session = { heldForTap: new Map() };
 
 export function setState(next) { S = next; }
 

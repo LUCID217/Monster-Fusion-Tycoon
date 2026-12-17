@@ -49,7 +49,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   from config and the art's pair, so creatures saved with Wyrm-era names show
   the current ones (the stored name is never changed). Share strings carry no
   lineage, so an imported hybrid draws its body image and takes that body's name.
-- **Breeding Den** — pick two parents (the roster sorts by newest, level,
+- **Fusion Chamber** (bottom tab "Fusion"; internal key `den`, launch rename 17 Dec 2026) — pick two parents (the roster sorts by newest, level,
   fusion depth, rarity or power and filters by element), pay coins + essence, watch the
   ritual resolve. Parents are consumed. The child resolves **one axis at a time**:
   - *Element* follows the cycle Ember → Stone → Frost → Tide → Grove → Ember.
@@ -233,7 +233,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   prize), pays no coins and is refused at or below the sell floor
   (`mercyMinCreatures`), exactly like selling. The dialog shows the new
   rarity's upkeep before it confirms.
-- **Sharing** — export any creature as an offline share string / URL; import
+- **Sharing** (hidden for launch: `CONFIG.ui.sharing` false, 17 Dec 2026) — export any creature as an offline share string / URL; import
   and view someone else's (view-only: imports never join your game).
 
 ## Rendering choice: DOM + inline SVG
@@ -348,12 +348,12 @@ Everything a designer would tune, in one block, grouped:
 |---|---|
 | `CONFIG.fusion` | fusion coin/essence costs + per-tier scaling, resolve time, stat variance (±25%), per-tier stat growth, max tier, and the per-axis rules: feeds stat bonus, volatile odds/mutation/stat/rarity bonuses, base mutation chance, the rarer-parent type weight and the full-tie type weight |
 | `CONFIG.classes` | Brute revenue/upkeep multipliers, Guardian happiness, Tender upkeep cuts, Seer egg luck + rarity bonus, Trickster mutation bonus |
-| `CONFIG.economy` | per-rarity revenue/sec and maintenance/sec tables, vitality upkeep discount, happiness→revenue curve, the sulk threshold (below it: zero income, full upkeep), happiness drivers (biome match, crowding and the fill where it starts, charm, decorations), collect-pool cap, offline cap + the shortest absence reported, the longest live tick, starting resources |
+| `CONFIG.economy` | economy v14 (brief A, on trial): per-rarity earnings and upkeep per minute, +4% a level, the three happiness bands (Grumpy/Content/Joyful and their multipliers, Joyful chest +25%), Tend (+20 happiness, +10 pool XP once per island per 4 h), chest size by Keeper level and Keeper prices and unlock, vitality upkeep discount, happiness drivers (biome match, crowding and the fill where it starts, charm, decorations), offline cap (4 h; chests are the real cap) + the shortest absence reported, the longest live tick, starting resources |
 | `CONFIG.creatures` | base egg/starter stat roll (min, range, + per rarity step) |
 | `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
-| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence), `rotating` (brief 087: the monster shop's slots, rarity, `copyCoins` 4,000, `copyEssence` 40, `copiesPerRotation` 5, `scheduleRotations` 6) |
+| `CONFIG.shop` | egg price (+50 an egg, capped at 1,000), element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence), `rotating` (brief 087: the monster shop's slots, rarity, `copyCoins` 4,000, `copyEssence` 40, `copiesPerRotation` 5, `scheduleRotations` 6) |
 | `CONFIG.limits` | the 4-hour clock (brief 076): `windowSeconds` 14,400, `maxStoredRefills` 2, and `allowances` (each `refill`, `periodSeconds`, `maxStoredRefills`): `buyEssence` 10, `collectEssence` 2, `paidWins` 1, `buyRelic` 1 per 43,200 s holding 1 |
 | `CONFIG.clock` | the moved-clock guard: `backwardsToleranceSec` 600, `holdMaxSec` 86400 (the longest it holds) |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
@@ -414,7 +414,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 13**.
+- Key: `mft_save`; current **schemaVersion: 14**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -436,6 +436,14 @@ source sheets are kept in `assets/_reference/`.
   shop's state: `r`, the latest rotation the shop has seen, and `bought`, the
   copies bought from each slot in it (the step sets the rotation of the load
   time and nothing bought; it re-files nothing, so it writes no backup).
+  v13→v14 (economy brief A, 17 Dec 2026) is the island economy: each habitat
+  gains its chest `{ keeper, pool, kW, kBanked, tendW }` (pool 0, Keeper 0, or
+  1 on every island when the save had bought the Auto-Collector); the global
+  `collectPool` is paid into the purse (whole coins) and removed, as is
+  `upgrades.autoCollector`; `trainers` `{}` is added (trainers brief B); each
+  creature's `skills` gains its class's two moves at rank 1, so existing
+  creatures keep all four moves. It backs up first. Coin balances are otherwise
+  untouched. This release is the new rollback floor.
 - **v9→v10: the Dex rebuild** (brief 046, ADR 0013). The Dex (`discovered`) is
   keyed by `speciesSignature()`: `element|type|cls` for a base species,
   `element|hybrid:<pair>|cls` for a hybrid species (the pair is the two body

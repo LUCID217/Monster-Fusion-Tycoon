@@ -10,7 +10,7 @@
 import { CONFIG } from './config.js';
 import { S } from './state.js';
 import { saveGame } from './save.js';
-import { currencyIcon } from './ui.js';
+import { currencyIcon, COIN, ESS, REL } from './ui.js';
 import { MONEY, showHelp } from './ui_help.js';
 import { tutorialRunning } from './ui_tutorial.js';
 import { isHatchOpen } from './ui_hatch.js';
@@ -19,7 +19,7 @@ import { isHatchOpen } from './ui_hatch.js';
 const LINES = {
   coins: () => `Those are <b>coins</b>! They buy eggs, fusions and habitats. Your monsters earn them in their
     habitats: tap <b>Collect</b> to bank them.`,
-  essence: () => `You got <b>essence</b>! Every fusion costs a little (${CONFIG.fusion.baseCostEssence} 💠 for two freshly hatched monsters,
+  essence: () => `You got <b>essence</b>! Every fusion costs a little (${CONFIG.fusion.baseCostEssence} ${ESS} for two freshly hatched monsters,
     less with 🌱 Fertile parents).
     Collecting, new species, dailies and Ring wins all pay more.`,
   relics: () => `Your first <b>relic</b>! Milestones pay them. Spend them on staff who work for you forever.
@@ -57,7 +57,7 @@ function show(m) {
   el.className = 'toast money-hint';
   el.dataset.money = m.key;
   el.setAttribute('role', 'status');
-  el.innerHTML = `<div class="money-hint-head">🔥 <b>Cinder</b> <span class="dim">· ${currencyIcon(m.icon, m.emoji)} ${m.name}</span></div>
+  el.innerHTML = `<div class="money-hint-head">🔥 <b>Cinder</b> <span class="dim">· ${currencyIcon(m.icon)} ${m.name}</span></div>
     <div class="money-hint-text">${LINES[m.key]()}</div>
     <div class="money-hint-actions"><button class="ghost money-ok">Got it</button><button class="primary money-more">More</button></div>`;
   el.querySelector('.money-ok').addEventListener('click', () => el.remove());

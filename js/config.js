@@ -52,22 +52,48 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   economy: {
     tickSeconds: 1,             // simulation granularity
-    // Revenue: coins/sec = rarityBase * (power/100) * happinessMult * habitatQualityMult * traits
-    rarityRevenuePerSec: {      // base coins/sec by rarity (before all multipliers)
-      common: 1.0, uncommon: 2.5, rare: 6.5, epic: 16, legendary: 42, mythic: 110,
+    // ---- Economy v14 (brief A, economy one-pager sections 2, 4, 5; Eugene 17 Dec "on a trial basis"). ----
+    // Every number below is a tuning knob: change it here and nothing else needs touching.
+    // Earnings per monster per MINUTE = earnPerMinByRarity × happiness band × (1 + earnPerLevel × (level − 1))
+    //   × class × traits (× themed exhibit, × the Meadow's exotic cut). Power and habitat quality no longer count.
+    earnPerMinByRarity: {       // base coins per minute by rarity (common to mythic is ×10, was ×110)
+      common: 10, uncommon: 16, rare: 25, epic: 40, legendary: 65, mythic: 100,
     },
-    // Maintenance: coins/sec drained per creature. Scales super-linearly with
-    // rarity so top creatures are only worth keeping if well-managed.
-    // ON-RAMP: commons are FREE to keep — a new player's roster can never
-    // bleed them dry. Upkeep is a mechanic you grow into as you fuse upward.
-    // NOTE: creatures housed in a SANCTUARY biome (see habitats.sanctuaryBiomes)
-    // bill NO upkeep at all — the meadow is the safe sandbox.
-    rarityMaintenancePerSec: {
-      common: 0, uncommon: 0.25, rare: 1.2, epic: 4, legendary: 14, mythic: 45,
+    earnPerLevel: 0.04,         // +4% earnings for each level above 1
+    // Upkeep per monster per MINUTE: the island's food bill, taken from that island's chest, NEVER from the purse.
+    // Meadow (sanctuary) residents and monsters in the reserve pen eat nothing. Vitality, class and traits still scale it.
+    upkeepPerMinByRarity: {
+      common: 0, uncommon: 2, rare: 5, epic: 10, legendary: 20, mythic: 35,
     },
+    // Happiness bands: three readable steps replace the old curve and the "earns nothing below 25" rule.
+    bands: {
+      grumpyBelow: 40,          // happiness under this is Grumpy...
+      grumpyMult: 0.5,          // ...and earns ×0.5
+      contentMult: 1.0,         // 40..74 is Content: ×1
+      joyfulAt: 75,             // happiness at or above this is Joyful...
+      joyfulMult: 1.5,          // ...and earns ×1.5
+      joyfulChestBonus: 0.25,   // a Joyful island's chest holds +25% (island happiness = its residents' average)
+    },
+    // Tend: one free tap per island per 4-hour window (CONFIG.limits.windowSeconds).
+    tend: {
+      happiness: 20,            // + happiness to every resident of the island until the window ends
+      poolXp: 10,               // + XP to the keeper's XP pool (S.xpPool) per Tend
+    },
+    // Chests and Keepers (per island). chestByKeeper[level] = the coins a chest holds; a chest fills at the island's
+    // net rate and stops when full. The Keeper (level 1+) moves coins from the chest to the purse while the game is
+    // open, up to one chest's worth per 4-hour window. Away time fills chests only. Manual taps are never capped.
+    chestByKeeper: [500, 1500, 5000, 15000, 40000, 100000], // Keeper level 0 (none, tap only) .. 5
+    keeperCost: [               // the price of reaching each Keeper level (index = level); [0] is unused
+      null,
+      { coins: 1500 },
+      { coins: 6000 },
+      { coins: 20000 },
+      { coins: 60000, relics: 1 },
+      { coins: 150000, relics: 2 },
+    ],
+    keeperUnlock: { counter: 'collects', at: 15 }, // the first Keeper is for hire after this many manual collects
+    offlineCapSeconds: 14400,   // away time counted up to 4 hours (each chest's size is the real cap)
     vitalityMaintDiscount: 0.5, // at vitality 100, maintenance is reduced by up to 50%
-    happinessRevenueCurve: 1.3, // revenueMult = (happiness/100)^this — unhappy creatures crater fast
-    unhappyThreshold: 25,       // below this happiness, a creature earns NOTHING (still costs maintenance!)
 
     // Happiness drivers (recomputed continuously, 0..100):
     happinessBase: 55,
@@ -77,8 +103,6 @@ export const CONFIG = {
     happinessCharmFactor: 0.2,  // + charm * this
     happinessDecorPer: 4,       // + per decoration in the habitat (see habitats.maxDecorations)
 
-    collectCapSeconds: 3600,    // uncollected revenue pool caps at 1 hour of income
-    offlineCapSeconds: 7200,    // offline progress simulated up to 2 hours
     offlineMinSeconds: 5,       // shorter absences than this aren't reported as offline progress
     maxTickGapSeconds: 5,       // one live tick simulates at most this much time (a slept tab catches up via offline progress, not here)
     startingCoins: 500,         // Cinder greets new keepers with this (was 250)
@@ -207,7 +231,8 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   shop: {
     eggCostCoins: 100,          // a base (tier-1, random element) creature egg
-    eggCostGrowth: 1.15,        // egg price ×1.15 per egg ever bought (soft cap on egg spam)
+    eggCostStep: 50,            // economy v14: +50 coins per egg ever bought...
+    eggCostCap: 1000,           // ...up to this price (10× the first egg); the element pick adds its surcharge on top
     elementEggSurcharge: 0.5,   // choosing the egg's element costs +50% on top of the egg price
     // Mercy rule: below this many creatures (a pending fusion's child counts
     // as one) eggs are free so the game can't softlock. Selling is refused
@@ -236,14 +261,12 @@ export const CONFIG = {
     radiantEggUnlockFusions: 15,
     radiantEggWeights: { common: 0, uncommon: 0, rare: 70, epic: 25, legendary: 5, mythic: 0 },
     // Staff / automation (one-time purchases):
-    autoCollectorCost: 1500,    // coins: collects revenue automatically every tick
     groundskeeperCost: 3,       // relics: +10 happiness to ALL creatures, forever
     groundskeeperHappiness: 10,
     fusionRitualistCost: 5,     // relics: fusion timers run 2x faster
     fusionRitualistSpeed: 2,
     // Staff unlock gates: hire becomes available once the lifetime counter reaches `at`.
     staffUnlocks: {
-      autoCollector:   { counter: 'collects', at: 15 },
       groundskeeper:   { counter: 'discoveries', at: 8 },
       fusionRitualist: { counter: 'fusions', at: 10 },
     },
@@ -469,7 +492,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 13,         // bump + add a migration in save.js when shape changes
+    schemaVersion: 14,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -485,6 +508,9 @@ export const CONFIG = {
                                 // v12: `limits` (4-hour allowances), items as one ×5 charge, `rev`, `deviceId`,
                                 //      `grantsApplied`; battle.dailyWins gone (brief 076)
                                 // v13: `shop` (the rotating shop's rotation number and copies bought per slot, brief 087)
+                                // v14: per-habitat chest { keeper, pool, kW, kBanked, tendW }; `collectPool` paid into
+                                //      the purse and gone; upgrades.autoCollector → Keeper 1 everywhere; `trainers`;
+                                //      creature.skills hold the class moves (economy brief A)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
@@ -503,21 +529,71 @@ export const CONFIG = {
   },
 
   ui: {
+    // Launch (Eugene 17 Dec 2026): the creature share string is hidden for launch: no Share button, no "Import a
+    // friend's creature" box, no Sharing help section, and a #c=… share link is ignored. The code stays (share.js,
+    // ui_share.js). Presentation, not balance. `true` brings every entry point back.
+    sharing: false,
     // Faux 3D menus (brief 091, docs/design/faux-3d.md): raised panels, windows, tab bar, currency bar, shop and Ring
     // frame, and primary buttons that press down. Presentation, not balance. `false` puts the flat look back everywhere.
     faux3d: true,
     // Habitat islands (brief 092): the Habitats tab shows each habitat as a faux 3D floating island (swipe between
     // them, tap one for its detail). Presentation, not balance. `false` brings back the old list of habitats.
     islands: true,
-    islandViewDefault: '34',    // '34' (3/4, from above at an angle) or '55' (straight on); the keeper's toggle wins
+    // World island (Eugene's playtest, 17 Dec 2026): the Menagerie is one floating island shaped like a cog: the Meadow
+    // zone is the hub in the centre, the five element zones are ring segments around it
+    // (js/ui_world.js, art map js/world_art.js, ISLAND_ART.md). Presentation, not balance. A small "List" toggle
+    // keeps the old list of habitats; `false` brings back the brief 092 island strip.
+    world: true,
+    worldMaxIconsPerZone: 6,    // creatures drawn per zone; the rest show as "+N" (60 fps with 50 creatures)
+    worldMaxZoom: 3,            // pinch / wheel zoom limit (1 = the whole island fits)
+    worldTapSlopPx: 8,          // a press that moves less than this is a tap, not a pan
+    worldWanderMs: 5200,        // one wander loop of a creature on the island (none under prefers-reduced-motion)
+    islandViewDefault: '34',   // '34' (3/4, from above at an angle) or '55' (straight on); the keeper's toggle wins
     islandBobMs: 3600,          // one idle bob up or down (none under prefers-reduced-motion)
     islandBobPx: 5,             // how far an island bobs
     islandTurnMs: 280,          // the slide to the next island
     islandSwipeFraction: 0.18,  // a swipe past this share of an island's width moves to the next; less springs back
     islandTapSlopPx: 8,         // a press that moves less than this is a tap, not a swipe
     islandEdgeDrag: 0.3,        // how far the first and last island follow a swipe that has nowhere to go
-    revealPops: 3,             // times the newborn reveal card pops in, then it sits still
-    revealPopMs: 500,           // length of one pop
+    // Fusion reveal (Eugene's playtest, 17 Dec 2026; js/ui_fusion_reveal.js): a glowing double helix in the parents'
+    // colours, then the newborn's card with a ding and sparkles. Presentation only: the child is already made and
+    // saved before it plays. `enabled: false` brings back the plain reveal card.
+    fusionReveal: {
+      enabled: true,
+      // Tap Fuse: a full-screen helix opens at once; the fusion's timer, odds, result and cost are untouched.
+      tapCloseAfterMs: 2500,    // taps are ignored this long, then a tap closes the helix (the fusion keeps running)
+      maxOpenMs: 10000,         // left alone it closes itself after this long, or turns into the card if the fusion finishes first
+      // On completion. false: straight to the card (ding, sparkles, NEW!). true: a short full-screen helix burst, then the card.
+      // To compare: set finishBurst: true here, then `node tools/build-single.mjs && node tools/build-single.mjs --moved`.
+      finishBurst: false,
+      burstMs: 1500,            // length of that burst
+      reducedMs: 1500,          // prefers-reduced-motion: the Fuse helix closes itself after this (still, no flash, no burst)
+      cardMinMs: 800,           // the card stays at least this long before a tap closes it
+      sparkles: [24, 36, 56, 80, 110, 150], // burst size by rarity, common .. mythic
+      sound: true,              // synthesised ding + glitter (WebAudio, no asset); the game has no mute switch yet
+      volume: 0.08,             // gentle
+    },
+    // Chest burst (report 126 E2): tapping Collect pops the island's chest open and coins fly to the purse.
+    // Presentation only. Coins = min + perDecade × log10(amount), capped (maxBig for Collect all); none under reduced motion.
+    // Sparkles = coins × sparkleRatio. Sound: a chest pop and a shower of coin chinks (more chinks for more coins), at
+    // volume × (1 + volumePerDecade × log10(amount)), capped at volumeMax; follows fusionReveal.sound.
+    coinBurst: { min: 5, perDecade: 3, max: 16, maxBig: 28, spreadPx: 64, durationMs: 750, staggerMs: 22, sparkleRatio: 0.8, tapShieldMs: 350, tapShieldPx: 40,
+      volume: 0.05, volumePerDecade: 0.12, volumeMax: 0.08, chinksMin: 5, chinksMax: 16 },
+    // Egg hatch juice (Eugene, 17 Dec 2026: "more juice for the egg cracks"; js/ui_hatch.js). Each tap wobbles the egg,
+    // grows its cracks and throws shell chips with a crack sound rising in pitch; the last tap splits the shell along
+    // its crack with a soft flash, element sparkles and the card popping out with a ding (NEW! for a first species).
+    // Presentation only: the creature is bought and saved before the egg shows. Reduced motion: no chips, sparkles,
+    // flash or split, a plain fade. `enabled: false` brings back the plain crack-and-reveal.
+    hatchJuice: {
+      enabled: true,
+      chipsPerTap: [5, 8, 11],  // shell chips thrown by tap 1, 2, 3 (later taps reuse the last)
+      burstMs: 420,             // shell split + flash before the card shows (a tap skips it)
+      flashMs: 320,             // the soft white flash
+      sparkles: [34, 46, 64, 86, 110, 140], // burst size by rarity, common .. mythic
+      doneLockMs: 300,          // the card's button ignores taps this long, so a rapid tap cannot close it unseen
+      crackHz: [520, 640, 790, 960], // pitch of the crack sound for tap 1, 2, 3 … (rises)
+      volume: 0.06,             // gentle; follows fusionReveal.sound
+    },
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
     moneyHintMs: 15000,         // brief 053: Cinder's one-time currency hint stays this long unless tapped away
     // Storybook Dex (brief 046): turning a page by swipe or drag.
@@ -609,7 +685,7 @@ export const ART_ALLOW_PROVISIONAL = false;
 
 // TEST BUILD ONLY (brief 027): the dev kit can be opened with ?dev=1. Turn off before a real release:
 // then the kit never loads, even with the flag. tools/release_guard.sh fails on main while it is true.
-export const DEV_KIT_BUILD = false;
+export const DEV_KIT_BUILD = true; // ON for the launch-branch preview (Eugene 17 Dec); MUST be false before merging to main (release_guard.sh enforces)
 
 // ----------------------------------------------------------------------------
 // ELEMENTS — the 5-element cycle (identity data, not balance).

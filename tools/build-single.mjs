@@ -170,6 +170,53 @@ if (OFFLINE) {
     for (const f of want) put(join(outDir, 'assets', 'creatures', String(size), f), readFileSync(join(root, 'assets', 'creatures', String(size), f)));
     prune(join(outDir, 'assets', 'creatures', String(size)), want);
   }
+  // The painted Menagerie island (js/world_art.js ISLAND_PICTURE, 17 Dec 2026): assets/world/ ships as plain files with
+  // a content hash (?v=) like the vinyl library, precached by the worker after the page loads (so it works offline; the
+  // page's own first download is unchanged). The one-file offline build leaves it out and the island falls back to the
+  // code-drawn cog.
+  const worldDir = join(root, 'assets', 'world'), worldKeep = new Set();
+  // The island buildings (assets/world/buildings/, tools/art/cut_buildings.py, 17 Dec 2026): named only in island-fx.js
+  // (so the first download is unchanged); each gets its ?v= hash written into that file before it is hashed itself.
+  const bldDir = join(worldDir, 'buildings'), bldKeep = new Set(), bldPath = {};
+  if (existsSync(bldDir)) for (const f of readdirSync(bldDir)) {
+    if (!/\.webp$/.test(f)) continue;
+    const bytes = readFileSync(join(bldDir, f));
+    put(join(outDir, 'assets', 'world', 'buildings', f), bytes);
+    bldKeep.add(f); bldPath[f] = `buildings/${f}?v=${sha(bytes)}`; gameFiles.push(`assets/world/${bldPath[f]}`);
+  }
+  if (existsSync(join(outDir, 'assets', 'world', 'buildings'))) prune(join(outDir, 'assets', 'world', 'buildings'), bldKeep);
+  if (existsSync(worldDir)) for (const f of readdirSync(worldDir)) {
+    if (!/\.(webp|png|js)$/.test(f)) continue; // js: the island animation (assets/world/island-fx.js), loaded later
+    let bytes = readFileSync(join(worldDir, f));
+    if (f === 'island-fx.js') { let s = bytes.toString('utf8'); for (const [b, p] of Object.entries(bldPath)) s = s.split(`'buildings/${b}'`).join(`'${p}'`); bytes = Buffer.from(s, 'utf8'); }
+    const path = `assets/world/${f}?v=${sha(bytes)}`;
+    put(join(outDir, 'assets', 'world', f), bytes);
+    worldKeep.add(f);
+    if (sources.world_art.includes(`'assets/world/${f}'`)) { sources.world_art = sources.world_art.split(`'assets/world/${f}'`).join(`'${path}'`); gameFiles.push(path); }
+  }
+  if (existsSync(join(outDir, 'assets', 'world'))) prune(join(outDir, 'assets', 'world'), worldKeep);
+}
+
+// The journal look (UI pass, 17 Dec 2026): the currency icons, the paper and leather tiles (assets/ui/) and the two
+// subset fonts (assets/fonts/) ship as plain files with a content hash (?v=), precached by the worker after the page
+// loads; none of them is in the page's first download. The stylesheet names them as ../assets/...; the bundled copy
+// gets the hashed paths. The one-file offline build inlines the three small currency icons and leaves the tiles and
+// fonts out (ui.js never turns them on there).
+const uiUrls = {};
+for (const sub of ['ui', 'fonts']) {
+  const dir = join(root, 'assets', sub), keep = new Set();
+  if (!existsSync(dir)) continue;
+  for (const f of readdirSync(dir)) {
+    if (!/\.(webp|woff2)$/.test(f)) continue;
+    const bytes = readFileSync(join(dir, f));
+    if (OFFLINE) { if (sub === 'ui' && /^(coin|essence|relic)-/.test(f)) uiUrls[`../assets/${sub}/${f}`] = `data:image/webp;base64,${bytes.toString('base64')}`; continue; }
+    const path = `assets/${sub}/${f}?v=${sha(bytes)}`;
+    put(join(outDir, 'assets', sub, f), bytes);
+    keep.add(f);
+    uiUrls[`../assets/${sub}/${f}`] = path;
+    gameFiles.push(path);
+  }
+  if (!OFFLINE) prune(join(outDir, 'assets', sub), keep);
 }
 
 const imports = {};
@@ -177,7 +224,8 @@ for (const [name, src] of Object.entries(sources)) {
   imports[name] = 'data:text/javascript;base64,' + Buffer.from(bareify(src), 'utf8').toString('base64');
 }
 
-const css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
+let css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
+for (const [from, to] of Object.entries(uiUrls)) css = css.split(`url(${from})`).join(`url(${to})`);
 let html = readFileSync(join(root, 'index.html'), 'utf8');
 
 html = html.replace(

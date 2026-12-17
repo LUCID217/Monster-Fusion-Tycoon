@@ -163,16 +163,19 @@ export function grown(c) {
 
 // --- Derived economy values (see economy.js for the tick that uses these) ----
 
-/** Coins/sec this creature generates BEFORE happiness/habitat multipliers. */
+/** Coins/sec this creature generates BEFORE happiness and placement multipliers (economy v14): its rarity's
+ *  per-minute rate × (1 + earnPerLevel per level above 1) × class. Power no longer counts. */
 export function baseRevenuePerSec(c) {
+  const E = CONFIG.economy;
   const classMult = CONFIG.classes[c.cls]?.revenueMult ?? 1; // Brutes earn big
-  return CONFIG.economy.rarityRevenuePerSec[c.rarity] * (grownStats(c).power / 100) * classMult; // level reads in (brief 058)
+  const lv = Number.isInteger(c.level) && c.level > 1 ? c.level : 1;
+  return (E.earnPerMinByRarity[c.rarity] ?? 0) / 60 * (1 + E.earnPerLevel * (lv - 1)) * classMult;
 }
 
 /** Coins/sec upkeep. High vitality discounts maintenance (up to 50%). Reads the stored vitality: a level never
- *  lowers upkeep (brief 058, no double effect). */
+ *  lowers upkeep (brief 058, no double effect). Rates are per minute in CONFIG (economy v14). */
 export function maintenancePerSec(c) {
-  const base = CONFIG.economy.rarityMaintenancePerSec[c.rarity];
+  const base = (CONFIG.economy.upkeepPerMinByRarity[c.rarity] ?? 0) / 60;
   const discount = 1 - CONFIG.economy.vitalityMaintDiscount * Math.min(c.stats.vitality, 100) / 100;
   const classMult = CONFIG.classes[c.cls]?.maintMult ?? 1; // ...and eat big
   return base * discount * classMult;

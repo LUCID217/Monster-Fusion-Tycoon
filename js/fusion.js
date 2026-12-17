@@ -55,7 +55,7 @@ export function fusionTimeSec(a, b) {
 export function canFuse(a, b) {
   if (!a || !b || a.id === b.id) return { ok: false, why: 'Pick two different creatures.' };
   if (a.tier >= F.maxTier || b.tier >= F.maxTier) return { ok: false, why: `Tier ${F.maxTier} creatures are beyond fusion.` };
-  if (S.pendingFusion) return { ok: false, why: 'The den is already glowing — one fusion at a time.' };
+  if (S.pendingFusion) return { ok: false, why: 'The Fusion Chamber is already glowing — one fusion at a time.' };
   return { ok: true };
 }
 

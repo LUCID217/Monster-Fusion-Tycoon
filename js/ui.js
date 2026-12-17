@@ -7,10 +7,10 @@
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
 import {
-  generateCreatureArt, peekCreatureArt, artKey, artImage as artImageFn, intendedArtKey, shownCode, stageOf,
+  generateCreatureArt, peekCreatureArt, artKey, intendedArtKey, shownCode, stageOf,
 } from './art.js';
 import { rarityColor, displayName, freshName, bodyLabel, levelOf, xpToNext, grown, grownStats, growthMult } from './creature.js';
-import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
+import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic, perMin, bandOf, BAND_LABEL } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
 
 // ui_lineage.js registers its modal here on import (mirrors the tab
@@ -133,22 +133,30 @@ export function esc(s) {
 
 // --- Resource bar ------------------------------------------------------------
 
-/** Swap the top-bar emoji for currency art once at boot (emoji stays if art is missing). */
+/** The journal look (UI pass, 17 Dec 2026). Fonts and the paper and leather tiles are separate files that load after the
+ * first paint, never in the first download: html.tex turns the tiles on and html.ff swaps the fonts in once they have
+ * arrived (until then a matching serif fallback shows, so text is never invisible). The one-file offline build has no
+ * files beside it, so it keeps the plain colours and fallback fonts. Called once at boot. */
 export function mountCurrencyIcons() {
-  for (const [id, key] of [['res-coins', 'coin'], ['res-essence', 'essence'], ['res-relics', 'relic']]) {
-    const el = document.getElementById(id), src = artImageFn?.('icon', key);
-    if (!el || !src || el.querySelector('img')) continue;
-    const first = el.firstChild;
-    if (first && first.nodeType === 3) first.textContent = ' ';
-    el.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" class="res-ico">`);
-  }
+  if (document.querySelector('meta[data-offline-file]')) return;
+  const root = document.documentElement;
+  const go = () => {
+    root.classList.add('tex');
+    const f = document.fonts;
+    if (!f || !f.load) return;
+    Promise.all(['800 1em "Journal Display"', '400 1em "Journal Body"', '700 1em "Journal Body"'].map(q => f.load(q)))
+      .then(faces => { if (faces.every(a => a.length)) root.classList.add('ff'); }, () => {});
+  };
+  requestAnimationFrame(() => setTimeout(go, 0));
 }
 
-/** A currency's art icon as inline HTML (the emoji if the art is missing). Brief 053. */
-export function currencyIcon(key, emoji) {
-  const src = artImageFn?.('icon', key);
-  return src ? `<img src="${src}" alt="${emoji}" class="res-ico">` : emoji;
+/** A currency icon (coin, essence, relic) as inline HTML: one component for every place a currency is shown. The picture
+ * is a CSS background (assets/ui/*-48/96.webp), so it is crisp at any device pixel ratio. Brief 053's PNG art retired. */
+const CUR_TEXT = { coin: '🪙', essence: '💠', relic: '🏺' }; // kept as hidden text: copy, find-in-page and the tests read it
+export function currencyIcon(key) {
+  return `<i class="cic cic-${key}" aria-hidden="true">${CUR_TEXT[key] || ''}</i>`;
 }
+export const COIN = currencyIcon('coin'), ESS = currencyIcon('essence'), REL = currencyIcon('relic');
 
 export function renderResources() {
   document.querySelector('#res-coins b').textContent = fmt(S.resources.coins);
@@ -564,7 +572,7 @@ export function creatureCard(c, opts = {}) {
   card.dataset.code = shownCode(intendedArtKey(c)); // shown under the card only with the dev kit's "show codes" switch
   const { net } = incomeBreakdown(c);
   const netHtml = opts.showNet
-    ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</div>` : '';
+    ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}/min</div>` : '';
   if (opts.list && listCardsOn()) {
     card.classList.add('list-card');
     mountListCard(card, c, { artClass: 'art', foot: netHtml });
@@ -744,27 +752,26 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
     </div>` : ''}
     ${sparringSection(c)}
     <div class="section" style="margin-bottom:10px">
-      <div class="row spread"><span>😊 Happiness</span><b class="num">${hp}/100</b></div>
+      <div class="row spread"><span>😊 Happiness</span><b class="num">${c.habitatId !== null ? BAND_LABEL[bandOf(hp)] + ' · ' : ''}${hp}/100</b></div>
       <details style="margin:2px 0 8px">
         <summary class="dim" style="cursor:pointer;font-size:.8rem">Why? (happiness breakdown)</summary>
         <div style="font-size:.8rem;margin-top:4px">
           ${hb.parts.map(([label, v]) => `<div class="row spread">
             <span class="dim">${esc(label)}</span>
             <span class="num ${v > 0 ? 'good' : v < 0 ? 'bad' : 'dim'}">${v > 0 ? '+' : ''}${v}</span></div>`).join('')}
-          ${hp < CONFIG.economy.unhappyThreshold && c.habitatId !== null
-            ? `<div class="bad" style="margin-top:4px">Below ${CONFIG.economy.unhappyThreshold}: earns NOTHING until happier.</div>` : ''}
+          ${c.habitatId !== null ? `<div class="dim" style="margin-top:4px">Grumpy under ${CONFIG.economy.bands.grumpyBelow} earns ×${CONFIG.economy.bands.grumpyMult}, Content ×${CONFIG.economy.bands.contentMult}, Joyful at ${CONFIG.economy.bands.joyfulAt}+ earns ×${CONFIG.economy.bands.joyfulMult}.</div>` : ''}
         </div>
       </details>
-      <div class="row spread"><span class="good">Revenue</span><b class="num good">+${fmt(revenue)}/s</b></div>
-      <div class="row spread"><span class="bad">Upkeep</span><b class="num bad">−${fmt(maintenance)}/s</b></div>
+      <div class="row spread"><span class="good">Revenue</span><b class="num good">+${perMin(revenue)}/min</b></div>
+      <div class="row spread"><span class="bad">Upkeep</span><b class="num bad">−${perMin(maintenance)}/min</b></div>
       <div class="dim" style="font-size:.76rem;margin:2px 0 4px">
         ${inSanctuary(c)
-          ? `🕊️ Housed in a sanctuary — no upkeep while it stays here.${isExotic(c) ? ` The trade-off: ${c.rarity} creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary; an elemental habitat pays more but bills ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s base upkeep.` : ''}`
+          ? `🕊️ Housed in a sanctuary — no upkeep while it stays here.${isExotic(c) ? ` The trade-off: ${c.rarity} creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary; an elemental habitat pays more but eats ${fmt(CONFIG.economy.upkeepPerMinByRarity[c.rarity])}/min base upkeep from its island's chest.` : ''}`
           : maintenance === 0
             ? `${c.rarity} creatures are free to keep — upkeep starts at uncommon and grows steeply with rarity.`
-            : `Upkeep bills in elemental habitats, while sulking, and in the reserve pen — but NOT in meadow sanctuaries. Base ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s for ${c.rarity}, reduced by vitality${c.cls === 'brute' ? ', ×' + CONFIG.classes.brute.maintMult + ' for a Brute' : ''}${(c.traits || []).length ? ', modified by traits' : ''}.`}
+            : `Upkeep comes out of its island's chest (never your purse) in elemental habitats, but NOT in meadow sanctuaries. Base ${fmt(CONFIG.economy.upkeepPerMinByRarity[c.rarity])}/min for ${c.rarity}, reduced by vitality${c.cls === 'brute' ? ', ×' + CONFIG.classes.brute.maintMult + ' for a Brute' : ''}${(c.traits || []).length ? ', modified by traits' : ''}.`}
       </div>
-      <div class="row spread"><span>Net</span><b class="num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</b></div>
+      <div class="row spread"><span>Net</span><b class="num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}/min</b></div>
     </div>
     ${extraActionsHtml}
     <div class="row" style="justify-content:flex-end;margin-top:10px">
