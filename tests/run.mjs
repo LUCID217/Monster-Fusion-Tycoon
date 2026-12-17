@@ -3008,10 +3008,10 @@ await test('N3: balance numbers live in CONFIG (static scan of logic modules, tr
   const ALWAYS = new Set(['0', '1', '2', '100', '1000']);
   // Structural, not balance: file -> literals allowed there, and why.
   const ALLOW = {
-    'creature.js': ['36'],             // toString(36) ids
+    'creature.js': ['36', '60'],       // toString(36) ids; economy brief A: CONFIG's per-minute rates -> per second
     'sparring.js': ['36'],             // toString(36) battle ids
     'share.js': ['36', '4', '3'],      // checksum base, base64 padding, 3-part share string
-    'economy.js': ['10'],              // parseInt radix
+    'economy.js': ['10', '60'],        // parseInt radix; economy brief A: seconds -> minutes for "/min" on screen
     'main.js': ['60'],                 // seconds -> minutes in the offline toast
     'battle.js': ['0.5'],              // fair coin flip for who moves first on a charm tie
     'legacy.js': ['5'],                // pre-v5 remap picks from the 5 types / 5 classes
@@ -6540,10 +6540,13 @@ await test('brief 076: only wallet.js changes S.resources (static scan, and it c
   for (const ok of ['if (S.resources.coins >= 5) x();', 'const r = S.resources.essence === 3;', 'resources: {'])
     assert(!WRITE.test(ok), `the scan should not flag: ${ok}`);
   // wallet.js is the one place; devkit.js is the dev build's cheat panel (never in a release build: DEV_KIT_BUILD).
+  // Economy brief A: the one listed exception, by exact line: the 13 -> 14 migration pays the old collect pool into
+  // the STORED save it is migrating (raw JSON before it becomes the live state, so wallet.js can't apply).
+  const MIGRATION_WRITES = ['save.js: save.resources.coins += pool;'];
   const fails = [];
   for (const f of (await readdir(join(ROOT, 'js'))).filter(f => f.endsWith('.js') && !['wallet.js', 'devkit.js'].includes(f))) {
     const src = strip(await readFile(join(ROOT, 'js', f), 'utf8'));
-    src.split('\n').forEach((line, i) => { if (WRITE.test(line)) fails.push(`${f}:${i + 1}: ${line.trim()}`); });
+    src.split('\n').forEach((line, i) => { if (WRITE.test(line) && !MIGRATION_WRITES.includes(`${f}: ${line.trim()}`)) fails.push(`${f}:${i + 1}: ${line.trim()}`); });
   }
   assert(fails.length === 0, 'currency written outside wallet.js:\n' + fails.join('\n'));
   const { page, ctx, errors } = await openPage();
@@ -6960,7 +6963,7 @@ await test('brief 076 migration: the frozen v11 save boots as v12 with every fie
   assert(b.length === 1 && b[0].v === raw, `expected one backup holding the v11 save byte for byte, got ${b.length}`);
   // A reload reads the v12 save as it is.
   await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
-  const c = await read();
+  const c = readAsV13(await read());
   for (const k of Object.keys(s)) {
     if (['lastSeen', 'resources', 'collectPool', 'counters', 'rev', 'clock', 'battle', 'moneyHints', 'objectives'].includes(k)) continue; // ticks, saves and openPage move these
     assert(canon(c.stored[k]) === canon(s[k]), `loading the v12 save again changed "${k}"`);
