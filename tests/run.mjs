@@ -4140,9 +4140,12 @@ await test('built bundle: no player-visible "wyrm" (only allowlisted internal id
     /replace\(\/wyrm\/g, 'pouncer'\)/,                 // shownCode
   ];
   const bad = [];
-  for (const [mod, uri] of Object.entries(map)) {
+  // Ship item 12: the account and store modules are files in dist/assets/js/ (only ui_store is in the map); read them all.
+  const mods = Object.entries(map).filter(([, uri]) => uri.startsWith('data:'))
+    .map(([mod, uri]) => [mod, Buffer.from(uri.split(',')[1], 'base64').toString('utf8')]);
+  for (const f of await readdir(join(ROOT, 'dist', 'assets', 'js'))) mods.push([f, await readFile(join(ROOT, 'dist', 'assets', 'js', f), 'utf8')]);
+  for (const [mod, src] of mods) {
     if (mod === 'art_creatures' || mod === 'art_assets') continue; // image tables: keys are lookups, never rendered
-    const src = Buffer.from(uri.split(',')[1], 'base64').toString('utf8');
     for (const raw of src.split(/\r?\n/)) {
       const line = raw.replace(/\/\/.*$/, '');
       if (/^\s*(\*|\/\*)/.test(line) || !/wyrm/i.test(line)) continue;
