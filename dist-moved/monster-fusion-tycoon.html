@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="bdd68397db" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="7adb8226a3" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -1054,6 +1054,24 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .wld-listbar { padding: 4px 2px 6px; }
 .wld-listbar button { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .wld-mon { animation: none; } }
+/* The painted island (17 Dec 2026): the viewport takes the picture's shape on a phone (no wasted bands), and past the
+   picture's edges a gradient matching its sky (navy at the top, cloud lilac at the bottom) with the stars, so zooming
+   out or a wide PC screen never shows blank space. The picture's sides and foot fade into it. */
+.wld-viewport.art {
+  width: 100%; min-width: 0; height: auto; aspect-ratio: 1792 / 942; min-height: 200px; max-height: min(62vh, 600px);
+  background: linear-gradient(180deg, #010824 0%, #03103a 45%, #16245e 78%, #3d4a8c 100%);
+}
+.wld-art {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; background: no-repeat 0 0 / 100% 100%;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 3%, #000 93%, transparent 100%), linear-gradient(90deg, transparent 0, #000 3%, #000 97%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(180deg, transparent 0, #000 3%, #000 93%, transparent 100%), linear-gradient(90deg, transparent 0, #000 3%, #000 97%, transparent 100%);
+  mask-composite: intersect;
+}
+.wld-cam.art .wld-zone.locked { fill: rgba(30, 26, 52, .62); } /* greyed: the dim cover follows the zone's traced shape */
+.wld-cam.art .wld-zone.on { stroke: rgba(255, 255, 255, .85); stroke-width: 3; }
+.wld-cam.art .wld-label { z-index: 2000; pointer-events: auto; cursor: pointer; } /* a tap target too: opens its zone */
+.wld-cam.art .wld-mon::before { left: -18px; right: -18px; bottom: -16px; } /* 40-unit picture, a 76-unit tap box */
 /* world:end */
 
 /* Economy v14 (brief A): each island's chest, Keeper, Tend and "earns, eats, nets"; the away panel. */

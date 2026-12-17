@@ -170,6 +170,19 @@ if (OFFLINE) {
     for (const f of want) put(join(outDir, 'assets', 'creatures', String(size), f), readFileSync(join(root, 'assets', 'creatures', String(size), f)));
     prune(join(outDir, 'assets', 'creatures', String(size)), want);
   }
+  // The painted Menagerie island (js/world_art.js ISLAND_PICTURE, 17 Dec 2026): assets/world/ ships as plain files with
+  // a content hash (?v=) like the vinyl library, precached by the worker after the page loads (so it works offline; the
+  // page's own first download is unchanged). The one-file offline build leaves it out and the island falls back to the
+  // code-drawn cog.
+  const worldDir = join(root, 'assets', 'world'), worldKeep = new Set();
+  if (existsSync(worldDir)) for (const f of readdirSync(worldDir)) {
+    if (!/\.(webp|png)$/.test(f)) continue;
+    const bytes = readFileSync(join(worldDir, f)), path = `assets/world/${f}?v=${sha(bytes)}`;
+    put(join(outDir, 'assets', 'world', f), bytes);
+    worldKeep.add(f);
+    if (sources.world_art.includes(`'assets/world/${f}'`)) { sources.world_art = sources.world_art.split(`'assets/world/${f}'`).join(`'${path}'`); gameFiles.push(path); }
+  }
+  if (existsSync(join(outDir, 'assets', 'world'))) prune(join(outDir, 'assets', 'world'), worldKeep);
 }
 
 const imports = {};

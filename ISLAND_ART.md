@@ -1,11 +1,44 @@
 # Island art: what the Menagerie island needs
 
 The Menagerie is one floating island (`js/ui_world.js`). Every picture it uses is named in one file,
-`js/world_art.js` (`WORLD_ART`). Fill a `src` with a path under `assets/` and that layer uses it; leave it `null`
-and the code-drawn placeholder stays. No other file changes for the art pass.
+`js/world_art.js`. No other file changes for an art pass.
 
-## The cog (17 Dec 2026)
-The island is shaped like a cog. The **Meadow** zone is the round hub in the centre; the five element zones are ring
+## The painted island (17 Dec 2026): what players see
+The island IS one painted picture: `assets/world/island-r1.webp` (1792 x 942, WebP quality 86, about 290 KB; from
+Eugene's `island-r1.png`, already cropped clear of the generator's watermark). It is `ISLAND_PICTURE` in
+`js/world_art.js`: the fenced Meadow hub in the centre, dirt paths out to five floating chunks (Ember top left, Stone
+top right, Frost right, Tide bottom, Grove left) on a starry sky.
+
+- **Shipping:** `tools/build-single.mjs` copies `assets/world/*` into `dist/assets/world/`. It is loaded when the
+  Menagerie opens (a CSS background), not precached, so the first download is unchanged. The one-file offline build
+  leaves it out; if the picture fails to load for any reason the code-drawn cog (below) is drawn instead.
+- **World units:** the picture is 640 units wide (640 x 336.43), the same width as the cog, so buildings (58 x 50) and
+  creatures keep their size (creatures are 40 units on the picture, 50 on the cog). 1 unit = 2.8 picture px.
+- **Traced per zone, in picture pixels** (`ISLAND_PICTURE.zones.<zone>`):
+  - `poly`: the tappable ground, the flat walkable top of the chunk (the Meadow inside its fence). Paths and sky belong
+    to no zone. The locked zone's grey cover is this shape too.
+  - `anchors`: 3 building spots (bottom-centre), first used first, at the back of the zone so creatures stand in front.
+  - `wander`: 6 creature spots (feet), two rows at least 65 px apart and 125 px apart within a row, so every creature's
+    picture stays tappable; nearer the viewer is drawn in front (z-order by y).
+  - `label`: the zone label's top centre (labels also open their zone, since six creatures can cover a small zone).
+- Past the picture's edges the viewport shows a gradient matching its sky with stars, and the picture's edges fade into
+  it, so zooming out or a wide PC screen never shows blank space. On a phone the viewport takes the picture's shape.
+
+### Swapping in a cleaner or sharper version
+1. **Same layout, sharper or cleaner** (an upscale, a retouch, watermark-free regeneration of the same picture): save it
+   as WebP (`python3 -c "from PIL import Image; Image.open('new.png').convert('RGB').save('assets/world/island-r2.webp', 'WEBP', quality=86, method=6)"`),
+   point `ISLAND_PICTURE.src` at it and leave `size` at `[1792, 942]`: every point is in the traced picture's pixels and
+   scales with it, whatever the new resolution (keep the aspect ratio). Delete the old file, rebuild, run the checks.
+2. **New layout** (chunks moved or reshaped): re-trace. Set `size` to the new picture's pixels and redo each zone's
+   `poly`, `anchors`, `wander` and `label`. A quick way to see them: draw the polygons and points over the picture with
+   PIL and look (the trace for r1 was done that way). The `world island` tests then check that sample points of each
+   zone land in it, that path and sky points land in none, that anchors and wander spots lie inside their zone and that
+   each zone is at least 44 px on a 390 px phone; update the sample points in the "traced tap targets" test to the
+   new picture.
+3. Keep it under about 400 KB: it is the biggest single picture the game loads.
+
+## The cog (fallback, 17 Dec 2026)
+Drawn only when `ISLAND_PICTURE.src` is null or the picture fails to load. The island is shaped like a cog.
 segments around it, each segment's inner edge curving around the hub, with sandy paths between them (a ring path
 round the hub and a spoke between each pair of segments). The geometry is `ISLAND` in `js/world_art.js`:
 
@@ -29,8 +62,8 @@ A point at angle `a` (degrees; 0 = right, -90 = the back, 90 = towards the viewe
 | `grove` | 198 | 164.5 to 231.5 | `[18, 78, 228, 196]` | left side |
 | `meadow` (the hub, `WORLD_ART.hub`) | - | the whole ellipse | `[204, 151, 232, 142]` | up |
 
-## World units
-- The world is **640 x 480 units**, top left is 0,0. At zoom 1 the whole world fits the viewport; zoom goes to 3x.
+## World units (the cog)
+- The cog's world is **640 x 480 units**, top left is 0,0. At zoom 1 the whole world fits the viewport; zoom goes to 3x.
 - Supply pictures at **3x** (the max zoom) so they stay sharp: 1 unit = 3 px. PNG or WebP with transparency.
 
 ## Layers (back to front)
@@ -58,4 +91,5 @@ paint each zone overlay in its open look; the game greys it while it's locked.
 
 ## Checking
 `SHOT_WORLD=<folder> node tests/run.mjs` with `TEST_GREP="world island"` saves the island at 390 x 844 and 1366 x 768
-with a 50-creature test save; `TEST_GREP="world island"` also checks that taps follow the cog's shape.
+with a 50-creature test save (DPR 3 when shooting); `TEST_GREP="world island"` also checks that taps follow the traced
+shapes, the clamps fit the picture and that the cog comes back without the picture.

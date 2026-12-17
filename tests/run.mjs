@@ -8335,7 +8335,7 @@ const worldState = page => page.evaluate(async () => {
 });
 
 await test('world island: every habitat stands in exactly one of six zones (Meadow in the hub of the cog, each element in its ring segment); a building per habitat; at most 6 creatures per zone with "+N"; a zone with no habitat is greyed with its unlock condition', async () => {
-  const { page, ctx, errors } = await openPage();
+  const { page, ctx, errors } = await openPage(BASE, { scale: SHOT_WORLD ? 3 : 1 }); // the screenshots at a phone's DPR 3
   const { order, placed } = await seedWorld(page);
   await page.waitForTimeout(300);
   const pure = await page.evaluate(async () => {
@@ -8443,8 +8443,8 @@ await test('world island: pan and zoom stay clamped to the island (drag, wheel, 
   await seedWorld(page);
   await page.waitForTimeout(300);
   const pure = await page.evaluate(async () => {
-    const W = await import('/js/ui_world.js'); const { WORLD } = await import('/js/world_art.js');
-    const vw = 370, vh = 420, f = W.fitScale(vw, vh);
+    const W = await import('/js/ui_world.js'); const WORLD = W.worldSize(); // the painted island's size (the cog's without it)
+    const vw = 370, vh = 220, f = W.fitScale(vw, vh); // shorter than the zoomed island on both axes
     const a = W.clampView({ x: 999, y: -999, z: 0.2 }, vw, vh);
     const b = W.clampView({ x: 999, y: 999, z: 2 }, vw, vh);
     const c = W.clampView({ x: -9999, y: -9999, z: 2 }, vw, vh);
@@ -8475,7 +8475,8 @@ await test('world island: pan and zoom stay clamped to the island (drag, wheel, 
   c = await cam(); assert(near(c.z, 3), `+ caps at 3: ${c.z}`);
   await page.click('#wld-reset'); await page.waitForTimeout(100);
   c = await cam();
-  assert(c.z === 1 && near(c.x, (c.vw - 640 * c.s) / 2) && near(c.y, (c.vh - 480 * c.s) / 2), `reset shows the whole island: ${JSON.stringify(c)}`);
+  const ws = await page.evaluate(async () => (await import('/js/ui_world.js')).worldSize());
+  assert(c.z === 1 && near(c.x, (c.vw - ws.w * c.s) / 2) && near(c.y, (c.vh - ws.h * c.s) / 2), `reset shows the whole island: ${JSON.stringify(c)}`);
   // Pinch with two touch pointers.
   const z = await page.evaluate(async () => {
     const vp = document.getElementById('wld-viewport'), r = vp.getBoundingClientRect();
@@ -8501,41 +8502,61 @@ await test('world island: pan and zoom stay clamped to the island (drag, wheel, 
   await ctx.close();
 });
 
-await test('world island: the cog\'s curved tap targets: every point of the hub and of each ring segment opens that zone (the paths between them open none); each zone is at least 44 px on a 390 px phone; a Meadow habitat opens the hub', async () => {
+await test('world island: the painted island\'s traced tap targets: points of each zone open that zone, points on the paths and the sky open none, elementFromPoint agrees with the shapes; each zone at least 44 px on a 390 px phone; anchors and wander spots inside their zone; clamps fit the picture; a Meadow habitat opens the hub; without the picture the cog comes back', async () => {
   const { page, ctx, errors } = await openPage();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { order } = await seedWorld(page);
   await page.waitForTimeout(300);
   const r = await page.evaluate(async () => {
-    const W = await import('/js/ui_world.js'); const { ISLAND, WORLD_ART } = await import('/js/world_art.js');
+    const W = await import('/js/ui_world.js'); const { ISLAND_PICTURE } = await import('/js/world_art.js');
+    const loaded = await W.islandPictureReady();
     document.getElementById('wld-viewport').scrollIntoView({ block: 'center' });
-    const vp = document.getElementById('wld-viewport').getBoundingClientRect(), cam = W.worldCamera();
+    const vp = document.getElementById('wld-viewport').getBoundingClientRect(), cam = W.worldCamera(), size = W.worldSize();
     const at = (x, y) => document.elementFromPoint(vp.left + cam.x + x * cam.s, vp.top + cam.y + y * cam.s);
     const bad = [], seen = {}; let checked = 0;
-    for (let x = 4; x < 640; x += 7) for (let y = 4; y < 480; y += 7) {
+    for (let x = 3; x < size.w; x += 5) for (let y = 3; y < size.h; y += 5) {
       const el = at(x, y);
       if (!el || el.closest('.wld-mon, .wld-bld, .wld-label')) continue; // a creature or building on top answers first
       const want = W.zoneAtPoint(x, y), got = el.closest('.wld-zone')?.dataset.zone || null;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => W.zoneAtPoint(x + dx, y + dy) !== want)) continue; // within a unit of an edge: anti-aliasing
       checked++;
-      if (want !== got) bad.push([x, y, want, got]); else if (got) seen[got] = (seen[got] || 0) + 1;
+      if (want !== got) bad.push([x, y, want, got, el.getAttribute('class') || el.tagName]); else if (got) seen[got] = (seen[got] || 0) + 1;
     }
-    // Hand-picked points: just inside each segment's inner curve, the path ring and a spoke between two segments.
-    const pts = W.RING.map(z => [z, W.islandPoint(WORLD_ART.zones[z].angle, ISLAND.ring.inner + 3)]);
-    const inner = pts.map(([z, [x, y]]) => [z, W.zoneAtPoint(x, y)]);
-    const moat = W.zoneAtPoint(...W.islandPoint(-90, (ISLAND.hub + ISLAND.ring.inner) / 2));
-    const spoke = W.zoneAtPoint(...W.islandPoint(W.segmentSpan('ember')[1] + ISLAND.ring.gapDeg / 2, 220));
+    // Picture points (pixels of the traced picture): three on each zone's flat top, and on the paths and the sky.
+    const P = { meadow: [[900, 430], [760, 470], [1040, 440]], ember: [[600, 180], [480, 220], [760, 170]], stone: [[1100, 170], [1250, 220], [1000, 200]],
+      frost: [[1450, 450], [1300, 560], [1600, 480]], tide: [[900, 700], [700, 700], [1100, 720]], grove: [[330, 450], [200, 520], [450, 480]] };
+    const none = [[890, 580], [730, 330], [1040, 330], [1150, 510], [600, 525], [100, 100], [1700, 100], [900, 900], [1750, 800], [890, 20]];
+    const zonePts = Object.entries(P).flatMap(([z, pts]) => pts.map(p => [z, W.zoneAtPoint(...W.picToWorld(p))]));
+    const offPts = none.map(p => [p.join(','), W.zoneAtPoint(...W.picToWorld(p))]);
+    const inside = W.ZONES.flatMap(z => [...ISLAND_PICTURE.zones[z].anchors, ...ISLAND_PICTURE.zones[z].wander].map(p => [z, W.zoneAtPoint(...W.picToWorld(p))]));
     const sizes = [...document.querySelectorAll('#wld-stage .wld-zone')].map(n => { const b = n.getBoundingClientRect(); return [n.dataset.zone, Math.round(b.width), Math.round(b.height)]; });
-    return { bad: bad.slice(0, 8), nbad: bad.length, checked, seen, inner, moat, spoke, sizes, s: cam.s };
+    const clamp = [W.clampView({ x: 999, y: 999, z: 3 }, 370, 200), W.clampView({ x: -9999, y: -9999, z: 3 }, 370, 200), W.clampView({ x: 5, y: 5, z: 1 }, 370, 200)];
+    return { bad: bad.slice(0, 8), nbad: bad.length, checked, seen, zonePts, offPts, inside, sizes, size, clamp, f: W.fitScale(370, 200),
+      pic: W.pictureOn(), loaded, art: !!document.querySelector('#wld-stage .wld-art'), vpCls: document.getElementById('wld-viewport').className };
   });
-  assert(r.checked > 2000 && r.nbad === 0, `elementFromPoint agrees with the cog's shape at every sampled point: ${r.nbad} of ${r.checked} differ ${JSON.stringify(r.bad)}`);
-  assert(['meadow', 'ember', 'stone', 'frost', 'tide', 'grove'].every(z => r.seen[z] > 20), `every zone is reachable: ${JSON.stringify(r.seen)}`);
-  assert(r.inner.every(([z, got]) => z === got) && r.moat === null && r.spoke === null, `inner curves, path ring and spokes: ${JSON.stringify([r.inner, r.moat, r.spoke])}`);
-  assert(r.sizes.every(([, w, h]) => w >= 44 && h >= 44), `zones at least 44 px at 390 px: ${JSON.stringify(r.sizes)}`);
+  assert(r.pic && r.art && r.loaded === 1792 && /\bart\b/.test(r.vpCls) && Math.abs(r.size.h - 336.43) < 0.01, `the island is the painted picture: ${JSON.stringify([r.pic, r.loaded, r.vpCls, r.size])}`);
+  assert(r.checked > 2000 && r.nbad === 0, `elementFromPoint agrees with the traced shapes at every sampled point: ${r.nbad} of ${r.checked} differ ${JSON.stringify(r.bad)}`);
+  assert(['ember', 'stone', 'frost', 'tide', 'grove'].every(z => r.seen[z] > 0), `every zone's ground is reachable between its creatures: ${JSON.stringify(r.seen)}`);
+  assert(r.zonePts.every(([z, got]) => z === got), `points on each zone's top open that zone: ${JSON.stringify(r.zonePts)}`);
+  assert(r.offPts.every(([, got]) => got === null), `paths and sky open no zone: ${JSON.stringify(r.offPts)}`);
+  assert(r.inside.every(([z, got]) => z === got), `anchors and wander spots lie inside their zone: ${JSON.stringify(r.inside.filter(([z, g]) => z !== g))}`);
+  assert(r.sizes.length === 6 && r.sizes.every(([, w, h]) => w >= 44 && h >= 44), `zones at least 44 px at 390 px: ${JSON.stringify(r.sizes)}`);
+  const near = (p, q) => Math.abs(p - q) < 0.5, [c0, c1, c2] = r.clamp, cw = r.size.w * r.f * 3, ch = r.size.h * r.f * 3;
+  assert(near(c0.x, 0) && near(c0.y, 0) && near(c1.x, 370 - cw) && near(c1.y, 200 - ch) && near(c2.y, (200 - r.size.h * r.f) / 2), `clamps fit the picture: ${JSON.stringify(r.clamp)}`);
   await page.click(`#wld-stage .wld-bld[data-hid="${order[0]}"]`); await page.waitForTimeout(300);
   const s = await worldState(page);
   assert(s.panel === 'meadow' && s.zones.meadow.on && s.details.join() === order[0], `the Meadow building opens the hub: ${JSON.stringify([s.panel, s.details])}`);
   const head = await page.$eval('#wld-zone-panel', n => n.textContent.replace(/\s+/g, ' '));
   assert(/Meadow zone · 1 habitat/.test(head), `the hub's panel: ${head}`);
+  // Without the picture (src null) the code-drawn cog is the island again, and back.
+  const cog = await page.evaluate(async () => {
+    const W = await import('/js/ui_world.js'); const A = await import('/js/world_art.js'); const { renderActiveTab } = await import('/js/ui.js');
+    const src = A.ISLAND_PICTURE.src; A.ISLAND_PICTURE.src = null; renderActiveTab();
+    const off = { img: !!document.querySelector('#wld-stage .wld-art'), svg: !!document.querySelector('#wld-stage svg.wld-island'), h: W.worldSize().h, hub: W.zoneAtPoint(320, 222), zones: document.querySelectorAll('#wld-stage .wld-zone').length };
+    A.ISLAND_PICTURE.src = src; renderActiveTab();
+    return { off, back: !!document.querySelector('#wld-stage .wld-art') };
+  });
+  assert(!cog.off.img && cog.off.svg && cog.off.h === 480 && cog.off.hub === 'meadow' && cog.off.zones === 6 && cog.back, `the cog is the fallback: ${JSON.stringify(cog)}`);
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });

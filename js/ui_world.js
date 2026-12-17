@@ -9,6 +9,8 @@
 // Drag to pan, pinch or wheel to zoom (clamped to the island), buttons for zoom and reset.
 //
 // Every picture comes from the one asset map, js/world_art.js (ISLAND_ART.md); a null src draws the placeholder.
+// The painted island (Eugene's art, 17 Dec 2026): when ISLAND_PICTURE loads, the island IS that one picture and the zones,
+// anchors, wander spots and labels come from the shapes traced on it; if it fails to load, the code-drawn cog is drawn.
 // Nothing here is saved: positions come from the creature ids, the camera and the List toggle live outside the save.
 // Like ui_islands.js, the stage is kept across income ticks and rebuilt only when what it shows changes (its
 // signature); the camera moves by transform only.
@@ -19,7 +21,7 @@ import { S, creaturesInHabitat } from './state.js';
 import { mountArt, esc } from './ui.js';
 import { storeGet, storeSet } from './save.js';
 import { displayName } from './creature.js';
-import { WORLD, WORLD_ART, ISLAND } from './world_art.js';
+import { WORLD, WORLD_ART, ISLAND, ISLAND_PICTURE, ISLAND_PICTURE_WORLD } from './world_art.js';
 
 /** The five element zones, the ring segments clockwise from the back. */
 export const RING = ['ember', 'stone', 'frost', 'tide', 'grove'];
@@ -68,6 +70,46 @@ export function zoneResidents(zone) {
   return habitatsByZone()[zone].flatMap(hid => creaturesInHabitat(hid));
 }
 
+// --- The painted island or the cog -------------------------------------------------------------------------------
+
+let picMissing = false;
+/** True while the painted island is in use (src set and not failed to load); false: the code-drawn cog (fallback). */
+export function pictureOn() { return !!ISLAND_PICTURE.src && !picMissing; }
+/** The world's size in units: the painted island's (640 x 336) or the cog's (640 x 480). */
+export function worldSize() { return pictureOn() ? ISLAND_PICTURE_WORLD : WORLD; }
+const picK = () => ISLAND_PICTURE_WORLD.w / ISLAND_PICTURE.size[0];
+/** A picture point (pixels of the traced picture) in world units. */
+export function picToWorld([x, y]) { const k = picK(); return [x * k, y * k]; }
+/** A zone's traced ground on the painted island, in world units. */
+export function zonePolygon(zone) { return ISLAND_PICTURE.zones[zone].poly.map(picToWorld); }
+let picProbe = null;
+/** Loads the painted island once; resolves to its natural width, or 0 if it failed to load (a missing file, the one-file
+ *  offline build): then the code-drawn cog is drawn instead. A CSS background, not an <img>, so the tab's image keeper
+ *  (ui.js keepImages) never moves it on a tick. */
+export function islandPictureReady() {
+  if (!picProbe) picProbe = new Promise(ok => {
+    const im = new Image();
+    im.onload = () => ok(im.naturalWidth);
+    im.onerror = () => { picMissing = true; ok(0); if (stage) { cam = { x: 0, y: 0, z: 1 }; rebuild(); } };
+    im.src = ISLAND_PICTURE.src;
+  });
+  return picProbe;
+}
+/** Even-odd ray test: is (x, y) inside the polygon? */
+export function inPolygon(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+/** Where a zone's habitat buildings stand (bottom-centre), world units: the picture's anchors or the cog's. */
+export function zoneAnchors(zone) {
+  if (pictureOn()) return ISLAND_PICTURE.zones[zone].anchors.map(picToWorld);
+  return (zone === 'meadow' ? WORLD_ART.hub : WORLD_ART.zones[zone]).anchors;
+}
+
 // --- Cog geometry (pure) ------------------------------------------------------------------------------------------
 
 const RAD = Math.PI / 180;
@@ -83,6 +125,7 @@ export function segmentSpan(zone) {
 }
 /** The SVG path of a zone's ground: the hub's ellipse, or a ring segment whose inner edge curves around the hub. */
 export function zonePath(zone) {
+  if (pictureOn()) return 'M' + zonePolygon(zone).map(p => p.map(v => v.toFixed(1)).join(',')).join(' L') + ' Z';
   const [cx, cy] = ISLAND.center;
   if (zone === 'meadow') {
     const rx = ISLAND.hub, ry = rx * ISLAND.squash;
@@ -96,6 +139,7 @@ export function zonePath(zone) {
 }
 /** Which zone's ground the world point (x, y) is on, or null (the paths between zones, the rim, the sky). */
 export function zoneAtPoint(x, y) {
+  if (pictureOn()) return ZONES.find(z => inPolygon(x, y, zonePolygon(z))) || null;
   const [cx, cy] = ISLAND.center;
   const dx = x - cx, dy = (y - cy) / ISLAND.squash, r = Math.hypot(dx, dy);
   if (r <= ISLAND.hub) return 'meadow';
@@ -112,7 +156,8 @@ const facesViewer = zone => zone !== 'meadow' && Math.sin(WORLD_ART.zones[zone].
 /** Where a zone's visible creatures stand (feet), back to front: up to six world points. */
 export function zoneSlots(zone) {
   let pts;
-  if (zone === 'meadow') {
+  if (pictureOn()) pts = ISLAND_PICTURE.zones[zone].wander.map(picToWorld);
+  else if (zone === 'meadow') {
     const [cx, cy] = ISLAND.center;
     pts = [[-62, 18], [0, 12], [62, 18], [-36, 50], [36, 50], [0, 56]].map(([x, y]) => [cx + x, cy + y]);
   } else {
@@ -124,6 +169,11 @@ export function zoneSlots(zone) {
 /** Where a zone's label sits (its top centre): a locked zone's middle; an open segment's inner curve (facing away)
  *  or just under its rim (facing the viewer); the open hub's front edge. Clear of buildings and most creatures. */
 function labelPoint(zone, locked) {
+  if (pictureOn()) {
+    const poly = zonePolygon(zone), xs = poly.map(p => p[0]), ys = poly.map(p => p[1]);
+    const [x, y] = locked ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2 - 12] : picToWorld(ISLAND_PICTURE.zones[zone].label);
+    return [Math.min(worldSize().w - 64, Math.max(64, x)), Math.min(worldSize().h - 22, y)];
+  }
   const [cx, cy] = ISLAND.center;
   if (zone === 'meadow') return locked ? [cx, cy - 12] : [cx, cy + ISLAND.hub * ISLAND.squash - 6];
   const { inner, outer } = ISLAND.ring, a = WORLD_ART.zones[zone].angle;
@@ -151,7 +201,7 @@ export function setCurrentZone(z) {
 // --- Camera (pure clamp) ------------------------------------------------------------------------------------------
 
 /** The scale at zoom 1: the whole world fits the viewport. */
-export function fitScale(vw, vh) { return Math.max(0.01, Math.min(vw / WORLD.w, vh / WORLD.h)); }
+export function fitScale(vw, vh) { const W = worldSize(); return Math.max(0.01, Math.min(vw / W.w, vh / W.h)); }
 
 /**
  * Clamp a camera { x, y, z } (x, y: the world's top-left in viewport px; z: zoom, 1 = fit) for a vw x vh viewport:
@@ -160,7 +210,7 @@ export function fitScale(vw, vh) { return Math.max(0.01, Math.min(vw / WORLD.w, 
  */
 export function clampView(cam, vw, vh, maxZ = U().worldMaxZoom) {
   const z = Math.min(Math.max(Number(cam.z) || 1, 1), Math.max(1, maxZ));
-  const s = fitScale(vw, vh) * z, cw = WORLD.w * s, ch = WORLD.h * s;
+  const s = fitScale(vw, vh) * z, cw = worldSize().w * s, ch = worldSize().h * s;
   const ax = (v, c, size) => (c <= size ? (size - c) / 2 : Math.min(0, Math.max(size - c, Number(v) || 0)));
   return { x: ax(cam.x, cw, vw), y: ax(cam.y, ch, vh), z };
 }
@@ -189,9 +239,11 @@ const img = (src, cls, style = '') => `<img class="${cls}" src="${esc(src)}" alt
 
 /** The starry backdrop (placeholder): night gradient from CSS, stars, far mountains and a cloud bank. */
 function backdropHtml() {
-  if (WORLD_ART.backdrop.src) return img(WORLD_ART.backdrop.src, 'wld-bg-img');
+  if (WORLD_ART.backdrop.src && !pictureOn()) return img(WORLD_ART.backdrop.src, 'wld-bg-img');
   const r = seq(7);
   const stars = Array.from({ length: 70 }, () => `<circle cx="${(r() * 1000).toFixed(0)}" cy="${(r() * 420).toFixed(0)}" r="${(0.6 + r() * 1.6).toFixed(1)}" fill="#fff" opacity="${(0.35 + r() * 0.6).toFixed(2)}"/>`).join('');
+  // The painted island brings its own sky: round it, only stars over the CSS gradient that matches its edges.
+  if (pictureOn()) return `<svg class="wld-bg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${stars}</svg>`;
   return `<svg class="wld-bg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
     ${stars}
     <path d="M0,470 L90,380 L160,430 L260,330 L350,420 L450,360 L560,440 L650,350 L760,430 L860,370 L1000,440 L1000,600 L0,600 Z" fill="#3b2f63" opacity=".75"/>
@@ -272,11 +324,14 @@ function buildingHtml(h, [ax, ay]) {
       <rect x="9" y="22" width="40" height="25" rx="3" fill="${shade(col, 0.35)}" stroke="${PLUM}" stroke-width="2.5"/>
       <path d="M4,25 L29,5 L54,25 Z" fill="${shade(col, -0.25)}" stroke="${PLUM}" stroke-width="2.5" stroke-linejoin="round"/>
       <rect x="24" y="32" width="10" height="15" rx="2" fill="${PLUM}"/></svg>`;
-  return `<div class="wld-bld${facesViewer(zoneOfBiome(h.biome)) ? ' front' : ''}" data-hid="${esc(h.id)}" data-zone="${zoneOfBiome(h.biome)}" style="left:${ax - w / 2}px;top:${ay - ht}px;width:${w}px;height:${ht}px">
+  const z = pictureOn() ? `;z-index:${Math.round(ay) + 1}` : ''; // the painted island: nearer the viewer is drawn in front
+  return `<div class="wld-bld${facesViewer(zoneOfBiome(h.biome)) ? ' front' : ''}" data-hid="${esc(h.id)}" data-zone="${zoneOfBiome(h.biome)}" style="left:${(ax - w / 2).toFixed(1)}px;top:${(ay - ht).toFixed(1)}px;width:${w}px;height:${ht}px${z}">
     ${pic}<span class="wld-blv">Lv.${h.level}</span></div>`;
 }
 
-const ICON = 50; // a creature's picture, world units (its tap box is larger: see .wld-mon in style.css)
+/** A creature's picture, world units (its tap box is larger: see .wld-mon in style.css); smaller on the painted island,
+ *  whose zones are smaller than the cog's. */
+const icon = () => (pictureOn() ? 40 : 50);
 
 /** The tap areas: one SVG path per zone, the hub's ellipse or the curved ring segment (hit-tested by its shape). */
 function hitSvg(byZone, locked) {
@@ -286,13 +341,14 @@ function hitSvg(byZone, locked) {
       : `${info.label} zone, ${n} habitat${n === 1 ? '' : 's'}`;
     return `<path class="wld-zone${lk ? ' locked' : ''}${z === currentZone() ? ' on' : ''}" data-zone="${z}" role="button" tabindex="0" aria-label="${esc(aria)}" d="${zonePath(z)}"/>`;
   }).join('');
-  return `<svg class="wld-hit" viewBox="0 0 ${WORLD.w} ${WORLD.h}">${paths}</svg>`;
+  const W = worldSize();
+  return `<svg class="wld-hit" viewBox="0 0 ${W.w} ${W.h}">${paths}</svg>`;
 }
 
 function zoneHtml(zone, hids, locked) {
   const info = ZONE_INFO[zone], [lx, ly] = labelPoint(zone, locked);
-  if (locked) return { under: '', over: `<div class="wld-label locked" style="left:${lx}px;top:${ly}px">🔒 ${info.label} · build a habitat</div>` };
-  const anchors = (zone === 'meadow' ? WORLD_ART.hub : WORLD_ART.zones[zone]).anchors;
+  if (locked) return { under: '', over: `<div class="wld-label locked" data-zone="${zone}" style="left:${lx}px;top:${ly}px">🔒 ${info.label} · build a habitat</div>` };
+  const anchors = zoneAnchors(zone);
   const blds = hids.map((hid, i) => buildingHtml(S.habitats[hid], anchors[Math.min(i, anchors.length - 1)].map((v, k) => v + (i >= anchors.length ? (k ? 4 : 10) * (i - anchors.length + 1) : 0)))).join('');
   const residents = hids.flatMap(hid => creaturesInHabitat(hid));
   const slots = zoneSlots(zone);
@@ -300,15 +356,15 @@ function zoneHtml(zone, hids, locked) {
   const shown = residents.slice(0, cap);
   const wander = U().worldWanderMs;
   const mons = shown.map((c, i) => {
-    const r = seq(hash(c.id)), [fx, fy] = slots[i];
-    const style = `left:${(fx - ICON / 2).toFixed(1)}px;top:${(fy - ICON).toFixed(1)}px;width:${ICON}px;height:${ICON}px;` +
+    const r = seq(hash(c.id)), [fx, fy] = slots[i], ICON = icon();
+    const style = `left:${(fx - ICON / 2).toFixed(1)}px;top:${(fy - ICON).toFixed(1)}px;width:${ICON}px;height:${ICON}px;` + (pictureOn() ? `z-index:${Math.round(fy)};` : '') +
       `--wx:${(6 + r() * 10).toFixed(1)}px;--wy:${(2 + r() * 5).toFixed(1)}px;--wd:${Math.round(wander * (0.8 + r() * 0.5))}ms;animation-delay:-${Math.round(r() * wander)}ms`;
     return `<div class="wld-mon" data-cid="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(displayName(c))}" style="${style}"><span class="wld-foot"></span><div class="art"></div></div>`;
   }).join('');
   const more = residents.length - shown.length;
   return {
     under: blds,
-    over: mons + `<div class="wld-label" style="left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px">${info.icon} ${info.label}<span class="num"> ${residents.length}</span>${more > 0 ? `<b class="wld-more num">+${more}</b>` : ''}</div>`,
+    over: mons + `<div class="wld-label" data-zone="${zone}" style="left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px">${info.icon} ${info.label}<span class="num"> ${residents.length}</span>${more > 0 ? `<b class="wld-more num">+${more}</b>` : ''}</div>`,
   };
 }
 
@@ -320,7 +376,7 @@ let cb = { onZone: () => {}, onCreature: () => {}, onList: () => {} };
 
 function signature() {
   return [S.habitatOrder.map(hid => { const h = S.habitats[hid]; return h ? `${hid}:${h.biome}:${h.level}:${creaturesInHabitat(hid).map(c => `${c.id}.${c.speciesId || ''}.${c.level || ''}`).join(',')}` : ''; }).join('|'),
-    U().worldMaxIconsPerZone].join('#');
+    U().worldMaxIconsPerZone, pictureOn()].join('#');
 }
 
 function viewportSize() {
@@ -348,6 +404,7 @@ function rebuild() {
   const byZone = habitatsByZone();
   const locked = new Set(ZONES.filter(z => !byZone[z].length));
   const parts = ZONES.map(z => zoneHtml(z, byZone[z], locked.has(z)));
+  const pic = pictureOn(), W = worldSize();
   stage.className = 'section wld-stage';
   stage.style.setProperty('--wld-wander-ms', `${U().worldWanderMs}ms`);
   stage.innerHTML = `
@@ -360,10 +417,10 @@ function rebuild() {
         <button id="wld-list" class="ghost" aria-label="Show habitats as a list">☰ List</button>
       </span>
     </div>
-    <div class="wld-viewport" id="wld-viewport">
+    <div class="wld-viewport${pic ? ' art' : ''}" id="wld-viewport">
       <div class="wld-backdrop">${backdropHtml()}</div>
-      <div class="wld-cam" id="wld-cam" style="width:${WORLD.w}px;height:${WORLD.h}px">
-        ${islandSvg(locked)}
+      <div class="wld-cam${pic ? ' art' : ''}" id="wld-cam" style="width:${W.w}px;height:${W.h}px">
+        ${pic ? `<div class="wld-art" style="background-image:url('${esc(ISLAND_PICTURE.src)}')"></div>` : islandSvg(locked)}
         ${hitSvg(byZone, locked)}
         ${parts.map(p => p.under).join('')}
         ${parts.map(p => p.over).join('')}
@@ -374,6 +431,7 @@ function rebuild() {
     const c = S.creatures[el.dataset.cid];
     if (c) mountArt(el.querySelector('.art'), c, { thumb: true });
   }
+  if (pic) islandPictureReady();
   builtSig = signature();
   applyCam();
 }
@@ -385,7 +443,8 @@ function activate(t) {
   if (mon && S.creatures[mon.dataset.cid]) { cb.onCreature(S.creatures[mon.dataset.cid]); return true; }
   const bld = t.closest('.wld-bld');
   if (bld) { setCurrentZone(bld.dataset.zone); cb.onZone(bld.dataset.zone, bld.dataset.hid); return true; }
-  const zone = t.closest('.wld-zone');
+  // On the painted island a zone's label is a tap target too (creatures can cover a small zone's ground).
+  const zone = t.closest('.wld-zone') || (pictureOn() && t.closest('.wld-label'));
   if (zone) { setCurrentZone(zone.dataset.zone); cb.onZone(zone.dataset.zone, null); return true; }
   return false;
 }
