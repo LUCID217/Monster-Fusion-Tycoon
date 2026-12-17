@@ -201,15 +201,26 @@ export function runMiniHelix(cv, elements) {
 // One overlay at a time: open = { ov, cv, phase: 'helix' | 'burst' | 'card', ... }.
 let open = null;
 
-/** Rarity-scaled burst of sparkles and glitter from (x, y). A small seeded generator (the source scan allows no unseeded random). */
-function makeBurst(n, x, y, colors) {
+/** Rarity-scaled sparkle burst framing the card r: out from its centre and edges, then raining down over it. Small
+ *  particles, gone within ~1.8 s so the card reads after. A small seeded generator (the source scan allows no unseeded random). */
+function makeBurst(n, r, colors) {
   let s = 0x9e3779b9 ^ n;
   const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 10000) / 10000; };
   const out = [];
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   for (let i = 0; i < n; i++) {
-    const a = rnd() * Math.PI * 2, sp = 90 + rnd() * 300;
-    out.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 140, life: 1400 + rnd() * 1300, age: 0,
-      size: 3 + rnd() * 6, col: colors[i % colors.length], spin: rnd() * 6, glitter: i % 3 === 0 });
+    let x, y, a, sp;
+    if (i % 4 === 0) { a = rnd() * Math.PI * 2; x = cx; y = cy; sp = 120 + rnd() * 220; } // out from the centre
+    else { // along the card's edge, thrown outward
+      const t = rnd() * 2 * (r.width + r.height) , side = t < r.width ? 0 : t < r.width + r.height ? 1 : t < 2 * r.width + r.height ? 2 : 3;
+      if (side === 0) { x = r.left + t; y = r.top; a = -Math.PI / 2; }
+      else if (side === 1) { x = r.right; y = r.top + (t - r.width); a = 0; }
+      else if (side === 2) { x = r.right - (t - r.width - r.height); y = r.bottom; a = Math.PI / 2; }
+      else { x = r.left; y = r.bottom - (t - 2 * r.width - r.height); a = Math.PI; }
+      a += (rnd() - 0.5) * 1.6; sp = 50 + rnd() * 200;
+    }
+    out.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: 1100 + rnd() * 700, age: 0,
+      size: 1.8 + rnd() * 3, col: colors[i % colors.length], spin: rnd() * 6, glitter: i % 3 === 0 });
   }
   return out;
 }
@@ -275,7 +286,10 @@ function showCard(o) {
     if (o.phase === 'card' && performance.now() - o.phaseAt >= R().cardMinMs) { teardown(o); o.done?.(true); }
   });
   const r = card.getBoundingClientRect();
-  o.burst = makeBurst(o.timing.sparkles, r.left + r.width / 2, r.top + r.height * 0.35, ['#ffd36b', '#ffffff', o.colA, o.colB, color]);
+  o.burst = makeBurst(o.timing.sparkles, r, ['#ffd36b', '#ffffff', o.colA, o.colB, color]);
+  if (o.timing.sparkles > 0 && !o.fx) { // a pointer-events:none layer above the card, so the sparkles are in front of it
+    o.fx = document.createElement('canvas'); o.fx.className = 'fr-fx'; o.ov.appendChild(o.fx);
+  }
   playDing(o.tier);
 }
 
@@ -302,15 +316,18 @@ function frame(o, now) {
   } else if (o.phase === 'card') {
     const fade = 1 - Math.min(1, el / 350);
     if (!o.reduced && fade > 0) { g.fillStyle = `rgba(255,255,255,${(0.4 * fade).toFixed(3)})`; g.fillRect(0, 0, w, h); }
+    const fx = o.fx ? sizeCanvas(o.fx) : null;
+    if (fx) fx.g.clearRect(0, 0, fx.w, fx.h);
+    const fg = fx ? fx.g : null;
     for (const q of o.burst) {
       q.age += dt; if (q.age > q.life) continue;
       q.vy += 320 * dt / 1000; q.vx *= 0.97; q.vy *= 0.985; q.x += q.vx * dt / 1000; q.y += q.vy * dt / 1000;
       const a = 1 - q.age / q.life;
-      g.globalAlpha = q.glitter ? a * (0.5 + 0.5 * Math.sin(q.age / 40 + q.spin)) : a;
-      if (q.glitter) { g.fillStyle = q.col; g.save(); g.translate(q.x, q.y); g.rotate(q.spin + q.age / 200); g.fillRect(-q.size / 2, -q.size / 2, q.size, q.size); g.restore(); }
-      else { const s = q.size * 2.2; g.drawImage(glowSprite(q.col), q.x - s, q.y - s, s * 2, s * 2); }
+      fg.globalAlpha = q.glitter ? a * (0.5 + 0.5 * Math.sin(q.age / 40 + q.spin)) : a;
+      if (q.glitter) { fg.fillStyle = q.col; fg.save(); fg.translate(q.x, q.y); fg.rotate(q.spin + q.age / 200); fg.fillRect(-q.size / 2, -q.size / 2, q.size, q.size); fg.restore(); }
+      else { const s = q.size * 1.8; fg.drawImage(glowSprite(q.col), q.x - s, q.y - s, s * 2, s * 2); }
     }
-    g.globalAlpha = 1;
+    if (fg) fg.globalAlpha = 1;
     o.burst = o.burst.filter(q => q.age <= q.life);
     if (!o.burst.length && el > 400) { o.raf = 0; return; } // the card sits still: no frames burned
   }
