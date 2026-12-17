@@ -14,6 +14,17 @@
 
 import { CONFIG } from './config.js';
 
+// Technical knobs for accounts and the store, defaulted here (this file loads only when accounts are on) so the first
+// download stays in budget (ship item 12). Any of them set in config.js wins.
+const DEFAULTS = {
+  accounts: { table: 'cloud_saves', requestTimeoutMs: 10000, refreshEarlySeconds: 60 }, // 094 table; offline after 10 s; renew 60 s early
+  payments: { functionsPath: '/.netlify/functions/', refreshAfterCheckoutMs: [0, 3000, 8000, 20000] }, // after Stripe sends the keeper back
+};
+for (const [g, d] of Object.entries(DEFAULTS)) {
+  if (!CONFIG[g]) continue;
+  for (const [k, v] of Object.entries(d)) if (CONFIG[g][k] === undefined) CONFIG[g][k] = v;
+}
+
 /** True when accounts are switched on and a project is named. */
 export function netConfigured() {
   const a = CONFIG.accounts;

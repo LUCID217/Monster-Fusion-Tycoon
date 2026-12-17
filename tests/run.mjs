@@ -8921,7 +8921,7 @@ await test('brief 094: accounts switched off = today\'s game: no Account button,
         await shippedBoot(page);
         return { page, ctx, errors };
       })();
-    assert(await page.$eval('#btn-account', n => n.classList.contains('hidden')), `${url}: the Account button shows while accounts are off`);
+    assert(await page.$$eval('#btn-account', ns => ns.every(n => n.classList.contains('hidden'))), `${url}: the Account button shows while accounts are off`);
     await page.goto('about:blank');
     await page.goto(url + '#access_token=x&refresh_token=y&expires_in=3600');
     await page.waitForSelector('#tabs .tab');
@@ -9535,12 +9535,12 @@ await test('brief 096: switched off = no Store button and no request to a paymen
   for (const url of [BASE, ship.base]) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const fns = [];
-    ctx.on('request', r => { if (/\.netlify\/functions|stripe/i.test(r.url())) fns.push(r.url()); });
+    ctx.on('request', r => { if (/\.netlify\/functions|stripe|assets\/js\/|ui_account|ui_store|accounts\.js|payments\.js|net\.js/i.test(r.url())) fns.push(r.url()); }); // ship item 12: the account and store files aren't fetched either
     const page = await ctx.newPage();
     await page.goto(url + '?checkout=done');
     if (url === BASE) await page.waitForSelector('#tabs .tab'); else await shippedBoot(page);
     await page.waitForTimeout(1200);
-    assert(await page.$eval('#btn-store', n => n.classList.contains('hidden')), `${url}: the Store button shows while payments are off`);
+    assert(await page.$$eval('#btn-store', ns => ns.every(n => n.classList.contains('hidden'))), `${url}: the Store button shows while payments are off`);
     assert(fns.length === 0, `${url}: payment requests while off: ${fns.join(', ')}`);
     assert(!(await page.evaluate(() => Object.keys(localStorage))).includes('mft_store'), `${url}: payments wrote storage while off`);
     await ctx.close();
@@ -9553,6 +9553,7 @@ await test('brief 096: the store screen shows the seven items with contents, pri
   const seen = [];
   const { page, ctx, errors } = await openPage(BASE, { setup: paymentsOnSetup(fsb, fpay, { seen }) });
   await page.click('#btn-menu');
+  await page.waitForSelector('#btn-store', { state: 'attached' });
   assert(!(await page.$eval('#btn-store', n => n.classList.contains('hidden'))), 'no Store button while on');
   await page.click('#btn-store');
   await page.waitForSelector('#store-signin');

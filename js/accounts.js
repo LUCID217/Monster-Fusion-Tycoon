@@ -19,14 +19,31 @@
 import { CONFIG } from './config.js';
 import { S, newDeviceId } from './state.js';
 import {
-  storeGet, storeSet, storedSaveText, storedSaveRev, checkSaveObject, exportBlocked, transferBlocked,
-  backupSaveText, replaceSave, saveGame, storageOk,
+  storeGet, storeSet, storedSaveText, checkSaveObject, exportBlocked, transferBlocked,
+  writeBackup, replaceSave, saveGame, storageOk,
 } from './save.js';
+import { saveKey } from './devflags.js';
 import { importSaveText } from './transfer.js';
 import {
   netConfigured, sendMagicLink, exchangeCode, fetchUser, refreshSession, signOutRemote, readAuthRedirect,
   addressWithoutAuth, readCloudSave, insertCloudSave, updateCloudSave,
 } from './net.js';
+
+/**
+ * Brief 094: keep a save that came from the cloud as a backup of this game's save (the brief 082 path: a new
+ * timestamped backup, read back, never pruning an unreadable one), before the keeper's choice writes over it.
+ * Returns the backup key, or null when it couldn't be kept (the caller then changes nothing). Lives here, not in
+ * save.js, so it stays out of the first download (ship item 12).
+ */
+function backupSaveText(text) {
+  if (!storageOk() || typeof text !== 'string' || transferBlocked()) return null;
+  return writeBackup(saveKey(), text, { keepUnreadable: true });
+}
+
+/** The current save's `rev` (one more each save, v12) as stored, or null: what a cloud upload last carried. */
+function storedSaveRev() {
+  try { const r = JSON.parse(storedSaveText())?.rev; return Number.isInteger(r) ? r : null; } catch { return null; }
+}
 
 const ACCOUNT_KEY = 'mft_account'; // the sign-in, outside the save (never exported, never in a backup)
 

@@ -516,32 +516,19 @@ export const CONFIG = {
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
   },
 
-  // --------------------------------------------------------------------------
-  // ACCOUNTS — sign-in and cloud saves (brief 094, ADR 0017). Off until Eugene has made the Supabase project.
-  // Only the project's address and its PUBLIC anon key belong here (row-level security guards the data); a server
-  // secret never does. Off: no Account button, no request, no timer: the game exactly as before.
-  // --------------------------------------------------------------------------
+  // Accounts and store (ADR 0017, 0018); more knobs in net.js.
   accounts: {
     enabled: false,
-    supabaseUrl: '',            // the project's address, from Supabase → Project Settings → API (empty while off)
-    anonKey: '',                // the project's anon (public) key, same page (empty while off)
-    table: 'cloud_saves',       // supabase/migrations/20261211000000_cloud_saves.sql
-    uploadEverySeconds: 120,    // upload the save this often while signed in (only when it changed), and as the page hides
-    requestTimeoutMs: 10000,    // a request with no answer by then counts as offline
-    refreshEarlySeconds: 60,    // renew the sign-in this long before it runs out
+    supabaseUrl: '',
+    anonKey: '',                // the PUBLIC anon key only
+    uploadEverySeconds: 120,
   },
-
-  // Brief 096 (ADR 0018, docs/design/store-and-ads.md 3, 6, 7): the cash store, built SWITCHED OFF and in Stripe test
-  // mode. Needs accounts on too. Prices, contents and the monthly cap live in ONE server-side file,
-  // netlify/lib/catalogue.mjs; the game shows what the server sends and only ever sends an item id.
   payments: {
     enabled: false,
-    mode: 'test',                       // 'test' only in this build: the server refuses a live Stripe key
-    functionsPath: '/.netlify/functions/',
-    essencePerFreeDay: 115,             // design 3: what a free keeper earns a day, for "worth N days of play"
+    mode: 'test',
+    essencePerFreeDay: 115,
     relicsPerFreeDay: 1,
-    themeEarnedAtSpecies: 60,           // design 3: Lantern Night is also earned at 60 species in the Dex
-    refreshAfterCheckoutMs: [0, 3000, 8000, 20000], // after Stripe sends the keeper back, ask for new grants at these times
+    themeEarnedAtSpecies: 60,
   },
 
   // --------------------------------------------------------------------------

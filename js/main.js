@@ -11,8 +11,6 @@ import {
   onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab, takeTransferDone,
 } from './save.js';
 import { showExportModal, showImportModal, showRestoreModal, sayTransferDone, handleImportHash } from './ui_transfer.js';
-import { startAccountsUi } from './ui_account.js'; // brief 094: sign-in and cloud saves (nothing runs while CONFIG.accounts is off)
-import { startStoreUi } from './ui_store.js'; // brief 096: the cash store, Stripe test mode (nothing runs while CONFIG.payments is off)
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, holdChestsForTap } from './economy.js';
 import { setAwayReport } from './ui_menagerie.js';
@@ -231,10 +229,10 @@ function boot() {
   else saveOnceInUse(); // brief 072, review 096 F2: a reload for another tab's save writes back only once in use
   handleShareHash(); // a #c=… share URL opens the import viewer
   const importing = handleImportHash(); // brief 085: a #import=… save code from the old address opens Import save
-  const signingIn = startAccountsUi(); // brief 094: a sign-in link's return (its fragment is cleared at once)
-  startStoreUi(); // brief 096: the cash store (nothing runs while CONFIG.payments is off)
   // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import or a sign-in).
-  if (!location.hash && !importing && !signingIn && !S.tutorial.done) startTutorial();
+  const tour = signIn => { if (!location.hash && !importing && !signIn && !S.tutorial.done) startTutorial(); };
+  if (CONFIG.accounts.enabled) import('./ui_store.js').then(m => tour(m.startOnline()), () => tour(false));
+  else tour(false);
 }
 
 // --- The loop ----------------------------------------------------------------

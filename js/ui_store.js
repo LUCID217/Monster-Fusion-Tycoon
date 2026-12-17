@@ -9,7 +9,7 @@
 import { CONFIG } from './config.js';
 import { paymentsOn, storeState, refreshStore, buy, daysOfPlay, startPayments } from './payments.js';
 import { openModal, closeModal, confirmModal, esc, fmt, toast, currencyIcon, renderResources } from './ui.js';
-import { showAccountModal } from './ui_account.js';
+import { showAccountModal, menuButton, startAccountsUi } from './ui_account.js';
 
 const aud = cents => 'A$' + (cents / 100).toFixed(2);
 
@@ -85,14 +85,17 @@ export async function showStoreModal() {
 /** Boot: show the Store button and start payments (only when switched on). */
 export function startStoreUi() {
   if (!paymentsOn()) return;
-  const btn = document.getElementById('btn-store');
-  if (btn) {
-    btn.classList.remove('hidden');
-    btn.addEventListener('click', showStoreModal);
-  }
+  menuButton('btn-store', '💎 Store').addEventListener('click', showStoreModal);
   const ret = startPayments((event, detail) => {
     if (event === 'granted') { renderResources(); toast(`💎 Your purchase is in your purse (${fmt(detail)} item${detail === 1 ? '' : 's'}). Thank you!`, 'gold'); }
   });
   if (ret === 'cancelled') toast('Payment cancelled. Nothing was charged.');
   else if (ret === 'done') toast('Thanks! Your purchase arrives as soon as Stripe confirms it.');
+}
+
+/** main.js's one entry (accounts on): start accounts, then the store. True when this load is a sign-in return. */
+export function startOnline() {
+  const signingIn = startAccountsUi();
+  startStoreUi();
+  return signingIn;
 }

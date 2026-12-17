@@ -114,13 +114,21 @@ function showChoice({ row, cloud, local }) {
 }
 
 /** Boot: show the Account button and start accounts (only when they are switched on). True on a sign-in return. */
+/** The ⚙️ menu button `id`, made here (before Start over) so the page carries no account or store markup while off. */
+export function menuButton(id, text) {
+  let b = document.getElementById(id);
+  if (!b) {
+    b = document.createElement('button');
+    b.id = id; b.setAttribute('role', 'menuitem'); b.textContent = text;
+    const wipe = document.getElementById('btn-wipe');
+    if (wipe) wipe.parentNode.insertBefore(b, wipe);
+  }
+  return b;
+}
+
 export function startAccountsUi() {
   if (!accountsOn()) return false;
-  const btn = document.getElementById('btn-account');
-  if (btn) {
-    btn.classList.remove('hidden');
-    btn.addEventListener('click', showAccountModal);
-  }
+  menuButton('btn-account', '👤 Account').addEventListener('click', showAccountModal);
   const back = startAccounts((event, detail) => {
     if (event === 'choose') showChoice(detail);
     else if (event === 'signed-in') toast(`👤 Signed in as ${esc(detail.email)}.`, 'gold');
