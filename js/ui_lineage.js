@@ -41,7 +41,7 @@ function nodeHtml(snap, depth, mounts, isFocus = false) {
         <div class="lin-name"${snap.legacyName && snap.type !== 'wyrm' ? ` title="Formerly ${esc(snap.legacyName)}"` : ''}>${esc(displayName(snap))}
           ${snap.mutated ? '<span title="Mutated into an element neither parent had">⚡</span>' : ''}</div>
         <div class="lin-meta dim">${elementIcons(snap)}${levelOf(snap) ? ` ${levelText(snap)} ·` : ''} ${depthText(snap)} ·
-          <span class="rarity-tag" style="--rarity:${rarityColor(snap)}">${snap.rarity}</span>
+          <span class="rarity-tag" style="--rarity:${rarityColor(snap)}">${esc(snap.rarity)}</span>
           · Gen ${generationOf(snap.id)}</div>
       </div>
       <div class="lin-badges">
