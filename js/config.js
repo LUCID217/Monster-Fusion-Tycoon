@@ -670,7 +670,7 @@ export const ART_ALLOW_PROVISIONAL = false;
 
 // TEST BUILD ONLY (brief 027): the dev kit can be opened with ?dev=1. Turn off before a real release:
 // then the kit never loads, even with the flag. tools/release_guard.sh fails on main while it is true.
-export const DEV_KIT_BUILD = false;
+export const DEV_KIT_BUILD = true; // ON for the launch-branch preview (Eugene 17 Dec); MUST be false before merging to main (release_guard.sh enforces)
 
 // ----------------------------------------------------------------------------
 // ELEMENTS — the 5-element cycle (identity data, not balance).
