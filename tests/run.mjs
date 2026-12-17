@@ -8302,7 +8302,7 @@ await test('brief 092: islands move only by transform and opacity (no blur, back
 // ---------- World island (Eugene's playtest, 17 Dec 2026): the Menagerie as one island with five zones ----------
 // SHOT_WORLD=<folder> saves the island with the 50-creature test save at 390x844 and 1366x768.
 const SHOT_WORLD = process.env.SHOT_WORLD || null;
-/** Meadow, two Ember, Frost and Tide habitats at level 8 (10 places each), 50 creatures placed, Stone left locked. */
+/** Meadow, two Ember, Frost and Tide habitats at level 8 (10 places each), 50 creatures placed, Stone and Grove left locked. */
 const seedWorld = page => page.evaluate(async () => {
   const { S } = await import('/js/state.js');
   const { makeBaseCreature } = await import('/js/creature.js');
@@ -8334,7 +8334,7 @@ const worldState = page => page.evaluate(async () => {
   };
 });
 
-await test('world island: every habitat stands in exactly one of the five element zones (Meadow in Grove); a building per habitat; at most 6 creatures per zone with "+N"; a zone with no habitat is greyed with its unlock condition', async () => {
+await test('world island: every habitat stands in exactly one of six zones (Meadow in the hub of the cog, each element in its ring segment); a building per habitat; at most 6 creatures per zone with "+N"; a zone with no habitat is greyed with its unlock condition', async () => {
   const { page, ctx, errors } = await openPage();
   const { order, placed } = await seedWorld(page);
   await page.waitForTimeout(300);
@@ -8345,16 +8345,17 @@ await test('world island: every habitat stands in exactly one of the five elemen
     return { zones: W.ZONES, biomes: CONFIG.habitats.biomes.map(b => [b, W.zoneOfBiome(b)]), all, uniq: new Set(all).size,
       meadowIn: Object.keys(by).filter(z => by[z].some(h => S.habitats[h].biome === 'meadow')), by: Object.fromEntries(Object.entries(by).map(([z, l]) => [z, l.length])) };
   });
-  assert(pure.zones.join() === 'ember,stone,frost,tide,grove', `five zones: ${pure.zones}`);
-  assert(pure.biomes.every(([b, z]) => pure.zones.includes(z) && (b === 'meadow' ? z === 'grove' : z === b)), `every biome maps to one zone: ${JSON.stringify(pure.biomes)}`);
+  assert(pure.zones.join() === 'meadow,ember,stone,frost,tide,grove', `six zones: ${pure.zones}`);
+  assert(pure.biomes.every(([b, z]) => pure.zones.includes(z) && z === b), `every biome maps to one zone: ${JSON.stringify(pure.biomes)}`);
   assert(pure.all.length === order.length && pure.uniq === order.length && order.every(h => pure.all.includes(h)), `each habitat in exactly one zone: ${JSON.stringify(pure)}`);
-  assert(pure.meadowIn.join() === 'grove' && pure.by.ember === 2 && pure.by.stone === 0, `zone counts: ${JSON.stringify(pure.by)}`);
+  assert(pure.meadowIn.join() === 'meadow' && pure.by.meadow === 1 && pure.by.ember === 2 && pure.by.stone === 0 && pure.by.grove === 0, `zone counts: ${JSON.stringify(pure.by)}`);
+  assert(!(await page.evaluate(async () => 'worldMeadowZone' in (await import('/js/config.js')).CONFIG.ui)), 'CONFIG.ui.worldMeadowZone is gone (Meadow is its own zone)');
   const s = await worldState(page);
-  assert(s.stage && Object.keys(s.zones).length === 5, `the island with five zones: ${JSON.stringify(s.zones)}`);
-  assert(s.zones.stone.locked && ['ember', 'frost', 'tide', 'grove'].every(z => !s.zones[z].locked), `only Stone is locked: ${JSON.stringify(s.zones)}`);
+  assert(s.stage && Object.keys(s.zones).length === 6, `the island with six zones: ${JSON.stringify(s.zones)}`);
+  assert(s.zones.stone.locked && s.zones.grove.locked && ['meadow', 'ember', 'frost', 'tide'].every(z => !s.zones[z].locked), `Stone and Grove are locked: ${JSON.stringify(s.zones)}`);
   assert(s.blds.length === order.length && new Set(s.blds).size === order.length, `a building per habitat: ${s.blds.length}`);
   assert(placed === 50 && s.mons.length === 4 * 6, `50 creatures, 6 drawn per open zone: ${s.mons.length}`);
-  assert(s.labels.some(l => /🔒 Stone · build a habitat/.test(l)) && s.labels.some(l => /Ember 20\s*\+14/.test(l)) && s.labels.some(l => /Frost 10\s*\+4/.test(l)), `labels with unlock condition and +N: ${JSON.stringify(s.labels)}`);
+  assert(s.labels.some(l => /🔒 Stone · build a habitat/.test(l)) && s.labels.some(l => /🔒 Grove · build a habitat/.test(l)) && s.labels.some(l => /Meadow 10\s*\+4/.test(l)) && s.labels.some(l => /Ember 20\s*\+14/.test(l)) && s.labels.some(l => /Frost 10\s*\+4/.test(l)), `labels with unlock condition and +N: ${JSON.stringify(s.labels)}`);
   const ovf = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(ovf <= 1, `no overflow at 390px: ${ovf}`);
   const small = await page.$$eval('#wld-stage .wld-tools button', bs => bs.map(b => { const r = b.getBoundingClientRect(); return [b.id, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 44 || h < 44));
@@ -8377,7 +8378,7 @@ await test('world island: a tap on a creature opens its window; a tap on a zone 
   const { order } = await seedWorld(page);
   await page.waitForTimeout(300);
   let s = await worldState(page);
-  assert(s.panel === 'grove' && s.zones.grove.on && s.details.join() === order[0], `the first habitat's zone is open: ${JSON.stringify([s.panel, s.details])}`);
+  assert(s.panel === 'meadow' && s.zones.meadow.on && s.details.join() === order[0], `the first habitat's zone is open: ${JSON.stringify([s.panel, s.details])}`);
   // Tap a creature (it wanders, so it is never "stable").
   const cid = s.mons[0];
   await page.click(`#wld-stage .wld-mon[data-cid="${cid}"]`, { force: true });
@@ -8401,7 +8402,7 @@ await test('world island: a tap on a creature opens its window; a tap on a zone 
   let [x, y] = await zoneAt('frost');
   await page.mouse.click(x, y); await page.waitForTimeout(300);
   s = await worldState(page);
-  assert(s.panel === 'frost' && s.details.join() === order[3] && s.zones.frost.on && !s.zones.grove.on && !s.modal, `a tap on Frost opens Frost's habitats: ${JSON.stringify([s.panel, s.details])}`);
+  assert(s.panel === 'frost' && s.details.join() === order[3] && s.zones.frost.on && !s.zones.meadow.on && !s.modal, `a tap on Frost opens Frost's habitats: ${JSON.stringify([s.panel, s.details])}`);
   assert(await page.$$eval('#tab-menagerie .habitat .creature-card', c => c.length) === 10 && await page.$('#tab-menagerie .habitat .hb-manage'), 'the zone panel reuses the habitat block (cards and Manage)');
   // Tap an Ember building: both Ember habitats.
   await page.click(`#wld-stage .wld-bld[data-hid="${order[2]}"]`);
@@ -8496,6 +8497,45 @@ await test('world island: pan and zoom stay clamped to the island (drag, wheel, 
   const blk = css.slice(css.indexOf('/* world:start'), css.indexOf('/* world:end */'));
   assert(blk.length > 500 && !/blur\(|backdrop-filter|color-mix|will-change/.test(blk), 'the world block avoids blur, backdrop-filter, color-mix and will-change');
   void vp;
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('world island: the cog\'s curved tap targets: every point of the hub and of each ring segment opens that zone (the paths between them open none); each zone is at least 44 px on a 390 px phone; a Meadow habitat opens the hub', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { order } = await seedWorld(page);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(async () => {
+    const W = await import('/js/ui_world.js'); const { ISLAND, WORLD_ART } = await import('/js/world_art.js');
+    document.getElementById('wld-viewport').scrollIntoView({ block: 'center' });
+    const vp = document.getElementById('wld-viewport').getBoundingClientRect(), cam = W.worldCamera();
+    const at = (x, y) => document.elementFromPoint(vp.left + cam.x + x * cam.s, vp.top + cam.y + y * cam.s);
+    const bad = [], seen = {}; let checked = 0;
+    for (let x = 4; x < 640; x += 7) for (let y = 4; y < 480; y += 7) {
+      const el = at(x, y);
+      if (!el || el.closest('.wld-mon, .wld-bld, .wld-label')) continue; // a creature or building on top answers first
+      const want = W.zoneAtPoint(x, y), got = el.closest('.wld-zone')?.dataset.zone || null;
+      checked++;
+      if (want !== got) bad.push([x, y, want, got]); else if (got) seen[got] = (seen[got] || 0) + 1;
+    }
+    // Hand-picked points: just inside each segment's inner curve, the path ring and a spoke between two segments.
+    const pts = W.RING.map(z => [z, W.islandPoint(WORLD_ART.zones[z].angle, ISLAND.ring.inner + 3)]);
+    const inner = pts.map(([z, [x, y]]) => [z, W.zoneAtPoint(x, y)]);
+    const moat = W.zoneAtPoint(...W.islandPoint(-90, (ISLAND.hub + ISLAND.ring.inner) / 2));
+    const spoke = W.zoneAtPoint(...W.islandPoint(W.segmentSpan('ember')[1] + ISLAND.ring.gapDeg / 2, 220));
+    const sizes = [...document.querySelectorAll('#wld-stage .wld-zone')].map(n => { const b = n.getBoundingClientRect(); return [n.dataset.zone, Math.round(b.width), Math.round(b.height)]; });
+    return { bad: bad.slice(0, 8), nbad: bad.length, checked, seen, inner, moat, spoke, sizes, s: cam.s };
+  });
+  assert(r.checked > 2000 && r.nbad === 0, `elementFromPoint agrees with the cog's shape at every sampled point: ${r.nbad} of ${r.checked} differ ${JSON.stringify(r.bad)}`);
+  assert(['meadow', 'ember', 'stone', 'frost', 'tide', 'grove'].every(z => r.seen[z] > 20), `every zone is reachable: ${JSON.stringify(r.seen)}`);
+  assert(r.inner.every(([z, got]) => z === got) && r.moat === null && r.spoke === null, `inner curves, path ring and spokes: ${JSON.stringify([r.inner, r.moat, r.spoke])}`);
+  assert(r.sizes.every(([, w, h]) => w >= 44 && h >= 44), `zones at least 44 px at 390 px: ${JSON.stringify(r.sizes)}`);
+  await page.click(`#wld-stage .wld-bld[data-hid="${order[0]}"]`); await page.waitForTimeout(300);
+  const s = await worldState(page);
+  assert(s.panel === 'meadow' && s.zones.meadow.on && s.details.join() === order[0], `the Meadow building opens the hub: ${JSON.stringify([s.panel, s.details])}`);
+  const head = await page.$eval('#wld-zone-panel', n => n.textContent.replace(/\s+/g, ' '));
+  assert(/Meadow zone · 1 habitat/.test(head), `the hub's panel: ${head}`);
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });

@@ -1,9 +1,9 @@
 // ============================================================================
 // ui_world.js — the Menagerie as one floating island with five element zones (Eugene's playtest, 17 Dec 2026).
 //
-// The island sits over a starry backdrop in a 3/4 view. Each element zone (Ember, Stone, Frost, Tide, Grove) holds
-// the habitats of its biome (Meadow habitats stand in CONFIG.ui.worldMeadowZone), drawn as buildings at the zone's
-// anchors, and the zone's residents wander on it as small pictures (at most CONFIG.ui.worldMaxIconsPerZone, the rest
+// The island sits over a starry backdrop in a 3/4 view and is shaped like a cog (Eugene, 17 Dec 2026): the Meadow
+// zone is the round hub in the centre, and the five element zones (Ember, Stone, Frost, Tide, Grove) are ring
+// segments around it. Each zone holds the habitats of its biome, drawn as buildings at the zone's anchors, and the zone's residents wander on it as small pictures (at most CONFIG.ui.worldMaxIconsPerZone, the rest
 // as "+N"). Tap a creature: its window. Tap a zone or a building: that zone's habitat panel (ui_menagerie.js renders
 // it below, with today's habitat blocks). A zone with no habitat is greyed with its unlock condition.
 // Drag to pan, pinch or wheel to zoom (clamped to the island), buttons for zoom and reset.
@@ -19,9 +19,12 @@ import { S, creaturesInHabitat } from './state.js';
 import { mountArt, esc } from './ui.js';
 import { storeGet, storeSet } from './save.js';
 import { displayName } from './creature.js';
-import { WORLD, WORLD_ART } from './world_art.js';
+import { WORLD, WORLD_ART, ISLAND } from './world_art.js';
 
-export const ZONES = ['ember', 'stone', 'frost', 'tide', 'grove'];
+/** The five element zones, the ring segments clockwise from the back. */
+export const RING = ['ember', 'stone', 'frost', 'tide', 'grove'];
+/** Every zone: the Meadow hub in the centre of the cog, then the ring. */
+export const ZONES = ['meadow', ...RING];
 /** The List / Island choice: a UI preference with its own key, never part of mft_save. */
 export const MENAGERIE_VIEW_KEY = 'mft_ui.menagerieView';
 
@@ -43,10 +46,12 @@ export function setMenagerieView(v) {
 
 // --- Zones (pure) -------------------------------------------------------------------------------------------------
 
-/** The zone a habitat of biome `b` stands in: its own element, or the Meadow zone for anything else. */
+/** Display name, icon and colour of a zone: the five elements, plus the Meadow hub (no element). */
+export const ZONE_INFO = { meadow: { icon: '🌼', label: 'Meadow', color: '#8fbf5a' }, ...Object.fromEntries(RING.map(z => [z, ELEMENTS[z]])) };
+
+/** The zone a habitat of biome `b` stands in: its own element's segment, or the Meadow hub for anything else. */
 export function zoneOfBiome(b) {
-  if (ZONES.includes(b)) return b;
-  return ZONES.includes(U().worldMeadowZone) ? U().worldMeadowZone : 'grove';
+  return RING.includes(b) ? b : 'meadow';
 }
 
 /** { zone: [habitat ids in S.habitatOrder order] } for every zone; each habitat appears in exactly one. */
@@ -61,6 +66,71 @@ export function zoneLocked(zone) { return habitatsByZone()[zone].length === 0; }
 /** The zone's residents, in habitat order then residence order. */
 export function zoneResidents(zone) {
   return habitatsByZone()[zone].flatMap(hid => creaturesInHabitat(hid));
+}
+
+// --- Cog geometry (pure) ------------------------------------------------------------------------------------------
+
+const RAD = Math.PI / 180;
+/** The world point at angle `a` (degrees) and radius `r` on the squashed island (see world_art.js). */
+export function islandPoint(a, r) {
+  const [cx, cy] = ISLAND.center;
+  return [cx + r * Math.cos(a * RAD), cy + r * Math.sin(a * RAD) * ISLAND.squash];
+}
+/** A segment's angular span [from, to] in degrees, the path gap taken off both sides. */
+export function segmentSpan(zone) {
+  const a = WORLD_ART.zones[zone].angle, half = 36 - ISLAND.ring.gapDeg / 2;
+  return [a - half, a + half];
+}
+/** The SVG path of a zone's ground: the hub's ellipse, or a ring segment whose inner edge curves around the hub. */
+export function zonePath(zone) {
+  const [cx, cy] = ISLAND.center;
+  if (zone === 'meadow') {
+    const rx = ISLAND.hub, ry = rx * ISLAND.squash;
+    return `M${cx - rx},${cy} A${rx},${ry} 0 1 0 ${cx + rx},${cy} A${rx},${ry} 0 1 0 ${cx - rx},${cy} Z`;
+  }
+  const [a0, a1] = segmentSpan(zone), { inner, outer } = ISLAND.ring, k = ISLAND.squash;
+  const f = p => p.map(v => v.toFixed(1)).join(',');
+  const large = a1 - a0 > 180 ? 1 : 0;
+  return `M${f(islandPoint(a0, outer))} A${outer},${outer * k} 0 ${large} 1 ${f(islandPoint(a1, outer))}` +
+    ` L${f(islandPoint(a1, inner))} A${inner},${inner * k} 0 ${large} 0 ${f(islandPoint(a0, inner))} Z`;
+}
+/** Which zone's ground the world point (x, y) is on, or null (the paths between zones, the rim, the sky). */
+export function zoneAtPoint(x, y) {
+  const [cx, cy] = ISLAND.center;
+  const dx = x - cx, dy = (y - cy) / ISLAND.squash, r = Math.hypot(dx, dy);
+  if (r <= ISLAND.hub) return 'meadow';
+  if (r < ISLAND.ring.inner || r > ISLAND.ring.outer) return null;
+  const a = Math.atan2(dy, dx) / RAD;
+  for (const z of RING) {
+    const [a0, a1] = segmentSpan(z);
+    const d = ((a - (a0 + a1) / 2) % 360 + 540) % 360 - 180;
+    if (Math.abs(d) <= (a1 - a0) / 2) return z;
+  }
+  return null;
+}
+const facesViewer = zone => zone !== 'meadow' && Math.sin(WORLD_ART.zones[zone].angle * RAD) > 0.2;
+/** Where a zone's visible creatures stand (feet), back to front: up to six world points. */
+export function zoneSlots(zone) {
+  let pts;
+  if (zone === 'meadow') {
+    const [cx, cy] = ISLAND.center;
+    pts = [[-62, 18], [0, 12], [62, 18], [-36, 50], [36, 50], [0, 56]].map(([x, y]) => [cx + x, cy + y]);
+  } else {
+    const a = WORLD_ART.zones[zone].angle, rows = [168, 218];
+    pts = [-20, 0, 20].map(d => islandPoint(a + d, rows[0])).concat([-15, 0, 15].map(d => islandPoint(a + d, rows[1])));
+  }
+  return pts.sort((p, q) => p[1] - q[1]);
+}
+/** Where a zone's label sits (its top centre): a locked zone's middle; an open segment's inner curve (facing away)
+ *  or just under its rim (facing the viewer); the open hub's front edge. Clear of buildings and most creatures. */
+function labelPoint(zone, locked) {
+  const [cx, cy] = ISLAND.center;
+  if (zone === 'meadow') return locked ? [cx, cy - 12] : [cx, cy + ISLAND.hub * ISLAND.squash - 6];
+  const { inner, outer } = ISLAND.ring, a = WORLD_ART.zones[zone].angle;
+  const side = !locked && !facesViewer(zone) && Math.abs(Math.sin(a * RAD)) < 0.5; // Stone, Grove: the front corner
+  if (side) { const [x, y] = islandPoint(a + 30 * Math.sign(Math.cos(a * RAD)), (inner + outer) / 2); return [Math.min(WORLD.w - 64, Math.max(64, x)), y]; }
+  const [x, y] = islandPoint(a, locked ? (inner + outer) / 2 : facesViewer(zone) ? outer + 10 : inner - 4);
+  return [Math.min(WORLD.w - 64, Math.max(64, x)), locked ? y - 12 : facesViewer(zone) ? y : y - 10];
 }
 
 let curZone = null;
@@ -116,7 +186,6 @@ function shade(hex, f) {
 }
 const PLUM = '#2A2238', LOCK = '#9b98a8';
 const img = (src, cls, style = '') => `<img class="${cls}" src="${esc(src)}" alt="" draggable="false" style="${style}">`;
-const rectStyle = ([x, y, w, h]) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
 
 /** The starry backdrop (placeholder): night gradient from CSS, stars, far mountains and a cloud bank. */
 function backdropHtml() {
@@ -131,22 +200,23 @@ function backdropHtml() {
   </svg>`;
 }
 
-/** Little code-drawn landmarks per element (placeholder art only). */
-function zoneDeco(zone, cx, cy, col) {
+/** A little code-drawn landmark per zone at (x, y) (placeholder art only). */
+function zoneDeco(zone, x, y, col) {
   const d = shade(col, -0.35), l = shade(col, 0.45);
   switch (zone) {
-    case 'ember': return `<path d="M${cx + 40},${cy + 6} l22,-38 l22,38 Z" fill="${d}" stroke="${PLUM}" stroke-width="2"/><path d="M${cx + 56},${cy - 26} l6,-10 l6,10 Z" fill="#ffc04d"/>`;
-    case 'stone': return `<path d="M${cx - 78},${cy + 10} l16,-26 l18,8 l10,18 Z" fill="${d}" stroke="${PLUM}" stroke-width="2"/><path d="M${cx + 54},${cy + 14} l12,-18 l16,6 l6,12 Z" fill="${d}" stroke="${PLUM}" stroke-width="2"/>`;
-    case 'frost': return `<path d="M${cx + 46},${cy + 8} l20,-34 l20,34 Z" fill="${l}" stroke="${PLUM}" stroke-width="2"/><path d="M${cx - 86},${cy + 10} l14,-22 l14,22 Z" fill="#fff" stroke="${PLUM}" stroke-width="2"/>`;
-    case 'tide': return `<ellipse cx="${cx - 58}" cy="${cy + 14}" rx="30" ry="11" fill="${l}" stroke="${PLUM}" stroke-width="2"/>`;
-    default: return `<circle cx="${cx - 76}" cy="${cy - 2}" r="13" fill="${d}" stroke="${PLUM}" stroke-width="2"/><circle cx="${cx + 74}" cy="${cy + 4}" r="11" fill="${d}" stroke="${PLUM}" stroke-width="2"/>`;
+    case 'ember': return `<path d="M${x - 14},${y + 8} l14,-26 l14,26 Z" fill="${d}" stroke="${PLUM}" stroke-width="2"/><path d="M${x - 4},${y - 10} l4,-8 l4,8 Z" fill="#ffc04d"/>`;
+    case 'stone': return `<path d="M${x - 14},${y + 8} l10,-20 l14,6 l6,14 Z" fill="${d}" stroke="${PLUM}" stroke-width="2"/>`;
+    case 'frost': return `<path d="M${x - 12},${y + 8} l12,-22 l12,22 Z" fill="#fff" stroke="${PLUM}" stroke-width="2"/>`;
+    case 'tide': return `<ellipse cx="${x}" cy="${y + 2}" rx="22" ry="8" fill="${l}" stroke="${PLUM}" stroke-width="2"/>`;
+    case 'meadow': return `<circle cx="${x}" cy="${y}" r="4" fill="#ffd75e" stroke="${PLUM}" stroke-width="1.5"/>`;
+    default: return `<circle cx="${x}" cy="${y - 2}" r="11" fill="${d}" stroke="${PLUM}" stroke-width="2"/>`;
   }
 }
 
-/** The island base and zone patches (placeholder), as one SVG over the world rect. */
+/** The island base, the cog's paths, the zone patches and their art overlays (each clipped to its zone: the mask). */
 function islandSvg(locked) {
   const r = seq(hash('world-island'));
-  const cx = 320, cy = 215, rx = 300, ry = 165, band = 16;
+  const [cx, cy] = ISLAND.center, rx = ISLAND.ring.outer + 4, ry = rx * ISLAND.squash, band = 16, k = ISLAND.squash;
   const pts = [];
   for (let i = 0; i <= 10; i++) {
     const t = i / 10, x = cx - rx + 2 * rx * t;
@@ -154,22 +224,43 @@ function islandSvg(locked) {
     pts.push(`${x.toFixed(0)},${Math.min(474, y).toFixed(0)}`);
   }
   const under = `M${cx - rx},${cy} L${pts.join(' L')} L${cx + rx},${cy} Z`;
-  const zones = ZONES.map(z => {
-    const Z = WORLD_ART.zones[z], [zx, zy] = Z.center;
-    const col = locked.has(z) ? LOCK : ELEMENTS[z].color;
+  const masks = ZONES.map(z => `<clipPath id="wld-mask-${z}"><path d="${zonePath(z)}"/></clipPath>`).join('');
+  const overlay = z => {
+    const ov = (z === 'meadow' ? WORLD_ART.hub : WORLD_ART.zones[z]).overlay;
+    if (!ov?.src) return '';
+    const [x, y, w, h] = ov.rect;
+    return `<image href="${esc(ov.src)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" clip-path="url(#wld-mask-${z})"/>`;
+  };
+  const patch = z => {
+    const col = locked.has(z) ? LOCK : ZONE_INFO[z].color, d = zonePath(z), lift = z === 'meadow' ? 8 : 6;
+    let deco = '';
+    if (!locked.has(z) && !overlay(z)) {
+      if (z === 'meadow') deco = [[-84, -14], [86, -8], [-92, 22], [94, 26]].map(([x, y]) => zoneDeco(z, cx + x, cy + y, col)).join('');
+      else { const [a0, a1] = segmentSpan(z); deco = [a0 + 6, a1 - 6].map(a => zoneDeco(z, ...islandPoint(a, (ISLAND.ring.inner + ISLAND.ring.outer) / 2), col)).join(''); }
+    }
     return `<g class="wld-patch${locked.has(z) ? ' locked' : ''}" data-zone="${z}">
-      <ellipse cx="${zx}" cy="${zy + 7}" rx="${Z.rx}" ry="${Z.ry}" fill="${shade(col, -0.4)}"/>
-      <ellipse cx="${zx}" cy="${zy}" rx="${Z.rx}" ry="${Z.ry}" fill="${shade(col, 0.2)}" stroke="${PLUM}" stroke-width="2.5"/>
-      ${locked.has(z) ? '' : zoneDeco(z, zx, zy, col)}
+      <path d="${d}" transform="translate(0 ${lift})" fill="${shade(col, -0.4)}"/>
+      <path d="${d}" fill="${shade(col, z === 'meadow' ? 0.1 : 0.2)}" stroke="${PLUM}" stroke-width="2.5" stroke-linejoin="round"/>
+      ${overlay(z)}${deco}
     </g>`;
+  };
+  // The cog's paths: a sandy ring between the hub and the segments, and a spoke in each gap between two segments.
+  const spokes = RING.map(z => {
+    const a = segmentSpan(z)[1] + ISLAND.ring.gapDeg / 2, w = ISLAND.ring.gapDeg * 1.6;
+    const p = [islandPoint(a - w, ISLAND.hub), islandPoint(a - w, rx - 2), islandPoint(a + w, rx - 2), islandPoint(a + w, ISLAND.hub)];
+    return `<path d="M${p.map(q => q.map(v => v.toFixed(1)).join(',')).join(' L')} Z" fill="#e6d3a0"/>`;
   }).join('');
+  const pathR = (ISLAND.hub + ISLAND.ring.inner) / 2 + 6;
   return `<svg class="wld-island" viewBox="0 0 ${WORLD.w} ${WORLD.h}" aria-hidden="true" focusable="false">
-    <defs><linearGradient id="wld-rock" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#b9a08a"/><stop offset="1" stop-color="#6f5a4c"/></linearGradient></defs>
-    ${WORLD_ART.base.src ? '' : `<path d="${under}" fill="url(#wld-rock)" stroke="${PLUM}" stroke-width="3" stroke-linejoin="round"/>
+    <defs><linearGradient id="wld-rock" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#b9a08a"/><stop offset="1" stop-color="#6f5a4c"/></linearGradient>${masks}</defs>
+    ${WORLD_ART.base.src ? (() => { const [x, y, w, h] = WORLD_ART.base.rect; return `<image href="${esc(WORLD_ART.base.src)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`; })()
+    : `<path d="${under}" fill="url(#wld-rock)" stroke="${PLUM}" stroke-width="3" stroke-linejoin="round"/>
     <path d="M${cx - rx},${cy} A${rx},${ry} 0 0 0 ${cx + rx},${cy} L${cx + rx},${cy + band} A${rx},${ry} 0 0 1 ${cx - rx},${cy + band} Z" fill="#5d4a3a"/>
-    <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#a7cf86" stroke="${PLUM}" stroke-width="3"/>
-    <path d="M${cx - rx + 10},${cy - 40} A${rx},${ry} 0 0 1 ${cx - 80},${cy - ry + 2}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>`}
-    ${zones}
+    <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#c9b27e" stroke="${PLUM}" stroke-width="3"/>
+    ${spokes}
+    <ellipse cx="${cx}" cy="${cy}" rx="${pathR}" ry="${pathR * k}" fill="#e6d3a0"/>`}
+    ${RING.map(patch).join('')}
+    ${patch('meadow')}
   </svg>`;
 }
 
@@ -181,40 +272,43 @@ function buildingHtml(h, [ax, ay]) {
       <rect x="9" y="22" width="40" height="25" rx="3" fill="${shade(col, 0.35)}" stroke="${PLUM}" stroke-width="2.5"/>
       <path d="M4,25 L29,5 L54,25 Z" fill="${shade(col, -0.25)}" stroke="${PLUM}" stroke-width="2.5" stroke-linejoin="round"/>
       <rect x="24" y="32" width="10" height="15" rx="2" fill="${PLUM}"/></svg>`;
-  return `<div class="wld-bld" data-hid="${esc(h.id)}" data-zone="${zoneOfBiome(h.biome)}" style="left:${ax - w / 2}px;top:${ay - ht}px;width:${w}px;height:${ht}px">
+  return `<div class="wld-bld${facesViewer(zoneOfBiome(h.biome)) ? ' front' : ''}" data-hid="${esc(h.id)}" data-zone="${zoneOfBiome(h.biome)}" style="left:${ax - w / 2}px;top:${ay - ht}px;width:${w}px;height:${ht}px">
     ${pic}<span class="wld-blv">Lv.${h.level}</span></div>`;
 }
 
-/** Where the zone's visible creatures stand (feet), as offsets from the zone centre: back row, then front row. */
-const SLOTS = [[-60, 12], [0, 6], [60, 12], [-40, 48], [40, 48], [0, 52]];
 const ICON = 50; // a creature's picture, world units (its tap box is larger: see .wld-mon in style.css)
 
+/** The tap areas: one SVG path per zone, the hub's ellipse or the curved ring segment (hit-tested by its shape). */
+function hitSvg(byZone, locked) {
+  const paths = ZONES.map(z => {
+    const info = ZONE_INFO[z], n = byZone[z].length, lk = locked.has(z);
+    const aria = lk ? `${info.label} zone, locked: build ${/^[aeiou]/i.test(info.label) ? 'an' : 'a'} ${info.label} habitat to open it`
+      : `${info.label} zone, ${n} habitat${n === 1 ? '' : 's'}`;
+    return `<path class="wld-zone${lk ? ' locked' : ''}${z === currentZone() ? ' on' : ''}" data-zone="${z}" role="button" tabindex="0" aria-label="${esc(aria)}" d="${zonePath(z)}"/>`;
+  }).join('');
+  return `<svg class="wld-hit" viewBox="0 0 ${WORLD.w} ${WORLD.h}">${paths}</svg>`;
+}
+
 function zoneHtml(zone, hids, locked) {
-  const Z = WORLD_ART.zones[zone], [cx, cy] = Z.center, el = ELEMENTS[zone];
-  const ov = Z.overlay?.src ? img(Z.overlay.src, 'wld-ov', rectStyle(Z.overlay.rect)) : '';
-  const label = locked
-    ? `🔒 ${el.label} · build a habitat`
-    : `${el.icon} ${el.label}`;
-  const zoneBox = `<div class="wld-zone${locked ? ' locked' : ''}${zone === currentZone() ? ' on' : ''}" data-zone="${zone}" role="button" tabindex="0"
-      aria-label="${esc(locked ? `${el.label} zone, locked: build ${/^[aeiou]/i.test(el.label) ? 'an' : 'a'} ${el.label} habitat to open it` : `${el.label} zone, ${hids.length} habitat${hids.length === 1 ? '' : 's'}`)}"
-      style="left:${cx - Z.rx}px;top:${cy - Z.ry}px;width:${Z.rx * 2}px;height:${Z.ry * 2}px"></div>`;
-  if (locked) return { under: ov + zoneBox, over: `<div class="wld-label locked" style="left:${cx}px;top:${cy - 12}px">${label}</div>` };
-  const anchors = Z.anchors;
+  const info = ZONE_INFO[zone], [lx, ly] = labelPoint(zone, locked);
+  if (locked) return { under: '', over: `<div class="wld-label locked" style="left:${lx}px;top:${ly}px">🔒 ${info.label} · build a habitat</div>` };
+  const anchors = (zone === 'meadow' ? WORLD_ART.hub : WORLD_ART.zones[zone]).anchors;
   const blds = hids.map((hid, i) => buildingHtml(S.habitats[hid], anchors[Math.min(i, anchors.length - 1)].map((v, k) => v + (i >= anchors.length ? (k ? 4 : 10) * (i - anchors.length + 1) : 0)))).join('');
   const residents = hids.flatMap(hid => creaturesInHabitat(hid));
-  const cap = Math.max(0, Math.min(U().worldMaxIconsPerZone, SLOTS.length));
+  const slots = zoneSlots(zone);
+  const cap = Math.max(0, Math.min(U().worldMaxIconsPerZone, slots.length));
   const shown = residents.slice(0, cap);
   const wander = U().worldWanderMs;
   const mons = shown.map((c, i) => {
-    const r = seq(hash(c.id)), [ox, oy] = SLOTS[i];
-    const style = `left:${cx + ox - ICON / 2}px;top:${cy + oy - ICON}px;width:${ICON}px;height:${ICON}px;` +
+    const r = seq(hash(c.id)), [fx, fy] = slots[i];
+    const style = `left:${(fx - ICON / 2).toFixed(1)}px;top:${(fy - ICON).toFixed(1)}px;width:${ICON}px;height:${ICON}px;` +
       `--wx:${(6 + r() * 10).toFixed(1)}px;--wy:${(2 + r() * 5).toFixed(1)}px;--wd:${Math.round(wander * (0.8 + r() * 0.5))}ms;animation-delay:-${Math.round(r() * wander)}ms`;
     return `<div class="wld-mon" data-cid="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(displayName(c))}" style="${style}"><span class="wld-foot"></span><div class="art"></div></div>`;
   }).join('');
   const more = residents.length - shown.length;
   return {
-    under: ov + zoneBox + blds,
-    over: mons + `<div class="wld-label" style="left:${cx}px;top:${cy + Z.ry + 4}px">${label}<span class="num"> ${residents.length}</span>${more > 0 ? `<b class="wld-more num">+${more}</b>` : ''}</div>`,
+    under: blds,
+    over: mons + `<div class="wld-label" style="left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px">${info.icon} ${info.label}<span class="num"> ${residents.length}</span>${more > 0 ? `<b class="wld-more num">+${more}</b>` : ''}</div>`,
   };
 }
 
@@ -226,7 +320,7 @@ let cb = { onZone: () => {}, onCreature: () => {}, onList: () => {} };
 
 function signature() {
   return [S.habitatOrder.map(hid => { const h = S.habitats[hid]; return h ? `${hid}:${h.biome}:${h.level}:${creaturesInHabitat(hid).map(c => `${c.id}.${c.speciesId || ''}.${c.level || ''}`).join(',')}` : ''; }).join('|'),
-    U().worldMaxIconsPerZone, U().worldMeadowZone].join('#');
+    U().worldMaxIconsPerZone].join('#');
 }
 
 function viewportSize() {
@@ -269,8 +363,8 @@ function rebuild() {
     <div class="wld-viewport" id="wld-viewport">
       <div class="wld-backdrop">${backdropHtml()}</div>
       <div class="wld-cam" id="wld-cam" style="width:${WORLD.w}px;height:${WORLD.h}px">
-        ${WORLD_ART.base.src ? img(WORLD_ART.base.src, 'wld-base', rectStyle(WORLD_ART.base.rect)) : ''}
         ${islandSvg(locked)}
+        ${hitSvg(byZone, locked)}
         ${parts.map(p => p.under).join('')}
         ${parts.map(p => p.over).join('')}
       </div>

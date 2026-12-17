@@ -972,14 +972,16 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .wld-backdrop { position: absolute; inset: 0; pointer-events: none; }
 .wld-bg, .wld-bg-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 .wld-cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.wld-island, .wld-base { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
-.wld-ov { position: absolute; pointer-events: none; }
-.wld-zone { position: absolute; border-radius: 50%; cursor: pointer; outline: none; }
-.wld-zone.on { box-shadow: 0 0 0 4px #fff, 0 0 0 7px rgba(42, 34, 56, .55); }
-.wld-zone:focus-visible { box-shadow: 0 0 0 4px #ffd75e; }
-.wld-zone.locked { background: rgba(40, 36, 60, .28); }
+.wld-island, .wld-hit { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
+/* The zones' tap areas are their own shapes (the hub's ellipse, the curved ring segments): only the fill is hit. */
+.wld-zone { pointer-events: fill; fill: transparent; stroke: none; cursor: pointer; outline: none; }
+.wld-zone.on { stroke: #fff; stroke-width: 4; stroke-linejoin: round; }
+.wld-zone:focus-visible { stroke: #ffd75e; stroke-width: 4; }
+.wld-zone.locked { fill: rgba(40, 36, 60, .3); }
 .wld-patch.locked { opacity: .8; }
 .wld-bld { position: absolute; cursor: pointer; }
+.wld-bld.front { z-index: 1; } /* Frost and Tide face the viewer: their rim buildings stand in front of the creatures */
+.wld-label { z-index: 2; }
 .wld-bld svg, .wld-bimg { width: 100%; height: 100%; display: block; }
 .wld-blv {
   position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); white-space: nowrap; pointer-events: none;

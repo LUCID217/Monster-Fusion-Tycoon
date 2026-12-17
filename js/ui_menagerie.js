@@ -26,7 +26,7 @@ import { displayName } from './creature.js';
 import { feedCandidates, feedDuplicate, feedProgress, cantFeed, canStillClimb, nextRarity } from './feeding.js';
 import { islandsOn, mountIslands, currentHabitatId, setCurrentHabitat, showIslandDetail } from './ui_islands.js';
 import {
-  worldOn, menagerieView, setMenagerieView, mountWorld, habitatsByZone, zoneOfBiome, currentZone, setCurrentZone,
+  worldOn, menagerieView, setMenagerieView, mountWorld, habitatsByZone, zoneOfBiome, currentZone, setCurrentZone, ZONE_INFO,
   showZonePanel,
 } from './ui_world.js';
 
@@ -225,18 +225,19 @@ const an = w => (/^[aeiou]/i.test(w) ? 'an' : 'a');
 
 /** The open zone's heading, or, for a zone with no habitat yet, its unlock condition and a Build button. */
 function zonePanelHtml(zone) {
-  const el = ELEMENTS[zone], hids = habitatsByZone()[zone];
-  const meadow = zone === zoneOfBiome('meadow') ? ' and Meadow' : '';
+  const el = ZONE_INFO[zone], hids = habitatsByZone()[zone];
   if (hids.length) {
     return `<div class="section wld-zone-panel" id="wld-zone-panel" data-zone="${zone}" style="--biome:${el.color}">
       <h3 style="margin:0">${el.icon} ${el.label} zone <span class="dim">· ${hids.length} habitat${hids.length === 1 ? '' : 's'}</span></h3>
-      <div class="dim" style="font-size:.78rem">${el.label}${meadow} habitats stand here. Tap another zone on the island to see its habitats.</div>
+      <div class="dim" style="font-size:.78rem">${el.label} habitats stand here. Tap another zone on the island to see its habitats.</div>
     </div>`;
   }
   const full = S.habitatOrder.length >= CONFIG.habitats.maxHabitats, cost = nextHabitatCost();
+  const upkeep = CONFIG.habitats.sanctuaryBiomes.includes(zone) ? 'it charges no upkeep' : 'it charges upkeep';
+  const happy = zone === 'meadow' ? 'Any creature can live there' : `${el.label} creatures are happiest there`;
   return `<div class="section wld-zone-panel locked" id="wld-zone-panel" data-zone="${zone}" style="--biome:${el.color}">
     <h3 style="margin:0">🔒 ${el.icon} ${el.label} zone</h3>
-    <div class="dim" style="font-size:.82rem;margin:4px 0 8px">Locked: build ${an(el.label)} ${el.label} habitat to open this zone. ${el.label} creatures are happiest there; it charges upkeep.</div>
+    <div class="dim" style="font-size:.82rem;margin:4px 0 8px">Locked: build ${an(el.label)} ${el.label} habitat to open this zone. ${happy}; ${upkeep}.</div>
     ${full ? '<div class="dim">Your menagerie is at its maximum number of habitats.</div>'
       : `<button id="wld-build" class="primary" data-biome="${zone}" ${S.resources.coins < cost ? 'disabled' : ''}>🏗️ Build ${an(el.label)} ${el.label} habitat · <b class="num">${fmt(cost)}</b> 🪙</button>`}
   </div>`;
