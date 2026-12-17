@@ -176,7 +176,7 @@ if (OFFLINE) {
   // code-drawn cog.
   const worldDir = join(root, 'assets', 'world'), worldKeep = new Set();
   if (existsSync(worldDir)) for (const f of readdirSync(worldDir)) {
-    if (!/\.(webp|png)$/.test(f)) continue;
+    if (!/\.(webp|png|js)$/.test(f)) continue; // js: the island animation (assets/world/island-fx.js), loaded later
     const bytes = readFileSync(join(worldDir, f)), path = `assets/world/${f}?v=${sha(bytes)}`;
     put(join(outDir, 'assets', 'world', f), bytes);
     worldKeep.add(f);

@@ -21,7 +21,7 @@ import { S, creaturesInHabitat } from './state.js';
 import { mountArt, esc } from './ui.js';
 import { storeGet, storeSet } from './save.js';
 import { displayName } from './creature.js';
-import { WORLD, WORLD_ART, ISLAND, ISLAND_PICTURE, ISLAND_PICTURE_WORLD } from './world_art.js';
+import { WORLD, WORLD_ART, ISLAND, ISLAND_PICTURE, ISLAND_PICTURE_WORLD, ISLAND_FX } from './world_art.js';
 
 /** The five element zones, the ring segments clockwise from the back. */
 export const RING = ['ember', 'stone', 'frost', 'tide', 'grove'];
@@ -208,7 +208,16 @@ export function fitScale(vw, vh) { const W = worldSize(); return Math.max(0.01, 
  * z within [1, maxZ]; on an axis where the world is smaller than the viewport it is centred, otherwise its edges
  * never come inside the viewport (the island can't be lost off screen).
  */
-export function clampView(cam, vw, vh, maxZ = U().worldMaxZoom) {
+/** The zoom limit: CONFIG's, but on the painted island never past ISLAND_FX.zoomCap.picPx device px per picture px (it goes
+ *  soft beyond that, e.g. about 2x on a DPR-3 phone), and never below zoomCap.floor. */
+export function maxZoom(vw, vh) {
+  const cfg = U().worldMaxZoom;
+  if (!pictureOn()) return cfg;
+  const d = Math.min(3, globalThis.devicePixelRatio || 1), px = fitScale(vw, vh) * d * picK(), c = ISLAND_FX.zoomCap;
+  return Math.min(cfg, Math.max(c.floor, c.picPx / px));
+}
+
+export function clampView(cam, vw, vh, maxZ = maxZoom(vw, vh)) {
   const z = Math.min(Math.max(Number(cam.z) || 1, 1), Math.max(1, maxZ));
   const s = fitScale(vw, vh) * z, cw = worldSize().w * s, ch = worldSize().h * s;
   const ax = (v, c, size) => (c <= size ? (size - c) / 2 : Math.min(0, Math.max(size - c, Number(v) || 0)));
@@ -393,6 +402,20 @@ function applyCam() {
   camEl.style.transform = `translate(${cam.x.toFixed(1)}px,${cam.y.toFixed(1)}px) scale(${s.toFixed(4)})`;
   camEl.dataset.z = cam.z.toFixed(3);
   vp.style.touchAction = cam.z <= 1.001 ? 'pan-y' : 'none'; // at fit, a vertical swipe still scrolls the page
+  fx?.fxLayout(cam.x, cam.y, s, vw, vh);
+}
+
+// The ambient animation (assets/world/island-fx.js): loaded when the painted island first shows, never in the first
+// download (the one-file offline build and a page opened from a file can't load it: the island just stays still).
+let fx = null, fxLoad = null;
+/** Resolves to the animation module (or null if it can't load); the tests read its fxStat. */
+export function worldFx() {
+  if (!fxLoad) fxLoad = ISLAND_FX.code && location.protocol !== 'file:' ? import(new URL(ISLAND_FX.code, location.href).href).then(m => {
+    m.fxInit(ISLAND_FX, ISLAND_PICTURE, ISLAND_PICTURE_WORLD); fx = m;
+    if (stage?.querySelector('.wld-fx')) { fx.fxMount(stage); applyCam(); }
+    return m;
+  }).catch(() => null) : Promise.resolve(null);
+  return fxLoad;
 }
 
 /** The camera as the tests and the reset button see it: { x, y, z, s, vw, vh }. */
@@ -420,7 +443,7 @@ function rebuild() {
     <div class="wld-viewport${pic ? ' art' : ''}" id="wld-viewport">
       <div class="wld-backdrop">${backdropHtml()}</div>
       <div class="wld-cam${pic ? ' art' : ''}" id="wld-cam" style="width:${W.w}px;height:${W.h}px">
-        ${pic ? `<div class="wld-art" style="background-image:url('${esc(ISLAND_PICTURE.src)}')"></div>` : islandSvg(locked)}
+        ${pic ? `<div class="wld-art" style="background-image:url('${esc(ISLAND_PICTURE.src)}')"></div><canvas class="wld-fx" aria-hidden="true"></canvas>` : islandSvg(locked)}
         ${hitSvg(byZone, locked)}
         ${parts.map(p => p.under).join('')}
         ${parts.map(p => p.over).join('')}
@@ -433,6 +456,7 @@ function rebuild() {
   }
   if (pic) islandPictureReady();
   builtSig = signature();
+  if (pic) { if (fx) fx.fxMount(stage); else worldFx(); } // the ambient animation
   applyCam();
 }
 
@@ -541,6 +565,7 @@ export function mountWorld(host, callbacks) {
   if (stage.parentNode !== host) host.replaceChildren(stage);
   currentZone();
   if (signature() !== builtSig) rebuild(); // the tick and tab switches never measure (ResizeObserver re-fits)
+  else fx?.fxWake();
   return stage;
 }
 

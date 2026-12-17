@@ -24,6 +24,38 @@ top right, Frost right, Tide bottom, Grove left) on a starry sky.
 - Past the picture's edges the viewport shows a gradient matching its sky with stars, and the picture's edges fade into
   it, so zooming out or a wide PC screen never shows blank space. On a phone the viewport takes the picture's shape.
 
+### Animation (17 Dec 2026): the island is semi-animated
+`assets/world/island-fx.js` draws one canvas over the picture, under the creatures, buildings, labels and tap shapes
+(`pointer-events: none`). Every position is in `ISLAND_FX` in `js/world_art.js`, in the traced picture's pixels like
+the zones:
+
+| Key | What moves |
+|---|---|
+| `mush` | the seven big Grove mushrooms, cut out of the picture with a feathered mask (atlas rects), squash and sway about their stem's foot, each out of phase |
+| `water`, `falls` | Tide: two caustic frames (water pixels only) cross-fade into a shimmer; streaks run down each waterfall's outline |
+| `lava`, `crater` | Ember: the cracks and drips glow and pulse, two bands of brighter lava run down them, sparks rise from the crater |
+| `snow` | light snow over the Frost chunk only (a box that fades out at the bottom) |
+| `crystals` | random twinkles on Stone's and Frost's crystal tips |
+| `flies` | fireflies drifting and blinking over the Meadow (an ellipse) |
+| `stars` | the sky's brightest painted stars twinkle, plus stars scattered past the picture's edges |
+| `island` | the whole island's outline, undersides included: clouds drift slowly only outside it, so behind the island, never over its tops |
+
+- **Assets:** `assets/world/island-fx.webp` (about 48 KB: the mushroom cut-outs, the lava glow and the caustic frames)
+  is made by `python3 tools/art/build_island_fx.py`, which also prints the atlas rects and the stars to paste into
+  `ISLAND_FX`. The code and the atlas load when the island first shows (a dynamic import), never in the first download;
+  the one-file offline build has neither, so its island stays still.
+- **A new picture** (same layout): re-run the tool. A new layout: also re-trace `mush` (cap box, stem, base in the
+  tool), `falls`, `snow`, `crystals`, `flies`, `crater` and `island`, and look at them over the picture.
+- **Phones:** the canvas covers the viewport at the device's pixel ratio (capped at 3), cheap sprites and transforms
+  only (no filters, no shadowBlur). It runs only while the island is on screen and the tab visible, and not at all
+  under prefers-reduced-motion (the static picture). A frame guard lowers the effect density when frames run long and
+  raises it again after a smooth run.
+- **Zoom cap:** zoom-in stops where one picture pixel would cover more than `ISLAND_FX.zoomCap.picPx` (1.25) device
+  pixels, so the picture never goes visibly soft: about 2x on a DPR-3 phone, never below `zoomCap.floor` (1.5x), and
+  never past `CONFIG.ui.worldMaxZoom`.
+- **Tests:** `TEST_GREP="world island animation"`; with `SHOT_WORLD=<folder>` it also saves three frames 0.5 s apart
+  at 390 x 844 (DPR 3) and the PC view at 1366 x 768.
+
 ### Swapping in a cleaner or sharper version
 1. **Same layout, sharper or cleaner** (an upscale, a retouch, watermark-free regeneration of the same picture): save it
    as WebP (`python3 -c "from PIL import Image; Image.open('new.png').convert('RGB').save('assets/world/island-r2.webp', 'WEBP', quality=86, method=6)"`),
@@ -63,7 +95,7 @@ A point at angle `a` (degrees; 0 = right, -90 = the back, 90 = towards the viewe
 | `meadow` (the hub, `WORLD_ART.hub`) | - | the whole ellipse | `[204, 151, 232, 142]` | up |
 
 ## World units (the cog)
-- The cog's world is **640 x 480 units**, top left is 0,0. At zoom 1 the whole world fits the viewport; zoom goes to 3x.
+- The cog's world is **640 x 480 units**, top left is 0,0. At zoom 1 the whole world fits the viewport; zoom goes to 3x (the painted island: see the zoom cap above).
 - Supply pictures at **3x** (the max zoom) so they stay sharp: 1 unit = 3 px. PNG or WebP with transparency.
 
 ## Layers (back to front)

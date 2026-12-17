@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="7adb8226a3" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="fab91aafdb" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -1103,6 +1103,9 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .spark-burst { position: fixed; z-index: 62; width: 12px; height: 12px; pointer-events: none;
   background: radial-gradient(circle, #fff 0 12%, #ffe27a 28%, rgba(243, 197, 82, 0) 62%);
   clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+/* The island's ambient animation (js/world_fx.js): one canvas over the picture, under everything tappable. */
+.wld-fx { position: absolute; display: block; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .wld-fx { display: none; } }
 
 </style>
 </head>

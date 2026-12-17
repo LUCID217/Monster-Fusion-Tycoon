@@ -8561,6 +8561,93 @@ await test('world island: the painted island\'s traced tap targets: points of ea
   await ctx.close();
 });
 
+await test('world island animation: the canvas runs while the island is on screen, pauses when hidden, off-screen or off the tab; reduced motion draws no ambient frames; no effect intercepts a tap; the frame guard thins the effects; zoom stops before the picture goes soft', async () => {
+  const shots = SHOT_WORLD;
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedWorld(page);
+  await page.evaluate(async () => { await (await import('/js/ui_world.js')).islandPictureReady(); document.getElementById('wld-viewport').scrollIntoView({ block: 'center' }); });
+  const st = () => page.evaluate(async () => { const { fxStat } = await (await import('/js/ui_world.js')).worldFx(); return { ...fxStat }; });
+  await page.waitForTimeout(900);
+  const a = await st(); await page.waitForTimeout(400); const b = await st();
+  assert(b.running && b.frames > a.frames + 5, `the island animates while on screen: ${JSON.stringify([a, b])}`);
+  const cv = await page.$eval('#wld-stage canvas.wld-fx', c => { const r = c.getBoundingClientRect(), v = document.getElementById('wld-viewport').getBoundingClientRect();
+    return { pe: getComputedStyle(c).pointerEvents, w: c.width, h: c.height, dx: Math.abs(r.left - v.left) + Math.abs(r.top - v.top) + Math.abs(r.width - v.width) + Math.abs(r.height - v.height), vw: v.width, vh: v.height }; });
+  assert(cv.pe === 'none' && cv.dx < 3 && Math.abs(cv.w - Math.round(cv.vw * 3)) <= 1, `one canvas over the viewport at DPR 3, pointer-events none: ${JSON.stringify(cv)}`);
+  if (shots) {
+    mkdirSync(shots, { recursive: true });
+    const vpEl = await page.$('#wld-viewport');
+    for (let i = 0; i < 3; i++) { await vpEl.screenshot({ path: join(shots, `world-anim-390x844-${i}.png`) }); await page.waitForTimeout(500); }
+  }
+  // Taps: creatures, buildings, labels and zones answer, never the canvas.
+  const hits = await page.evaluate(() => [...document.querySelectorAll('#wld-stage .wld-mon, #wld-stage .wld-bld')].map(n => {
+    const r = n.getBoundingClientRect(), el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height * 0.6);
+    return el?.closest('.wld-fx') ? 'fx' : (el?.closest('.wld-mon, .wld-bld') ? 'ok' : (el?.className?.baseVal ?? el?.className));
+  }));
+  assert(hits.length > 10 && !hits.includes('fx'), `no effect intercepts a tap: ${JSON.stringify(hits)}`);
+  const mon = await page.$eval('#wld-stage .wld-mon', m => m.dataset.cid);
+  await page.click(`#wld-stage .wld-mon[data-cid="${mon}"]`, { force: true }); await page.waitForTimeout(250);
+  assert((await worldState(page)).modal, 'a tap on a creature over the animation opens its window');
+  await page.evaluate(async () => (await import('/js/ui.js')).closeModal?.());
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  // Off screen: scrolled away, the loop stops; back on screen it runs again.
+  await page.evaluate(() => { document.body.style.paddingBottom = '3000px'; window.scrollTo(0, document.body.scrollHeight); });
+  await page.waitForTimeout(500);
+  let c = await st(); await page.waitForTimeout(400); let d = await st();
+  assert(!d.running && d.frames === c.frames, `paused off screen: ${JSON.stringify([c, d])}`);
+  await page.evaluate(() => document.getElementById('wld-viewport').scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(400); c = await st(); await page.waitForTimeout(300); d = await st();
+  assert(d.running && d.frames > c.frames, `runs again on screen: ${JSON.stringify([c, d])}`);
+  // Another tab: the island leaves the page, the loop stops.
+  await page.evaluate(async () => { const { switchTab, renderActiveTab } = await import('/js/ui.js'); switchTab('shop'); renderActiveTab(); });
+  await page.waitForTimeout(400); c = await st(); await page.waitForTimeout(300); d = await st();
+  assert(!d.running && d.frames === c.frames, `paused on another tab: ${JSON.stringify([c, d])}`);
+  await page.evaluate(async () => { const { switchTab, renderActiveTab } = await import('/js/ui.js'); switchTab('menagerie'); renderActiveTab(); document.getElementById('wld-viewport').scrollIntoView({ block: 'center' }); });
+  await page.waitForTimeout(400);
+  // Hidden tab (visibilitychange): stops.
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(300); c = await st(); await page.waitForTimeout(300); d = await st();
+  assert(!d.running && d.frames === c.frames, `paused while the tab is hidden: ${JSON.stringify([c, d])}`);
+  await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(300); c = await st(); await page.waitForTimeout(300); d = await st();
+  assert(d.running && d.frames > c.frames, `back when the tab is shown: ${JSON.stringify([c, d])}`);
+  // Frame guard: long frames thin the effects.
+  await page.evaluate(async () => { (await (await import('/js/ui_world.js')).worldFx()).fxStat.slow = 45; });
+  await page.waitForTimeout(3500);
+  const g = await st();
+  assert(g.density < 1, `the frame guard lowers the effect density when frames run long: ${JSON.stringify(g)}`);
+  await page.evaluate(async () => { (await (await import('/js/ui_world.js')).worldFx()).fxStat.slow = 0; });
+  // Zoom cap: on this DPR-3 phone one picture pixel never covers more than 1.25 device px (floor 1.5x).
+  const z = await page.evaluate(async () => {
+    const W = await import('/js/ui_world.js'); const { ISLAND_PICTURE } = await import('/js/world_art.js');
+    const cam = W.setWorldCamera({ z: 99 });
+    return { z: cam.z, px: cam.s * 3 * W.worldSize().w / ISLAND_PICTURE.size[0], max: W.maxZoom(cam.vw, cam.vh) };
+  });
+  assert(z.z === z.max && z.z >= 1.5 && (z.px <= 1.2501 || z.z === 1.5), `zoom capped before the picture goes soft: ${JSON.stringify(z)}`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+  // Reduced motion: no ambient frames at all (the static picture).
+  const rm = await openPage(BASE, { scale: 3 });
+  await rm.page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedWorld(rm.page);
+  await rm.page.evaluate(() => document.getElementById('wld-viewport').scrollIntoView({ block: 'center' }));
+  await rm.page.waitForTimeout(300);
+  const rs = () => rm.page.evaluate(async () => { const { fxStat } = await (await import('/js/ui_world.js')).worldFx(); return { ...fxStat, shown: getComputedStyle(document.querySelector('.wld-fx')).display }; });
+  const s0 = await rs(); await rm.page.waitForTimeout(600); const s = await rs();
+  assert(s.frames === s0.frames && !s.running && s.shown === 'none', `reduced motion: no ambient frames: ${JSON.stringify(s)}`);
+  assert(!rm.errors.length, `console errors: ${rm.errors.join(' | ')}`);
+  await rm.ctx.close();
+  if (shots) { // the PC view
+    const pc = await openPage(BASE, { width: 1366 });
+    await pc.page.setViewportSize({ width: 1366, height: 768 });
+    await seedWorld(pc.page);
+    await pc.page.evaluate(() => document.getElementById('wld-viewport').scrollIntoView({ block: 'center' }));
+    await pc.page.waitForTimeout(1500);
+    await pc.page.screenshot({ path: join(shots, 'world-anim-1366x768.png') });
+    await pc.ctx.close();
+  }
+});
+
 // --- Brief 102: list cards in the menagerie and on the Dex pages ------------------------------------------------
 async function listCardsPage(width, height) {
   const { page, ctx, errors } = await openPage(BASE, { width });

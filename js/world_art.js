@@ -107,3 +107,48 @@ export const ISLAND_PICTURE = {
 };
 /** The painted island's world size in units: 640 wide like the cog, so buildings and creatures keep their size. */
 export const ISLAND_PICTURE_WORLD = { w: 640, h: Math.round(640 * ISLAND_PICTURE.size[1] / ISLAND_PICTURE.size[0] * 100) / 100 };
+
+// --- The island's ambient animation (Eugene, 17 Dec 2026; assets/world/island-fx.js, ISLAND_ART.md "Animation") ---------------
+// Every point is in the painted picture's pixels (ISLAND_PICTURE.size), like the zones above. `src` is one atlas cut
+// from the picture by tools/art/build_island_fx.py (re-run it, and paste its output here, for a new picture); it loads
+// when the island is first on screen, never in the first download. Rects into the atlas are [x, y, w, h].
+// zoomCap: zoom-in stops where one picture pixel would cover more than `picPx` device pixels (soft past that), but
+// never below `floor` x, so a DPR-3 phone can still zoom in a little.
+export const ISLAND_FX = {
+  src: 'assets/world/island-fx.webp',
+  code: 'assets/world/island-fx.js', // the animation itself (loaded later, like the pictures)
+  zoomCap: { picPx: 1.25, floor: 1.5 },
+  // Grove mushrooms, back to front: atlas rect, where the cut-out's top left sits, its base (the stem's foot, inside
+  // the cut-out) that it squashes and sways about.
+  mush: [
+    { src: [0, 0, 161, 138], at: [237, 254], base: [81, 134] }, { src: [163, 0, 120, 126], at: [244, 368], base: [56, 122] },
+    { src: [285, 0, 86, 82], at: [348, 337], base: [43, 78] }, { src: [618, 0, 93, 99], at: [352, 423], base: [48, 95] },
+    { src: [373, 0, 143, 149], at: [177, 441], base: [71, 145] }, { src: [713, 0, 87, 84], at: [425, 471], base: [41, 80] },
+    { src: [518, 0, 98, 107], at: [308, 489], base: [52, 103] },
+  ],
+  // Ember: the glow of the cracks and drips (half-size in the atlas), a slow band of brighter lava running down it,
+  // and sparks rising from the crater.
+  lava: { src: [0, 151, 255, 192], at: [365, 30], scale: 2 },
+  crater: [600, 62],
+  // Tide: two caustic frames clipped to the water (half-size) cross-fade into a shimmer; the falls stream down
+  // (streaks clipped to each fall's outline).
+  water: { src: [[257, 151, 337, 110], [596, 151, 337, 110]], at: [555, 595], scale: 2 },
+  falls: [[[627, 805], [690, 798], [700, 942], [620, 942]], [[822, 828], [878, 820], [886, 942], [818, 942]], [[1072, 772], [1142, 766], [1150, 942], [1080, 942]]],
+  // Frost: snow falls over the chunk only, [x0, y0, x1, y1] (it fades out near the bottom).
+  snow: [1180, 230, 1700, 690],
+  // Crystal tips on Stone and Frost that twinkle.
+  crystals: [[1065, 70], [1080, 110], [1270, 95], [1330, 160], [1350, 195], [985, 180], [1225, 245], [1190, 170],
+    [1300, 390], [1360, 420], [1415, 410], [1485, 425], [1370, 465], [1305, 500], [1255, 520], [1340, 555], [1515, 525], [1560, 500], [1640, 475], [1550, 330], [1470, 380]],
+  // Meadow fireflies drift over this ellipse: centre, radii.
+  flies: [895, 440, 160, 85],
+  // The sky's brightest painted stars (found by the tool); more stars are scattered past the picture's edges.
+  stars: [[56, 19], [1572, 44], [1374, 15], [1644, 11], [877, 43], [1716, 302], [236, 140], [1644, 161], [778, 60], [1651, 110], [105, 37], [183, 135], [370, 22], [1691, 266],
+    [1764, 180], [683, 6], [1589, 277], [1720, 151], [309, 220], [149, 161], [181, 15], [1435, 21], [135, 78], [34, 62], [1529, 21], [829, 31], [846, 77], [1525, 243],
+    [1709, 227], [1533, 175], [1709, 22], [1532, 84], [267, 189], [246, 10], [333, 82], [1325, 54], [944, 19], [290, 122], [504, 22], [115, 278], [1589, 83], [1436, 167], [726, 53], [1605, 316]],
+  // The whole island's outline, undersides included (a little generous): drifting clouds are drawn only outside it,
+  // so they pass behind the island, never over its tops.
+  island: [[88, 540], [108, 420], [150, 345], [235, 258], [300, 244], [368, 246], [370, 180], [398, 108], [468, 66], [545, 22], [612, 26], [662, 52], [732, 78], [832, 102],
+    [878, 148], [900, 110], [935, 96], [1000, 50], [1115, 10], [1212, 12], [1272, 52], [1368, 98], [1428, 158], [1436, 262], [1460, 258], [1562, 266], [1648, 366],
+    [1704, 480], [1698, 572], [1652, 652], [1602, 722], [1556, 822], [1462, 824], [1402, 874], [1328, 852], [1288, 782], [1236, 790], [1162, 902], [1152, 950],
+    [618, 950], [600, 870], [560, 790], [545, 722], [505, 736], [455, 792], [405, 856], [385, 842], [335, 792], [230, 746], [150, 656], [98, 604]],
+};
