@@ -1753,6 +1753,7 @@ await test('art delivery (brief 028 fix): 10 income ticks on the habitat screen 
     const made = ['stone', 'frost', 'tide'].map(element => makeBaseCreature({ element, rarity: 'common' }));
     for (const c of made) S.creatures[c.id] = c;
     placeCreature(made[0], S.habitatOrder[0]); // 3 in the starter habitat, 3 in the reserve pen
+    (await import('/js/ui_world.js')).setMenagerieView('list'); // world island (17 Dec): the cards in one screen
     renderActiveTab();
   });
   const cards = () => page.$$eval('#tab-menagerie .creature-card', cs => cs.length);
@@ -1834,6 +1835,8 @@ const seedSixOnHabitat = page => page.evaluate(async () => {
   const made = ['stone', 'frost', 'tide'].map(element => makeBaseCreature({ element, rarity: 'common' }));
   for (const c of made) S.creatures[c.id] = c;
   placeCreature(made[0], S.habitatOrder[0]);
+  // World island (17 Dec): the island pushes the cards below the fold, so these card-art tests use the List view.
+  (await import('/js/ui_world.js')).setMenagerieView('list');
   renderActiveTab();
 });
 
@@ -4640,9 +4643,10 @@ async function shippedReloadHeld(page) {
 const artLook = (page, st) => page.evaluate(sent => {
   sent = new Set(sent);
   const out = { onScreen: 0, loading: 0, nosignal: 0, drawn: 0, blank: 0, dead: 0, broken: 0, deadExample: null };
+  // World island (17 Dec): the creatures wandering on the Menagerie island too.
   // Brief 092: the creatures standing on the middle island are art boxes of the screen too (islands at the sides
   // draw only when they come near the screen, so they are left out).
-  for (const el of document.querySelectorAll('#main .panel.active .creature-card .art, #main .panel.active .isl-slide.cur .isl-mon .art')) {
+  for (const el of document.querySelectorAll('#main .panel.active .creature-card .art, #main .panel.active .isl-slide.cur .isl-mon .art, #main .panel.active .wld-mon .art')) {
     const pics = [...el.querySelectorAll('image, img')].map(n => n.getAttribute('href') || n.getAttribute('src') || '').filter(h => h.includes('assets/creatures/'));
     const dead = pics.filter(h => !sent.has(h));
     out.dead += dead.length; if (dead.length && !out.deadExample) out.deadExample = dead[0];
@@ -8102,6 +8106,7 @@ const seedIslands = page => page.evaluate(async () => {
   const { makeBaseCreature } = await import('/js/creature.js');
   const E = await import('/js/economy.js'); const W = await import('/js/wallet.js');
   const { renderActiveTab, switchTab } = await import('/js/ui.js');
+  (await import('/js/config.js')).CONFIG.ui.world = false; // the 092 strip sits behind the world island (17 Dec)
   W.grant('coins', 500000, 'test');
   E.buyHabitat('ember'); E.buyHabitat('frost');
   S.habitats[S.habitatOrder[1]].level = 3;
@@ -8211,6 +8216,7 @@ await test('brief 092: the Habitats tab shows each habitat as a floating island;
   assert(kept.view === '55' && !kept.key.startsWith('mft_save') && !kept.inSave, `the view is a UI setting outside the save: ${JSON.stringify(kept)}`);
   await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(500);
   await page.evaluate(() => { for (const sel of ['#tut-skip', '#help-close']) document.querySelector(sel)?.click(); });
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.ui.world = false; (await import('/js/ui.js')).renderActiveTab(); });
   s = await islandState(page);
   assert(/view-55/.test(s.view) && s.slides === 4, `after a reload the islands and the 5/5 view are back: ${JSON.stringify(s)}`);
   await page.click('#isl-view-34'); await page.waitForTimeout(300);
@@ -8276,6 +8282,207 @@ await test('brief 092: islands move only by transform and opacity (no blur, back
   assert(still.bob === 'none' && still.shadow === 'none' && /^0s/.test(still.track) && /^0s/.test(still.body), `reduced motion: no bob, no slide: ${JSON.stringify(still)}`);
   await page.click('#isl-next'); await page.waitForTimeout(100);
   assert(await page.$eval('#isl-track', n => n.classList.contains('still')), 'reduced motion: the next island jumps into place');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+// ---------- World island (Eugene's playtest, 17 Dec 2026): the Menagerie as one island with five zones ----------
+// SHOT_WORLD=<folder> saves the island with the 50-creature test save at 390x844 and 1366x768.
+const SHOT_WORLD = process.env.SHOT_WORLD || null;
+/** Meadow, two Ember, Frost and Tide habitats at level 8 (10 places each), 50 creatures placed, Stone left locked. */
+const seedWorld = page => page.evaluate(async () => {
+  const { S } = await import('/js/state.js');
+  const { makeBaseCreature } = await import('/js/creature.js');
+  const E = await import('/js/economy.js'); const W = await import('/js/wallet.js');
+  const { renderActiveTab, switchTab } = await import('/js/ui.js');
+  W.grant('coins', 5000000, 'test');
+  for (const b of ['ember', 'ember', 'frost', 'tide']) E.buyHabitat(b);
+  for (const hid of S.habitatOrder) S.habitats[hid].level = 8;
+  for (const c of Object.values(S.creatures)) if (c.habitatId) E.placeCreature(c, null);
+  let n = 0;
+  for (const hid of S.habitatOrder) {
+    const el = S.habitats[hid].biome === 'meadow' ? 'grove' : S.habitats[hid].biome;
+    for (let i = 0; i < 10; i++) { const c = makeBaseCreature({ element: el, rarity: 'common', seed: 17000 + n++ }); S.creatures[c.id] = c; E.placeCreature(c, hid); }
+  }
+  switchTab('menagerie'); renderActiveTab();
+  return { order: S.habitatOrder.slice(), placed: Object.values(S.creatures).filter(c => c.habitatId).length };
+});
+const worldState = page => page.evaluate(async () => {
+  const { worldCamera } = await import('/js/ui_world.js');
+  const zones = {};
+  for (const z of document.querySelectorAll('#wld-stage .wld-zone')) zones[z.dataset.zone] = { locked: z.classList.contains('locked'), on: z.classList.contains('on') };
+  return {
+    stage: !!document.querySelector('#tab-menagerie #wld-stage'), zones,
+    mons: [...document.querySelectorAll('#wld-stage .wld-mon')].map(m => m.dataset.cid), blds: [...document.querySelectorAll('#wld-stage .wld-bld')].map(b => b.dataset.hid),
+    labels: [...document.querySelectorAll('#wld-stage .wld-label')].map(l => l.textContent.replace(/\s+/g, ' ').trim()),
+    panel: document.querySelector('#wld-zone-panel')?.dataset.zone || null,
+    details: [...document.querySelectorAll('#tab-menagerie .habitat')].map(h => h.dataset.habitat),
+    modal: !document.getElementById('modal-backdrop').classList.contains('hidden'), cam: worldCamera(),
+  };
+});
+
+await test('world island: every habitat stands in exactly one of the five element zones (Meadow in Grove); a building per habitat; at most 6 creatures per zone with "+N"; a zone with no habitat is greyed with its unlock condition', async () => {
+  const { page, ctx, errors } = await openPage();
+  const { order, placed } = await seedWorld(page);
+  await page.waitForTimeout(300);
+  const pure = await page.evaluate(async () => {
+    const W = await import('/js/ui_world.js'); const { CONFIG } = await import('/js/config.js'); const { S } = await import('/js/state.js');
+    const by = W.habitatsByZone();
+    const all = Object.values(by).flat();
+    return { zones: W.ZONES, biomes: CONFIG.habitats.biomes.map(b => [b, W.zoneOfBiome(b)]), all, uniq: new Set(all).size,
+      meadowIn: Object.keys(by).filter(z => by[z].some(h => S.habitats[h].biome === 'meadow')), by: Object.fromEntries(Object.entries(by).map(([z, l]) => [z, l.length])) };
+  });
+  assert(pure.zones.join() === 'ember,stone,frost,tide,grove', `five zones: ${pure.zones}`);
+  assert(pure.biomes.every(([b, z]) => pure.zones.includes(z) && (b === 'meadow' ? z === 'grove' : z === b)), `every biome maps to one zone: ${JSON.stringify(pure.biomes)}`);
+  assert(pure.all.length === order.length && pure.uniq === order.length && order.every(h => pure.all.includes(h)), `each habitat in exactly one zone: ${JSON.stringify(pure)}`);
+  assert(pure.meadowIn.join() === 'grove' && pure.by.ember === 2 && pure.by.stone === 0, `zone counts: ${JSON.stringify(pure.by)}`);
+  const s = await worldState(page);
+  assert(s.stage && Object.keys(s.zones).length === 5, `the island with five zones: ${JSON.stringify(s.zones)}`);
+  assert(s.zones.stone.locked && ['ember', 'frost', 'tide', 'grove'].every(z => !s.zones[z].locked), `only Stone is locked: ${JSON.stringify(s.zones)}`);
+  assert(s.blds.length === order.length && new Set(s.blds).size === order.length, `a building per habitat: ${s.blds.length}`);
+  assert(placed === 50 && s.mons.length === 4 * 6, `50 creatures, 6 drawn per open zone: ${s.mons.length}`);
+  assert(s.labels.some(l => /🔒 Stone · build a habitat/.test(l)) && s.labels.some(l => /Ember 20\s*\+14/.test(l)) && s.labels.some(l => /Frost 10\s*\+4/.test(l)), `labels with unlock condition and +N: ${JSON.stringify(s.labels)}`);
+  const ovf = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(ovf <= 1, `no overflow at 390px: ${ovf}`);
+  const small = await page.$$eval('#wld-stage .wld-tools button', bs => bs.map(b => { const r = b.getBoundingClientRect(); return [b.id, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 44 || h < 44));
+  assert(!small.length, `bar buttons at least 44 px: ${JSON.stringify(small)}`);
+  if (SHOT_WORLD) {
+    mkdirSync(SHOT_WORLD, { recursive: true });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: join(SHOT_WORLD, 'world-island-390x844.png') });
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: join(SHOT_WORLD, 'world-island-1366x768.png') });
+  }
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('world island: a tap on a creature opens its window; a tap on a zone or a building opens that zone\'s habitats below; a locked zone builds from its panel; the List toggle (outside the save) gives the old list and back; the income tick keeps the stage', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // the zone panel scrolls into view at once
+  const { order } = await seedWorld(page);
+  await page.waitForTimeout(300);
+  let s = await worldState(page);
+  assert(s.panel === 'grove' && s.zones.grove.on && s.details.join() === order[0], `the first habitat's zone is open: ${JSON.stringify([s.panel, s.details])}`);
+  // Tap a creature (it wanders, so it is never "stable").
+  const cid = s.mons[0];
+  await page.click(`#wld-stage .wld-mon[data-cid="${cid}"]`, { force: true });
+  await page.waitForTimeout(200);
+  const name = await page.evaluate(async id => { const { S } = await import('/js/state.js'); const { displayName } = await import('/js/creature.js'); return displayName(S.creatures[id]); }, cid);
+  s = await worldState(page);
+  const modalTxt = s.modal ? await page.$eval('#modal', m => m.textContent.replace(/\s+/g, ' ').slice(0, 120)) : '';
+  assert(s.modal && modalTxt.includes(name) && await page.$('#modal #move-select'), `the creature's window opened: ${name}: ${modalTxt}`);
+  await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
+  // Tap the Frost zone (its ground, away from creatures and buildings).
+  // A point of the zone's open ground (no creature, building or label on top of it).
+  const zoneAt = z => page.$eval(`#wld-stage .wld-zone[data-zone="${z}"]`, n => {
+    document.getElementById('wld-viewport').scrollIntoView({ block: 'center' });
+    const r = n.getBoundingClientRect();
+    for (let fy = 0.5; fy < 0.98; fy += 0.06) for (let fx = 0.06; fx < 0.95; fx += 0.04) {
+      const x = r.left + r.width * fx, y = r.top + r.height * fy;
+      if (document.elementFromPoint(x, y) === n) return [x, y];
+    }
+    return null;
+  });
+  let [x, y] = await zoneAt('frost');
+  await page.mouse.click(x, y); await page.waitForTimeout(300);
+  s = await worldState(page);
+  assert(s.panel === 'frost' && s.details.join() === order[3] && s.zones.frost.on && !s.zones.grove.on && !s.modal, `a tap on Frost opens Frost's habitats: ${JSON.stringify([s.panel, s.details])}`);
+  assert(await page.$$eval('#tab-menagerie .habitat .creature-card', c => c.length) === 10 && await page.$('#tab-menagerie .habitat .hb-manage'), 'the zone panel reuses the habitat block (cards and Manage)');
+  // Tap an Ember building: both Ember habitats.
+  await page.click(`#wld-stage .wld-bld[data-hid="${order[2]}"]`);
+  await page.waitForTimeout(300);
+  s = await worldState(page);
+  assert(s.panel === 'ember' && s.details.join() === [order[1], order[2]].join(), `a tap on a building opens its zone: ${JSON.stringify([s.panel, s.details])}`);
+  // Keyboard: Enter on a zone.
+  await page.focus('#wld-stage .wld-zone[data-zone="tide"]'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+  assert((await worldState(page)).panel === 'tide', 'Enter on a zone opens it');
+  // The locked Stone zone: its panel names the condition and builds.
+  [x, y] = await zoneAt('stone');
+  await page.mouse.click(x, y); await page.waitForTimeout(300);
+  const lockTxt = await page.$eval('#wld-zone-panel', n => n.textContent.replace(/\s+/g, ' '));
+  assert(/Locked: build a Stone habitat/.test(lockTxt) && await page.$('#wld-build:not([disabled])'), `the locked zone's panel: ${lockTxt}`);
+  await page.click('#wld-build'); await page.waitForTimeout(400);
+  s = await worldState(page);
+  assert(!s.zones.stone.locked && s.panel === 'stone' && s.details.length === 1 && s.blds.length === order.length + 1, `Stone built and open: ${JSON.stringify([s.zones.stone, s.details])}`);
+  // The tick never rebuilds the stage.
+  const tickMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.economy.tickSeconds * 1000);
+  await page.evaluate(() => { window.__w = { stage: document.querySelector('#wld-stage'), mon: document.querySelector('#wld-stage .wld-mon'), added: 0 };
+    new MutationObserver(l => { for (const r of l) window.__w.added += r.addedNodes.length; }).observe(window.__w.stage, { childList: true, subtree: true }); });
+  await page.waitForTimeout(tickMs * 2 + 300);
+  const kept = await page.evaluate(() => ({ same: document.querySelector('#wld-stage') === window.__w.stage, mon: window.__w.mon.isConnected, added: window.__w.added }));
+  assert(kept.same && kept.mon && kept.added === 0, `2 ticks left the island untouched: ${JSON.stringify(kept)}`);
+  // List toggle: the old list of every habitat, remembered outside the save; back to the island.
+  await page.click('#wld-list'); await page.waitForTimeout(300);
+  s = await worldState(page);
+  const store = await page.evaluate(async () => { (await import('/js/save.js')).saveGame(); return { key: localStorage.getItem('mft_ui.menagerieView'), inSave: /menagerieView/.test(localStorage.getItem('mft_save') || '') }; });
+  assert(!s.stage && s.details.length === order.length + 1 && store.key === 'list' && !store.inSave, `the List shows every habitat: ${JSON.stringify([s.details.length, store])}`);
+  await page.click('#wld-island'); await page.waitForTimeout(300);
+  assert((await worldState(page)).stage, 'the Island button brings the island back');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('world island: pan and zoom stay clamped to the island (drag, wheel, pinch, +/− buttons); reset puts the whole island back; reduced motion stops the wandering', async () => {
+  const { page, ctx, errors } = await openPage();
+  await seedWorld(page);
+  await page.waitForTimeout(300);
+  const pure = await page.evaluate(async () => {
+    const W = await import('/js/ui_world.js'); const { WORLD } = await import('/js/world_art.js');
+    const vw = 370, vh = 420, f = W.fitScale(vw, vh);
+    const a = W.clampView({ x: 999, y: -999, z: 0.2 }, vw, vh);
+    const b = W.clampView({ x: 999, y: 999, z: 2 }, vw, vh);
+    const c = W.clampView({ x: -9999, y: -9999, z: 2 }, vw, vh);
+    const d = W.clampView({ x: 0, y: 0, z: 99 }, vw, vh, 3);
+    return { f, a, b, c, d, cw: WORLD.w * f * 2, ch: WORLD.h * f * 2, vw, vh, fitW: WORLD.w * f, fitH: WORLD.h * f };
+  });
+  const near = (p, q) => Math.abs(p - q) < 0.5;
+  assert(pure.a.z === 1 && near(pure.a.x, (pure.vw - pure.fitW) / 2) && near(pure.a.y, (pure.vh - pure.fitH) / 2), `zoom floors at 1 and the island is centred: ${JSON.stringify(pure.a)}`);
+  assert(near(pure.b.x, 0) && near(pure.b.y, 0) && near(pure.c.x, pure.vw - pure.cw) && near(pure.c.y, pure.vh - pure.ch), `edges never come inside the viewport: ${JSON.stringify([pure.b, pure.c])}`);
+  assert(pure.d.z === 3, `zoom caps at the maximum: ${pure.d.z}`);
+  const vp = await page.$eval('#wld-viewport', n => { const r = n.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await page.evaluate(() => document.getElementById('wld-viewport').scrollIntoView({ block: 'center' }));
+  const box = await page.$eval('#wld-viewport', n => { const r = n.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  const cam = () => page.evaluate(async () => (await import('/js/ui_world.js')).worldCamera());
+  // Wheel zooms in about the pointer.
+  await page.mouse.move(box.x + box.w / 2, box.y + box.h / 2);
+  await page.mouse.wheel(0, -400); await page.waitForTimeout(150);
+  let c = await cam();
+  assert(c.z > 1.5 && c.z <= 3, `the wheel zooms in: ${JSON.stringify(c)}`);
+  // A long drag right and down stops at the island's edge.
+  await page.mouse.move(box.x + 40, box.y + 40); await page.mouse.down();
+  await page.mouse.move(box.x + 200, box.y + 200, { steps: 8 }); await page.mouse.move(box.x + box.w - 5, box.y + box.h - 5, { steps: 8 }); await page.mouse.up();
+  c = await cam();
+  assert(near(c.x, 0) && near(c.y, 0), `dragged to the edge and clamped: ${JSON.stringify(c)}`);
+  assert(!(await worldState(page)).modal, 'a drag that starts on the island is not a tap');
+  // Zoom out button floors at 1 (centred); zoom in button caps at the maximum.
+  for (let i = 0; i < 6; i++) await page.click('#wld-zoom-in');
+  c = await cam(); assert(near(c.z, 3), `+ caps at 3: ${c.z}`);
+  await page.click('#wld-reset'); await page.waitForTimeout(100);
+  c = await cam();
+  assert(c.z === 1 && near(c.x, (c.vw - 640 * c.s) / 2) && near(c.y, (c.vh - 480 * c.s) / 2), `reset shows the whole island: ${JSON.stringify(c)}`);
+  // Pinch with two touch pointers.
+  const z = await page.evaluate(async () => {
+    const vp = document.getElementById('wld-viewport'), r = vp.getBoundingClientRect();
+    const ev = (type, id, x) => vp.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX: r.left + x, clientY: r.top + r.height / 2, bubbles: true }));
+    ev('pointerdown', 1, 120); ev('pointerdown', 2, 180);
+    for (let x = 190; x <= 300; x += 10) ev('pointermove', 2, x);
+    ev('pointerup', 2, 300); ev('pointerup', 1, 120);
+    return (await import('/js/ui_world.js')).worldCamera().z;
+  });
+  assert(z > 2.5 && z <= 3, `a pinch spreading 60 → 180 px zooms about ×3 (capped): ${z}`);
+  assert(!(await worldState(page)).modal && await page.$eval('#wld-viewport', n => n.style.touchAction) === 'none', 'zoomed in, the island owns one-finger drags (touch-action none)');
+  await page.click('#wld-reset');
+  assert(await page.$eval('#wld-viewport', n => n.style.touchAction) === 'pan-y', 'at fit a vertical swipe still scrolls the page');
+  const anim = await page.$eval('#wld-stage .wld-mon', n => getComputedStyle(n).animationName);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const still = await page.$eval('#wld-stage .wld-mon', n => getComputedStyle(n).animationName);
+  assert(anim === 'wld-wander' && still === 'none', `creatures wander, and stand still under reduced motion: ${anim} / ${still}`);
+  const css = readFileSync(join(ROOT, 'css', 'style.css'), 'utf8');
+  const blk = css.slice(css.indexOf('/* world:start'), css.indexOf('/* world:end */'));
+  assert(blk.length > 500 && !/blur\(|backdrop-filter|color-mix|will-change/.test(blk), 'the world block avoids blur, backdrop-filter, color-mix and will-change');
+  void vp;
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });

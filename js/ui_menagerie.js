@@ -23,6 +23,10 @@ import { showShareModal } from './ui_share.js';
 import { displayName } from './creature.js';
 import { feedCandidates, feedDuplicate, feedProgress, cantFeed, canStillClimb, nextRarity } from './feeding.js';
 import { islandsOn, mountIslands, currentHabitatId, setCurrentHabitat, showIslandDetail } from './ui_islands.js';
+import {
+  worldOn, menagerieView, setMenagerieView, mountWorld, habitatsByZone, zoneOfBiome, currentZone, setCurrentZone,
+  showZonePanel,
+} from './ui_world.js';
 
 registerTab('menagerie', render);
 
@@ -66,10 +70,16 @@ function render(panel) {
 
   // 4. Habitats: creatures first, settings behind "Manage". Brief 092: with islands on, the islands sit here
   // (a stage that persists across ticks) and only the middle island's habitat is shown, as its detail.
-  const islands = islandsOn();
+  // World island (17 Dec 2026): the whole menagerie as one island with five element zones; the open zone's
+  // habitats are shown below it. The keeper's List toggle (kept outside the save) gives the old list.
+  const world = worldOn() && menagerieView() === 'island';
+  const islands = !worldOn() && islandsOn();
   const top = html;
   html = '';
-  const shown = islands ? [currentHabitatId()].filter(Boolean) : S.habitatOrder;
+  const zone = world ? currentZone() : null;
+  const shown = world ? habitatsByZone()[zone] : islands ? [currentHabitatId()].filter(Boolean) : S.habitatOrder;
+  if (world) html += zonePanelHtml(zone);
+  else if (worldOn()) html += `<div class="row spread wld-listbar"><h3 style="margin:0">🏠 Habitats</h3><button id="wld-island" class="ghost">🏝️ Island</button></div>`;
   for (const hid of shown) html += habitatHtml(S.habitats[hid], islands);
 
   // 5. Expansion: right under the habitats so it's easy to find.
@@ -97,19 +107,28 @@ function render(panel) {
     </div>`;
   }
 
-  if (islands) {
+  if (islands || world) {
     // The stage is kept, never rebuilt by the tick: only the parts above and below it are.
+    const hostId = world ? 'wld-host' : 'isl-host';
     let topEl = panel.querySelector(':scope > #hab-top'), botEl = panel.querySelector(':scope > #hab-bottom');
-    if (!topEl || !botEl || !panel.querySelector(':scope > #isl-host')) {
-      panel.innerHTML = '<div id="hab-top"></div><div id="isl-host"></div><div id="hab-bottom"></div>';
+    if (!topEl || !botEl || !panel.querySelector(`:scope > #${hostId}`)) {
+      panel.innerHTML = `<div id="hab-top"></div><div id="${hostId}"></div><div id="hab-bottom"></div>`;
       topEl = panel.querySelector('#hab-top'); botEl = panel.querySelector('#hab-bottom');
     }
     topEl.innerHTML = top;
-    mountIslands(panel.querySelector('#isl-host'), {
-      onOpen: () => { renderActiveTab(); showIslandDetail(); },
-      onCreature: openCreature,
-      onChange: renderActiveTab,
-    });
+    if (world) {
+      mountWorld(panel.querySelector('#wld-host'), {
+        onZone: () => { renderActiveTab(); showZonePanel(panel.querySelector('#wld-zone-panel')); },
+        onCreature: openCreature,
+        onList: () => { setMenagerieView('list'); renderActiveTab(); },
+      });
+    } else {
+      mountIslands(panel.querySelector('#isl-host'), {
+        onOpen: () => { renderActiveTab(); showIslandDetail(); },
+        onCreature: openCreature,
+        onChange: renderActiveTab,
+      });
+    }
     botEl.innerHTML = html;
   } else {
     panel.innerHTML = top + html; // open <details> survive the tick via renderActiveTab()
@@ -134,22 +153,49 @@ function render(panel) {
 
   // -- wire: habitats
   for (const hid of shown) wireHabitat(panel, S.habitats[hid]);
+  panel.querySelector('#wld-island')?.addEventListener('click', () => { setMenagerieView('island'); renderActiveTab(); });
+  panel.querySelector('#wld-build')?.addEventListener('click', e => buildIn(panel, e.currentTarget.dataset.biome));
 
   // -- wire: expansion
   panel.querySelector('#biome-buttons')?.querySelectorAll('button').forEach(btn =>
-    btn.addEventListener('click', () => {
-      const res = buyHabitat(btn.dataset.biome);
-      if (!res.ok) return toast(res.why, 'bad');
-      toast(`Built <b>${esc(res.habitat.name)}</b>!`);
-      setCurrentHabitat(res.habitat.id); // brief 092: the new island comes to the middle
-      saveGame(); renderResources(); render(panel);
-    }));
+    btn.addEventListener('click', () => buildIn(panel, btn.dataset.biome)));
 
   panel.querySelector('#btn-autoplace')?.addEventListener('click', () => autoPlace(panel));
 
   // -- wire: reserve creatures
   const grid = panel.querySelector('#reserve-grid');
   if (grid) for (const c of reserve) grid.appendChild(creatureCard(c, { showNet: true, list: true, onClick: openCreature }));
+}
+
+/** Build a habitat of `biome` (the expansion box, or a locked zone's panel); its zone opens. */
+function buildIn(panel, biome) {
+  const res = buyHabitat(biome);
+  if (!res.ok) return toast(res.why, 'bad');
+  toast(`Built <b>${esc(res.habitat.name)}</b>!`);
+  setCurrentHabitat(res.habitat.id); // brief 092: the new island comes to the middle
+  setCurrentZone(zoneOfBiome(res.habitat.biome)); // world island: its zone's panel opens
+  saveGame(); renderResources(); render(panel);
+}
+
+const an = w => (/^[aeiou]/i.test(w) ? 'an' : 'a');
+
+/** The open zone's heading, or, for a zone with no habitat yet, its unlock condition and a Build button. */
+function zonePanelHtml(zone) {
+  const el = ELEMENTS[zone], hids = habitatsByZone()[zone];
+  const meadow = zone === zoneOfBiome('meadow') ? ' and Meadow' : '';
+  if (hids.length) {
+    return `<div class="section wld-zone-panel" id="wld-zone-panel" data-zone="${zone}" style="--biome:${el.color}">
+      <h3 style="margin:0">${el.icon} ${el.label} zone <span class="dim">· ${hids.length} habitat${hids.length === 1 ? '' : 's'}</span></h3>
+      <div class="dim" style="font-size:.78rem">${el.label}${meadow} habitats stand here. Tap another zone on the island to see its habitats.</div>
+    </div>`;
+  }
+  const full = S.habitatOrder.length >= CONFIG.habitats.maxHabitats, cost = nextHabitatCost();
+  return `<div class="section wld-zone-panel locked" id="wld-zone-panel" data-zone="${zone}" style="--biome:${el.color}">
+    <h3 style="margin:0">🔒 ${el.icon} ${el.label} zone</h3>
+    <div class="dim" style="font-size:.82rem;margin:4px 0 8px">Locked: build ${an(el.label)} ${el.label} habitat to open this zone. ${el.label} creatures are happiest there; it charges upkeep.</div>
+    ${full ? '<div class="dim">Your menagerie is at its maximum number of habitats.</div>'
+      : `<button id="wld-build" class="primary" data-biome="${zone}" ${S.resources.coins < cost ? 'disabled' : ''}>🏗️ Build ${an(el.label)} ${el.label} habitat · <b class="num">${fmt(cost)}</b> 🪙</button>`}
+  </div>`;
 }
 
 const biomeLabel = b => ELEMENTS[b]?.label || (b.charAt(0).toUpperCase() + b.slice(1));

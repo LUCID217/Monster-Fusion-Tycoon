@@ -513,7 +513,16 @@ export const CONFIG = {
     // Habitat islands (brief 092): the Habitats tab shows each habitat as a faux 3D floating island (swipe between
     // them, tap one for its detail). Presentation, not balance. `false` brings back the old list of habitats.
     islands: true,
-    islandViewDefault: '34',    // '34' (3/4, from above at an angle) or '55' (straight on); the keeper's toggle wins
+    // World island (Eugene's playtest, 17 Dec 2026): the Menagerie is one floating island with five element zones
+    // (js/ui_world.js, art map js/world_art.js, ISLAND_ART.md). Presentation, not balance. A small "List" toggle
+    // keeps the old list of habitats; `false` brings back the brief 092 island strip.
+    world: true,
+    worldMeadowZone: 'grove',   // Meadow (sanctuary) habitats have no element: they stand in this zone
+    worldMaxIconsPerZone: 6,    // creatures drawn per zone; the rest show as "+N" (60 fps with 50 creatures)
+    worldMaxZoom: 3,            // pinch / wheel zoom limit (1 = the whole island fits)
+    worldTapSlopPx: 8,          // a press that moves less than this is a tap, not a pan
+    worldWanderMs: 5200,        // one wander loop of a creature on the island (none under prefers-reduced-motion)
+    islandViewDefault: '34',   // '34' (3/4, from above at an angle) or '55' (straight on); the keeper's toggle wins
     islandBobMs: 3600,          // one idle bob up or down (none under prefers-reduced-motion)
     islandBobPx: 5,             // how far an island bobs
     islandTurnMs: 280,          // the slide to the next island
