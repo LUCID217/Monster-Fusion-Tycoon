@@ -1,0 +1,14 @@
+{
+  "status": "ready",
+  "kind": "world_island_img2img",
+  "init_image": "_art/island/island_grok_concept_r1.png",
+  "positive": "floating magical island for a cute creature game, stylised 3D clay toy look, soft rounded shapes, bright saturated colours, gentle rim light, clean readable shapes, night sky with stars and soft clouds",
+  "negative": "text, watermark, logo, signature, creatures, characters, people, photo, realistic, gritty, blurry, noisy, jpeg artifacts, extra islands, deformed",
+  "seeds": [1111, 2222],
+  "denoise": [0.35, 0.45],
+  "render": { "base": "1344x768 (SDXL 16:9), then 2x upscale to 2688x1536 (tiled img2img at denoise 0.2 or the installed upscale model)", "cutout": false, "outline": false },
+  "parent": null,
+  "changes": "first pass: Eugene's Grok concept (17 Dec 2026, watermark strip cropped) redrawn in the studio look at full resolution",
+  "why": "Eugene 10 Dec: all MFT art is made in local ComfyUI; Grok is for concepts only. Low denoise keeps the island layout so the traced zone polygons in js/world_art.js still fit.",
+  "review": null
+}
