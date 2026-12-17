@@ -94,11 +94,12 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1, timezoneId = null } = {}) {
+async function openPage(url = BASE, { init = null, routes = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1, timezoneId = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale, ...(timezoneId ? { timezoneId } : {}) });
   // devBuild: serve js/config.js with DEV_KIT_BUILD on, as a test build would ship it (the release config has it off).
   if (devBuild) await ctx.route(/\/js\/config\.js(\?.*)?$/, async route => route.fulfill({ contentType: 'text/javascript',
     body: (await readFile(join(ROOT, 'js', 'config.js'), 'utf8')).replace(/^export const DEV_KIT_BUILD = (true|false);/m, 'export const DEV_KIT_BUILD = true;') }));
+  if (routes) await routes(ctx); // set up before the first load (the island buildings test fails one picture)
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -8320,6 +8321,17 @@ const seedWorld = page => page.evaluate(async () => {
   switchTab('menagerie'); renderActiveTab();
   return { order: S.habitatOrder.slice(), placed: Object.values(S.creatures).filter(c => c.habitatId).length };
 });
+/** Tap a building where it shows (a creature standing in front of it answers first, as for a player). The building
+ *  islets (17 Dec 2026) are taller than the huts, so their centre can sit behind a creature's tap box. */
+async function tapBuilding(page, sel) {
+  const pt = await page.$eval(`#wld-stage .wld-bld${sel}`, bld => { bld.closest('#wld-viewport').scrollIntoView({ block: 'center' }); const r = bld.getBoundingClientRect();
+    for (const [i, j] of [[5, 5], [5, 4], [4, 5], [6, 5], [5, 3], [4, 4], [6, 4], [5, 6], [3, 5], [7, 5], [5, 2], [4, 3], [6, 3], [3, 3], [7, 3], [5, 7], [4, 2], [6, 2]]) {
+      const x = r.left + r.width * i / 10, y = r.top + r.height * j / 10;
+      if (document.elementFromPoint(x, y)?.closest('.wld-bld') === bld) return [x, y];
+    } return null; });
+  if (!pt) throw new Error(`no visible spot on the building ${sel}`);
+  await page.mouse.click(pt[0], pt[1]);
+}
 const worldState = page => page.evaluate(async () => {
   const { worldCamera } = await import('/js/ui_world.js');
   const zones = {};
@@ -8405,7 +8417,7 @@ await test('world island: a tap on a creature opens its window; a tap on a zone 
   assert(s.panel === 'frost' && s.details.join() === order[3] && s.zones.frost.on && !s.zones.meadow.on && !s.modal, `a tap on Frost opens Frost's habitats: ${JSON.stringify([s.panel, s.details])}`);
   assert(await page.$$eval('#tab-menagerie .habitat .creature-card', c => c.length) === 10 && await page.$('#tab-menagerie .habitat .hb-manage'), 'the zone panel reuses the habitat block (cards and Manage)');
   // Tap an Ember building: both Ember habitats.
-  await page.click(`#wld-stage .wld-bld[data-hid="${order[2]}"]`);
+  await tapBuilding(page, `[data-hid="${order[2]}"]`);
   await page.waitForTimeout(300);
   s = await worldState(page);
   assert(s.panel === 'ember' && s.details.join() === [order[1], order[2]].join(), `a tap on a building opens its zone: ${JSON.stringify([s.panel, s.details])}`);
@@ -8543,7 +8555,7 @@ await test('world island: the painted island\'s traced tap targets: points of ea
   assert(r.sizes.length === 6 && r.sizes.every(([, w, h]) => w >= 44 && h >= 44), `zones at least 44 px at 390 px: ${JSON.stringify(r.sizes)}`);
   const near = (p, q) => Math.abs(p - q) < 0.5, [c0, c1, c2] = r.clamp, cw = r.size.w * r.f * 3, ch = r.size.h * r.f * 3;
   assert(near(c0.x, 0) && near(c0.y, 0) && near(c1.x, 370 - cw) && near(c1.y, 200 - ch) && near(c2.y, (200 - r.size.h * r.f) / 2), `clamps fit the picture: ${JSON.stringify(r.clamp)}`);
-  await page.click(`#wld-stage .wld-bld[data-hid="${order[0]}"]`); await page.waitForTimeout(300);
+  await tapBuilding(page, `[data-hid="${order[0]}"]`); await page.waitForTimeout(300);
   const s = await worldState(page);
   assert(s.panel === 'meadow' && s.zones.meadow.on && s.details.join() === order[0], `the Meadow building opens the hub: ${JSON.stringify([s.panel, s.details])}`);
   const head = await page.$eval('#wld-zone-panel', n => n.textContent.replace(/\s+/g, ' '));
@@ -8646,6 +8658,50 @@ await test('world island animation: the canvas runs while the island is on scree
     await pc.page.screenshot({ path: join(shots, 'world-anim-1366x768.png') });
     await pc.ctx.close();
   }
+});
+
+await test('world island buildings: each hut becomes its zone\'s building islet once the picture loads (after first paint, never in the first download); every islet stays on the picture, bobs gently, and a tap on it opens its zone; reduced motion keeps them still; a picture that fails to load keeps the hut', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
+  await seedWorld(page);
+  await page.evaluate(() => document.getElementById('wld-viewport').scrollIntoView({ block: 'center' }));
+  await page.waitForFunction(async () => (await (await import('/js/ui_world.js')).worldFx())?.fxStat.isles >= 5, null, { timeout: 8000 });
+  const look = () => page.evaluate(() => [...document.querySelectorAll('#wld-stage .wld-bld')].map(b => {
+    const im = b.querySelector('.wld-isle'), hut = b.querySelector('svg');
+    return { zone: b.dataset.zone, src: im?.style.backgroundImage || '', h: im?.getBoundingClientRect().height || 0, hut: hut ? getComputedStyle(hut).display : 'gone',
+      top: parseFloat(b.style.top), tf: im?.style.transform || '' };
+  }));
+  const a = await look(); await page.waitForTimeout(1300); const m = await look(); await page.waitForTimeout(1300); const b = await look();
+  assert(a.length === 5 && a.every(x => x.src.includes(`buildings/${x.zone}.webp`) && x.h >= 25 && x.hut === 'none'), `every hut is its zone's islet: ${JSON.stringify(a)}`);
+  assert(a.every(x => x.top >= 0), `every islet stays on the picture (none off its top): ${JSON.stringify(a.map(x => [x.zone, x.top]))}`);
+  assert(b.every((x, i) => x.tf && new Set([a[i].tf, m[i].tf, x.tf]).size > 1), `the islets bob: ${JSON.stringify([a, m, b].map(l => l.map(x => x.tf)))}`);
+  const page0 = await page.content();
+  assert(!/buildings\/\w+\.webp/.test(page0.split('<body')[0]), 'the building pictures are not in the page head (loaded later)');
+  for (const z of ['meadow', 'ember', 'frost', 'tide']) {
+    await tapBuilding(page, `[data-zone="${z}"]`); await page.waitForTimeout(250);
+    const s = await worldState(page);
+    assert(s.panel === z && !s.modal, `a tap on the ${z} islet opens its zone: ${JSON.stringify([s.panel, s.modal])}`);
+  }
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+  // Reduced motion: the islets, but no bob.
+  const rm = await openPage(BASE, { scale: 3 });
+  await rm.page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedWorld(rm.page);
+  await rm.page.waitForFunction(async () => (await (await import('/js/ui_world.js')).worldFx())?.fxStat.isles >= 5, null, { timeout: 8000 });
+  const tfs = () => rm.page.$$eval('#wld-stage .wld-isle', ims => ims.map(i => i.style.transform));
+  const r0 = await tfs(); await rm.page.waitForTimeout(600); const r1 = await tfs();
+  assert(r0.length === 5 && r0.every((t, i) => t === '' && r1[i] === ''), `reduced motion: islets shown, still: ${JSON.stringify([r0, r1])}`);
+  assert(!rm.errors.length, `console errors: ${rm.errors.join(' | ')}`);
+  await rm.ctx.close();
+  // A building picture that fails: that zone keeps its hut, the others still swap.
+  const fl = await openPage(BASE, { scale: 3, routes: c => c.route(/\/assets\/world\/buildings\/ember\.webp/, route => route.abort()) });
+  await seedWorld(fl.page);
+  await fl.page.waitForFunction(async () => (await (await import('/js/ui_world.js')).worldFx())?.fxStat.isles >= 3, null, { timeout: 8000 });
+  await fl.page.waitForTimeout(400);
+  const f = await fl.page.$$eval('#wld-stage .wld-bld', bs => bs.map(b => [b.dataset.zone, !!b.querySelector('.wld-isle'), getComputedStyle(b.querySelector('svg')).display]));
+  assert(f.every(([z, im, d]) => z === 'ember' ? !im && d !== 'none' : im && d === 'none'), `a failed picture keeps its hut: ${JSON.stringify(f)}`);
+  assert(!fl.errors.filter(notPictureFailure).length, `console errors: ${fl.errors.join(' | ')}`);
+  await fl.ctx.close();
 });
 
 // --- Brief 102: list cards in the menagerie and on the Dex pages ------------------------------------------------

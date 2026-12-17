@@ -24,6 +24,13 @@ top right, Frost right, Tide bottom, Grove left) on a starry sky.
 - Past the picture's edges the viewport shows a gradient matching its sky with stars, and the picture's edges fade into
   it, so zooming out or a wide PC screen never shows blank space. On a phone the viewport takes the picture's shape.
 
+### Building islets (17 Dec 2026)
+On the painted island each zone's habitat building is one of Eugene's six Grok islets (`assets/world/buildings/<zone>.webp`,
+cut from `assets/_reference/world/buildings/<zone>_grok.jpg` by `python3 tools/art/cut_buildings.py --check <folder>`).
+`island-fx.js` swaps them in for the code-drawn hut once each picture loads (never in the first download; the hut stays
+if one fails), keeps the anchor as the islet's foot (back-row islets come forward just enough to stay on the picture),
+adds a contact shadow and a gentle bob (none under reduced motion). Sizes: `ISLE_H` / `H0` there (world units).
+
 ### Animation (17 Dec 2026): the island is semi-animated
 `assets/world/island-fx.js` draws one canvas over the picture, under the creatures, buildings, labels and tap shapes
 (`pointer-events: none`). Every position is in `ISLAND_FX` in `js/world_art.js`, in the traced picture's pixels like

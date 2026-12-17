@@ -6,12 +6,16 @@
 // thins the effects when frames run long. The canvas covers the viewport (not the world) at the device's pixels.
 // It lives in assets/world/ and is loaded by ui_world.js (dynamic import) when the island first shows, never in the
 // first download; it imports nothing: fxInit hands it the data from world_art.js.
+// It also swaps each zone's code-drawn hut for Eugene's building islet (assets/world/buildings/, cut by
+// tools/art/cut_buildings.py): each picture loads here, after the island is on screen; the hut stays until it loads (or
+// if it fails). The islet hovers over its anchor with a contact shadow and bobs gently in this loop (none under
+// prefers-reduced-motion). The .wld-bld box keeps its tap: ui_world.js opens the zone's habitats as before.
 
 const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dprOf = () => Math.min(3, globalThis.devicePixelRatio || 1);
 let cv = null, vp = null, ctx = null, raf = 0, onScreen = true, io = null, atlas = null, view = null, last = 0, ema = 16.7, slowN = 0, fastN = 0;
 /** For the tests: frames drawn, the effect density (1 = full, the guard lowers it), and `slow` ms of busy work a frame. */
-export const fxStat = { frames: 0, density: 1, slow: 0, running: false };
+export const fxStat = { frames: 0, density: 1, slow: 0, running: false, isles: 0 };
 
 function sprite(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
 const glowOf = rgb => sprite(32, 32, (g) => { const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, `rgba(${rgb},1)`); r.addColorStop(0.35, `rgba(${rgb},.55)`); r.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
@@ -44,8 +48,68 @@ export function fxInit(fx, pic, pw) {
   MUSH = [...FX.mush].sort((a, b) => a.at[1] + a.base[1] - b.at[1] - b.base[1]);
 }
 
+// --- The building islets -------------------------------------------------------------------------------------------
+// Paths are relative to this file (tools/build-single.mjs adds each one's ?v= hash). H: the islet's height in world
+// units (the hub's Meadow a touch larger); LIFT: how far it hovers over its anchor; BOB: the bob's amplitude; TOP: the
+// highest an islet's top may sit (world units).
+const ISLE = { meadow: 'buildings/meadow.webp?v=68c63a4e', ember: 'buildings/ember.webp?v=55978440', stone: 'buildings/stone.webp?v=03ce10c1',
+  frost: 'buildings/frost.webp?v=addce130', tide: 'buildings/tide.webp?v=3396d944', grove: 'buildings/grove.webp?v=1c516d7f' };
+const ISLE_H = { meadow: 64 }, H0 = 52, LIFT = 4, BOB = 3, TOP = 2;
+const islePic = {}; // zone -> its loaded <img>, null while loading, false if it failed
+let isleStage = null, isles = [];
+function islesLoad() {
+  for (const z of Object.keys(ISLE)) {
+    if (z in islePic) continue;
+    islePic[z] = null;
+    const im = new Image(); im.decoding = 'async';
+    im.onload = () => (im.decode ? im.decode() : Promise.resolve()).catch(() => {}).then(() => { islePic[z] = im; islesSwap(); });
+    im.onerror = () => { islePic[z] = false; };
+    im.src = new URL(ISLE[z], import.meta.url).href;
+  }
+}
+/** Each building whose picture has loaded: the islet in place of the hut, same anchor (bottom centre), taller box. */
+function islesSwap() {
+  if (!isleStage) return;
+  let i = 0;
+  for (const el of isleStage.querySelectorAll('.wld-bld')) {
+    const z = el.dataset.zone, pic = islePic[z];
+    if (!pic || el.querySelector('.wld-isle')) continue;
+    const H = ISLE_H[z] || H0, W = H * pic.naturalWidth / pic.naturalHeight, st = el.style;
+    const ax = parseFloat(st.left) + parseFloat(st.width) / 2, ay = parseFloat(st.top) + parseFloat(st.height);
+    // A back-row anchor (Ember, Stone) would push the islet off the picture's top: it comes forward just enough.
+    const top = Math.max(TOP, ay - H - LIFT);
+    Object.assign(st, { left: `${(ax - W / 2).toFixed(1)}px`, top: `${top.toFixed(1)}px`, width: `${W.toFixed(1)}px`, height: `${(H + LIFT).toFixed(1)}px` });
+    if (st.zIndex) st.zIndex = String(Math.round(top + H + LIFT) + 1); // nearer the viewer is drawn in front
+    const sh = document.createElement('i');
+    sh.style.cssText = `position:absolute;left:16%;right:16%;bottom:-3px;height:${(H * 0.16).toFixed(1)}px;border-radius:50%;pointer-events:none;`
+      + 'background:radial-gradient(closest-side,rgba(18,10,44,.55),rgba(18,10,44,.25) 60%,rgba(18,10,44,0))';
+    // A CSS background, not an <img>: the tab's image keeper (ui.js keepImages) never moves it on a tick.
+    const im = document.createElement('div'); im.className = 'wld-isle';
+    im.style.cssText = `position:absolute;left:0;top:0;width:100%;height:${H}px;background:url("${pic.src}") center/100% 100% no-repeat`;
+    const hut = el.querySelector('svg'); if (hut) hut.style.display = 'none';
+    el.prepend(sh, im);
+    im.bobPh = r(i * 17 + 5) * 6.283; im.bobW = 6.283 / (4.2 + r(i * 17 + 9) * 1.6); i++; // its own phase, a 4.2-5.8 s period
+  }
+  islesFind();
+}
+function islesFind() { isles = isleStage ? [...isleStage.querySelectorAll('.wld-isle')] : []; fxStat.isles = isles.length; }
+let bobAt = 0;
+function islesBob(t) {
+  if (isles.some(im => !im.isConnected) || (isleStage && isles.length !== isleStage.getElementsByClassName('wld-isle').length)) islesFind();
+  // Cheap on purpose (measured): a plain 2D translate (no extra layers), moved in whole device pixels, all islets on
+  // the same frame and at most 20 times a second. At this speed (a few device px a second) it still reads smooth.
+  if (t - bobAt < 0.05) return;
+  bobAt = t;
+  const step = 1 / (dprOf() * (view?.s || 1));
+  for (const im of isles) {
+    const y = Math.round(Math.sin(t * im.bobW + im.bobPh) * BOB / step) * step;
+    if (y !== im.bobY) { im.bobY = y; im.style.transform = `translateY(${y.toFixed(3)}px)`; }
+  }
+}
+
 /** Put the canvas in the stage (called after each rebuild of a painted island). */
 export function fxMount(stageEl) {
+  isleStage = stageEl; islesLoad(); islesSwap();
   cv = stageEl.querySelector('.wld-fx'); vp = stageEl.querySelector('#wld-viewport');
   ctx = cv?.getContext('2d') || null;
   if (!cv) return;
@@ -89,6 +153,7 @@ function frame(now) {
   if (fxStat.slow) { const end = performance.now() + fxStat.slow; while (performance.now() < end); }
   guard(now);
   if (view && ctx) draw(now / 1000);
+  islesBob(now / 1000);
   fxStat.frames++;
   raf = requestAnimationFrame(frame);
 }
