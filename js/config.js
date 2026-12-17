@@ -503,6 +503,10 @@ export const CONFIG = {
   },
 
   ui: {
+    // Launch (Eugene 17 Dec 2026): the creature share string is hidden for launch: no Share button, no "Import a
+    // friend's creature" box, no Sharing help section, and a #c=… share link is ignored. The code stays (share.js,
+    // ui_share.js). Presentation, not balance. `true` brings every entry point back.
+    sharing: false,
     // Faux 3D menus (brief 091, docs/design/faux-3d.md): raised panels, windows, tab bar, currency bar, shop and Ring
     // frame, and primary buttons that press down. Presentation, not balance. `false` puts the flat look back everywhere.
     faux3d: true,

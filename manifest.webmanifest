@@ -1,7 +1,7 @@
 {
   "name": "Monster Fusion Tycoon",
   "short_name": "Monster Fusion",
-  "description": "Fuse, breed and collect vinyl-toy creatures in your own idle zoo.",
+  "description": "Fuse and collect vinyl-toy creatures in your own idle zoo.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

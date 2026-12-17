@@ -90,7 +90,7 @@ export function milestoneList() {
       const carried = !!owed[id] && def.value < step;
       list.push({
         // A carried step shows a full bar (brief 049): it was earned, only the numbers moved.
-        id, label: `${def.label}: ${step.toLocaleString()}${carried ? ' · earned before the Dex grew' : ''}`,
+        id, label: `${def.label}: ${step.toLocaleString()}${carried ? ' · earned before the Bestiary grew' : ''}`,
         value: carried ? step : Math.min(def.value, step), target: step,
         done: def.value >= step || carried,
         claimed: !!S.objectives.milestonesClaimed[id],

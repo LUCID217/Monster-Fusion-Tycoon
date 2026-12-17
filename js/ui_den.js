@@ -69,7 +69,7 @@ function render(panel) {
   panel.innerHTML = `
     ${lastRevealId && S.creatures[lastRevealId] ? revealHtml(S.creatures[lastRevealId]) : ''}
     <div class="section">
-      <h2>🧬 Breeding Den</h2>
+      <h2>🧬 Fusion Chamber</h2>
       <div class="den-stage">
         <div class="den-slot ${a ? 'filled' : ''}" id="den-a">${a ? '' : '<span style="font-size:1.6rem">🥚</span>Parent 1'}</div>
         <div class="den-x">+</div>
@@ -130,7 +130,7 @@ function render(panel) {
     if (!res.ok) return toast(res.why, 'bad');
     pickA = pickB = null;
     lastRevealId = null;
-    toast('The den begins to glow… 🔮');
+    toast('The Fusion Chamber begins to glow… 🔮');
     saveGame(); renderResources(); render(panel);
   });
 }

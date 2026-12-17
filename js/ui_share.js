@@ -3,6 +3,7 @@
 // view-only import viewer, and #c= URL-hash handling on boot.
 // ============================================================================
 
+import { CONFIG } from './config.js';
 import { exportCreature, exportURL, decodeShareString } from './share.js';
 import { openModal, closeModal, mountArt, esc, toast, elementIcons, depthText } from './ui.js';
 import { rarityColor, displayName } from './creature.js';
@@ -72,9 +73,11 @@ export function tryImportString(raw) {
 /** On boot: a #c=… hash means someone followed a share URL. */
 export function handleShareHash() {
   if (!location.hash.startsWith('#c=')) return;
-  const res = decodeShareString(location.hash);
   // Clear the hash either way so refresh doesn't re-trigger.
+  const hash = location.hash;
   history.replaceState(null, '', location.pathname + location.search);
+  if (!CONFIG.ui.sharing) return; // hidden for launch (CONFIG.ui.sharing): the link just opens the game
+  const res = decodeShareString(hash);
   if (res.ok) showImportModal(res.creature);
   else toast(res.why, 'bad');
 }

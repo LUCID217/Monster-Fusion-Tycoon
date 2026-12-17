@@ -128,7 +128,7 @@ function rotatingShopHtml() {
   return `
     <div class="section" id="rot-shop">
       <h2 style="margin-bottom:2px">🛒 Monster shop</h2>
-      <div class="dim" style="font-size:.8rem;margin-bottom:10px">Copies of a ${CONFIG.shop.rotating.rarity} base species to feed up your breed.
+      <div class="dim" style="font-size:.8rem;margin-bottom:10px">Copies of a ${CONFIG.shop.rotating.rarity} base species to feed up that species.
         ${CONFIG.shop.rotating.copiesPerRotation} of each a rotation. New stock every ${CONFIG.limits.windowSeconds / 3600} hours:
         <b class="rot-next">${behind ? CLOCK_MOVED_BACK : `in ${spanText(Math.max(0, until))}`}</b>.</div>
       <div class="shop-grid rot-slots">
@@ -182,7 +182,7 @@ function wireRotatingShop(panel) {
     const res = buyShopCopy(Number(b.dataset.buy), b.dataset.cur);
     if (!res.ok) return toast(res.why, 'bad');
     saveGame(); renderResources(); renderActiveTab();
-    toast(`${res.creature.name} joins your reserve pen${res.isNew ? ' (new in the Dex)' : ''}.`, 'gold');
+    toast(`${res.creature.name} joins your reserve pen${res.isNew ? ' (new in the Bestiary)' : ''}.`, 'gold');
   }));
   panel.querySelectorAll('button[data-look]').forEach(b => b.addEventListener('click', () => showCopyCard(Number(b.dataset.look))));
   panel.querySelector('#rot-ask')?.addEventListener('change', e => {

@@ -113,7 +113,7 @@ function renderBook(panel) {
   panel.innerHTML = `
     <div class="section">
       <div class="row spread">
-        <h2 style="margin:0">📖 Species dex</h2>
+        <h2 style="margin:0">📖 Bestiary</h2>
         <span><b class="num">${found}</b> <span class="dim">/ ${DEX_TOTAL} species</span></span>
       </div>
       <div class="dex-progress"><div style="width:${(100 * found / DEX_TOTAL).toFixed(1)}%"></div></div>
@@ -135,19 +135,21 @@ function renderBook(panel) {
         `<button class="dex-dot" data-page="${i}" aria-label="Page ${i + 1}: ${p.title}"></button>`).join('')}</div>
       <div class="dim dex-hint">Swipe or tap the arrows to turn the page.</div>
     </div>
-    <details class="section">
+    ${CONFIG.ui.sharing ? `<details class="section">
       <summary style="cursor:pointer;font-weight:600">📥 Import a friend's creature</summary>
       <div class="row" style="margin-top:8px">
         <input type="text" id="import-box" placeholder="Paste a share string or link" style="flex:1;min-width:0">
         <button id="import-btn" class="primary">View</button>
       </div>
-    </details>`;
+    </details>` : ''}`;
 
   panel.querySelectorAll('.dex-tab').forEach(b =>
     b.addEventListener('click', () => { dexEl = b.dataset.el; renderBook(panel); }));
-  const doImport = () => tryImportString(panel.querySelector('#import-box').value);
-  panel.querySelector('#import-btn').addEventListener('click', doImport);
-  panel.querySelector('#import-box').addEventListener('keydown', e => { if (e.key === 'Enter') doImport(); });
+  if (CONFIG.ui.sharing) { // hidden for launch (CONFIG.ui.sharing)
+    const doImport = () => tryImportString(panel.querySelector('#import-box').value);
+    panel.querySelector('#import-btn').addEventListener('click', doImport);
+    panel.querySelector('#import-box').addEventListener('keydown', e => { if (e.key === 'Enter') doImport(); });
+  }
 
   panel.querySelector('#dex-prev').addEventListener('click', () => turnPage(-1));
   panel.querySelector('#dex-next').addEventListener('click', () => turnPage(1));

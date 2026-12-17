@@ -49,7 +49,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   from config and the art's pair, so creatures saved with Wyrm-era names show
   the current ones (the stored name is never changed). Share strings carry no
   lineage, so an imported hybrid draws its body image and takes that body's name.
-- **Breeding Den** — pick two parents (the roster sorts by newest, level,
+- **Fusion Chamber** (bottom tab "Fusion"; internal key `den`, launch rename 17 Dec 2026) — pick two parents (the roster sorts by newest, level,
   fusion depth, rarity or power and filters by element), pay coins + essence, watch the
   ritual resolve. Parents are consumed. The child resolves **one axis at a time**:
   - *Element* follows the cycle Ember → Stone → Frost → Tide → Grove → Ember.
@@ -233,7 +233,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   prize), pays no coins and is refused at or below the sell floor
   (`mercyMinCreatures`), exactly like selling. The dialog shows the new
   rarity's upkeep before it confirms.
-- **Sharing** — export any creature as an offline share string / URL; import
+- **Sharing** (hidden for launch: `CONFIG.ui.sharing` false, 17 Dec 2026) — export any creature as an offline share string / URL; import
   and view someone else's (view-only: imports never join your game).
 
 ## Rendering choice: DOM + inline SVG

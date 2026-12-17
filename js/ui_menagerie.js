@@ -184,7 +184,7 @@ function guideHtml(reserve) {
   if (!n.collects) step = ['👆', 'Your creatures have been earning. Tap <b>Collect</b> to bank the coins.', null, null];
   else if (reserve.length && openSlots) step = ['🎒', 'A creature is waiting in the reserve pen, where it earns nothing. Move it into a habitat.', 'autoplace', '🪄 Place it'];
   else if (!n.eggsBought) step = ['🥚', 'Hatch your first egg in the Shop to grow your menagerie.', 'shop', 'Go to Shop'];
-  else if (!n.fusions) step = ['🧬', 'Fuse two creatures in the Den to discover a new species.', 'den', 'Go to Den'];
+  else if (!n.fusions) step = ['🧬', 'Fuse two creatures in the Fusion Chamber to discover a new species.', 'den', 'Go to Fusion Chamber'];
   else if ((n.habitatsBuilt || 0) <= 1 && S.resources.coins >= nextHabitatCost()) step = ['🏗️', 'You can afford a new habitat. Element habitats earn more from matching creatures.', 'expand', 'Build one'];
   if (!step) return '';
   const [icon, text, go, label] = step;
@@ -291,7 +291,7 @@ function openCreature(c) {
         <option value="" ${c.habitatId === null ? 'selected' : ''}>🎒 Reserve pen</option>
         ${options}
       </select>
-      <button id="btn-share" class="ghost" title="Export as a share string">📤 Share</button>
+      ${CONFIG.ui.sharing ? '<button id="btn-share" class="ghost" title="Export as a share string">📤 Share</button>' : ''}
       <button id="btn-release" class="ghost bad" title="Retire this creature for coins">💰 Sell ${fmt(sellValue(c))}</button>
     </div>
     ${feedRowHtml(c)}
@@ -304,7 +304,7 @@ function openCreature(c) {
       toast(target ? `${esc(displayName(c))} moved in.` : `${esc(displayName(c))} sent to reserve.`);
       saveGame(); closeModal();
     });
-    m.querySelector('#btn-share').addEventListener('click', () => showShareModal(c));
+    m.querySelector('#btn-share')?.addEventListener('click', () => showShareModal(c));
     m.querySelector('#btn-feed')?.addEventListener('click', () => openFeed(c));
     m.querySelector('#btn-release').addEventListener('click', () => {
       confirmModal(

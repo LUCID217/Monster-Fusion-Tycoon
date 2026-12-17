@@ -154,7 +154,7 @@ export const STAFF = [
     key: 'fusionRitualist',
     name: '🧙 Fusion Ritualist',
     cost: { relics: SH.fusionRitualistCost },
-    desc: `A robed specialist of the den. Fusion rituals complete ${SH.fusionRitualistSpeed}× faster.`,
+    desc: `A robed specialist of the Fusion Chamber. Fusion rituals complete ${SH.fusionRitualistSpeed}× faster.`,
     unlock: staffUnlock('fusionRitualist', n => `Perform ${n} fusions`),
   },
 ];

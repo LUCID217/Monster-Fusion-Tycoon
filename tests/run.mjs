@@ -3925,7 +3925,7 @@ await test('brief 048 step 4 (report 067 F4, Eugene: leave it claimable): a step
   assert(/discovery_60:done(?!,claimed)/.test(out.before.list) && /discovery_150:open/.test(out.before.list), `before claiming: ${out.before.list}`);
   // Brief 049 (report 068 E1): the owed step shows a full bar and the short label, not 20/60.
   assert(out.before.row.value === out.before.row.target && out.before.row.value === 60, `a carried step's bar should be full: ${JSON.stringify(out.before.row)}`);
-  assert(out.before.row.label === `Species discovered: ${(60).toLocaleString()} · earned before the Dex grew`, `carried step label: ${out.before.row.label}`);
+  assert(out.before.row.label === `Species discovered: ${(60).toLocaleString()} · earned before the Bestiary grew`, `carried step label: ${out.before.row.label}`);
   assert(out.first.ok && out.relics === out.before.relics + out.relic, `claiming it should pay ${out.relic} relic once: ${JSON.stringify(out)}`);
   assert(!out.second.ok && !out.later.ok, 'it must not pay a second time, and an unreached step must stay closed');
   assert(out.claimed.discovery_60 === true && !out.owed.discovery_60 && /discovery_60:(done|open),claimed/.test(out.list), `after claiming: ${out.list} ${JSON.stringify(out.owed)}`);
@@ -6646,6 +6646,41 @@ await test('brief 076: the clock guard: moving the clock back 1 hour, 1 day or 7
   assert(off.ahead === 0, `a clock a day behind maxSeen paid ${off.ahead} s offline`);
   assert(Math.abs(off.normal - 3600) < 30, `an hour away should pay about 3600 s: ${off.normal}`);
   assert(Math.abs(off.wroteBack - 3600) < 30, `a save written with the clock back counts from maxSeen, not its old lastSeen: ${off.wroteBack}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// --- Launch (Eugene 17 Dec 2026): player-facing names and sharing hidden ------------------------------------------
+await test('launch names and sharing: Fusion Chamber and Bestiary on screen, no Den or Dex; no share button, import box, Sharing help or #c= viewer', async () => {
+  const { page, ctx, errors } = await openPage(BASE + '#c=MFT2.garbage.000');
+  const tabs = await page.$$eval('#tabs .tab .tl', ts => ts.map(t => t.textContent));
+  assert(tabs.includes('Fusion') && tabs.includes('Bestiary'), `bottom tabs: ${tabs}`);
+  const seen = [];
+  for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
+    await page.click(`#tabs .tab[data-tab="${t}"]`);
+    await page.waitForTimeout(200);
+    seen.push(await page.textContent(`#tab-${t}`));
+  }
+  const text = seen.join('\n') + tabs.join(' ');
+  const old = text.match(/\b(Den|Dex|Breeding|breed)\b/g);
+  assert(!old, `old names still on screen: ${old}`);
+  assert(/Fusion Chamber/.test(seen[1]) && /Bestiary/.test(seen[4]), 'the den heading reads Fusion Chamber and the collection heading Bestiary');
+  assert(!(await page.$('#import-box')) && !(await page.$('#import-btn')), 'the import box is hidden for launch');
+  const out = await page.evaluate(async () => {
+    const { showHelp } = await import('/js/ui_help.js');
+    const hash = location.hash, modalShown = !document.getElementById('modal-backdrop').classList.contains('hidden');
+    showHelp();
+    const help = document.getElementById('modal').textContent;
+    return { hash, modalShown, help };
+  });
+  assert(!/Sharing|Share/.test(out.help) && !/\b(Den|Dex)\b/.test(out.help), 'the help has no Sharing section and no old names');
+  assert(out.hash === '' && !out.modalShown, `a #c= link opens the game as usual: ${JSON.stringify({ hash: out.hash, modal: out.modalShown })}`);
+  await page.click('#help-close');
+  await page.click('#tabs .tab[data-tab="menagerie"]');
+  await page.waitForTimeout(200);
+  await page.click('#tab-menagerie .creature-card');
+  await page.waitForSelector('#move-select');
+  assert(!(await page.$('#btn-share')), 'the creature window has no Share button for launch');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

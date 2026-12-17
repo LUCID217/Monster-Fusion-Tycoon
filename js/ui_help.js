@@ -137,7 +137,7 @@ export function showHelp({ money = null } = {}) {
       <i>sulks</i>: it earns nothing but still costs upkeep.</p>
       <p>Tap any creature to see exactly what it earns and costs.</p>`)}
     ${sec('🧬 Fusing', `
-      <p>Pick two creatures in the <b>Den</b>. They are used up, and one new creature is born.
+      <p>Pick two creatures in the <b>Fusion Chamber</b>. They are used up, and one new creature is born.
       Every creature is an <b>element</b> × a <b>body</b> × a <b>class</b>.</p>
       ${elementCycleHtml()}
       <p class="dim">The odds are shown before you fuse, and the result is locked in the moment you press Fuse.</p>`)}
@@ -163,8 +163,8 @@ export function showHelp({ money = null } = {}) {
       An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
       <p>Wins pay 🪙 and 💠 while you have a paid win: ${allowanceRefillText('paidWins')}. Losing costs nothing.
       A creature earns nothing in its habitat while it fights.</p>`)}
-    ${sec('📤 Sharing', `
-      <p>Tap a creature, then 📤 Share, to send it to a friend. Import a friend's creature at the bottom of the Dex.</p>`)}
+    ${CONFIG.ui.sharing ? sec('📤 Sharing', `
+      <p>Tap a creature, then 📤 Share, to send it to a friend. Import a friend's creature at the bottom of the Bestiary.</p>`) : ''}
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button id="help-close" class="primary">Got it</button>
     </div>`);

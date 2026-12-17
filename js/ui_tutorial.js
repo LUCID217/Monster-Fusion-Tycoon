@@ -60,12 +60,12 @@ const STEPS = [
   },
   {
     id: 'den-tab', target: () => tabBtn('den'), go: 'den',
-    say: 'Next stop: the <b>Den</b>. Follow me!',
+    say: 'Next stop: the <b>Fusion Chamber</b>. Follow me!',
     done: () => onTab('den'),
   },
   {
     id: 'den', tab: 'den', target: '#tab-den .den-stage',
-    say: `The Den is where the magic happens. You pick <b>two monsters</b> and <b>fuse</b> them into a new one.
+    say: `The Fusion Chamber is where the magic happens. You pick <b>two monsters</b> and <b>fuse</b> them into a new one.
       We'll do that in a moment. First, let's get you another monster.`,
     next: 'OK!',
   },
@@ -103,7 +103,7 @@ const STEPS = [
   },
   {
     id: 'den-tab-2', target: () => tabBtn('den'), go: 'den',
-    say: 'Now for the fun part. Back to the <b>Den</b> we go!',
+    say: 'Now for the fun part. Back to the <b>Fusion Chamber</b> we go!',
     done: () => onTab('den'),
   },
   {
@@ -124,13 +124,13 @@ const STEPS = [
   },
   {
     id: 'fusing', tab: 'den', target: '#tab-den .fusion-progress', tour: false,
-    say: 'The Den is glowing… your two monsters are fusing into something new! ✨',
+    say: 'The Fusion Chamber is glowing… your two monsters are fusing into something new! ✨',
     done: () => !S.pendingFusion,
   },
   {
     id: 'reveal', tab: 'den', target: '#tab-den .section', tour: false,
     say: `A brand-new monster! A fusion mixes the parents' <b>element</b>, <b>body</b> and <b>class</b>,
-      so keep experimenting to fill your <b>Dex</b>. Real fusions cost coins and take longer.`,
+      so keep experimenting to fill your <b>Bestiary</b>. Real fusions cost coins and take longer.`,
     next: 'Awesome!',
   },
   {
