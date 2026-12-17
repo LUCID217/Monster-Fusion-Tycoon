@@ -31,6 +31,7 @@
 // ============================================================================
 
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, rmSync, statSync } from 'node:fs';
+import { stripComments } from './strip-comments.mjs';
 import { dirname, join, basename, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -39,6 +40,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OFFLINE = process.argv.includes('--offline');
 const KILL_SW = process.argv.includes('--kill-sw');
 const MOVED = process.argv.includes('--moved');
+// Ship item 8: a portal copy. `--portal crazygames` adds the CrazyGames SDK script (the only place it is ever loaded;
+// our own site never has it) and `--portal itch` adds nothing but the portal name; both go to dist-portal/<name>/
+// (not committed; zip that folder for the portal) and never register the offline worker (the portal hosts the page).
+const PORTAL = process.argv.includes('--portal') ? process.argv[process.argv.indexOf('--portal') + 1] : null;
+const PORTAL_SDK = { crazygames: 'https://sdk.crazygames.com/crazygames-sdk-v3.js', itch: null };
+if (PORTAL !== null && !(PORTAL in PORTAL_SDK)) throw new Error('--portal needs crazygames or itch');
+if (PORTAL && (OFFLINE || KILL_SW || MOVED)) throw new Error('--portal is its own build');
 const OUT_ARG = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : null;
 const MOVED_TO_ARG = process.argv.includes('--moved-to') ? process.argv[process.argv.indexOf('--moved-to') + 1] : null;
 if (KILL_SW && OFFLINE) throw new Error('--kill-sw is for the served build (dist/); the --offline file never registers a worker');
@@ -82,7 +90,7 @@ const HEADERS = `/assets/*
   Cache-Control: no-cache
 `;
 
-const outDir = OUT_ARG ? resolve(OUT_ARG) : join(root, OFFLINE ? 'dist-offline' : MOVED ? 'dist-moved' : 'dist');
+const outDir = OUT_ARG ? resolve(OUT_ARG) : join(root, OFFLINE ? 'dist-offline' : MOVED ? 'dist-moved' : PORTAL ? join('dist-portal', PORTAL) : 'dist');
 const sources = {};
 for (const f of readdirSync(join(root, 'js')).filter(f => f.endsWith('.js'))) {
   sources[basename(f, '.js')] = readFileSync(join(root, 'js', f), 'utf8');
@@ -220,8 +228,10 @@ for (const sub of ['ui', 'fonts']) {
 }
 
 const imports = {};
+// Ship item 8: the bundled modules drop their comments (tools/strip-comments.mjs; the sources keep them), which keeps
+// the first download well inside its 1 MB budget.
 for (const [name, src] of Object.entries(sources)) {
-  imports[name] = 'data:text/javascript;base64,' + Buffer.from(bareify(src), 'utf8').toString('base64');
+  imports[name] = 'data:text/javascript;base64,' + Buffer.from(stripComments(bareify(src)), 'utf8').toString('base64');
 }
 
 let css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
@@ -237,7 +247,8 @@ html = html.replace(
 // Picture paths carry content hashes, so a changed picture changes the build id too.
 const buildId = createHash('sha1').update(JSON.stringify(imports)).update(css).update(html).digest('hex').slice(0, 10);
 html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">
-<meta name="mft-build" content="${buildId}"${OFFLINE ? ' data-offline-file="1"' : ''}${KILL_SW ? ' data-no-sw="1"' : ''}>`);
+<meta name="mft-build" content="${buildId}"${OFFLINE ? ' data-offline-file="1"' : ''}${KILL_SW || PORTAL ? ' data-no-sw="1"' : ''}>`
+  + (PORTAL ? `\n<meta name="mft-portal" content="${PORTAL}">` + (PORTAL_SDK[PORTAL] ? `\n<script src="${PORTAL_SDK[PORTAL]}"></script>` : '') : ''));
 html = html.replace(
   '<script type="module" src="js/main.js"></script>',
   `<script type="importmap">\n${JSON.stringify({ imports }, null, 1)}\n</script>\n` +
@@ -250,11 +261,12 @@ const APP_FILES = ['manifest.webmanifest', 'assets/app/icon-192.png', 'assets/ap
 if (OFFLINE) html = html.replace(/<link rel="manifest"[^>]*>\n/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n/, '');
 const page = OFFLINE ? 'monster-fusion-tycoon-offline.html' : 'monster-fusion-tycoon.html';
 put(join(outDir, page), html);
+if (PORTAL) put(join(outDir, 'index.html'), html); // a portal opens index.html
 
 if (KILL_SW) {
   // Brief 038 (ADR 0012): the kill switch, copied unchanged. Same URL as the normal worker, so phones pick it up.
   put(join(outDir, 'sw.js'), readFileSync(join(root, 'tools', 'sw.kill.js')));
-} else if (!OFFLINE) {
+} else if (!OFFLINE && !PORTAL) {
   // Service worker (brief 028): the page and the vinyl library are precached; creature pictures are cached
   // the first time they're shown. ART_VERSIONS lets a new build drop pictures that changed.
   const versions = Object.fromEntries(Object.entries(CREATURE_ART).map(([k, v]) => [k, v[1]]));
