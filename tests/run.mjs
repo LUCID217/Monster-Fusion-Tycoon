@@ -754,6 +754,9 @@ await test('brief 072 (report 093 F1): a press held across a tick still lands (1
     const { page, ctx, errors } = await openPage();
     await page.click('#tabs .tab[data-tab="shop"]');
     await page.waitForSelector('#buy-egg');
+    // 2026-12-18: the tour-skip gift toast now sits over Buy egg at 390x844 (journal layout); the press must land on the
+    // button itself, so clear the toasts first (this test is about the tick's rebuild, not toasts).
+    await page.evaluate(() => document.querySelectorAll('#toasts > *').forEach(n => n.remove()));
     const count = () => page.evaluate(async () => Object.keys((await import('/js/state.js')).S.creatures).length);
     const before = await count();
     const box = await (await page.$('#buy-egg')).boundingBox();
@@ -8951,7 +8954,7 @@ await test('fusion reveal: Fuse opens the full-screen helix at once, a tap befor
 
 await test('fusion reveal: with finishBurst on, a fusion that finishes while the Fuse helix is up plays the burst then the card; without the reveal the result is identical; the reveal module writes no state, spends nothing and never saves', async () => {
   const src = readFileSync(join(ROOT, 'js', 'ui_fusion_reveal.js'), 'utf8');
-  assert(!/\bS\.[\w.[\]'"]+\s*(=(?!=)|\+\+|--|\+=|-=)/.test(src) && !/saveGame|spend\(|Math\.random/.test(src), 'ui_fusion_reveal.js writes game state, spends or saves');
+  assert(!/\bS\.[\w.[\]'"]+\s*(=(?!=)|\+\+|--|\+=|-=)/.test(src) && !/saveGame|\bspend\(|Math\.random/.test(src), 'ui_fusion_reveal.js writes game state, spends or saves');
   {
     const { page, ctx, errors } = await openPage();
     const f = await fuseViaButton(page, { finishBurst: true });
@@ -9617,6 +9620,175 @@ await test('journal look: no old palette tokens, the currency icon component eve
   });
   for (const [k, r] of Object.entries(contrast)) if (r < 4.5) all.push(`contrast ${k} is ${r.toFixed(2)}:1 (under 4.5)`);
   assert(all.length === 0, all.join('\n  '));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// ============================================================================
+// Ship item 8: portal basics (one click to play, guided first fusion, mute anywhere, pause when hidden, portal
+// adapter) and the ETSAO core. Phone size: 390 x 844 at DPR 3.
+// ============================================================================
+
+await test('ship item 8: one click to play, and a guided first fusion inside 3 minutes from a fresh save (timed)', async () => {
+  const t0 = Date.now();
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true, scale: 3 });
+  // Nothing stands before play: Cinder is already on the first playable screen, and no window or gate is open.
+  const gate = await page.evaluate(() => ({ modal: !document.getElementById('modal-backdrop').classList.contains('hidden'), cinder: !!document.getElementById('tut-bubble'), tabs: !!document.querySelector('#tabs .tab.active') }));
+  assert(gate.cinder && gate.tabs && !gate.modal, 'first screen is not straight into play: ' + JSON.stringify(gate));
+  const firstPlayMs = Date.now() - t0;
+  let taps = 0;
+  const tap = async sel => { taps++; await page.click(sel, { force: sel === '#hatch-egg' }); };
+  const taps0 = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.tutorial.hatchTaps);
+  await tap('#tut-next'); await tap('#tut-next');                          // hello, what to expect
+  await page.waitForFunction(() => !document.querySelector('#btn-collect')?.disabled, null, { timeout: 5000 });
+  await tap('#btn-collect'); await page.waitForTimeout(300);
+  await tap('#tut-go'); await page.waitForTimeout(300);                    // Follow me → the Fusion Chamber
+  await tap('#tut-next');                                                  // "OK!"
+  await tap('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  await tap('#buy-egg'); await page.waitForSelector('#hatch:not(.hidden)');
+  for (let i = 0; i < taps0; i++) { await tap('#hatch-egg'); await page.waitForTimeout(120); }
+  await page.waitForSelector('#hatch-done', { state: 'visible' }); await tap('#hatch-done'); await page.waitForTimeout(300);
+  await tap('#tabs .tab[data-tab="menagerie"]'); await page.waitForTimeout(300);
+  if (await page.$('#btn-autoplace')) { await tap('#btn-autoplace'); await page.waitForTimeout(300); }
+  await tap('#tabs .tab[data-tab="den"]'); await page.waitForTimeout(300);
+  for (const i of [0, 1]) { taps++; await page.locator('#den-roster .creature-card').nth(i).click(); await page.waitForTimeout(250); }
+  await tap('#btn-fuse');
+  await page.waitForFunction(async () => (await import('/js/state.js')).S.counters.fusions >= 1, null, { timeout: 30000, polling: 200 });
+  const wallSec = (Date.now() - t0) / 1000;
+  // A keeper reads Cinder's line and finds the button: allow 4 s per tap on top of the game's own waits.
+  const PER_TAP_S = 4, estimate = wallSec + taps * PER_TAP_S;
+  console.log(`    first playable screen ${firstPlayMs} ms; first fusion: ${taps} taps, ${wallSec.toFixed(1)} s of game time, ~${estimate.toFixed(0)} s for a keeper (${PER_TAP_S} s a tap)`);
+  assert(estimate < 180, `the guided first fusion takes ~${estimate.toFixed(0)} s (over 3 minutes)`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, 'overflow at 390px: ' + overflow);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ship item 8: the mute switch is on top of every screen, works during Cinder\'s tour and the hatch, and stays out of the save', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
+  const onTop = () => page.evaluate(() => { const b = document.getElementById('btn-mute'), r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b; });
+  assert(await onTop(), 'mute is covered on the first screen');
+  await page.click('#btn-mute'); // Cinder's first-run tour blocks taps outside the spotlight, never the mute switch
+  const st = () => page.evaluate(async () => { const s = await import('/js/sound.js'), r = await import('/js/ui_fusion_reveal.js'); return { muted: s.muted(), audio: !!r.gameAudio(), label: document.getElementById('btn-mute').getAttribute('aria-pressed') }; });
+  let s = await st();
+  assert(s.muted && !s.audio && s.label === 'true', 'mute during the tour did not take: ' + JSON.stringify(s));
+  await page.click('#tut-skip'); await page.waitForTimeout(100);
+  for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
+    await page.click(`#tabs .tab[data-tab="${t}"]`); await page.waitForTimeout(150);
+    assert(await onTop(), `mute is covered on the ${t} tab`);
+  }
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(150);
+  await page.evaluate(async () => { const { grant } = await import('/js/wallet.js'); grant('coins', 5000); });
+  await page.click('#buy-egg'); await page.waitForSelector('#hatch:not(.hidden)');
+  assert(await onTop(), 'mute is covered by the hatch');
+  await page.click('#btn-mute');
+  assert(!(await st()).muted, 'mute did not switch back on over the hatch');
+  await page.click('#btn-mute');
+  // A device setting, not save data: the save never carries it, and it survives a reload.
+  const inSave = await page.evaluate(async () => { const { saveGame } = await import('/js/save.js'); saveGame(); return Object.keys(localStorage).filter(k => k.startsWith('mft_save')).some(k => /mut/i.test(localStorage.getItem(k) || '')); });
+  assert(!inSave, 'the mute setting leaked into the save');
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  s = await st();
+  assert(s.muted && s.label === 'true', 'mute did not survive a reload: ' + JSON.stringify(s));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ship item 8: a hidden tab pauses (no tick, no sound) and coming back counts the time like the away report', async () => {
+  const { page, ctx, errors } = await openPage(BASE, {
+    init: { fn: () => {
+      let hidden = false, off = 0; const realNow = Date.now;
+      Object.defineProperty(document, 'visibilityState', { get: () => hidden ? 'hidden' : 'visible', configurable: true });
+      Object.defineProperty(document, 'hidden', { get: () => hidden, configurable: true });
+      Date.now = () => realNow() + off;
+      window.__setHidden = (h, jumpSec = 0) => { hidden = h; off += jumpSec * 1000; document.dispatchEvent(new Event('visibilitychange')); };
+    }, arg: null } });
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.__setHidden(true));
+  const before = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const r = await import('/js/ui_fusion_reveal.js'); return { pools: S.habitatOrder.map(h => S.habitats[h].pool), audio: !!r.gameAudio() }; });
+  await page.waitForTimeout(2500);
+  const during = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return S.habitatOrder.map(h => S.habitats[h].pool); });
+  assert(JSON.stringify(before.pools) === JSON.stringify(during), `the tick ran while hidden: ${before.pools} -> ${during}`);
+  assert(!before.audio, 'sound is available while hidden');
+  await page.evaluate(() => window.__setHidden(false, 600)); // ten minutes away
+  await page.click('#tabs .tab[data-tab="menagerie"]'); await page.waitForTimeout(400);
+  const away = await page.evaluate(() => document.getElementById('away-panel')?.innerText || '');
+  assert(/While you were away/.test(away), 'no away report after ten hidden minutes: ' + away.slice(0, 80));
+  const pools1 = await page.evaluate(async () => { await new Promise(r => setTimeout(r, 2200)); const { S } = await import('/js/state.js'); return S.habitatOrder.map(h => S.habitats[h].pool); });
+  assert(JSON.stringify(pools1) !== JSON.stringify(during), 'the tick did not restart after the tab came back');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ship item 8: the portal adapter is silent without an SDK and reports gameplay start and stop with one; only the portal copy loads the SDK', async () => {
+  // Our own site: no SDK, no portal meta, nothing called, no errors.
+  const own = await openPage(BASE);
+  const o = await own.page.evaluate(async () => ({ sdk: typeof window.CrazyGames, name: (await import('/js/portal.js')).portalName() }));
+  assert(o.sdk === 'undefined' && o.name === '', 'our own page has a portal: ' + JSON.stringify(o));
+  assert(own.errors.length === 0, 'console errors: ' + own.errors.join(' | '));
+  await own.ctx.close();
+  // A stub SDK, as the CrazyGames copy would have it.
+  const { page, ctx, errors } = await openPage(BASE, { init: { fn: () => {
+    window.__calls = [];
+    window.CrazyGames = { SDK: { init: async () => { window.__calls.push('init'); }, game: { gameplayStart: () => window.__calls.push('start'), gameplayStop: () => window.__calls.push('stop') } } };
+  }, arg: null } });
+  await page.waitForTimeout(200);
+  const calls = await page.evaluate(() => window.__calls.join(','));
+  assert(calls === 'init,start', 'boot calls: ' + calls);
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(100);
+  assert(await page.evaluate(() => window.__calls.join(',')) === 'init,start,stop,start', 'visibility calls: ' + await page.evaluate(() => window.__calls.join(',')));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  // The shipped page never names the SDK; the portal build adds it and turns the offline worker off.
+  const shipped = readFileSync(join(ROOT, 'dist', 'monster-fusion-tycoon.html'), 'utf8');
+  assert(!/crazygames-sdk|<script src="https?:/.test(shipped), 'the shipped page loads a portal SDK or an external script');
+  const out = mkdtempSync(join(tmpdir(), 'mft-portal-'));
+  try {
+    execFileSync('node', [join(ROOT, 'tools', 'build-single.mjs'), '--portal', 'crazygames', '--out', out], { cwd: ROOT });
+    const p = readFileSync(join(out, 'index.html'), 'utf8');
+    assert(/<script src="https:\/\/sdk\.crazygames\.com\/crazygames-sdk-v3\.js"><\/script>/.test(p) && /name="mft-portal" content="crazygames"/.test(p) && /data-no-sw="1"/.test(p), 'portal copy is missing the SDK, its name or the no-worker flag');
+    assert(!existsSync(join(out, 'sw.js')), 'the portal copy ships the offline worker');
+  } finally { rmSync(out, { recursive: true, force: true }); }
+});
+
+await test('ETSAO core: steps down under slow frames, back up when smooth, caps idle loops to 30 fps, keeps UI native', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
+  await page.waitForTimeout(3000); // the start probe (after probeDelayMs)
+  const r = await page.evaluate(async () => {
+    const E = await import('/js/etsao.js');
+    const out = { start: E.etsaoState() };
+    // Shorter windows and idle wait for the test only (the check runs near its time limit); the rules are the same.
+    Object.assign((await import('/js/config.js')).CONFIG.etsao, { windowFrames: 10, idleAfterMs: 600 });
+    // Busy and slow: every frame burns 45 ms.
+    let stop = false, n = 0;
+    const slow = () => { if (stop) return; const t = performance.now(); while (performance.now() - t < 45); n++; E.wake(); E.frame(slow); };
+    E.frame(slow);
+    await new Promise(res => setTimeout(res, 2500)); stop = true;
+    out.slow = E.etsaoState(); out.dprSlow = E.effectDpr(); out.dense = E.dense(100);
+    // Busy and smooth: frames recover, the tier climbs back.
+    let stop2 = false;
+    const fast = () => { if (stop2) return; E.wake(); E.frame(fast); };
+    E.frame(fast);
+    await new Promise(res => setTimeout(res, 3000)); stop2 = true;
+    out.fast = E.etsaoState();
+    // Idle: nothing touched for idleAfterMs, a paced loop runs at about idleFps.
+    await new Promise(res => setTimeout(res, 800));
+    let idleN = 0, stop3 = false; const idle = () => { if (stop3) return; idleN++; E.frame(idle); };
+    E.frame(idle); await new Promise(res => setTimeout(res, 1000)); stop3 = true;
+    out.idleFps = idleN; out.idle = E.etsaoState().idle;
+    return out;
+  });
+  console.log(`    ETSAO: start tier ${r.start.tier} (${r.start.refreshHz} Hz); slow frames -> tier ${r.slow.tier} (scale ${r.slow.scale}, density ${r.slow.density}, effect DPR ${r.dprSlow.toFixed(2)}); smooth -> tier ${r.fast.tier}; idle loop ${r.idleFps} fps`);
+  assert(r.start.tier === 0, 'a smooth start should begin at the top tier: ' + JSON.stringify(r.start));
+  assert(r.slow.tier >= 2 && r.slow.scale < 1 && r.dense < 100 && r.dprSlow >= 1, 'slow frames did not step down: ' + JSON.stringify(r.slow));
+  assert(r.fast.tier < r.slow.tier, 'smooth frames did not step back up: ' + JSON.stringify(r.fast));
+  assert(r.idle && r.idleFps <= 36 && r.idleFps >= 15, 'idle loop not capped near 30 fps: ' + r.idleFps);
+  // UI stays native: the page itself is never scaled (only effect canvases' backing stores are).
+  const zoom = await page.evaluate(() => [getComputedStyle(document.body).zoom, getComputedStyle(document.documentElement).transform, window.devicePixelRatio]);
+  assert((zoom[0] === '1' || zoom[0] === 'normal') && zoom[1] === 'none' && zoom[2] === 3, 'the UI is scaled: ' + zoom);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
