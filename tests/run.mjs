@@ -8406,7 +8406,20 @@ const seedWorld = page => page.evaluate(async () => {
 /** Tap a building where it shows (a creature standing in front of it answers first, as for a player). The building
  *  islets (17 Dec 2026) are taller than the huts, so their centre can sit behind a creature's tap box. */
 async function tapBuilding(page, sel) {
-  const pt = await page.$eval(`#wld-stage .wld-bld${sel}`, bld => { bld.closest('#wld-viewport').scrollIntoView({ block: 'center' }); const r = bld.getBoundingClientRect();
+  // The spot found must be the spot tapped. Two things moved it: the previous tap's smooth scroll to its zone panel
+  // still running (a loaded machine: the page moved 8 px after the spot was found, onto a creature), and the creatures'
+  // CSS wander carrying a tap box over the building. So: wait for the page to stop scrolling, hold the wander still,
+  // then find the spot. Islets keep bobbing (only their pictures move, not the buildings' tap boxes).
+  const settle = () => page.evaluate(() => new Promise(done => {
+    let last = -1, same = 0;
+    const step = () => { const y = scrollY; same = y === last ? same + 1 : 0; last = y; if (same >= 3) done(); else requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }));
+  await settle();
+  await page.$eval(`#wld-stage .wld-bld${sel}`, bld => { document.getAnimations().forEach(a => { if (a.animationName === 'wld-wander') a.pause(); });
+    bld.closest('#wld-viewport').scrollIntoView({ block: 'center' }); });
+  await settle();
+  const pt = await page.$eval(`#wld-stage .wld-bld${sel}`, bld => { const r = bld.getBoundingClientRect();
     for (const [i, j] of [[5, 5], [5, 4], [4, 5], [6, 5], [5, 3], [4, 4], [6, 4], [5, 6], [3, 5], [7, 5], [5, 2], [4, 3], [6, 3], [3, 3], [7, 3], [5, 7], [4, 2], [6, 2]]) {
       const x = r.left + r.width * i / 10, y = r.top + r.height * j / 10;
       if (document.elementFromPoint(x, y)?.closest('.wld-bld') === bld) return [x, y];
@@ -10706,27 +10719,31 @@ await test('ETSAO core: steps down under slow frames, back up when smooth, caps 
   const r = await page.evaluate(async () => {
     const E = await import('/js/etsao.js');
     const out = { start: E.etsaoState() };
-    // Shorter windows and idle wait for the test only (the check runs near its time limit); the rules are the same.
+    // Shorter windows and idle wait for the test only; the rules are the same.
     Object.assign((await import('/js/config.js')).CONFIG.etsao, { windowFrames: 10, idleAfterMs: 600 });
-    // Busy and slow: every frame burns 45 ms.
+    // The frame times are fed in, not measured: ETSAO's own pump is handed test frames with set timestamps, so a
+    // loaded machine (the full check) can't make smooth frames look slow (it failed "step back up" there). Every
+    // other animation keeps the real requestAnimationFrame.
+    const realRaf = window.requestAnimationFrame.bind(window), pumps = [];
+    window.requestAnimationFrame = cb => (cb.name === 'pump' ? (pumps.push(cb), 0) : realRaf(cb));
+    await new Promise(res => setTimeout(res, 150)); // a pump already waiting on a real frame runs once, then asks the stub
+    let ts = performance.now();
+    const feed = (frames, dt, busy) => { for (let i = 0; i < frames && pumps.length; i++) { ts += dt; if (busy) E.wake(); pumps.shift()(ts); } };
+    // Busy and slow: every frame takes 45 ms.
     let stop = false, n = 0;
-    const slow = () => { if (stop) return; const t = performance.now(); while (performance.now() - t < 45); n++; E.wake(); E.frame(slow); };
-    E.frame(slow);
-    await new Promise(res => setTimeout(res, 2500)); stop = true;
+    const loop = () => { if (stop) return; n++; E.frame(loop); };
+    E.frame(loop);
+    feed(120, 45, true);
     out.slow = E.etsaoState(); out.dprSlow = E.effectDpr(); out.dense = E.dense(100);
-    // Busy and smooth: frames recover, the tier climbs back.
-    let stop2 = false;
-    const fast = () => { if (stop2) return; E.wake(); E.frame(fast); };
-    E.frame(fast);
-    // Up to 10 s: on a loaded machine (the full check) smooth frames take longer to come back.
-    for (let w = 0; w < 40 && E.etsaoState().tier >= out.slow.tier; w++) await new Promise(res => setTimeout(res, 250));
-    stop2 = true;
+    // Busy and smooth: 60 Hz frames, the tier climbs back.
+    feed(120, 1000 / 60, true);
     out.fast = E.etsaoState();
-    // Idle: nothing touched for idleAfterMs, a paced loop runs at about idleFps.
+    // Idle: nothing touched for idleAfterMs, the paced loop runs at about idleFps (one second of 60 Hz frames).
     await new Promise(res => setTimeout(res, 800));
-    let idleN = 0, stop3 = false; const idle = () => { if (stop3) return; idleN++; E.frame(idle); };
-    E.frame(idle); await new Promise(res => setTimeout(res, 1000)); stop3 = true;
-    out.idleFps = idleN; out.idle = E.etsaoState().idle;
+    const before = n; feed(60, 1000 / 60, false);
+    stop = true; out.idleFps = n - before; out.idle = E.etsaoState().idle;
+    feed(5, 1000 / 60, false); // the loop ends and the pump stops
+    window.requestAnimationFrame = realRaf;
     return out;
   });
   console.log(`    ETSAO: start tier ${r.start.tier} (${r.start.refreshHz} Hz); slow frames -> tier ${r.slow.tier} (scale ${r.slow.scale}, density ${r.slow.density}, effect DPR ${r.dprSlow.toFixed(2)}); smooth -> tier ${r.fast.tier}; idle loop ${r.idleFps} fps`);
