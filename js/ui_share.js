@@ -50,7 +50,7 @@ export function showImportModal(decoded) {
       <div class="art-big"></div>
       <h2 style="color:${rarityColor(c)}">${esc(displayName(c))}</h2>
       <div class="dim">${elementIcons(c)} ${depthText(c)} ·
-        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span></div>
+        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span></div>
       <div class="dim" style="margin-top:4px">
         ⚔️ ${c.stats.power} · 💖 ${c.stats.charm} · 🛡️ ${c.stats.vitality}</div>
       ${c.parents ? `<div class="dim" style="margin-top:4px">Lineage: ${esc(c.parents[0])} × ${esc(c.parents[1])}</div>` : ''}

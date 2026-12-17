@@ -27,3 +27,7 @@ dist-offline/
 
 # Portal copies (ship item 8): node tools/build-single.mjs --portal crazygames|itch
 dist-portal/
+
+# Supabase CLI and local secrets (brief 101, report 115 F6): never committed
+.env*
+supabase/.temp/

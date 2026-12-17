@@ -233,8 +233,10 @@ function boot() {
   else saveOnceInUse(); // brief 072, review 096 F2: a reload for another tab's save writes back only once in use
   handleShareHash(); // a #c=… share URL opens the import viewer
   const importing = handleImportHash(); // brief 085: a #import=… save code from the old address opens Import save
-  // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import).
-  if (!location.hash && !importing && !S.tutorial.done) startTutorial();
+  // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import or a sign-in).
+  const tour = signIn => { if (!location.hash && !importing && !signIn && !S.tutorial.done) startTutorial(); };
+  if (CONFIG.accounts.enabled) import('./ui_store.js').then(m => tour(m.startOnline()), () => tour(false));
+  else tour(false);
   startEtsao();
   initPortal();
   if (document.visibilityState !== 'hidden') gameplayStart(); // the first playable screen is up

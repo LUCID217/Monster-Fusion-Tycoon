@@ -308,6 +308,10 @@ monster-fusion-tycoon/
     legacy.js        — pre-v5 → 5/5/5 remap (shared by save migration + MFT1 import)
     share.js         — share-string encode/decode (view-only imports)
     transfer.js      — save transfer: export file and code, import checks (brief 082, ADR 0014)
+    net.js           — the one network module: Supabase sign-in and the cloud save row (brief 094, ADR 0017)
+    accounts.js      — sign-in and cloud saves: upload timer, the save choice, newer-version guard (brief 094)
+    payments.js      — the cash store's game side: grants from the server record only, claimed once (brief 096, ADR 0018)
+    ui_store.js      — ⚙️ → 💎 Store: seven items, days of play, the month's spending, one confirm per purchase (brief 096)
     state.js         — single owner of mutable state (S) + shared helpers
     ui.js            — UI core: tab registry, cards, modal, toasts, formatting
     ui_menagerie.js  — Menagerie tab
@@ -320,6 +324,7 @@ monster-fusion-tycoon/
     ui_objectives.js — Objectives tab (+ claimable badge)
     ui_share.js      — share/import modals, #c= URL handling
     ui_transfer.js   — Settings: Export save, Import save, Restore backup
+    ui_account.js    — Settings → Account: sign in, account state, "which save do you want to keep?" (brief 094)
     ui_help.js       — "How to play" guide (⚙️ menu)
     ui_lineage.js    — the 🌳 family-tree view
     ui_money.js      — Cinder's one-time currency hints (brief 053)
@@ -330,6 +335,8 @@ monster-fusion-tycoon/
     devflags.js      — dev kit on/off (?dev=1) and which save slot is live (brief 027)
     devkit.js        — the dev kit panel: gallery, spawn, fusion tester, time, saves (see DEVKIT.md)
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
+  tests/fake_supabase.mjs — a local fake of the Supabase API the accounts tests run against (brief 094)
+  supabase/migrations/ — the cloud_saves table, row-level security and its guard trigger (brief 094; not run anywhere yet)
   tests/dex_seed.mjs — the seeded Dex script (brief 046); tests/fixtures/dex_v9_save.json is the save it left on the v9 game (frozen)
   tools/build-single.mjs — builds dist/: the page, picture files and sw.js (from tools/sw.template.js); --offline for one file; --kill-sw for the kill switch (tools/sw.kill.js, ADR 0012); --moved for dist-moved/, the old address's hand-over build (brief 085)
   tools/measure_islands.cjs — brief 092: frame times while swiping the islands (3/4 and 5/5), sitting on the Habitats tab and switching to it, islands on vs off, on the phone profile (shipped build)
@@ -618,6 +625,59 @@ import or a restore **replaces** the save: it always asks first and always backs
   check, summary and "Replace your current save?"); the fragment is cleared from the address bar at once, whether the
   code is imported, refused or cancelled. Cinder's tour doesn't open over it.
 
+## Accounts and cloud saves (brief 094, ADR 0017): built, switched off
+
+`CONFIG.accounts.enabled` is `false` until Eugene has made the Supabase project; off, the game is exactly as before
+(no Account button, no request, no timer). Switched on (with `supabaseUrl` and the public `anonKey`):
+
+- **Sign in:** ⚙️ → 👤 Account → email → "Email me a link" (Supabase magic link, no password), or "Continue without an
+  account". The link is PKCE-bound (brief 101): the page keeps a random secret and sends only its hash, so the link
+  works only in the browser that asked for it. It comes back with `?code=…`, swapped once with that secret and then
+  cleared from the address; session tokens arriving in the address are refused (nothing signed in, nothing sent). The
+  sign-in is kept under `mft_account` (outside the save, never exported), with the account's last stamp kept across a
+  sign-out so signing back in here doesn't ask which save to keep. Settings shows signed in / signed out, the
+  last upload and why nothing uploads (offline, waiting for a choice, newer cloud save).
+- **Cloud save:** one row per keeper (`cloud_saves`: the whole save as jsonb, plus version, rev, creatures, coins, last
+  played, device id, stamp). The local save is the source of truth while playing; a copy uploads every
+  `uploadEverySeconds` (only when it changed) and as the page hides, never in the tick.
+- **At sign-in:** no cloud save → upload; another save → both shown (creatures, coins, last played): "Keep this
+  device's" backs the cloud save up in this browser first, then writes over it; "Keep the cloud save" backs this
+  browser's save up first and loads the cloud one through `replaceSave()` (reload, new `deviceId`); "Decide later"
+  uploads nothing.
+- **Never written over:** each write is filtered on the stamp it last saw and on `version <= ours`, so another
+  device's newer save or a newer game's save is never overwritten (the page asks again or says why). A database
+  trigger refuses a lower version too.
+- **Offline:** nothing changes for play or saving; uploads wait and go when back online.
+- **Server:** `supabase/migrations/20261211000000_cloud_saves.sql` (table, RLS: own row only, no deletes; trigger). No
+  Netlify Function is needed for this; no server secret is in the client.
+
+## Cash store (brief 096, ADR 0018): built, switched off, Stripe test mode
+
+`CONFIG.payments.enabled` is `false` (and needs accounts on); off, there is no Store button and no request. The server
+side is three Netlify Functions in `netlify/functions/` (logic in `netlify/lib/payments_core.mjs`), which refuse
+everything unless the site's environment variables say `PAYMENTS_ENABLED=true` with a Stripe **test** key (`sk_test_…`);
+a live key is refused in this build.
+
+- **Catalogue:** the seven items of `docs/design/store-and-ads.md` section 3, prices and contents in one server-side
+  file, `netlify/lib/catalogue.mjs` (proposals until the price re-model). The page shows what the `store` function sends
+  and only ever sends an item id: never a price.
+- **Buying:** ⚙️ → 💎 Store (signed in) → an item → one confirm (item, price in AUD, the month's total after it) →
+  `create-checkout` builds a Stripe Checkout Session from the catalogue → Stripe's hosted page → back to `?checkout=done`,
+  which only makes the game ask the server (it grants nothing).
+- **Granting:** `stripe-webhook` checks Stripe's signature (and test mode, the amount, currency, item and keeper of a
+  session it made) and on `checkout.session.completed` marks the purchase paid and makes one grant per session (a
+  replay grants nothing). The game asks `store` on load, after a sign-in and after a checkout return; it claims new grants
+  under a claim id kept in `mft_store` before asking (a lost answer is retried with the same id), adds them through
+  `wallet.js` and records their ids in the save's `grantsApplied` (schema 12 field) in the same save.
+- **Lasting items:** the starter pack (once per account; its founder banner) and Lantern Night are read from the
+  purchase record, never from the save. Lantern Night is also earned at `CONFIG.payments.themeEarnedAtSpecies` (60)
+  species. The banner and the theme's look are not drawn yet (placeholders, brief 096 report).
+- **Limits:** A$100 a month per account (Australia's month), counting paid purchases and checkouts still open, enforced
+  by `create-checkout`. A full refund marks the purchase refunded: an unclaimed grant is cancelled and a one-off item
+  goes; essence and relics already applied stay (design 6d). A dispute pauses purchases on the account.
+- **Server:** `supabase/migrations/20261213000000_payments.sql` (`purchases`, `grants`, `stripe_events`; RLS on with no
+  policy: only the functions' service-role key reads or writes them). Not run anywhere yet.
+
 ## Tests
 
 ```
@@ -640,5 +700,7 @@ creature modal, the lineage tree and the den preview.
 
 - No API keys or secrets anywhere in shipped files.
 - No external fetches, CDNs, or copyrighted art — everything is generated
-  in-page from the creature's own data.
+  in-page from the creature's own data. The one exception is `js/net.js` (ADR 0017): with
+  `CONFIG.accounts.enabled` on, it calls the game's own Supabase project (sign-in, the keeper's cloud save) with the
+  public anon key only.
 - Sharing is fully offline (string/URL encoding, no server).

@@ -516,6 +516,21 @@ export const CONFIG = {
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
   },
 
+  // Accounts and store (ADR 0017, 0018); more knobs in net.js.
+  accounts: {
+    enabled: false,
+    supabaseUrl: '',
+    anonKey: '',                // the PUBLIC anon key only
+    uploadEverySeconds: 120,
+  },
+  payments: {
+    enabled: false,
+    mode: 'test',
+    essencePerFreeDay: 115,
+    relicsPerFreeDay: 1,
+    themeEarnedAtSpecies: 60,
+  },
+
   // --------------------------------------------------------------------------
   // UI — presentation timings (not balance)
   // --------------------------------------------------------------------------

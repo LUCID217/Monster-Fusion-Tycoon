@@ -59,6 +59,7 @@ const sha = (data, n = 8) => createHash('sha1').update(data).digest('hex').slice
 // Rewrite relative module specifiers to bare names the import map can serve.
 const bareify = src => src
   .replace(/from '\.\/([\w-]+)\.js'/g, "from '$1'")
+  .replace(/import\('\.\/([\w-]+)\.js'\)/g, "import('$1')")
   .replace(/import '\.\/([\w-]+)\.js'/g, "import '$1'");
 
 /** Write a file only when its bytes change (keeps git and mtimes quiet). */
@@ -227,11 +228,38 @@ for (const sub of ['ui', 'fonts']) {
   if (!OFFLINE) prune(join(outDir, 'assets', sub), keep);
 }
 
+// Accounts and the store (briefs 094, 096; ship item 12): main.js imports these only when CONFIG.accounts is on, so
+// the served build keeps them out of the page as plain files with a content hash (assets/js/), named in the import
+// map; switched off they are never fetched and the first download is the launch size. Same origin, no worker
+// precache (they need the network anyway). The one-file offline build still inlines them.
+// Dependency order: each file names the ones before it by a relative, hashed address (./net.js?v=…), so only main.js's
+// entry (ui_store) needs an import-map line; game modules they import stay bare names served from the map.
+const LAZY_ORDER = ['net', 'accounts', 'payments', 'ui_account', 'ui_store'];
+const LAZY = new Set(LAZY_ORDER);
 const imports = {};
 // Ship item 8: the bundled modules drop their comments (tools/strip-comments.mjs; the sources keep them), which keeps
 // the first download well inside its 1 MB budget.
+const lazyKeep = new Set(), lazyUrl = {};
+for (const name of LAZY_ORDER) if (!(name in sources)) throw new Error(`the lazy module ${name} is not in js/`);
 for (const [name, src] of Object.entries(sources)) {
+  if (!OFFLINE && LAZY.has(name)) continue;
   imports[name] = 'data:text/javascript;base64,' + Buffer.from(stripComments(bareify(src)), 'utf8').toString('base64');
+}
+if (!OFFLINE) {
+  for (const name of LAZY_ORDER) {
+    const code = bareify(sources[name].replace(/(from |import |import\()'\.\/([\w-]+)\.js'/g, (m, kw, dep) => {
+      if (!LAZY.has(dep)) return m;
+      if (!lazyUrl[dep]) throw new Error(`${name} imports ${dep}, which comes later in LAZY_ORDER`);
+      return `${kw}'./${lazyUrl[dep]}'`;
+    }));
+    const bytes = Buffer.from(code, 'utf8');
+    put(join(outDir, 'assets', 'js', `${name}.js`), bytes);
+    lazyKeep.add(`${name}.js`);
+    lazyUrl[name] = `${name}.js?v=${sha(bytes)}`;
+  }
+  imports.ui_store = `./assets/js/${lazyUrl.ui_store}`;
+  for (const name of Object.keys(sources)) if (!LAZY.has(name) && /'(net|accounts|payments|ui_account)'/.test(bareify(sources[name]))) throw new Error(`${name} imports a lazy module other than ui_store`);
+  prune(join(outDir, 'assets', 'js'), lazyKeep);
 }
 
 let css = readFileSync(join(root, 'css', 'style.css'), 'utf8');

@@ -511,7 +511,7 @@ function backupsToPrune(existing, keepUnreadable) {
  * pruned; the oldest readable ones go instead (none left: the pool runs one over). Every other backup keeps brief 036's
  * rule (oldest first, so a full store can make room for an unreadable save).
  */
-function writeBackup(key, raw, { keepUnreadable = false } = {}) {
+export function writeBackup(key, raw, { keepUnreadable = false } = {}) {
   if (lockIfNewerStored(key)) return null; // report 067 F6: a newer save was stored meanwhile
   try {
     const existing = listBackups(key);
@@ -815,11 +815,12 @@ const TRANSFER_DONE = 'mft_transfer_done';
 export function noteTransferDone(kind) {
   try { sessionStorage.setItem(TRANSFER_DONE, kind); } catch { /* the reload still happens */ }
 }
-/** 'import' or 'restore' once, on the first load after noteTransferDone(); else null. */
+/** 'import', 'restore' or 'cloud' once, on the first load after noteTransferDone(); else null. */
 export function takeTransferDone() {
   try {
     const kind = sessionStorage.getItem(TRANSFER_DONE);
     sessionStorage.removeItem(TRANSFER_DONE);
-    return kind === 'import' || kind === 'restore' ? kind : null;
+    return kind === 'import' || kind === 'restore' || kind === 'cloud' ? kind : null;
   } catch { return null; }
 }
+
