@@ -1,0 +1,73 @@
+{
+ "prompt_file": "_prompts/world/island/island_r01.json",
+ "prompt_file_sha256": "3cb09b99e4764db16d917a9c082716c8c5710cc82cfd3817d861cbbaa49ae2ab",
+ "comfy_url": "http://127.0.0.1:8188",
+ "positive": "floating magical island for a cute creature game, stylised 3D clay toy look, soft rounded shapes, bright saturated colours, gentle rim light, clean readable shapes, night sky with stars and soft clouds",
+ "negative": "text, watermark, logo, signature, creatures, characters, people, photo, realistic, gritty, blurry, noisy, jpeg artifacts, extra islands, deformed",
+ "init_image": "_art/island/island_grok_concept_r1.png",
+ "init_sha256": "e3ea6b7e8d9d8abdbe09698bc6b3b8f33c9e7d0341294e7472047f43b08fce18",
+ "init_prep": "RGB, Lanczos resize (no crop) (1792, 942) -> 1344x768",
+ "model": "sd_xl_base_1.0.safetensors",
+ "sampler": {
+  "steps": 25,
+  "cfg": 6.0,
+  "sampler_name": "dpmpp_2m",
+  "scheduler": "karras"
+ },
+ "cutout": false,
+ "outline": false,
+ "ipadapter": null,
+ "upscale": "Lanczos 2x then tiled img2img 3x3 tiles 1344x768, 50% overlap, denoise 0.2, same prompt and seed, feather blend (no upscale model installed)",
+ "started": "2026-12-17T18:54:58",
+ "images": [
+  {
+   "seed": 1111,
+   "denoise": 0.35,
+   "base": "base/island_r01_s1111_d0.35_1344.png",
+   "base_sha256": "772d725f8d161f623a545c8d1a694242ac365f15d887e6e00b5f9bb129c178b5",
+   "file": "island_r01_s1111_d0.35.png",
+   "sha256": "801c4fd353c39bfd2132607b4a23ab795cd61e9b99c0b9da7e1bd1c6c0e97385",
+   "size": [
+    2688,
+    1536
+   ]
+  },
+  {
+   "seed": 1111,
+   "denoise": 0.45,
+   "base": "base/island_r01_s1111_d0.45_1344.png",
+   "base_sha256": "cb39539c0bbc0cd25724bef39b39d4aaadaede03e184a6e031cd05814add2c54",
+   "file": "island_r01_s1111_d0.45.png",
+   "sha256": "86a48b638a5f294f15b4f7e7d2868c118db4ccc79d925194be0bc18485697ffa",
+   "size": [
+    2688,
+    1536
+   ]
+  },
+  {
+   "seed": 2222,
+   "denoise": 0.35,
+   "base": "base/island_r01_s2222_d0.35_1344.png",
+   "base_sha256": "434b61c8e410fb65c94f799780b435ce1c227fb22e4d2fe98db17008fe85b8fb",
+   "file": "island_r01_s2222_d0.35.png",
+   "sha256": "0226d856017f7c942d511f1e86dab5cbd9ba3cadddf74a8e9e0ec2bf1bdf4afd",
+   "size": [
+    2688,
+    1536
+   ]
+  },
+  {
+   "seed": 2222,
+   "denoise": 0.45,
+   "base": "base/island_r01_s2222_d0.45_1344.png",
+   "base_sha256": "1dfa21ddb85506c21cc49f95357c090b6f6f60746de41bc2d47213b6f42ddf30",
+   "file": "island_r01_s2222_d0.45.png",
+   "sha256": "acfc36c15de3593909b78ad3d6efeab974f52450fce6fecea1cd58a9039fe8ae",
+   "size": [
+    2688,
+    1536
+   ]
+  }
+ ],
+ "finished": "2026-12-17T19:07:24"
+}
