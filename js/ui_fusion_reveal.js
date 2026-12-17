@@ -1,12 +1,15 @@
 // ============================================================================
-// ui_fusion_reveal.js — the fusion moment (Eugene's playtest, 17 Dec 2026).
-// While a fusion brews the Fusion Chamber shows a small glowing double helix; when it resolves, a big one fills
-// most of the screen (4 s for a common up to 10 s for a mythic, in the two parents' element colours), then the
-// newborn's card lands with a ding and a burst of sparkles (bigger for rarer; "NEW!" for a first-time species).
-// Presentation only: the child is already made, saved and in the Bestiary before this starts (tryResolveFusion),
-// so nothing here can change odds, results, costs or saves. Canvas 2D with pre-drawn glow sprites (no blur
-// filters, no shadowBlur) so it holds 60 fps on a mid phone; prewarmReveal() builds the sprites and the audio
-// context on the Fuse tap, so the first frame never stutters. Respects prefers-reduced-motion (short, no flash,
+// ui_fusion_reveal.js — the fusion moment (Eugene's playtests, 17 Dec 2026).
+// Tap Fuse: a full-screen glowing double helix opens at once (the parents' element colours, pulsing, light running
+// top to bottom). After CONFIG.ui.fusionReveal.tapCloseAfterMs a tap closes it and the fusion keeps running; left
+// alone it closes itself after maxOpenMs, or turns into the payoff if the fusion finishes first. Back in the Fusion
+// Chamber a small helix brews in the stage while the timer runs. On completion: straight to the payoff (the card pops
+// with a ding and a burst of sparkles, "NEW!" for a first-time species); with finishBurst on, a short full-screen
+// helix burst plays first.
+// Presentation only: the outcome is sealed on Fuse and the child is made, saved and in the Bestiary before the card
+// shows (tryResolveFusion), so nothing here can change timers, odds, results, costs or saves. Canvas 2D with
+// pre-drawn glow sprites (no blur filters, no shadowBlur) so it holds 60 fps on a mid phone; prewarmReveal() builds
+// the sprites and the audio context on the Fuse tap. Respects prefers-reduced-motion (still helix, short, no flash,
 // no burst) and CONFIG.ui.fusionReveal.sound.
 // ============================================================================
 
@@ -22,16 +25,20 @@ export function reducedMotion() {
   try { return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 }
 
-/** How long the big helix plays for a child of this rarity (ms). Pure: the tests read it. */
-export function revealTiming(rarity, reduced = reducedMotion()) {
+/** The reveal's timings for a child of this rarity (ms). Pure: the tests read it. */
+export function revealTiming(rarity = 'common', reduced = reducedMotion()) {
   const cfg = R();
-  const helixMs = reduced ? cfg.reducedMs : (cfg.helixMs[rarity] ?? cfg.helixMs.common);
   const tier = Math.max(0, CONFIG.rarity.order.indexOf(rarity));
-  return { helixMs, skipAfterMs: cfg.skipAfterMs, sparkles: reduced ? 0 : cfg.sparkles[tier] ?? cfg.sparkles[0] };
+  return {
+    tapCloseAfterMs: cfg.tapCloseAfterMs,
+    maxOpenMs: reduced ? cfg.reducedMs : cfg.maxOpenMs,
+    burstMs: reduced ? Math.min(cfg.burstMs, cfg.reducedMs) : cfg.burstMs,
+    sparkles: reduced ? 0 : cfg.sparkles[tier] ?? cfg.sparkles[0],
+  };
 }
 
 /** The reveal plays for real players; under an automated browser only when a test asks (window.__mftFusionReveal),
- *  so the older tests that resolve fusions and click on are not held behind a 4-10 s overlay. */
+ *  so the older tests that fuse, resolve fusions and click on are not held behind the overlay. */
 export function revealEnabled() {
   if (!R().enabled) return false;
   try { if (navigator.webdriver && !window.__mftFusionReveal) return false; } catch { /* no navigator: play */ }
@@ -174,8 +181,9 @@ export function runMiniHelix(cv, elements) {
   requestAnimationFrame(frame);
 }
 
-// --- the big reveal -------------------------------------------------------------------------------------------
-let open = null; // the overlay while it is up
+// --- the full-screen overlay: helix on Fuse, optional burst, then the card -------------------------------------
+// One overlay at a time: open = { ov, cv, phase: 'helix' | 'burst' | 'card', ... }.
+let open = null;
 
 /** Rarity-scaled burst of sparkles and glitter from (x, y). A small seeded generator (the source scan allows no unseeded random). */
 function makeBurst(n, x, y, colors) {
@@ -190,100 +198,141 @@ function makeBurst(n, x, y, colors) {
   return out;
 }
 
-/**
- * Play the fusion reveal for a child that already exists. Resolves when the keeper closes the card.
- * Tap anywhere after skipAfterMs jumps to the card; the card itself always shows.
- */
-export function playFusionReveal(child, { isNew = false } = {}) {
-  if (open || !child) return Promise.resolve(false);
+function elementColors(elements) {
+  const [a, b] = [elements[0], elements[1] ?? elements[0]];
+  const ca = ELEMENTS[a]?.color || '#ffd36b';
+  let cb = ELEMENTS[b]?.color || ca;
+  if (cb === ca) cb = ELEMENTS[b]?.palette?.[2] || '#ffffff';
+  return [ca, cb];
+}
+
+function setPhase(o, phase) {
+  o.phase = phase; o.ov.dataset.phase = phase; o.phaseAt = performance.now();
+  if (!o.raf) { o.last = performance.now(); o.raf = requestAnimationFrame(o.frame); }
+}
+
+function teardown(o) {
+  o.phase = 'closed'; cancelAnimationFrame(o.raf); o.raf = 0; o.ov.remove();
+  if (open === o) open = null;
+}
+
+function mount(colA, colB, label) {
   const reduced = reducedMotion();
-  const timing = revealTiming(child.rarity, reduced);
-  const tier = Math.max(0, CONFIG.rarity.order.indexOf(child.rarity));
-  const [colA, colB] = parentColors(child);
-  prewarmReveal([]);
   const ov = document.createElement('div');
   ov.id = 'fusion-reveal';
   ov.className = reduced ? 'fr reduced' : 'fr';
-  ov.dataset.phase = 'helix';
-  ov.dataset.helixMs = String(timing.helixMs);
   ov.setAttribute('role', 'dialog');
-  ov.setAttribute('aria-label', 'A new creature is being born');
-  ov.innerHTML = `<canvas class="fr-canvas"></canvas><div class="fr-hint dim">Tap to skip</div>`;
+  ov.setAttribute('aria-label', label);
+  ov.innerHTML = '<canvas class="fr-canvas"></canvas><div class="fr-hint">Tap to return to the Fusion Chamber</div>';
   document.body.appendChild(ov);
-  const cv = ov.querySelector('.fr-canvas');
-  const t0 = performance.now();
-  let phase = 'helix', cardAt = 0, burst = [], last = t0, raf = 0, done;
-  const finished = new Promise(r => { done = r; });
-
-  const showCard = () => {
-    if (phase !== 'helix') return;
-    phase = 'card'; ov.dataset.phase = 'card'; cardAt = performance.now();
-    ov.querySelector('.fr-hint')?.remove();
-    const color = rarityColor(child);
-    const card = document.createElement('div');
-    card.className = 'fr-card section';
-    card.style.borderColor = color;
-    card.innerHTML = `${isNew ? '<div class="fr-new">NEW!</div>' : ''}
-      <div class="dim">A new creature emerges!</div>
-      <div class="art-big fr-art" style="width:150px;height:150px;margin:6px auto"></div>
-      <h2 style="color:${color}">${esc(displayName(child))}</h2>
-      <div class="dim">${levelText(child)} · <span style="color:${color}">${esc(child.rarity)}</span> · ${depthText(child)}</div>
-      ${isNew ? '<div class="gold fr-dex">✦ New species! Added to your Bestiary.</div>' : ''}
-      <button class="primary fr-ok">Wonderful!</button>`;
-    ov.appendChild(card);
-    mountArt(card.querySelector('.fr-art'), child);
-    card.querySelector('.fr-ok').addEventListener('click', e => { e.stopPropagation(); close(); });
-    const r = card.getBoundingClientRect();
-    burst = makeBurst(timing.sparkles, r.left + r.width / 2, r.top + r.height * 0.35, ['#ffd36b', '#ffffff', colA, colB, color]);
-    playDing(tier);
-  };
-  const close = () => {
-    if (phase !== 'card' || performance.now() - cardAt < R().cardMinMs) return;
-    phase = 'closed'; cancelAnimationFrame(raf); ov.remove(); open = null; done(true);
-  };
+  const o = { ov, cv: ov.querySelector('.fr-canvas'), colA, colB, reduced, phase: '', phaseAt: 0, raf: 0, last: 0,
+    timing: revealTiming('common', reduced), tier: 0, burst: [], child: null, isNew: false, done: null };
   ov.addEventListener('pointerdown', () => {
-    const el = performance.now() - t0;
-    if (phase === 'helix' && el >= timing.skipAfterMs) showCard();
-    else if (phase === 'card') close();
+    const el = performance.now() - o.phaseAt;
+    if (o.phase === 'helix' && el >= o.timing.tapCloseAfterMs) teardown(o); // the fusion keeps running
+    else if (o.phase === 'card' && el >= R().cardMinMs) { teardown(o); o.done?.(true); }
   });
+  o.frame = now => frame(o, now);
+  open = o;
+  return o;
+}
 
-  const frame = now => {
-    if (phase === 'closed') return;
-    const dt = Math.min(50, now - last); last = now;
-    const el = now - t0;
-    const { g, w, h } = sizeCanvas(cv);
-    g.clearRect(0, 0, w, h);
-    if (phase === 'helix') {
-      if (el >= timing.helixMs) showCard();
-      const p = Math.min(1, el / timing.helixMs);
-      g.save(); g.translate(0, h * 0.1);
-      drawHelix(g, w, h * 0.78, el, { colA, colB, power: reduced ? 0 : p, pulse: 1, bands: 1 + Math.min(2, tier >> 1), still: reduced });
-      g.restore();
-      if (!reduced && p > 0.9) { // a soft white swell into the card (no hard strobe)
-        g.fillStyle = `rgba(255,255,255,${((p - 0.9) * 4).toFixed(3)})`; g.fillRect(0, 0, w, h);
-      }
-    }
-    if (phase === 'card') {
-      const fade = 1 - Math.min(1, (now - cardAt) / 350);
-      if (!reduced && fade > 0) { g.fillStyle = `rgba(255,255,255,${(0.4 * fade).toFixed(3)})`; g.fillRect(0, 0, w, h); }
-      for (const q of burst) {
-        q.age += dt; if (q.age > q.life) continue;
-        q.vy += 320 * dt / 1000; q.vx *= 0.97; q.vy *= 0.985; q.x += q.vx * dt / 1000; q.y += q.vy * dt / 1000;
-        const a = 1 - q.age / q.life;
-        g.globalAlpha = q.glitter ? a * (0.5 + 0.5 * Math.sin(q.age / 40 + q.spin)) : a;
-        if (q.glitter) { g.fillStyle = q.col; g.save(); g.translate(q.x, q.y); g.rotate(q.spin + q.age / 200); g.fillRect(-q.size / 2, -q.size / 2, q.size, q.size); g.restore(); }
-        else { const s = q.size * 2.2; g.drawImage(glowSprite(q.col), q.x - s, q.y - s, s * 2, s * 2); }
-      }
-      g.globalAlpha = 1;
-      burst = burst.filter(q => q.age <= q.life);
-      if (!burst.length && now - cardAt > 400) { raf = 0; return; } // card sits still: no frames burned
-    }
-    raf = requestAnimationFrame(frame);
+function showCard(o) {
+  const child = o.child;
+  setPhase(o, 'card');
+  o.ov.querySelector('.fr-hint')?.remove();
+  const color = rarityColor(child);
+  const card = document.createElement('div');
+  card.className = 'fr-card section';
+  card.style.borderColor = color;
+  card.innerHTML = `${o.isNew ? '<div class="fr-new">NEW!</div>' : ''}
+    <div class="dim">A new creature emerges!</div>
+    <div class="art-big fr-art" style="width:150px;height:150px;margin:6px auto"></div>
+    <h2 style="color:${color}">${esc(displayName(child))}</h2>
+    <div class="dim">${levelText(child)} · <span style="color:${color}">${esc(child.rarity)}</span> · ${depthText(child)}</div>
+    ${o.isNew ? '<div class="gold fr-dex">✦ New species! Added to your Bestiary.</div>' : ''}
+    <button class="primary fr-ok">Wonderful!</button>`;
+  o.ov.appendChild(card);
+  mountArt(card.querySelector('.fr-art'), child);
+  card.querySelector('.fr-ok').addEventListener('click', e => {
+    e.stopPropagation();
+    if (o.phase === 'card' && performance.now() - o.phaseAt >= R().cardMinMs) { teardown(o); o.done?.(true); }
+  });
+  const r = card.getBoundingClientRect();
+  o.burst = makeBurst(o.timing.sparkles, r.left + r.width / 2, r.top + r.height * 0.35, ['#ffd36b', '#ffffff', o.colA, o.colB, color]);
+  playDing(o.tier);
+}
+
+function frame(o, now) {
+  if (o.phase === 'closed') return;
+  const dt = Math.min(50, now - o.last); o.last = now;
+  const el = now - o.phaseAt;
+  const { g, w, h } = sizeCanvas(o.cv);
+  g.clearRect(0, 0, w, h);
+  const helix = (power, bands) => {
+    g.save(); g.translate(0, h * 0.08);
+    drawHelix(g, w, h * 0.8, now, { colA: o.colA, colB: o.colB, power: o.reduced ? 0 : power, pulse: 1, bands, still: o.reduced });
+    g.restore();
   };
-  raf = requestAnimationFrame(frame);
-  open = { ov, child };
+  if (o.phase === 'helix') {
+    if (el >= o.timing.maxOpenMs) { teardown(o); return; } // closes itself; the fusion keeps running
+    o.ov.classList.toggle('fr-can-close', el >= o.timing.tapCloseAfterMs);
+    helix(0.45, 2);
+  } else if (o.phase === 'burst') {
+    if (el >= o.timing.burstMs) { showCard(o); o.raf = requestAnimationFrame(o.frame); return; }
+    const p = el / o.timing.burstMs;
+    helix(0.5 + 0.5 * p, 3);
+    if (!o.reduced && p > 0.7) { g.fillStyle = `rgba(255,255,255,${((p - 0.7) * 2).toFixed(3)})`; g.fillRect(0, 0, w, h); } // a soft swell, no strobe
+  } else if (o.phase === 'card') {
+    const fade = 1 - Math.min(1, el / 350);
+    if (!o.reduced && fade > 0) { g.fillStyle = `rgba(255,255,255,${(0.4 * fade).toFixed(3)})`; g.fillRect(0, 0, w, h); }
+    for (const q of o.burst) {
+      q.age += dt; if (q.age > q.life) continue;
+      q.vy += 320 * dt / 1000; q.vx *= 0.97; q.vy *= 0.985; q.x += q.vx * dt / 1000; q.y += q.vy * dt / 1000;
+      const a = 1 - q.age / q.life;
+      g.globalAlpha = q.glitter ? a * (0.5 + 0.5 * Math.sin(q.age / 40 + q.spin)) : a;
+      if (q.glitter) { g.fillStyle = q.col; g.save(); g.translate(q.x, q.y); g.rotate(q.spin + q.age / 200); g.fillRect(-q.size / 2, -q.size / 2, q.size, q.size); g.restore(); }
+      else { const s = q.size * 2.2; g.drawImage(glowSprite(q.col), q.x - s, q.y - s, s * 2, s * 2); }
+    }
+    g.globalAlpha = 1;
+    o.burst = o.burst.filter(q => q.age <= q.life);
+    if (!o.burst.length && el > 400) { o.raf = 0; return; } // the card sits still: no frames burned
+  }
+  o.raf = requestAnimationFrame(o.frame);
+}
+
+/**
+ * Tap Fuse: open the full-screen helix in the two parents' colours. A tap closes it after tapCloseAfterMs; it closes
+ * itself after maxOpenMs; if the fusion finishes while it is up, playFusionReveal turns it into the payoff.
+ */
+export function openFusionHelix(elements) {
+  if (open || !revealEnabled()) return false;
+  const [colA, colB] = elementColors(elements);
+  prewarmReveal(elements);
+  setPhase(mount(colA, colB, 'Your creatures are fusing'), 'helix');
+  return true;
+}
+
+/**
+ * The payoff for a child that already exists. Resolves when the keeper closes the card. Straight to the card, or with
+ * CONFIG.ui.fusionReveal.finishBurst a short full-screen helix burst first. Reuses the Fuse helix if it is still up.
+ */
+export function playFusionReveal(child, { isNew = false } = {}) {
+  if (!child || (open && open.phase !== 'helix')) return Promise.resolve(false);
+  const [colA, colB] = parentColors(child);
+  prewarmReveal([]);
+  const o = open || mount(colA, colB, 'A new creature is born');
+  o.ov.setAttribute('aria-label', 'A new creature is born');
+  o.ov.classList.remove('fr-can-close');
+  Object.assign(o, { colA, colB, child, isNew, tier: Math.max(0, CONFIG.rarity.order.indexOf(child.rarity)), timing: revealTiming(child.rarity, o.reduced) });
+  const finished = new Promise(r => { o.done = r; });
+  if (R().finishBurst) { o.ov.querySelector('.fr-hint')?.remove(); setPhase(o, 'burst'); }
+  else showCard(o);
   return finished;
 }
 
-/** Is the reveal up right now (the den holds its own reveal card back until it closes). */
-export function revealOpen() { return !!open; }
+/** Is a payoff (burst or card) up right now. The Fuse helix alone does not count: the payoff takes it over. */
+export function revealOpen() { return !!open && open.phase !== 'helix'; }
+
+/** The overlay's phase ('helix', 'burst', 'card') or null. */
+export function revealPhase() { return open?.phase || null; }

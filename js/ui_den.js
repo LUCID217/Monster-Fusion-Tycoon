@@ -8,18 +8,16 @@ import { S } from './state.js';
 import { fusionCost, fusionTimeSec, canFuse, startFusion, fusionOdds } from './fusion.js';
 import { classRecipeTableHtml, elementCycleHtml } from './ui_help.js';
 import {
-  registerTab, creatureCard, mountArt, fmt, esc, toast, renderResources, warmSoon, levelText, depthText, currentTab,
+  registerTab, creatureCard, fmt, esc, toast, renderResources, warmSoon, currentTab,
 } from './ui.js';
 import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf } from './creature.js';
 import { saveGame } from './save.js';
-import { playFusionReveal, revealEnabled, revealOpen, prewarmReveal, runMiniHelix } from './ui_fusion_reveal.js';
+import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix } from './ui_fusion_reveal.js';
 
 registerTab('den', render);
 
 // Den-local selection state (not saved — it's just UI).
 let pickA = null, pickB = null;
-let lastRevealId = null; // creature id to show a one-time reveal animation for
-let revealStartedAt = 0;  // when that reveal began (the den re-renders every tick)
 let queuedReveal = null; // { id, isNew }: a fusion that resolved off the den plays its reveal when the den opens
 let sortBy = 'newest';   // roster sort: newest | level | tier | rarity | power
 let filterEl = '';       // roster element filter ('' = all)
@@ -70,7 +68,6 @@ function render(panel) {
   }
 
   panel.innerHTML = `
-    ${lastRevealId && S.creatures[lastRevealId] ? revealHtml(S.creatures[lastRevealId]) : ''}
     <div class="section">
       <h2>🧬 Fusion Chamber</h2>
       <div class="den-stage">
@@ -133,9 +130,9 @@ function render(panel) {
     const res = startFusion(pickA, pickB);
     if (!res.ok) return toast(res.why, 'bad');
     pickA = pickB = null;
-    lastRevealId = null;
     toast('The Fusion Chamber begins to glow… 🔮');
     saveGame(); renderResources(); render(panel);
+    openFusionHelix([a?.element, b?.element].filter(Boolean)); // full-screen helix; a tap after 2.5 s returns here
   });
 }
 
@@ -199,37 +196,15 @@ function renderPending(panel) {
   // main.js's tick calls tryResolveFusion(); reveal happens on next render.
 }
 
-/** Play the big fusion reveal for the queued newborn (the child already exists and is saved). */
+/** The payoff for the queued newborn (the child already exists and is saved). */
 function startReveal() {
   const q = queuedReveal; queuedReveal = null;
   const c = q && S.creatures[q.id];
-  if (!c || revealOpen()) return;
-  playFusionReveal(c, { isNew: q.isNew }).then(() => { revealStartedAt = Date.now(); });
-}
-
-/** First render after a fusion resolves shows the newborn full-width. */
-function revealHtml(c) {
-  // The den re-renders every tick, which would restart a CSS animation each time.
-  // Resume it at the elapsed offset instead, and stop after CONFIG.ui.revealPops pops.
-  const { revealPops, revealPopMs } = CONFIG.ui;
-  const elapsed = Date.now() - revealStartedAt;
-  const popping = elapsed < revealPops * revealPopMs;
-  const animStyle = popping
-    ? `animation-duration:${revealPopMs}ms;animation-iteration-count:${revealPops};animation-delay:-${elapsed}ms;` : '';
-  return `
-    <div class="section${popping ? ' reveal' : ''}" style="${animStyle}text-align:center;border-color:${rarityColor(c)}">
-      <div class="dim">A new creature emerges!</div>
-      <div class="art-big" id="reveal-art" style="width:120px;height:120px;margin:6px auto"></div>
-      <h2 style="color:${rarityColor(c)}">${esc(displayName(c))}</h2>
-      <div class="dim">${levelText(c)} · ${c.rarity} · ${depthText(c)}${c.mutated ? ' · <span class="gold">⚡ unexpected mutation!</span>'
-        : c.bond === 'feeds' ? ' · 🌱 a nurtured birth' : c.bond === 'volatile' ? ' · ⚡ born of a volatile pairing' : ''}</div>
-    </div>`;
+  if (c) playFusionReveal(c, { isNew: q.isNew });
 }
 
 /** Called from the main loop when a fusion resolves, so any tab can toast it. */
 export function onFusionResolved(child, isNewSpecies) {
-  lastRevealId = child.id;
-  revealStartedAt = Date.now();
   warmSoon(); // brief 041: the newborn's card on every screen is ready at the next idle moment
   if (revealEnabled()) { // the big reveal shows who it is: the toast never spoils it
     queuedReveal = { id: child.id, isNew: !!isNewSpecies };
@@ -239,13 +214,3 @@ export function onFusionResolved(child, isNewSpecies) {
   toast(`🧬 <b style="color:${rarityColor(child)}">${esc(displayName(child))}</b> is born!` +
     (isNewSpecies ? ' <span class="gold">✦ New species discovered!</span>' : ''), 'gold');
 }
-
-// Post-reveal art mount happens after render; watch for the container.
-const observer = new MutationObserver(() => {
-  const el = document.getElementById('reveal-art');
-  if (el && lastRevealId && S.creatures[lastRevealId] && !el.dataset.mounted) {
-    el.dataset.mounted = '1';
-    mountArt(el, S.creatures[lastRevealId]);
-  }
-});
-observer.observe(document.body, { childList: true, subtree: true });

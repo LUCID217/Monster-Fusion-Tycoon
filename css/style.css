@@ -212,14 +212,14 @@ h3 { font-size: 1rem; }
   height: 100%; background: linear-gradient(90deg, var(--accent), var(--relic));
   transition: width .3s linear;
 }
-.reveal { animation: reveal .5s ease; }
 /* Fusion reveal (js/ui_fusion_reveal.js): canvas helix, then the card. Transforms and opacity only. */
 .fusion-helix-mini { display: block; width: 100%; max-width: 260px; height: 240px; margin: 6px auto; border-radius: 14px;
   background: radial-gradient(circle at 50% 45%, #3a2d55 0%, #140f20 80%); }
 #fusion-reveal { position: fixed; inset: 0; z-index: 95; /* above toasts (90): nothing spoils the result */ background: radial-gradient(circle at 50% 45%, #3a2d55 0%, #140f20 75%);
   display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; }
 #fusion-reveal .fr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#fusion-reveal .fr-hint { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; color: #cfc4e8; opacity: .7; font-size: .85rem; }
+#fusion-reveal .fr-hint { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; color: #cfc4e8; opacity: 0; font-size: .85rem; transition: opacity .4s; pointer-events: none; }
+#fusion-reveal.fr-can-close .fr-hint { opacity: .75; } /* shows once a tap may close the helix (tapCloseAfterMs) */
 #fusion-reveal .fr-card { position: relative; width: min(320px, calc(100% - 40px)); text-align: center; margin: 0;
   animation: fr-pop .45s cubic-bezier(.2,1.5,.4,1) both; box-shadow: 0 0 0 3px rgba(255,255,255,.08), 0 18px 50px rgba(0,0,0,.5); }
 #fusion-reveal .fr-new { position: absolute; top: -14px; left: 50%; transform: translateX(-50%) rotate(-4deg);
@@ -230,7 +230,6 @@ h3 { font-size: 1rem; }
 @keyframes fr-pop { from { transform: scale(.3) rotate(-6deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
 #fusion-reveal.reduced .fr-card { animation: none; }
 @media (prefers-reduced-motion: reduce) { #fusion-reveal .fr-card { animation: none; } }
-@keyframes reveal { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 /* ---------- Shop ---------- */
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }

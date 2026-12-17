@@ -896,28 +896,6 @@ await test('layout: the last thing on every tab can scroll clear of the bottom t
   await ctx.close();
 });
 
-await test('reveal: the newborn card pops CONFIG.ui.revealPops times, then stops (no replay every tick)', async () => {
-  const { page, ctx, errors } = await openPage();
-  await page.evaluate(async () => {
-    const { S, spend } = await import('/js/state.js');
-    const { startFusion } = await import('/js/fusion.js');
-    S.resources.coins = 1e6; S.resources.essence = 1e4;
-    const [a, b] = Object.keys(S.creatures);
-    startFusion(a, b, spend);
-    S.pendingFusion.resolveAt = 0; // the main loop resolves it on its next tick
-  });
-  await page.click('#tabs .tab[data-tab="den"]');
-  await page.waitForSelector('#reveal-art', { timeout: 5000 });
-  const ui = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.ui);
-  const early = await page.$eval('#reveal-art', el => el.parentElement.className);
-  assert(early.includes('reveal'), 'reveal should animate at first: ' + early);
-  await page.waitForTimeout(ui.revealPops * ui.revealPopMs + 2500); // past the pops plus a couple of re-render ticks
-  const late = await page.$eval('#reveal-art', el => el.parentElement.className);
-  assert(!late.includes('reveal'), 'reveal kept animating after its pops: ' + late);
-  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
-  await ctx.close();
-});
-
 await test('playtest: 60 fusions through the real pipeline, art + share + save on every child', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
@@ -8641,109 +8619,161 @@ await test('brief 104: Cinder in the tutorial is the baby Cinderhound Tender pic
 rmSync(SHIP_TMP, { recursive: true, force: true });
 
 
-// --- Fusion reveal (Eugene's playtest, 17 Dec 2026; js/ui_fusion_reveal.js) -----------------------------------
-/** Start a fusion of the first two creatures with the reveal on (tests opt in) and resolve it on the next tick. */
-async function revealFusion(page, { on = true } = {}) {
-  return page.evaluate(async on => {
-    window.__mftFusionReveal = on;
-    const { S, spend } = await import('/js/state.js');
-    const { startFusion, computeChild } = await import('/js/fusion.js');
+// --- Fusion reveal (Eugene's playtests, 17 Dec 2026; js/ui_fusion_reveal.js) ----------------------------------
+// Tap Fuse -> full-screen helix at once; a tap closes it after 2.5 s (the fusion keeps running); it closes itself
+// after maxOpenMs; the chamber brews a small helix (no placeholder creature); on completion straight to the card,
+// or a short helix burst first with CONFIG.ui.fusionReveal.finishBurst. MFT_SHOTS=<dir> saves three 390x844 shots.
+/** Pick the first two creatures in the Fusion Chamber and press the real Fuse button with the reveal on (tests opt
+ *  in). The timer is pushed out so the fusion stays pending until resolveNow(). Returns the sealed child. */
+async function fuseViaButton(page, cfg = {}) {
+  await page.evaluate(async cfg => {
+    window.__mftFusionReveal = true;
+    const { S } = await import('/js/state.js');
+    Object.assign((await import('/js/config.js')).CONFIG.ui.fusionReveal, cfg);
     S.resources.coins = 1e6; S.resources.essence = 1e4;
-    const [a, b] = Object.keys(S.creatures);
-    startFusion(a, b, spend);
-    const p = S.pendingFusion;
-    const expect = computeChild(p.parentSnapshotA, p.parentSnapshotB, p.childSeed);
-    const res = JSON.stringify(S.resources);
-    S.pendingFusion.resolveAt = 0; // the main loop resolves it on its next tick
-    return { expect, res };
-  }, on);
+  }, cfg);
+  await page.click('#tabs .tab[data-tab="den"]'); await page.waitForTimeout(200);
+  for (const i of [0, 1]) { await page.locator('#den-roster .creature-card').nth(i).click(); await page.waitForTimeout(150); }
+  await page.click('#btn-fuse');
+  return page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { computeChild } = await import('/js/fusion.js');
+    const p = S.pendingFusion; if (!p) return null;
+    p.resolveAt = Date.now() + 600000;
+    return { expect: computeChild(p.parentSnapshotA, p.parentSnapshotB, p.childSeed), res: JSON.stringify(S.resources) };
+  });
 }
+const resolveNow = page => page.evaluate(async () => { (await import('/js/state.js')).S.pendingFusion.resolveAt = 0; });
 const childNow = page => page.evaluate(async () => { const { S } = await import('/js/state.js');
   return S.pendingFusion ? null : Object.values(S.creatures).sort((x, y) => y.bornAt - x.bornAt)[0]; });
 const phase = page => page.evaluate(() => document.getElementById('fusion-reveal')?.dataset.phase || null);
+const sameChild = (c, expect, what) => { for (const k of Object.keys(expect)) if (k !== 'id' && !/At$/.test(k))
+  assert(JSON.stringify(c[k]) === JSON.stringify(expect[k]), `${what}: child.${k} differs from the sealed result`); };
+const shot = async (page, name) => { if (process.env.MFT_SHOTS) await page.screenshot({ path: join(process.env.MFT_SHOTS, name) }); };
+/** The chamber while fusing: the small helix, and no creature picture, card or popping placeholder anywhere in it. */
+const chamberWhileFusing = page => page.evaluate(() => {
+  const t = document.getElementById('tab-den');
+  return { helix: !!t.querySelector('.fusion-progress canvas.fusion-helix-mini'),
+    placeholder: t.querySelectorAll('.creature-card, .art-big, #reveal-art, .reveal, .fart').length };
+});
 
-await test('fusion reveal: helix length by rarity (common 4 s .. mythic 10 s), reduced motion 1.5 s with no burst, skip only after 2 s, bigger burst for rarer', async () => {
+await test('fusion reveal: timings (tap closes after 2.5 s, closes itself after 10 s, burst 1.5 s, finishBurst off by default), reduced motion short with no burst, bigger burst for rarer', async () => {
   const { page, ctx, errors } = await openPage();
   const t = await page.evaluate(async () => {
     const { revealTiming } = await import('/js/ui_fusion_reveal.js');
-    const order = (await import('/js/config.js')).CONFIG.rarity.order;
-    return { full: order.map(r => revealTiming(r, false)), reduced: order.map(r => revealTiming(r, true)) };
+    const C = (await import('/js/config.js')).CONFIG;
+    return { full: C.rarity.order.map(r => revealTiming(r, false)), reduced: C.rarity.order.map(r => revealTiming(r, true)), fb: C.ui.fusionReveal.finishBurst };
   });
-  assert(t.full[0].helixMs === 4000 && t.full.at(-1).helixMs === 10000, `common/mythic ${t.full[0].helixMs}/${t.full.at(-1).helixMs}`);
-  for (let i = 1; i < t.full.length; i++) {
-    assert(t.full[i].helixMs > t.full[i - 1].helixMs, `helix not longer at rarity ${i}`);
-    assert(t.full[i].sparkles > t.full[i - 1].sparkles, `burst not bigger at rarity ${i}`);
-  }
-  assert(t.full.every(x => x.skipAfterMs === 2000), 'skip is not at 2 s');
-  assert(t.reduced.every(x => x.helixMs === 1500 && x.sparkles === 0), 'reduced motion is not short and burst-free');
+  assert(t.fb === false, 'finishBurst should default to false (straight to the card)');
+  assert(t.full.every(x => x.tapCloseAfterMs === 2500 && x.maxOpenMs === 10000 && x.burstMs === 1500), JSON.stringify(t.full[0]));
+  for (let i = 1; i < t.full.length; i++) assert(t.full[i].sparkles > t.full[i - 1].sparkles, `burst not bigger at rarity ${i}`);
+  assert(t.reduced.every(x => x.maxOpenMs === 1500 && x.sparkles === 0), 'reduced motion is not short and burst-free');
   assert(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });
 
-await test('fusion reveal: a fusion on the den plays the helix, a tap before 2 s does nothing, a tap after skips to the card (NEW! for a first species), the card closes only by a later tap; no errors or overflow at 390x844', async () => {
+await test('fusion reveal: Fuse opens the full-screen helix at once, a tap before 2.5 s is ignored, a tap after closes it while the fusion keeps running; the chamber shows the small helix and no placeholder creature; on completion straight to the card (NEW! for a first species), result as sealed, nothing spent; no errors or overflow at 390x844', async () => {
   const { page, ctx, errors } = await openPage();
-  await page.click('#tabs .tab[data-tab="den"]');
-  await revealFusion(page);
-  await page.waitForSelector('#fusion-reveal', { timeout: 4000 });
-  const c = await until(() => childNow(page), 3000);
-  const helixMs = await page.evaluate(() => +document.getElementById('fusion-reveal').dataset.helixMs);
-  const want = await page.evaluate(async r => (await import('/js/ui_fusion_reveal.js')).revealTiming(r, false).helixMs, c.rarity);
-  assert(helixMs === want, `helix ${helixMs} ms for a ${c.rarity}, want ${want}`);
-  await page.mouse.click(195, 300); await page.waitForTimeout(150);
-  assert(await phase(page) === 'helix', 'a tap before 2 s skipped the helix');
-  await page.waitForTimeout(2100);
-  assert(await phase(page) === 'helix', 'the helix ended before its time');
-  await page.mouse.click(195, 300); await page.waitForTimeout(150);
-  assert(await phase(page) === 'card', 'a tap after 2 s did not skip to the card');
+  const f = await fuseViaButton(page);
+  assert(f, 'Fuse did not start a fusion');
+  assert(await phase(page) === 'helix', 'the helix did not open on Fuse');
+  await page.waitForTimeout(700); await shot(page, 'reveal-1-helix-on-fuse.png');
+  await page.mouse.click(195, 400); await page.waitForTimeout(150);
+  assert(await phase(page) === 'helix', 'a tap before 2.5 s closed the helix');
+  await page.waitForTimeout(1900);
+  await page.mouse.click(195, 400); await page.waitForTimeout(200);
+  assert(await phase(page) === null, 'a tap after 2.5 s did not close the helix');
+  const st = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { pending: !!S.pendingFusion, res: JSON.stringify(S.resources) }; });
+  assert(st.pending, 'closing the helix ended the fusion');
+  assert(st.res === f.res, 'the helix changed resources');
+  await page.waitForTimeout(1200); // a couple of den re-render ticks
+  const ch = await chamberWhileFusing(page);
+  assert(ch.helix && ch.placeholder === 0, `chamber while fusing: ${JSON.stringify(ch)}`);
+  await shot(page, 'reveal-2-chamber-small-helix.png');
+  await resolveNow(page);
+  await until(async () => (await phase(page)) === 'card', 3000);
+  const c = await childNow(page);
+  sameChild(c, f.expect, 'with the reveal');
   const card = await page.evaluate(() => ({ text: document.querySelector('#fusion-reveal .fr-card')?.textContent || '', isNew: !!document.querySelector('#fusion-reveal .fr-new') }));
-  assert(card.text.includes(c.name || '') , 'card does not name the newborn');
+  assert(card.text.includes(c.name || ''), 'card does not name the newborn');
   const isNew = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const { speciesSignature } = await import('/js/creature.js');
     const n = Object.values(S.creatures).sort((x, y) => y.bornAt - x.bornAt)[0]; return S.discovered[speciesSignature(n)]?.count === 1; }).catch(() => null);
   if (isNew !== null) assert(card.isNew === isNew, `NEW! banner ${card.isNew}, first of its species ${isNew}`);
-  await page.mouse.click(195, 120); await page.waitForTimeout(100);
-  assert(await phase(page) === 'card', 'a tap straight away closed the card (it must always be seen)');
+  await page.waitForTimeout(500); await shot(page, 'reveal-3-card.png');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 1, `overflow ${overflow}px`);
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(400);
   await page.click('#fusion-reveal .fr-ok');
   assert(!(await page.$('#fusion-reveal')), 'the card did not close');
+  const after = await chamberWhileFusing(page);
+  assert(after.placeholder === 0 || !(await page.$('#tab-den .reveal, #reveal-art')), 'the old popping creature card came back after the payoff');
   assert(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });
 
-await test('fusion reveal: left alone, the helix plays its full length then the card shows (never skipped); the child matches the sealed result, and the reveal module writes no state, spends nothing and never saves, with and without the reveal', async () => {
-  // The reveal module only reads: it writes no state, spends nothing and never saves.
+await test('fusion reveal: with finishBurst on, a fusion that finishes while the Fuse helix is up plays the burst then the card; without the reveal the result is identical; the reveal module writes no state, spends nothing and never saves', async () => {
   const src = readFileSync(join(ROOT, 'js', 'ui_fusion_reveal.js'), 'utf8');
   assert(!/\bS\.[\w.[\]'"]+\s*(=(?!=)|\+\+|--|\+=|-=)/.test(src) && !/saveGame|spend\(|Math\.random/.test(src), 'ui_fusion_reveal.js writes game state, spends or saves');
-  for (const on of [true, false]) {
+  {
+    const { page, ctx, errors } = await openPage();
+    const f = await fuseViaButton(page, { finishBurst: true });
+    assert(await phase(page) === 'helix', 'the helix did not open on Fuse');
+    await resolveNow(page);
+    await until(async () => (await phase(page)) === 'burst', 3000);
+    await page.waitForTimeout(900);
+    assert(await phase(page) === 'burst', 'the burst ended early');
+    await until(async () => (await phase(page)) === 'card', 2000);
+    sameChild(await childNow(page), f.expect, 'with finishBurst');
+    assert(errors.length === 0, errors.join('\n'));
+    await ctx.close();
+  }
+  {
     const { page, ctx, errors } = await openPage();
     await page.click('#tabs .tab[data-tab="den"]');
-    const { expect } = await revealFusion(page, { on });
-    const c = await until(() => childNow(page), 3000);
-    if (on) {
-      const helixMs = await page.evaluate(() => +document.getElementById('fusion-reveal').dataset.helixMs);
-      await page.waitForTimeout(helixMs - 900);
-      assert(await phase(page) === 'helix', 'the card showed early');
-      await page.waitForTimeout(1500);
-      assert(await phase(page) === 'card', 'the card did not show at the end of the helix');
-    } else assert(!(await page.$('#fusion-reveal')), 'the reveal played with it off');
-    for (const k of Object.keys(expect)) if (k !== 'id' && !/At$/.test(k))
-      assert(JSON.stringify(c[k]) === JSON.stringify(expect[k]), `${on ? 'with' : 'without'} the reveal, child.${k} differs from the sealed result`);
+    const exp = await page.evaluate(async () => {
+      window.__mftFusionReveal = false;
+      const { S, spend } = await import('/js/state.js'); const { startFusion, computeChild } = await import('/js/fusion.js');
+      S.resources.coins = 1e6; S.resources.essence = 1e4;
+      const [a, b] = Object.keys(S.creatures); startFusion(a, b, spend);
+      const p = S.pendingFusion; const e = computeChild(p.parentSnapshotA, p.parentSnapshotB, p.childSeed); p.resolveAt = 0; return e;
+    });
+    sameChild(await until(() => childNow(page), 3000), exp, 'without the reveal');
+    assert(!(await page.$('#fusion-reveal')), 'the reveal played with it off');
     assert(errors.length === 0, errors.join('\n'));
     await ctx.close();
   }
 });
 
-await test('fusion reveal: reduced motion plays a short still helix (1.5 s, no burst) then the card', async () => {
+await test('fusion reveal: left alone the Fuse helix closes itself after maxOpenMs and the fusion keeps running; finishing on another tab toasts without naming the monster, and the card shows when the chamber opens', async () => {
+  const { page, ctx, errors } = await openPage();
+  await fuseViaButton(page, { maxOpenMs: 1200 });
+  assert(await phase(page) === 'helix', 'the helix did not open on Fuse');
+  await page.waitForTimeout(1600);
+  assert(await phase(page) === null, 'the helix did not close itself');
+  assert(await page.evaluate(async () => !!(await import('/js/state.js')).S.pendingFusion), 'the fusion stopped');
+  await page.click('#tabs .tab[data-tab="menagerie"]');
+  await resolveNow(page);
+  const c = await until(() => childNow(page), 3000);
+  await page.waitForTimeout(300);
+  const toasts = await page.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '));
+  assert(/fusion is ready/i.test(toasts) && !toasts.includes(c.name), `toast: ${toasts}`);
+  assert(await phase(page) === null, 'the card showed off the chamber');
+  await page.click('#tabs .tab[data-tab="den"]');
+  await until(async () => (await phase(page)) === 'card', 3000);
+  assert(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+
+await test('fusion reveal: reduced motion opens a still helix that closes itself after 1.5 s, then the card with no burst', async () => {
   const { page, ctx, errors } = await openPage();
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.click('#tabs .tab[data-tab="den"]');
-  await revealFusion(page);
-  await page.waitForSelector('#fusion-reveal', { timeout: 4000 });
-  const r = await page.evaluate(() => { const o = document.getElementById('fusion-reveal'); return { ms: +o.dataset.helixMs, reduced: o.classList.contains('reduced') }; });
-  assert(r.ms === 1500 && r.reduced, `reduced reveal ${JSON.stringify(r)}`);
-  await page.waitForTimeout(2000);
-  assert(await phase(page) === 'card', 'the card did not show after the short helix');
+  await fuseViaButton(page);
+  const r = await page.evaluate(() => { const o = document.getElementById('fusion-reveal'); return { phase: o?.dataset.phase, reduced: !!o?.classList.contains('reduced') }; });
+  assert(r.phase === 'helix' && r.reduced, `reduced helix ${JSON.stringify(r)}`);
+  await page.waitForTimeout(1900);
+  assert(await phase(page) === null, 'the reduced helix did not close itself');
+  await resolveNow(page);
+  await until(async () => (await phase(page)) === 'card', 3000);
+  assert(await page.evaluate(() => document.querySelector('#fusion-reveal').classList.contains('reduced')), 'card overlay not in reduced mode');
   assert(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });

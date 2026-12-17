@@ -534,16 +534,19 @@ export const CONFIG = {
     // saved before it plays. `enabled: false` brings back the plain reveal card.
     fusionReveal: {
       enabled: true,
-      helixMs: { common: 4000, uncommon: 5000, rare: 6000, epic: 7500, legendary: 9000, mythic: 10000 },
-      reducedMs: 1500,          // prefers-reduced-motion: short, no spin, no flash, no burst
-      skipAfterMs: 2000,        // a tap skips to the card only after this long; the card itself always shows
+      // Tap Fuse: a full-screen helix opens at once; the fusion's timer, odds, result and cost are untouched.
+      tapCloseAfterMs: 2500,    // taps are ignored this long, then a tap closes the helix (the fusion keeps running)
+      maxOpenMs: 10000,         // left alone it closes itself after this long, or turns into the card if the fusion finishes first
+      // On completion. false: straight to the card (ding, sparkles, NEW!). true: a short full-screen helix burst, then the card.
+      // To compare: set finishBurst: true here, then `node tools/build-single.mjs && node tools/build-single.mjs --moved`.
+      finishBurst: false,
+      burstMs: 1500,            // length of that burst
+      reducedMs: 1500,          // prefers-reduced-motion: the Fuse helix closes itself after this (still, no flash, no burst)
       cardMinMs: 800,           // the card stays at least this long before a tap closes it
       sparkles: [24, 36, 56, 80, 110, 150], // burst size by rarity, common .. mythic
       sound: true,              // synthesised ding + glitter (WebAudio, no asset); the game has no mute switch yet
       volume: 0.08,             // gentle
     },
-    revealPops: 3,             // times the newborn reveal card pops in, then it sits still
-    revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
     moneyHintMs: 15000,         // brief 053: Cinder's one-time currency hint stays this long unless tapped away
     // Storybook Dex (brief 046): turning a page by swipe or drag.
