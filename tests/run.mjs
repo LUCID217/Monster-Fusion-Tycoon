@@ -8000,6 +8000,76 @@ await test('brief 090: the card is in the creature window, the hatch reveal, the
   await ctx.close();
 });
 
+// --- Ship item 5: one card everywhere ------------------------------------------------------------------------------
+// SHOT_ONE=<folder> saves a 390x844 (DPR 3) screenshot of the card in each of the three places.
+const SHOT_ONE = process.env.SHOT_ONE || null;
+await test('ship item 5: one card everywhere: menagerie tap, the fusion list\'s card button and a Bestiary growth stage open the same full card (1024 px picture, blurb, stats); a fusion-list tap still picks; Back returns to the species; 390x844', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
+  const shot = async file => {
+    if (!SHOT_ONE) return;
+    mkdirSync(SHOT_ONE, { recursive: true });
+    await page.mouse.move(1, 1); await page.waitForTimeout(900);
+    await page.screenshot({ path: join(SHOT_ONE, file) });
+  };
+  const card = () => page.evaluate(() => {
+    const c = document.querySelector('#modal .show-card.full');
+    const hi = c?.querySelector('.sc-hi.ready');
+    return c && { name: c.querySelector('.sc-name').textContent, bars: c.querySelectorAll('.sc-bar').length, blurb: !!c.querySelector('.sc-blurb'),
+      hi: hi ? hi.naturalWidth : 0, hiUrl: hi?.getAttribute('src') || '', statbars: document.querySelectorAll('#modal .statbar').length,
+      fits: c.getBoundingClientRect().right <= innerWidth + 0.5 && document.documentElement.scrollWidth <= innerWidth };
+  });
+  const waitHi = () => page.waitForSelector('#modal .show-card.full .sc-hi.ready', { timeout: 8000 });
+  // Menagerie: a tap opens the creature window, which starts with the full card (stats on the card, not repeated).
+  await page.click('#tabs .tab[data-tab="menagerie"]');
+  await page.waitForTimeout(300);
+  const first = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return Object.keys(S.creatures).length; });
+  await page.click('#tab-menagerie .creature-card');
+  await waitHi();
+  const men = await card();
+  assert(men && men.bars === 3 && men.blurb && men.hi === 1024 && /\/1024\/.+\.webp\?v=/.test(men.hiUrl) && men.statbars === 0 && men.fits,
+    `menagerie: the full card with the 1024 px picture, blurb and 3 stat bars, no second stat list: ${JSON.stringify(men)}`);
+  await shot('one-card-menagerie-390.png');
+  await page.click('#modal-close');
+  // Fusion list: the "i" button opens the same card; the tile is not picked. A tap on the tile still picks it.
+  await page.click('#tabs .tab[data-tab="den"]');
+  await page.waitForSelector('#den-roster .creature-card .cc-info');
+  const want = await page.$eval('#den-roster .creature-card .cname', n => n.textContent);
+  await page.$eval('#den-roster', n => n.scrollIntoView());
+  await shot('one-card-fusion-list-buttons-390.png');
+  await page.click('#den-roster .creature-card .cc-info');
+  await waitHi();
+  const den = await card();
+  assert(await page.$eval('#modal', m => m.scrollTop) === 0, 'a window opens at its top (the card in view)');
+  assert(den && den.name === want && den.bars === 3 && den.blurb && den.hi === 1024 && den.fits, `fusion list: the card button opens that creature's full card: ${JSON.stringify({ den, want })}`);
+  await shot('one-card-fusion-list-390.png');
+  await page.click('#modal-close');
+  assert(await page.$$eval('#den-roster .creature-card.selected', n => n.length) === 0, 'the card button must not pick a parent');
+  await page.click('#den-roster .creature-card .cname');
+  assert(await page.$$eval('#den-roster .creature-card.selected', n => n.length) === 1, 'a tap on the tile still picks a parent');
+  // Bestiary: a reached growth stage opens its own full card; a blacked-out one does not; Back returns.
+  const setup = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { dexKey } = await import('/js/dex.js');
+    const c = Object.values(S.creatures)[0]; return { el: c.element, key: dexKey(c) };
+  });
+  await page.click('#tabs .tab[data-tab="collection"]');
+  await page.click(`.dex-tab[data-el="${setup.el}"]`);
+  await page.click('.dex-dot[data-page="0"]');
+  await page.waitForTimeout(450);
+  await page.click(`#dex-strip .dex-page:not([inert]) .dex-cell.found[data-key="${setup.key}"]`);
+  await page.waitForSelector('#modal #stage-cards');
+  assert(await page.$$eval('#stage-cards .stage-card.locked[role="button"]', n => n.length) === 0, 'a blacked-out stage must not open');
+  await page.click('#stage-cards .stage-card[data-stage="baby"]');
+  await waitHi();
+  const dex = await card();
+  const meta = await page.$eval('#modal .show-card.full .sc-meta', n => n.textContent);
+  assert(dex && dex.bars === 3 && dex.blurb && dex.hi === 1024 && dex.fits && /Baby · Lv 1/.test(meta), `Bestiary: the baby stage's full card: ${JSON.stringify({ dex, meta })}`);
+  await shot('one-card-bestiary-stage-390.png');
+  await page.click('#card-view-close');
+  await page.waitForSelector('#modal #stage-cards');
+  assert(first > 0 && errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 // ---------- Brief 091: faux 3D menus (CONFIG.ui.faux3d) ----------
 // SHOT_091=<folder> saves 390px before (flat) and after (faux 3D) screenshots of every main tab and one window.
 const SHOT_091 = process.env.SHOT_091 || null;

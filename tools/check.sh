@@ -14,7 +14,8 @@ cd "$(dirname "$0")/.."
 # this check 780 s (13 min) < tools/hook_check.sh 840 s < the Stop hook's own 900 s (.claude/settings.json).
 # The check measured 7 min 32 s on 2026-12-10 (139 tests; brief 072). MFT_RELEASE=1 adds the five
 # long-wait picture tests (tests/run.mjs RELEASE_ONLY) and gets 1500 s; it is run by hand, never by the hook.
-if [ "${MFT_RELEASE:-}" = "1" ]; then DEFAULT_LIMIT=1500; else DEFAULT_LIMIT=780; fi
+# 2026-12-18: the suite now takes ~950 s, so the default is 1200 s (that plus 25%); the Stop hook (840/900 s) now cuts a full run short.
+if [ "${MFT_RELEASE:-}" = "1" ]; then DEFAULT_LIMIT=1500; else DEFAULT_LIMIT=1200; fi
 if [ -z "${MFT_CHECK_TIMED:-}" ] && command -v timeout >/dev/null 2>&1; then
   export MFT_CHECK_TIMED=1
   set +e
