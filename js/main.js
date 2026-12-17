@@ -12,7 +12,8 @@ import {
 } from './save.js';
 import { showExportModal, showImportModal, showRestoreModal, sayTransferDone, handleImportHash } from './ui_transfer.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
-import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
+import { ensureStarterHabitat, applyOfflineProgress, placeCreature } from './economy.js';
+import { setAwayReport } from './ui_menagerie.js';
 import { noteClock } from './limits.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
@@ -190,14 +191,11 @@ function boot() {
     if (!tutorialRunning()) { switchTab('menagerie'); replayTutorial(); }
   });
 
-  // Offline progress report.
+  // Offline progress (economy v14): away time fills each island's chest, up to one chest each; the Menagerie shows
+  // a "While you were away" panel with the cap stated until the keeper closes it.
   if (offlineSec > CONFIG.economy.offlineMinSeconds) {
     const rep = applyOfflineProgress(offlineSec);
-    if (rep) {
-      toast(`⏳ While you were away (${Math.round(rep.seconds / 60)}m): ` +
-        `<b class="gold">+${fmt(rep.earned)}</b> 🪙 accrued, ` +
-        `<b class="bad">−${fmt(rep.drained)}</b> 🪙 upkeep.`, 'gold');
-    }
+    if (rep && rep.earned >= 1) setAwayReport(rep);
   }
 
   wireHelpButton();
@@ -238,7 +236,6 @@ function boot() {
 
 let lastTick = Date.now();
 let autosaveAcc = 0;
-let lastBrokeWarn = 0; // throttle the bankruptcy warning toast
 
 function startLoop() {
   setInterval(() => {
@@ -248,15 +245,6 @@ function startLoop() {
     noteClock(now); // brief 076: the latest time seen, for the moved-clock guard
 
     tickEconomy(dt); // economyTick, plus the dev kit's "pause upkeep" when that is on
-
-    // Broke + still paying upkeep? Nudge the keeper toward the fix.
-    if (S.resources.coins <= 0 && Date.now() - lastBrokeWarn > CONFIG.ui.brokeWarnEveryMs) {
-      const { maintenance } = totalPerSec();
-      if (maintenance > 0) {
-        lastBrokeWarn = Date.now();
-        toast('💸 The treasury is empty and upkeep looms! Collect revenue, sell a money-pit, or improve happiness.', 'bad');
-      }
-    }
 
     // Resolve a finished fusion (deterministic + local; art loads after).
     // (held while a fight is on, so the reveal never pops over the ring)

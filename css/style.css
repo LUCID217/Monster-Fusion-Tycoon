@@ -1018,3 +1018,19 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .wld-listbar button { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .wld-mon { animation: none; } }
 /* world:end */
+
+/* Economy v14 (brief A): each island's chest, Keeper, Tend and "earns, eats, nets"; the away panel. */
+.hb-chest { margin: 6px 0 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .72);
+  box-shadow: inset 0 0 0 1px rgba(42, 34, 56, .08); font-size: .82rem; }
+.hb-econ { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.hb-band { margin-left: auto; padding: 1px 8px; border-radius: 999px; font-size: .74rem; font-weight: 600; }
+.hb-grumpy { background: #f6d6d0; color: #8a2a1c; }
+.hb-content { background: #e7e3f6; color: #463a78; }
+.hb-joyful { background: #d6f1d8; color: #1f6b2a; }
+.hb-bar { height: 8px; margin: 6px 0 4px; border-radius: 999px; background: rgba(42, 34, 56, .12); overflow: hidden; }
+.hb-bar > div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f3c552, #e59a1c); transition: width .4s; }
+.hb-chest-line { font-size: .76rem; line-height: 1.3; }
+.hb-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.hb-actions button { flex: 1 1 auto; min-width: 0; padding: 6px 8px; font-size: .78rem; }
+.away-panel { border: 2px solid #f3c552; }
+@media (prefers-reduced-motion: reduce) { .hb-bar > div { transition: none; } }

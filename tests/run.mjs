@@ -682,7 +682,7 @@ await test('brief 053: each currency hint shows once, never during Cinder\'s tou
   assert((await moneyHint(page)).length === 0, '"More" should close the hint');
   await page.click('#help-close');
   // More essence and coins: no hint again.
-  await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.collectPool = 50; });
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.habitats[S.habitatOrder[0]].pool = 50; });
   await page.click('#btn-collect');
   await page.waitForTimeout(2300);
   assert((await moneyHint(page)).length === 0, 'a hint showed a second time: ' + await moneyHint(page));
@@ -3429,7 +3429,7 @@ const sortedCounts = o => JSON.stringify(Object.fromEntries(Object.entries(o).so
 /** Brief 058: a copy of a v11 save with the fields the 10 -> 11 step adds taken out, so a v9 -> v10 check can
  *  compare the rest exactly as before. */
 function withoutV11(save) {
-  const s = JSON.parse(JSON.stringify(save));
+  const s = asV13(save);
   for (const c of Object.values(s.creatures || {})) if (c) for (const f of ['level', 'xp', 'xpTotal', 'copies', 'skills']) delete c[f];
   for (const h of Object.values(s.habitats || {})) if (h) delete h.fixture;
   for (const e of Object.values(s.discovered || {})) if (e) delete e.bestLevel;
@@ -3440,6 +3440,22 @@ function withoutV11(save) {
   delete s.shop; // brief 087: the 12 -> 13 step's field
   return s;
 }
+/** Economy brief A: a copy of a v14 save as the v13 checks read it: the 13 -> 14 step's chest fields, `trainers` and
+ *  the class moves it adds to `skills` taken out, and `collectPool` (0) and `upgrades.autoCollector` (true where an
+ *  island has a Keeper) put back. The 13 -> 14 step is checked whole by its own tests. */
+const V14_CLASS_MOVES = ['heavySlam', 'armourBreak', 'bulwark', 'taunt', 'mend', 'cleanse', 'weaken', 'foresight', 'energyDrain', 'switcheroo'];
+function asV13(save) {
+  const s = JSON.parse(JSON.stringify(save));
+  if (!s || typeof s !== 'object' || s.version !== 14) return s;
+  const keeper = Object.values(s.habitats || {}).some(h => h && h.keeper >= 1);
+  for (const h of Object.values(s.habitats || {})) if (h) for (const f of ['keeper', 'pool', 'kW', 'kBanked', 'tendW']) delete h[f];
+  for (const c of Object.values(s.creatures || {})) if (c && Array.isArray(c.skills)) c.skills = c.skills.filter(k => !(k && V14_CLASS_MOVES.includes(k.id) && k.rank === 1));
+  delete s.trainers;
+  if (!('collectPool' in s)) s.collectPool = 0;
+  if (s.upgrades && !('autoCollector' in s.upgrades)) s.upgrades.autoCollector = keeper;
+  return s;
+}
+const readAsV13 = r => ({ ...r, ...(r.live ? { live: asV13(r.live) } : {}), ...(r.stored ? { stored: asV13(r.stored) } : {}) });
 /** Brief 076: an older save as the 11 -> 12 step leaves its untouched parts (battle.dailyWins is dropped), to compare. */
 function asV12(save) {
   const s = JSON.parse(JSON.stringify(save));
@@ -3561,8 +3577,8 @@ await test('brief 046 migration: a v9 save boots as v10 with exactly the base an
   // Brief 058, 076: the save goes on to v12; the v9 -> v10 checks below read it with the v11 and v12 fields taken out.
   const a = { ...a0, live: withoutV11(a0.live), stored: withoutV11(a0.stored) };
   const v9 = JSON.parse(raw);
-  assert(a.schema === 13, `the save schema should be 13 (brief 087 pins this; brief 046 made it 10): ${a.schema}`);
-  assert(a.live.version === 13 && a.stored.version === 13 && a.off === null, `the v9 save should load through v10, v11 and v12 as v13, be stored as v13 and keep saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
+  assert(a.schema === 14, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13; brief 046 made it 10): ${a.schema}`);
+  assert(a.live.version === 14 && a.stored.version === 14 && a.off === null, `the v9 save should load through v10, v11 and v12 as v14, be stored as v14 and keep saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
   // Exactly the expected discoveries, live and stored.
   for (const [where, disc] of [['live', a.live.discovered], ['stored', a.stored.discovered]]) {
     const got = splitDex(disc);
@@ -3610,7 +3626,7 @@ await test('brief 046 migration: a v9 save boots as v10 with exactly the base an
   await page.waitForSelector('#tabs .tab');
   await page.waitForTimeout(300);
   const c = await read();
-  assert(c.live.version === 13 && canon(c.live.discovered) === canon(before.stored.discovered) && canon(c.live.dexV9) === canon(v9.discovered),
+  assert(c.live.version === 14 && canon(c.live.discovered) === canon(before.stored.discovered) && canon(c.live.dexV9) === canon(v9.discovered),
     'loading the migrated save again changed its Dex');
   b = await backupsOf(page);
   assert(b.length === 1 && b[0].v === raw, `loading the migrated save again wrote another backup: ${b.map(x => x.k)}`);
@@ -3636,7 +3652,7 @@ await test('brief 046 migration: a v9 save with no hybrids is unchanged except t
       found: Object.keys(S.discovered).length };
   });
   out.stored = withoutV11(out.stored); // briefs 058, 076: the save goes on to v12; compare the v9 -> v10 part as before
-  assert(out.stored.version === 13 && canon(out.stored.discovered) === canon(v9.discovered) && canon(out.stored.dexV9) === canon(v9.discovered),
+  assert(out.stored.version === 14 && canon(out.stored.discovered) === canon(v9.discovered) && canon(out.stored.dexV9) === canon(v9.discovered),
     'a v9 save with no hybrids should keep its Dex exactly');
   for (const k of Object.keys(v9)) {
     if (['version', 'lastSeen', 'resources', 'collectPool', 'counters', 'objectives'].includes(k)) continue;
@@ -3658,7 +3674,7 @@ await test('brief 046 migration: a v9 save with no hybrids is unchanged except t
 });
 
 await test('brief 046 migration: a newer-version save with a v9-shaped Dex is never touched: no rebuild, no backup, saving off', async () => {
-  const raw = dexV9Raw(s => { s.version = 14; }); // one past the current schema (13, brief 087)
+  const raw = dexV9Raw(s => { s.version = 15; }); // one past the current schema (14, economy brief A)
   const { page, ctx, errors } = await openPage(BASE, { init: seedEachLoad(raw) });
   await page.waitForTimeout(1200); // a couple of ticks
   const out = await page.evaluate(async () => {
@@ -3714,7 +3730,7 @@ await test('brief 046 migration (report 065 E4): if the backup cannot be written
     return { off: save.savingOffReason(), ok: save.saveGame(), stored: JSON.parse(localStorage.getItem('mft_save')), keys: Object.keys(localStorage).filter(k => k.includes('.backup')) };
   });
   const gotA = splitDex(a.stored.discovered);
-  assert(a.off === null && a.ok === true && a.stored.version === 13 && a.keys.length === 0, `with no room for a backup the save should still migrate and save: ${JSON.stringify({ off: a.off, ok: a.ok, v: a.stored.version, keys: a.keys })}`);
+  assert(a.off === null && a.ok === true && a.stored.version === 14 && a.keys.length === 0, `with no room for a backup the save should still migrate and save: ${JSON.stringify({ off: a.off, ok: a.ok, v: a.stored.version, keys: a.keys })}`);
   assert(sortedCounts(gotA.hybrid) === sortedCounts(truth.hybrid) && canon(a.stored.dexV9) === canon(JSON.parse(raw).discovered), 'migrated without a backup, the Dex should be rebuilt and the v9 log kept inside the save');
   assert(one.errors.length === 0, 'console errors: ' + one.errors.join(' | '));
   await one.ctx.close();
@@ -3736,7 +3752,7 @@ await test('brief 046 migration (report 065 E4): if the backup cannot be written
     const save = await import('/js/save.js');
     return { off: save.savingOffReason(), ok: save.saveGame(), stored: JSON.parse(localStorage.getItem('mft_save')), keys: Object.keys(localStorage).filter(k => k.includes('.backup')) };
   });
-  assert(c.off === null && c.ok === true && c.stored.version === 13 && c.keys.length === 0,
+  assert(c.off === null && c.ok === true && c.stored.version === 14 && c.keys.length === 0,
     `the migrated save should be stored once its backup made room, and later saves should work: ${JSON.stringify({ off: c.off, ok: c.ok, v: c.stored.version, keys: c.keys })}`);
   assert(sortedCounts(splitDex(c.stored.discovered).hybrid) === sortedCounts(truth.hybrid) && canon(c.stored.dexV9) === canon(JSON.parse(raw).discovered), 'the stored save should be the migrated one, with the v9 log inside');
   assert(two.errors.length === 0, 'console errors: ' + two.errors.join(' | '));
@@ -3826,7 +3842,7 @@ await test('brief 048 step 1 (report 067 F2): a v4 save keeps a base species fou
       v9: Object.fromEntries(Object.entries(S.dexV9).map(([k, e]) => [k, e.count])) };
   });
   const base = DEX_P2.owned.base, hybrid = DEX_P2.owned.hybrid;
-  assert(out.version === 13, `the v4 save should come through every step to v13 (brief 087): ${out.version}`);
+  assert(out.version === 14, `the v4 save should come through every step to v14 (brief 087): ${out.version}`);
   assert(out.owned[base] === 'tide|wyrm|brute' && out.owned[hybrid] === 'tide|wyrm|brute', `the probe's two creatures should both be tide|wyrm|brute: ${JSON.stringify(out.owned)}`);
   assert(out.v9['tide|wyrm|brute'] === 1, `the v9 log should hold one sighting in tide|wyrm|brute (the trap): ${JSON.stringify(out.v9)}`);
   const e = out.dex['tide|wyrm|brute'];
@@ -5026,10 +5042,10 @@ await test('brief 058 migration: the frozen v10 save boots as v11; each tier ban
       stages: Object.fromEntries(Object.values(S.creatures).map(c => [c.id, { stage: stageOf(c), key: intendedArtKey(c), dex: speciesSignature(c) }])),
       snapStages: p ? [stageOf(p.parentSnapshotA), stageOf(p.parentSnapshotB)] : null };
   });
-  const a = await read();
+  const a = readAsV13(await read()); // economy brief A: the v13 checks read the save with the 13 -> 14 step taken out
   // Brief 076: the save goes on through the 11 -> 12 step (its own test checks that step); the v11 fields are read here.
-  assert(a.schema === 13, `the save schema should be 13 (brief 087 pins this; brief 058 made it 11): ${a.schema}`);
-  assert(a.live.version === 13 && a.stored.version === 13 && a.off === null, `the v10 save should load and be stored as v13 with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
+  assert(a.schema === 14, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13; brief 058 made it 11): ${a.schema}`);
+  assert(a.live.version === 14 && a.stored.version === 14 && a.off === null, `the v10 save should load and be stored as v14 with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
   // Each creature: the E1 level from its tier, no XP, and the picture it showed under v10.
   for (const [id, c] of Object.entries(v10.creatures)) {
     const got = a.stored.creatures[id];
@@ -5158,11 +5174,12 @@ await test('brief 062 (review 081 E1, accepted): a migrated tier-7 creature is l
     return { version: S.version, level: c.level, xp: c.xp, xpTotal: c.xpTotal, stats: c.stats, mult: growthMult(c), m,
       rev: revenuePerSec(c), ruled: revenuePerSec(ruled), base: revenuePerSec({ ...c, level: 1 }), res: { ...S.resources } };
   }, id);
-  assert(r.version === 13, `the save should be v13 (through v11 and v12): ${r.version}`);
+  assert(r.version === 14, `the save should be v14 (through v11 and v12): ${r.version}`);
   assert(r.level === 11 && r.xp === 0 && r.xpTotal === 0, `a migrated tier-7 creature should be level 11 with no XP paid: ${JSON.stringify(r)}`);
   assert(JSON.stringify(r.stats) === JSON.stringify(v10.creatures[id].stats), `the step must not change stored stats: ${JSON.stringify(r.stats)}`);
   assert(Math.abs(r.m - 1.3) < 1e-9 && Math.abs(r.mult - r.m) < 1e-9, `level 11 should read stats ×1.3 (design 2b): ${r.mult}`);
-  assert(r.base > 0 && Math.abs(r.rev - r.ruled) < 1e-12, `revenuePerSec should equal the level-11 growth rule: ${r.rev} vs ${r.ruled}`);
+  // Economy brief A: earnings read the level (+4% a level above 1), not power: a level-11 creature earns ×1.4 of level 1.
+  assert(r.base > 0 && Math.abs(r.rev / r.base - 1.4) < 1e-9, `revenuePerSec should follow the level rule (×1.4 at level 11): ${r.rev} vs ${r.base}`);
   assert(r.rev > r.base * 1.2, `the migrated teen should earn its boost from the first load (${r.rev} vs level-1 ${r.base})`);
   assert(r.res.essence === v10.resources.essence && r.res.relics === v10.resources.relics, 'nothing is paid for the levels given');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
@@ -5231,8 +5248,9 @@ await test('brief 058: level and stage: XP curve (pinned from the design), stage
   assert(out.top.join() === `${out.maxLevel},0,3480,100,100`, `3,480 XP reaches ${out.maxLevel}; the 100 past it goes to the pool, not xpTotal: ${out.top}`);
   assert(out.after.join() === `${out.maxLevel},3480,150,1,14` && out.r6.toPool === 50 && out.r6.to === out.maxLevel, `XP at the top goes to the pool; one teen; 14 level-ups: ${out.after}`);
   assert(Math.abs(out.mult15 - 1.42) < 1e-9, `level 15 multiplies stats by 1.42: ${out.mult15}`);
-  assert(out.grownPower === Math.round(out.stored * 1.3) && Math.abs(out.lv11.rev / out.lv1.rev - out.grownPower / out.stored) < 1e-9 && out.lv11.rev > out.lv1.rev,
-    `revenue should read the grown power (×1.3 at level 11): ${JSON.stringify([out.lv1.rev, out.lv11.rev, out.grownPower, out.stored])}`);
+  // Economy brief A: earnings read the level (+4% a level), not power: level 11 earns ×1.4 of level 1.
+  assert(out.grownPower === Math.round(out.stored * 1.3) && Math.abs(out.lv11.rev / out.lv1.rev - 1.4) < 1e-9 && out.lv11.rev > out.lv1.rev,
+    `revenue should read the level (×1.4 at level 11): ${JSON.stringify([out.lv1.rev, out.lv11.rev, out.grownPower, out.stored])}`);
   assert(out.lv11.charm > out.lv1.charm, `happiness should read the grown charm: ${out.lv1.charm} -> ${out.lv11.charm}`);
   assert(out.lv11.upkeep === out.lv1.upkeep, `upkeep reads the stored vitality (no double effect): ${out.lv1.upkeep} vs ${out.lv11.upkeep}`);
   assert(out.lv11.hp > out.lv1.hp, `the Ring should read the grown vitality: ${out.lv1.hp} -> ${out.lv11.hp}`);
@@ -5445,7 +5463,7 @@ await test('brief 058: the Dex stage cards: a base species shows baby, kid and t
 // 070's probe_dist.mjs.
 // Brief 058: extended to the 10 -> 11 step: every save now comes through to v11, and the frozen v10 save is added; the
 // creatures' levels, the Dex bestLevel and the other v11 fields must match between dist/ and the sources too.
-await test('shipped build over http (051, 058): dist/ is a fresh build of the sources, and its v9 → v10 → v11 → v12 → v13 steps give the same Dex, dexV9, owed and claimed steps, relics, levels, v11, v12 and v13 fields and backup as the sources on the frozen v9, v10, v11 and v12 saves, the P2 probe and an owed-step save', async () => {
+await test('shipped build over http (051, 058): dist/ is a fresh build of the sources, and its v9 → v10 → v11 → v12 → v13 → v14 steps give the same Dex, dexV9, owed and claimed steps, relics, levels, v11, v12, v13 and v14 fields and backup as the sources on the frozen v9, v10, v11 and v12 saves, the P2 probe and an owed-step save', async () => {
   // 1. dist/ must be what the sources build today (byte for byte), so a stale bundle fails here even if the
   //    behaviour below happens to agree. The build is deterministic (check.sh relies on that too).
   const fresh = join(SHIP_TMP, 'fresh051');
@@ -5484,6 +5502,8 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
       pending: s.pendingFusion, lineage: s.lineage, clock: typeof s.clock?.maxSeen === 'number',
       limits: s.limits ?? null, grantsApplied: s.grantsApplied ?? null, rev: s.rev ?? null, deviceId: s.deviceId ?? null, dailyWins: s.battle?.dailyWins,
       shop: s.shop ?? null, now: Date.now(),
+      trainers: s.trainers ?? null, collectPool: 'collectPool' in s, autoCollector: s.upgrades && 'autoCollector' in s.upgrades,
+      coins: s.resources.coins,
       backups, sw: !!navigator.serviceWorker?.controller };
   });
   async function migrate(base, raw, withWorker) {
@@ -5512,8 +5532,8 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
       const seeded = JSON.parse(raw);
       const seededCount = Object.keys((seeded.version >= 10 ? seeded.dexV9 : seeded.discovered) || {}).length;
       assert(d.sw, `${name}: the dist page was not under the service worker`);
-      assert(d.version === CONFIG.save.schemaVersion && s.version === CONFIG.save.schemaVersion && CONFIG.save.schemaVersion === 13,
-        `${name}: both should migrate to v13 (dist ${d.version}, source ${s.version})`);
+      assert(d.version === CONFIG.save.schemaVersion && s.version === CONFIG.save.schemaVersion && CONFIG.save.schemaVersion === 14,
+        `${name}: both should migrate to v14 (dist ${d.version}, source ${s.version})`);
       // The seeded save is the one that loaded: its v9 log is kept as dexV9 (a fresh game would have none).
       assert(d.dexV9 && Object.keys(d.dexV9).length === seededCount, `${name}: dist dexV9 should hold the seeded ${seededCount} entries: ${d.dexV9 && Object.keys(d.dexV9).length}`);
       // Brief 058: the 10 -> 11 step ran in dist/: every creature has its E1 level and every Dex entry a bestLevel.
@@ -5533,8 +5553,19 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
       for (const x of [d, s]) assert(x.shop && Math.abs(x.shop.r - Math.floor(x.now / 1000 / 14400)) <= 1 && canon(x.shop.bought) === '[0,0]', `${name}: v13 shop field: ${JSON.stringify(x.shop)}`);
       for (const f of ['discovered', 'dexV9', 'owed', 'claimed', 'relics', 'rebuild', 'creatures', 'habitats', 'xpPool', 'items', 'xpFights', 'growthCounters', 'pending', 'lineage'])
         assert(canon(d[f]) === canon(s[f]), `${name}: ${f} differs between dist/ and the sources:\n dist   ${canon(d[f]).slice(0, 400)}\n source ${canon(s[f]).slice(0, 400)}`);
-      // The backup made before the step is the save exactly as stored, in both (none for a v12 save: 12 -> 13 adds a field).
-      const wantBackups = name === 'frozenV12' ? 0 : 1;
+      // Economy brief A: the 13 -> 14 step ran in dist/ too: every island has its chest, the collect pool is paid in and
+      // gone, the Auto-Collector flag gone, `trainers` added, and every creature holds its two class moves.
+      for (const x of [d, s]) {
+        assert(canon(x.trainers) === '{}' && !x.collectPool && !x.autoCollector, `${name}: v14 top-level fields: ${JSON.stringify([x.trainers, x.collectPool, x.autoCollector])}`);
+        assert(Object.values(x.habitats).every(h => Number.isInteger(h.keeper) && h.pool === 0 && Number.isInteger(h.kW) && h.kBanked === 0 && h.tendW === null),
+          `${name}: v14 habitat chest fields: ${canon(x.habitats).slice(0, 300)}`);
+        assert(Object.values(x.creatures).every(c => Array.isArray(c.skills) && c.skills.filter(k => V14_CLASS_MOVES.includes(k.id) && k.rank === 1).length === 2),
+          `${name}: every creature should keep its two class moves`);
+      }
+      assert(d.coins === s.coins, `${name}: coins differ between dist/ and the sources: ${d.coins} vs ${s.coins}`);
+      // The backup made before the step is the save exactly as stored, in both (every frozen save now passes the
+      // 13 -> 14 step, which backs up first).
+      const wantBackups = 1;
       assert(d.backups.length === wantBackups && s.backups.length === wantBackups, `${name}: ${wantBackups} backup(s) each expected (dist ${d.backups.length}, source ${s.backups.length})`);
       if (wantBackups) assert(d.backups[0] === raw && s.backups[0] === raw, `${name}: the backup should be the seeded save byte for byte`);
       assert(d.errors.length === 0 && s.errors.length === 0, `${name}: console errors: ${[...d.errors, ...s.errors].join(' | ')}`);
@@ -5981,14 +6012,14 @@ await test('brief 067 UI: the Ring sells and seals a charge, the energy bar is a
   await page.click('#feed-grid .creature-card');
   await page.waitForSelector('#cfm-yes');
   const msg1 = await page.textContent('#modal');
-  assert(/1\/2 fed toward uncommon/.test(msg1) && /0\.25\/s outside a Meadow/.test(msg1), 'first feed dialog: ' + msg1);
+  assert(/1\/2 fed toward uncommon/.test(msg1) && /2\/min outside a Meadow/.test(msg1), 'first feed dialog: ' + msg1);
   await page.click('#cfm-yes');
   await page.waitForSelector('#feed-row');
   await page.click('#btn-feed');
   await page.waitForSelector('#feed-grid .creature-card');
   await page.click('#feed-grid .creature-card');
   await page.waitForSelector('#feed-upkeep');
-  assert(/an uncommon bills 0\.25\/s outside a Meadow/.test(await page.textContent('#feed-upkeep')), 'the step dialog shows the new upkeep');
+  assert(/an uncommon eats 2\/min outside a Meadow/.test(await page.textContent('#feed-upkeep')), 'the step dialog shows the new upkeep');
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 1, `feed dialog overflows by ${overflow}px`);
   await page.click('#cfm-yes');
@@ -6563,7 +6594,8 @@ await test('brief 076: the 4-hour clock: 500 collects in one window give at most
     // A fresh allowance: one refill's worth, counted in the current window.
     const fresh = Object.fromEntries(Object.keys(CONFIG.limits.allowances).map(k => [k, L.allowanceLeft(k, now)]));
     const ess0 = S.resources.essence, coll0 = S.counters.collects;
-    for (let i = 0; i < 500; i++) { S.collectPool = 10; collectRevenue(); }
+    const h0 = S.habitats[S.habitatOrder[0]];
+    for (let i = 0; i < 500; i++) { h0.pool = 10; collectRevenue(); } // economy brief A: the chests replace the collect pool
     const collected = { essence: S.resources.essence - ess0, collects: S.counters.collects - coll0, left: L.allowanceLeft('collectEssence') };
     S.resources.coins = 1e7;
     let bought = 0; while (Sh.buyEssence(1).ok && bought < 1000) bought++;
@@ -6897,9 +6929,9 @@ await test('brief 076 migration: the frozen v11 save boots as v12 with every fie
     const save = await import('/js/save.js');
     return { live: JSON.parse(JSON.stringify(S)), stored: JSON.parse(localStorage.getItem('mft_save')), schema: CONFIG.save.schemaVersion, off: save.savingOffReason(), now: Date.now() };
   });
-  const a = await read();
-  assert(a.schema === 13, `the save schema should be 13 (brief 087 pins this): ${a.schema}`);
-  assert(a.live.version === 13 && a.stored.version === 13 && a.off === null, `the v11 save should load and be stored as v13 (through v12) with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
+  const a = readAsV13(await read()); // economy brief A: the v13 checks read the save with the 13 -> 14 step taken out
+  assert(a.schema === 14, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13): ${a.schema}`);
+  assert(a.live.version === 14 && a.stored.version === 14 && a.off === null, `the v11 save should load and be stored as v14 (through v12) with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
   const s = a.stored;
   // The v12 fields.
   assert(canon(s.items) === canon({ tapX5: 6 }), `2 + 1 + 3 charges held should become 6 ×5 charges: ${JSON.stringify(s.items)}`);
@@ -7015,16 +7047,16 @@ await test('brief 082: export then import round-trips a v12 save exactly (apart 
     const written = JSON.parse(t.importSaveText(fromCode.save, 'new-device'));
     return { stored, code, file, fromCode, fromFile, written, version: S.version, oldId: S.deviceId };
   });
-  assert(out.version === 13, 'the test save should be v13: ' + out.version);
+  assert(out.version === 14, 'the test save should be v14: ' + out.version);
   assert(/^MFTS1\.[\w-]+\.[0-9a-z]+$/.test(out.code), 'the code should be MFTS1.<payload>.<checksum>: ' + out.code.slice(0, 40));
   assert(out.code.length < out.stored.length, `the code should be compressed (${out.code.length} vs save ${out.stored.length})`);
   const want = JSON.parse(out.stored);
   for (const [how, r] of [['code', out.fromCode], ['file', out.fromFile]]) {
     assert(r.ok, `the ${how} did not read back: ${r.message}`);
     assert(canon(r.save) === canon(want), `the ${how} does not carry the save exactly`);
-    assert(r.summary.version === 13 && r.summary.creatures === Object.keys(want.creatures).length && r.summary.coins === want.resources.coins && Number.isFinite(r.summary.exportedAt), `${how} summary: ${JSON.stringify(r.summary)}`);
+    assert(r.summary.version === 14 && r.summary.creatures === Object.keys(want.creatures).length && r.summary.coins === want.resources.coins && Number.isFinite(r.summary.exportedAt), `${how} summary: ${JSON.stringify(r.summary)}`);
   }
-  assert(JSON.parse(out.file).version === 13 && JSON.parse(out.file).save.version === 13, 'the file should carry the version');
+  assert(JSON.parse(out.file).version === 14 && JSON.parse(out.file).save.version === 14, 'the file should carry the version');
   assert(out.written.deviceId === 'new-device' && canon({ ...out.written, deviceId: 0 }) === canon({ ...want, deviceId: 0 }), 'the import text should be the save exactly, apart from deviceId');
   // Change the game, then import the code through the real UI.
   const replaced = await page.evaluate(async () => {
@@ -7037,7 +7069,7 @@ await test('brief 082: export then import round-trips a v12 save exactly (apart 
   await page.click('#imp-check');
   await page.waitForSelector('#imp-summary');
   const summary = await page.$eval('#modal', m => m.innerText);
-  assert(/Replace your current save\?/.test(summary) && summary.includes(String(Object.keys(want.creatures).length)) && /version 13/.test(summary) && /exported/.test(summary), 'the summary should show what the save holds and ask: ' + summary);
+  assert(/Replace your current save\?/.test(summary) && summary.includes(String(Object.keys(want.creatures).length)) && /version 14/.test(summary) && /exported/.test(summary), 'the summary should show what the save holds and ask: ' + summary);
   if (SHOT_082) await page.screenshot({ path: join(SHOT_082, 'import-summary-390.png') });
   await Promise.all([page.waitForEvent('load'), page.click('#cfm-yes')]);
   await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
@@ -7170,19 +7202,19 @@ await test('brief 082 (reviews 067, 070): a save with a null creature entry boot
   let o = await openPage(BASE, { init: seedOnce(nullRaw) });
   let st = await o.page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: Object.keys(S.creatures).length, has: '9999' in S.creatures, wins: S.battle.wins, v: S.version }; });
   const want = Object.keys(JSON.parse(nullRaw).creatures).length - 1;
-  assert(!st.has && st.n === want && st.wins === 9 && st.v === 13, 'a null creature entry should be dropped and the rest kept: ' + JSON.stringify(st));
+  assert(!st.has && st.n === want && st.wins === 9 && st.v === 14, 'a null creature entry should be dropped and the rest kept: ' + JSON.stringify(st));
   assert(o.errors.length === 0, 'console errors with a null creature entry: ' + o.errors.join(' | '));
   await o.ctx.close();
   // A v12 save whose version is the string "12": no step runs again (v7 -> v8 used to zero the Ring record).
   o = await openPage(BASE, { init: seedOnce(dexV11Raw(s => { s.version = '12'; Object.assign(s, { limits: {}, rev: 3, deviceId: 'e'.repeat(32), grantsApplied: [], items: { tapX5: 4 } }); s.battle.wins = 9; })) });
   st = await o.page.evaluate(async () => { const { S } = await import('/js/state.js'); return { wins: S.battle.wins, v: S.version, id: S.deviceId, x5: S.items.tapX5 }; });
-  assert(st.v === 13 && st.wins === 9 && st.id === 'e'.repeat(32) && st.x5 === 4, 'version "12" re-ran migration steps: ' + JSON.stringify(st));
+  assert(st.v === 14 && st.wins === 9 && st.id === 'e'.repeat(32) && st.x5 === 4, 'version "12" re-ran migration steps: ' + JSON.stringify(st));
   assert(o.errors.length === 0, 'console errors with version "12": ' + o.errors.join(' | '));
   await o.ctx.close();
   // The frozen v11 save with version "11" runs only v11 -> v12 (its charges become ×5s; its Ring record stays).
   o = await openPage(BASE, { init: seedOnce(dexV11Raw(s => { s.version = '11'; s.battle.wins = 9; })) });
   st = await o.page.evaluate(async () => { const { S } = await import('/js/state.js'); return { wins: S.battle.wins, v: S.version, x5: S.items.tapX5 }; });
-  assert(st.v === 13 && st.wins === 9 && st.x5 === 6, 'version "11" should run only the v11 -> v12 and v12 -> v13 steps: ' + JSON.stringify(st));
+  assert(st.v === 14 && st.wins === 9 && st.x5 === 6, 'version "11" should run only the v11 -> v12 and v12 -> v13 steps: ' + JSON.stringify(st));
   await o.ctx.close();
   // And the same through an import: a pasted save with version "9" reads as v9, not v1.
   o = await openPage();
@@ -7334,7 +7366,7 @@ await test('brief 085: the hand-over page carries a v12 save to the new address 
     await page.waitForSelector('#imp-summary');
     assert(await page.evaluate(() => location.hash) === '', 'the #import= fragment should be cleared from the address bar on arrival');
     const summary = await page.$eval('#modal', m => m.innerText);
-    assert(/Replace your current save\?/.test(summary) && summary.includes(`${Object.keys(want.creatures).length} creatures`) && /version 13/.test(summary), 'the import screen should show what the save holds and ask: ' + summary);
+    assert(/Replace your current save\?/.test(summary) && summary.includes(`${Object.keys(want.creatures).length} creatures`) && /version 14/.test(summary), 'the import screen should show what the save holds and ask: ' + summary);
     assert(!(await page.$('#tut-skip')), 'Cinder\'s tour must not open over the import');
     assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'the import screen overflows at 390 px');
     if (SHOT_085) await page.screenshot({ path: join(SHOT_085, 'import-arrival-390.png') });
@@ -7394,7 +7426,7 @@ await test('brief 085: a refused #import= code (bad checksum, newer version) cha
     assert(await page.evaluate(() => location.hash) === '', `${k}: the fragment should be cleared after a refusal`);
     assert(!(await page.$('#imp-summary')), `${k}: never reaches "Replace your current save?"`);
     const st = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { eggs: S.counters.eggsBought, id: S.deviceId, v: S.version }; });
-    assert(st.eggs === 4242 && st.id === codes.id && st.v === 13, `${k}: the game changed: ${JSON.stringify(st)}`);
+    assert(st.eggs === 4242 && st.id === codes.id && st.v === 14, `${k}: the game changed: ${JSON.stringify(st)}`);
     assert((await backupKeys(page)).join() === keysBefore.join(), `${k}: a refusal must not write a backup`);
     if (k === 'newer' && SHOT_085) await page.screenshot({ path: join(SHOT_085, 'import-refused-390.png') });
   }
@@ -7741,10 +7773,10 @@ await test('brief 087 migration: the frozen v12 save boots as v13 with `shop` (t
     const save = await import('/js/save.js');
     return { stored: JSON.parse(localStorage.getItem('mft_save')), schema: CONFIG.save.schemaVersion, off: save.savingOffReason(), now: Date.now() };
   });
-  const a = await read();
-  assert(a.schema === 13, `the save schema should be 13 (brief 087 pins this): ${a.schema}`);
+  const a = readAsV13(await read()); // economy brief A: the v13 checks read the save with the 13 -> 14 step taken out
+  assert(a.schema === 14, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13): ${a.schema}`);
   const s = a.stored;
-  assert(s.version === 13 && a.off === null, `the v12 save should be stored as v13 with saving on: ${s.version}, ${a.off}`);
+  assert(s.version === 14 && a.off === null, `the v12 save should be stored as v14 with saving on: ${s.version}, ${a.off}`);
   const W = Math.floor(a.now / 1000 / 14400);
   assert(s.shop && Math.abs(s.shop.r - W) <= 1 && canon(s.shop.bought) === '[0,0]', `shop: ${JSON.stringify(s.shop)} (window ${W})`);
   assert(Object.keys(s).sort().join() === [...Object.keys(v12), 'shop'].sort().join(), `the stored save's fields: ${Object.keys(s).sort()}`);
@@ -7754,12 +7786,12 @@ await test('brief 087 migration: the frozen v12 save boots as v13 with `shop` (t
   }
   assert(s.resources.essence === v12.resources.essence && s.resources.relics === v12.resources.relics, 'the step must pay or take nothing');
   assert(canon(s.limits) === canon(v12.limits) || Object.keys(s.limits).join() === Object.keys(v12.limits).join(), 'limits changed shape');
-  assert((await backupsOf(page)).length === 0, 'the 12 -> 13 step should write no backup');
+  assert((await backupsOf(page)).length === 1, 'the 12 -> 13 step writes no backup; the 13 -> 14 step after it writes one (economy brief A)');
   await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
-  const c = await read();
+  const c = readAsV13(await read());
   assert(canon(c.stored.shop) === canon(s.shop) && canon(c.stored.creatures) === canon(s.creatures) && canon(c.stored.lineage) === canon(s.lineage) && canon(c.stored.discovered) === canon(s.discovered),
     'loading the v13 save again changed it');
-  assert((await backupsOf(page)).length === 0, 'loading the v13 save again wrote a backup');
+  assert((await backupsOf(page)).length === 1, 'loading the v14 save again wrote a backup');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
   const raw99 = dexV12Raw(x => { x.version = 99; });
@@ -8747,6 +8779,331 @@ await test('fusion reveal: reduced motion plays a short still helix (1.5 s, no b
   assert(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });
+
+// ==============================================================================
+// Economy brief A (17 Dec 2026, economy one-pager sections 2, 4, 5, 8; save v14): island chests, Keepers, bands,
+// Tend, upkeep from the chest, the egg curve, away time, and the 13 -> 14 migration.
+
+/** In the page: an empty menagerie with one habitat of `biome` holding `n` creatures of `rarity`; returns its id. */
+const econSetup = async (page, { biome = 'ember', rarity = 'epic', n = 1, element = 'stone' } = {}) => page.evaluate(async ({ biome, rarity, n, element }) => {
+  const { S } = await import('/js/state.js');
+  const Ec = await import('/js/economy.js');
+  const Cr = await import('/js/creature.js');
+  for (const id of Object.keys(S.creatures)) Reflect.deleteProperty(S.creatures, id);
+  for (const id of S.habitatOrder) Reflect.deleteProperty(S.habitats, id);
+  S.habitatOrder.length = 0;
+  const h = Ec.makeHabitat(biome); S.habitats[h.id] = h; S.habitatOrder.push(h.id);
+  for (let i = 0; i < n; i++) {
+    const c = { ...Cr.makeBaseCreature({ element, rarity, seed: 9100 + i }), cls: 'seer', traits: [], habitatId: h.id };
+    c.stats = { ...c.stats, charm: 20, vitality: 0 };
+    S.creatures[c.id] = c;
+  }
+  S.upgrades.groundskeeper = false;
+  return h.id;
+}, { biome, rarity, n, element });
+
+await test('economy A: rates, bands and "earns, eats, nets" are CONFIG\'s (pinned from the one-pager); a chest fills at its net rate and stops at its Keeper size (Joyful +25%); upkeep comes from the chest, never the purse', async () => {
+  const { page, ctx, errors } = await openPage();
+  const hid = await econSetup(page);
+  const out = await page.evaluate(async hid => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Ec = await import('/js/economy.js');
+    const E = CONFIG.economy, f = [];
+    const pin = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) f.push(`${what}: ${JSON.stringify(a)}`); };
+    pin(E.earnPerMinByRarity, { common: 10, uncommon: 16, rare: 25, epic: 40, legendary: 65, mythic: 100 }, 'earn rates');
+    pin(E.upkeepPerMinByRarity, { common: 0, uncommon: 2, rare: 5, epic: 10, legendary: 20, mythic: 35 }, 'upkeep rates');
+    pin(E.chestByKeeper, [500, 1500, 5000, 15000, 40000, 100000], 'chest sizes');
+    pin(E.keeperCost.slice(1), [{ coins: 1500 }, { coins: 6000 }, { coins: 20000 }, { coins: 60000, relics: 1 }, { coins: 150000, relics: 2 }], 'Keeper costs');
+    pin([E.bands.grumpyBelow, E.bands.grumpyMult, E.bands.contentMult, E.bands.joyfulAt, E.bands.joyfulMult, E.bands.joyfulChestBonus, E.tend.happiness, E.tend.poolXp, E.earnPerLevel, E.offlineCapSeconds],
+      [40, 0.5, 1, 75, 1.5, 0.25, 20, 10, 0.04, 14400], 'bands, Tend, level, away cap');
+    const h = S.habitats[hid];
+    const c = Object.values(S.creatures)[0];
+    // One epic seer, level 1, Content (no match, charm 20 → 59): earns 40/min; vitality 0: eats the full 10/min.
+    const hp = Ec.happinessOf(c);
+    if (Ec.bandOf(hp) !== 'content') f.push('setup band ' + hp);
+    const pm = Ec.habitatPerSec(h);
+    if (Ec.perMin(pm.revenue) !== 40 || Ec.perMin(pm.maintenance) !== 10 || Ec.perMin(pm.net) !== 30) f.push('earns/eats/nets ' + JSON.stringify(pm));
+    // Level counts +4% a level; power does not.
+    c.level = 6; if (Ec.perMin(Ec.revenuePerSec(c)) !== 48) f.push('level 6 earns ' + Ec.perMin(Ec.revenuePerSec(c)));
+    c.level = 1; c.stats.power = 999; if (Ec.perMin(Ec.revenuePerSec(c)) !== 40) f.push('power should not count');
+    // Chest fill and cap per Keeper level, nothing to the purse with keepers off.
+    const coins0 = S.resources.coins;
+    for (let k = 0; k <= 5; k++) {
+      h.keeper = k; h.pool = 0;
+      Ec.economyTick(60, { keepers: false });
+      if (Math.abs(h.pool - 30) > 1e-6) f.push(`keeper ${k}: a minute should add 30, got ${h.pool}`);
+      Ec.economyTick(1e7, { keepers: false });
+      if (h.pool !== E.chestByKeeper[k] || Ec.chestCap(h) !== E.chestByKeeper[k]) f.push(`keeper ${k}: chest ${h.pool} cap ${Ec.chestCap(h)}`);
+    }
+    // Joyful (+happiness through a Tend and decorations): the chest holds 25% more, earnings ×1.5.
+    h.keeper = 2; h.decorations = 5; h.tendW = null; Ec.tendHabitat(h);
+    const jb = Ec.habitatHappiness(h);
+    if (jb.band !== 'joyful') f.push('should be joyful: ' + jb.avg);
+    if (Ec.chestCap(h) !== 6250) f.push('joyful Keeper 2 chest ' + Ec.chestCap(h));
+    if (Ec.perMin(Ec.revenuePerSec(c)) !== 60) f.push('joyful earns ' + Ec.perMin(Ec.revenuePerSec(c)));
+    h.decorations = 0; h.tendW = null;
+    // Upkeep larger than earnings: it empties the chest, never the purse.
+    E.upkeepPerMinByRarity.epic = 1000;
+    h.pool = 100;
+    Ec.economyTick(60, { keepers: true });
+    E.upkeepPerMinByRarity.epic = 10;
+    if (h.pool !== 0) f.push('a hungry island should empty its chest: ' + h.pool);
+    if (S.resources.coins !== coins0) f.push(`the purse changed: ${coins0} -> ${S.resources.coins}`);
+    // The reserve pen eats nothing.
+    c.habitatId = null; if (Ec.upkeepPerSec(c) !== 0 || Ec.revenuePerSec(c) !== 0) f.push('reserve should earn and eat nothing');
+    return f;
+  }, hid);
+  assert(out.length === 0, out.join(' | '));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('economy A: the Keeper moves at most one chest a 4-hour window while open (the clock guard holds the window); manual Collect is never capped and pays essence from the allowance; Keepers are bought per island', async () => {
+  const { page, ctx, errors } = await openPage();
+  const hid = await econSetup(page);
+  const out = await page.evaluate(async hid => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Ec = await import('/js/economy.js');
+    const L = await import('/js/limits.js');
+    const f = [], h = S.habitats[hid], P = CONFIG.limits.windowSeconds * 1000;
+    const now = (L.windowNo(Date.now()) * CONFIG.limits.windowSeconds + 60) * 1000; // a minute into a window
+    S.clock.maxSeen = now;
+    // Buying: locked until 15 collects; then 1,500 coins for level 1; level 4 also needs a relic.
+    S.counters.collects = 0; S.resources.coins = 1e6; S.resources.relics = 0;
+    if (Ec.buyKeeper(h).ok) f.push('Keeper bought while locked');
+    S.counters.collects = 15;
+    const c0 = S.resources.coins;
+    if (!Ec.buyKeeper(h).ok || h.keeper !== 1 || c0 - S.resources.coins !== 1500) f.push('Keeper 1 should cost 1,500');
+    Ec.buyKeeper(h); Ec.buyKeeper(h);
+    if (h.keeper !== 3 || Ec.buyKeeper(h).ok) f.push('Keeper 4 needs a relic: ' + h.keeper);
+    h.keeper = 1; h.kW = L.windowNo(now); h.kBanked = 0;
+    const cap = Ec.chestCap(h); // 1,500
+    S.resources.coins = 0;
+    h.pool = 1000; Ec.economyTick(0.001, { now });
+    if (S.resources.coins !== 1000 || h.kBanked !== 1000) f.push(`first move ${S.resources.coins} banked ${h.kBanked}`);
+    h.pool = 1000; Ec.economyTick(0.001, { now });
+    if (S.resources.coins !== cap || Math.floor(h.pool) !== 500) f.push(`budget: purse ${S.resources.coins} (cap ${cap}), chest ${h.pool}`);
+    h.pool = 800; Ec.economyTick(0.001, { now: now + 1000 });
+    if (S.resources.coins !== cap) f.push('the Keeper moved past one chest in a window');
+    // The clock moved back a day: no new window.
+    Ec.economyTick(0.001, { now: now - 86400000 });
+    if (S.resources.coins !== cap) f.push('a clock moved back started a new Keeper window');
+    // Next window: a fresh chest's worth.
+    Ec.economyTick(0.001, { now: now + P });
+    if (S.resources.coins !== cap + 800 || h.kBanked !== 800) f.push(`next window: purse ${S.resources.coins}, banked ${h.kBanked}`);
+    // Manual collect: uncapped, whole coins, one essence trickle per press from the allowance.
+    h.keeper = 0; h.pool = 450.7;
+    const p0 = S.resources.coins, e0 = S.resources.essence, n0 = S.counters.collects;
+    const got = Ec.collectHabitat(h);
+    if (got !== 450 || S.resources.coins - p0 !== 450 || Math.abs(h.pool - 0.7) > 1e-9 || S.counters.collects !== n0 + 1) f.push('manual collect ' + got);
+    if (S.resources.essence - e0 > CONFIG.economy.essenceTricklePerCollect) f.push('essence trickle too big');
+    // No Keeper, no auto move.
+    h.pool = 300; const p1 = S.resources.coins; Ec.economyTick(0.001, { now: now + P });
+    if (S.resources.coins !== p1) f.push('no Keeper should move nothing');
+    return f;
+  }, hid);
+  assert(out.length === 0, out.join(' | '));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('economy A: happiness bands (Grumpy under 40 ×0.5, Content ×1, Joyful 75+ ×1.5) and Tend (+20 happiness and +10 pool XP, once per island per 4-hour window, never refreshed by a clock moved back)', async () => {
+  const { page, ctx, errors } = await openPage();
+  const hid = await econSetup(page, { rarity: 'common' });
+  const out = await page.evaluate(async hid => {
+    const { S } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const Ec = await import('/js/economy.js');
+    const L = await import('/js/limits.js');
+    const f = [], h = S.habitats[hid];
+    const bands = [0, 39, 40, 74, 75, 100].map(Ec.bandOf).join();
+    if (bands !== 'grumpy,grumpy,content,content,joyful,joyful') f.push('bands ' + bands);
+    if ([Ec.bandMult('grumpy'), Ec.bandMult('content'), Ec.bandMult('joyful')].join() !== '0.5,1,1.5') f.push('band mults');
+    const now = (L.windowNo(Date.now()) * CONFIG.limits.windowSeconds + 60) * 1000;
+    S.clock.maxSeen = now;
+    const c = Object.values(S.creatures)[0];
+    const hp0 = Ec.happinessOf(c), xp0 = S.xpPool;
+    const r = Ec.tendHabitat(h, now);
+    if (!r.ok || S.xpPool - xp0 !== 10) f.push('tend ' + JSON.stringify(r));
+    // The +20 shows while the window lasts (checked against the real clock's window, as the game reads it).
+    h.tendW = L.windowNo(Date.now());
+    if (Ec.happinessOf(c) !== Math.min(100, hp0 + 20)) f.push(`tended happiness ${hp0} -> ${Ec.happinessOf(c)}`);
+    h.tendW = L.windowNo(now);
+    if (Ec.tendHabitat(h, now + 1000).ok) f.push('a second Tend in the same window');
+    if (Ec.tendHabitat(h, now - 86400000).ok) f.push('a clock moved back allowed a Tend');
+    if (!Ec.canTend(h, now + CONFIG.limits.windowSeconds * 1000)) f.push('the next window should allow a Tend');
+    // An empty island can't be tended.
+    const e = Ec.makeHabitat('meadow'); S.habitats[e.id] = e; S.habitatOrder.push(e.id);
+    if (Ec.tendHabitat(e, now).ok) f.push('an empty island was tended');
+    return f;
+  }, hid);
+  assert(out.length === 0, out.join(' | '));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('economy A: egg price is 100 + 50 an egg, capped at 1,000 (element pick +50% kept; the mercy rule still makes eggs free); the Auto-Collector is gone from the staff', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const Sh = await import('/js/shop.js');
+    const prices = [0, 1, 2, 4, 9, 14, 18, 19, 29, 49, 500].map(n => { S.counters.eggsBought = n; return Sh.eggPrice(); });
+    S.counters.eggsBought = 30;
+    const el = Sh.eggPrice('ember');
+    const saved = { ...S.creatures };
+    for (const id of Object.keys(S.creatures)) Reflect.deleteProperty(S.creatures, id);
+    const free = Sh.eggPrice();
+    Object.assign(S.creatures, saved);
+    return { prices, el, free, staff: Sh.STAFF.map(s => s.key) };
+  });
+  assert(out.prices.join() === '100,150,200,300,550,800,1000,1000,1000,1000,1000', `egg prices by eggs bought: ${out.prices}`);
+  assert(out.el === 1500, `an element egg at the cap: ${out.el}`);
+  assert(out.free === 0, 'the mercy rule should keep eggs free with no creatures');
+  assert(out.staff.join() === 'groundskeeper,fusionRitualist', `staff: ${out.staff}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('economy A: away time fills chests only (1 h, 4 h, 3 weeks capped at 4 h and one chest); a clock moved back pays nothing; the "While you were away" panel states the cap; the island panel shows chest, Keeper, Tend and earns-eats-nets at 390px', async () => {
+  // The away maths, in the page.
+  const { page, ctx, errors } = await openPage();
+  const hid = await econSetup(page);
+  const out = await page.evaluate(async hid => {
+    const { S } = await import('/js/state.js');
+    const Ec = await import('/js/economy.js');
+    const f = [], h = S.habitats[hid];
+    h.keeper = 1; h.kBanked = 0;
+    const coins0 = S.resources.coins;
+    const run = sec => { h.pool = 0; return Ec.applyOfflineProgress(sec); };
+    const r1 = run(3600);
+    if (Math.round(h.pool) !== 1500 || r1.seconds !== 3600) f.push(`1 h: ${h.pool}`); // 30/min × 60 = 1,800 → capped at Keeper 1's 1,500
+    h.keeper = 3;
+    const r1b = run(3600); if (Math.round(h.pool) !== 1800) f.push(`1 h at Keeper 3: ${h.pool}`);
+    const r4 = run(4 * 3600); if (Math.round(h.pool) !== 7200 || r4.seconds !== 14400) f.push(`4 h: ${h.pool}`);
+    const r3w = run(21 * 86400); if (Math.round(h.pool) !== 7200 || r3w.seconds !== 14400 || r3w.away !== 21 * 86400) f.push(`3 weeks: ${h.pool} over ${r3w.seconds}`);
+    h.keeper = 0; const rf = run(21 * 86400); if (h.pool !== 500 || !rf.full.includes(h.name)) f.push(`3 weeks no Keeper: ${h.pool} ${rf.full}`);
+    if (S.resources.coins !== coins0 || h.kBanked !== 0) f.push(`away time touched the purse or the Keeper: ${coins0} -> ${S.resources.coins}, ${h.kBanked}`);
+    return f;
+  }, hid);
+  assert(out.length === 0, out.join(' | '));
+  await ctx.close();
+  // A real return: a v14 save last seen an hour ago boots with its chests filled, the purse untouched, and the panel.
+  const made = await (async () => {
+    const p = await openPage();
+    await econSetup(p.page, { rarity: 'rare', n: 3, element: 'ember' });
+    const raw = await p.page.evaluate(async () => {
+      const { S } = await import('/js/state.js');
+      const h = S.habitats[S.habitatOrder[0]];
+      h.keeper = 1; h.decorations = 2; S.counters.collects = 20;
+      S.lastSeen = Date.now() - 3600 * 1000; S.clock.maxSeen = S.lastSeen;
+      return JSON.stringify(S);
+    });
+    await p.ctx.close();
+    return raw;
+  })();
+  const back = await openPage(BASE, { init: seedOnce(made) });
+  const st = await back.page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    return { pool: S.habitats[S.habitatOrder[0]].pool, coins: S.resources.coins, panel: document.getElementById('away-panel')?.innerText || '' };
+  });
+  const seeded = JSON.parse(made);
+  assert(st.coins === seeded.resources.coins, `away time must not touch the purse: ${seeded.resources.coins} -> ${st.coins}`);
+  assert(st.pool > 100, `the chest should have filled while away: ${st.pool}`);
+  assert(/While you were away/.test(st.panel) && /one full chest per island/.test(st.panel) && /4h 0m counted|at most\s+4h 0m/.test(st.panel.replace(/\s+/g, ' ')), 'the away panel should state the cap: ' + st.panel);
+  const overflow = await back.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `the Menagerie overflows by ${overflow}px at 390px`);
+  if (process.env.SHOT_ECON) await back.page.screenshot({ path: join(process.env.SHOT_ECON, 'econ-away-panel-390.png') });
+  // The island panel: chest, Keeper, Tend, earns-eats-nets; Tend and Collect work from it.
+  await back.page.click('#away-ok');
+  const blk = await back.page.$eval('#tab-menagerie .hb-chest', el => el.innerText);
+  assert(/Earns \d+, eats \d+, nets \d+/.test(blk.replace(/\s+/g, ' ')) && /Chest/.test(blk) && /Keeper Lv 1/.test(blk) && /Tend/.test(blk), 'island chest block: ' + blk);
+  const coins1 = await back.page.evaluate(async () => (await import('/js/state.js')).S.resources.coins);
+  await back.page.click('#tab-menagerie .hb-tend'); await back.page.waitForTimeout(200);
+  const after = await back.page.evaluate(async () => { const { S } = await import('/js/state.js'); const h = S.habitats[S.habitatOrder[0]]; return { tendW: h.tendW, coins: S.resources.coins }; });
+  assert(Number.isInteger(after.tendW), 'Tend from the island panel');
+  if (process.env.SHOT_ECON) {
+    await back.page.$eval('#tab-menagerie .hb-chest', el => el.scrollIntoView({ block: 'center' }));
+    await back.page.waitForTimeout(300);
+    await back.page.screenshot({ path: join(process.env.SHOT_ECON, 'econ-island-panel-390.png') });
+  }
+  await back.page.click('#tab-menagerie .hb-collect'); await back.page.waitForTimeout(200);
+  assert(await back.page.evaluate(async () => (await import('/js/state.js')).S.resources.coins) > coins1, 'Collect from the island panel pays');
+  // The List view keeps the same block.
+  await back.page.evaluate(async () => { (await import('/js/ui_world.js')).setMenagerieView('list'); (await import('/js/ui.js')).renderActiveTab(); });
+  await back.page.waitForTimeout(200);
+  assert(await back.page.$('#tab-menagerie .habitat .hb-chest .hb-collect'), 'the List view shows the chest block');
+  await back.page.evaluate(async () => { (await import('/js/ui_world.js')).setMenagerieView('island'); });
+  assert(back.errors.length === 0, 'console errors: ' + back.errors.join(' | '));
+  await back.ctx.close();
+  // The clock moved back: a save whose maxSeen is a day ahead of now pays no away time and shows no panel.
+  const ahead = JSON.parse(made); ahead.lastSeen = Date.now() - 3 * 86400 * 1000; ahead.clock.maxSeen = Date.now() + 86400 * 1000;
+  const cb = await openPage(BASE, { init: seedOnce(JSON.stringify(ahead)) });
+  const cs = await cb.page.evaluate(async () => { const { S } = await import('/js/state.js'); return { pool: S.habitats[S.habitatOrder[0]].pool, panel: !!document.getElementById('away-panel') }; });
+  assert(cs.pool < 5 && !cs.panel, `a clock moved back should pay no away time: ${JSON.stringify(cs)}`);
+  await cb.ctx.close();
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+});
+
+await test('economy A migration: a v13 save boots as v14 (collect pool paid in, Auto-Collector → Keeper 1 on every island, trainers, class moves kept); backed up first; idempotent; transfer round-trips v14 and still reads v13; a v15 save is left untouched', async () => {
+  const v13 = JSON.parse(dexV12Raw(s => {
+    s.version = 13; s.shop = { r: Math.floor(Date.now() / 1000 / 14400), bought: [0, 0] };
+    s.collectPool = 1234.6; s.upgrades = { ...(s.upgrades || {}), autoCollector: true };
+  }));
+  const raw = JSON.stringify(v13);
+  const { page, ctx, errors } = await openPage(BASE, { init: seedOnce(raw) });
+  const read = () => page.evaluate(async () => ({ live: JSON.parse(JSON.stringify((await import('/js/state.js')).S)), stored: JSON.parse(localStorage.getItem('mft_save')),
+    off: (await import('/js/save.js')).savingOffReason() }));
+  const a = await read();
+  const s = a.stored;
+  assert(s.version === 14 && a.off === null, `stored as v14 with saving on: ${s.version} ${a.off}`);
+  assert(!('collectPool' in s) && !('autoCollector' in s.upgrades) && canon(s.trainers) === '{}', 'collectPool and autoCollector gone, trainers added');
+  // Coins: the old balance + the pool's whole coins (ticks since boot only fill chests; the Keeper may have moved some).
+  const kept = Object.values(s.habitats).reduce((n, h) => n + h.kBanked, 0);
+  assert(s.resources.coins === v13.resources.coins + 1234 + kept, `coins: ${v13.resources.coins} + 1234 + ${kept} keeper = ${s.resources.coins}`);
+  assert(s.resources.essence === v13.resources.essence && s.resources.relics === v13.resources.relics, 'essence and relics untouched');
+  assert(Object.keys(s.habitats).length === Object.keys(v13.habitats).length && Object.values(s.habitats).every(h => h.keeper === 1 && Number.isInteger(h.kW) && h.tendW === null && h.pool >= 0),
+    'every island: Keeper 1 (the Auto-Collector), a chest, never tended: ' + canon(s.habitats).slice(0, 300));
+  for (const [id, c] of Object.entries(v13.creatures)) {
+    const got = s.creatures[id];
+    const moves = got.skills.filter(k => V14_CLASS_MOVES.includes(k.id) && k.rank === 1).map(k => k.id);
+    assert(moves.length === 2, `creature ${id} should hold its two class moves: ${JSON.stringify(got.skills)}`);
+    const { skills, ...rest } = got; const { skills: s0, ...rest0 } = c;
+    assert(canon(rest) === canon(rest0), `creature ${id} changed beyond its skills`);
+  }
+  for (const k of ['lineage', 'discovered', 'dexV9', 'pendingFusion', 'shop', 'items', 'grantsApplied', 'deviceId']) assert(canon(s[k]) === canon(v13[k]), `the step changed "${k}"`);
+  const b = await backupsOf(page);
+  assert(b.length === 1 && b[0].v === raw, 'the save should be backed up byte for byte before the step');
+  // Idempotent.
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  const c = await read();
+  for (const k of ['creatures', 'lineage', 'discovered', 'trainers', 'upgrades', 'habitatOrder']) assert(canon(c.stored[k]) === canon(s[k]), `loading the v14 save again changed "${k}"`);
+  assert(Object.values(c.stored.habitats).every(h => h.keeper === 1), 'Keepers kept on reload');
+  assert((await backupsOf(page)).length === 1, 'loading the v14 save again wrote a backup');
+  // Transfer: a v14 export reads back the same; a v13 file still reads (and comes in as v14); a v15 file is refused.
+  const t = await page.evaluate(async v13raw => {
+    const T = await import('/js/transfer.js');
+    const { S } = await import('/js/state.js');
+    const file = T.exportFileText(Date.now());
+    const back = await T.readTransfer(file);
+    const old = await T.readTransfer(v13raw);
+    const newer = await T.readTransfer(JSON.stringify({ ...JSON.parse(v13raw), version: 15 }));
+    return { ok: back.ok, same: back.ok && JSON.stringify(back.save.habitats) === JSON.stringify(S.habitats) && back.save.version === 14,
+      old: old.ok && old.summary.version === 13, newer: newer.ok === false && newer.why === 'newer' };
+  }, raw);
+  assert(t.ok && t.same && t.old && t.newer, 'transfer: ' + JSON.stringify(t));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  // A failed load is never overwritten: a v15 save stays byte for byte, saving off.
+  const raw15 = JSON.stringify({ ...v13, version: 15 });
+  const p2 = await openPage(BASE, { init: seedEachLoad(raw15) });
+  await p2.page.waitForTimeout(800);
+  const o = await p2.page.evaluate(async () => ({ stored: localStorage.getItem('mft_save'), off: (await import('/js/save.js')).savingOffReason() }));
+  assert(o.stored === raw15 && o.off === 'newer', `a v15 save should be untouched: ${JSON.stringify({ same: o.stored === raw15, off: o.off })}`);
+  await p2.ctx.close();
+});
+
 
 await browser.close();
 server.close();

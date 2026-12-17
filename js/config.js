@@ -52,22 +52,48 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   economy: {
     tickSeconds: 1,             // simulation granularity
-    // Revenue: coins/sec = rarityBase * (power/100) * happinessMult * habitatQualityMult * traits
-    rarityRevenuePerSec: {      // base coins/sec by rarity (before all multipliers)
-      common: 1.0, uncommon: 2.5, rare: 6.5, epic: 16, legendary: 42, mythic: 110,
+    // ---- Economy v14 (brief A, economy one-pager sections 2, 4, 5; Eugene 17 Dec "on a trial basis"). ----
+    // Every number below is a tuning knob: change it here and nothing else needs touching.
+    // Earnings per monster per MINUTE = earnPerMinByRarity × happiness band × (1 + earnPerLevel × (level − 1))
+    //   × class × traits (× themed exhibit, × the Meadow's exotic cut). Power and habitat quality no longer count.
+    earnPerMinByRarity: {       // base coins per minute by rarity (common to mythic is ×10, was ×110)
+      common: 10, uncommon: 16, rare: 25, epic: 40, legendary: 65, mythic: 100,
     },
-    // Maintenance: coins/sec drained per creature. Scales super-linearly with
-    // rarity so top creatures are only worth keeping if well-managed.
-    // ON-RAMP: commons are FREE to keep — a new player's roster can never
-    // bleed them dry. Upkeep is a mechanic you grow into as you fuse upward.
-    // NOTE: creatures housed in a SANCTUARY biome (see habitats.sanctuaryBiomes)
-    // bill NO upkeep at all — the meadow is the safe sandbox.
-    rarityMaintenancePerSec: {
-      common: 0, uncommon: 0.25, rare: 1.2, epic: 4, legendary: 14, mythic: 45,
+    earnPerLevel: 0.04,         // +4% earnings for each level above 1
+    // Upkeep per monster per MINUTE: the island's food bill, taken from that island's chest, NEVER from the purse.
+    // Meadow (sanctuary) residents and monsters in the reserve pen eat nothing. Vitality, class and traits still scale it.
+    upkeepPerMinByRarity: {
+      common: 0, uncommon: 2, rare: 5, epic: 10, legendary: 20, mythic: 35,
     },
+    // Happiness bands: three readable steps replace the old curve and the "earns nothing below 25" rule.
+    bands: {
+      grumpyBelow: 40,          // happiness under this is Grumpy...
+      grumpyMult: 0.5,          // ...and earns ×0.5
+      contentMult: 1.0,         // 40..74 is Content: ×1
+      joyfulAt: 75,             // happiness at or above this is Joyful...
+      joyfulMult: 1.5,          // ...and earns ×1.5
+      joyfulChestBonus: 0.25,   // a Joyful island's chest holds +25% (island happiness = its residents' average)
+    },
+    // Tend: one free tap per island per 4-hour window (CONFIG.limits.windowSeconds).
+    tend: {
+      happiness: 20,            // + happiness to every resident of the island until the window ends
+      poolXp: 10,               // + XP to the keeper's XP pool (S.xpPool) per Tend
+    },
+    // Chests and Keepers (per island). chestByKeeper[level] = the coins a chest holds; a chest fills at the island's
+    // net rate and stops when full. The Keeper (level 1+) moves coins from the chest to the purse while the game is
+    // open, up to one chest's worth per 4-hour window. Away time fills chests only. Manual taps are never capped.
+    chestByKeeper: [500, 1500, 5000, 15000, 40000, 100000], // Keeper level 0 (none, tap only) .. 5
+    keeperCost: [               // the price of reaching each Keeper level (index = level); [0] is unused
+      null,
+      { coins: 1500 },
+      { coins: 6000 },
+      { coins: 20000 },
+      { coins: 60000, relics: 1 },
+      { coins: 150000, relics: 2 },
+    ],
+    keeperUnlock: { counter: 'collects', at: 15 }, // the first Keeper is for hire after this many manual collects
+    offlineCapSeconds: 14400,   // away time counted up to 4 hours (each chest's size is the real cap)
     vitalityMaintDiscount: 0.5, // at vitality 100, maintenance is reduced by up to 50%
-    happinessRevenueCurve: 1.3, // revenueMult = (happiness/100)^this — unhappy creatures crater fast
-    unhappyThreshold: 25,       // below this happiness, a creature earns NOTHING (still costs maintenance!)
 
     // Happiness drivers (recomputed continuously, 0..100):
     happinessBase: 55,
@@ -77,8 +103,6 @@ export const CONFIG = {
     happinessCharmFactor: 0.2,  // + charm * this
     happinessDecorPer: 4,       // + per decoration in the habitat (see habitats.maxDecorations)
 
-    collectCapSeconds: 3600,    // uncollected revenue pool caps at 1 hour of income
-    offlineCapSeconds: 7200,    // offline progress simulated up to 2 hours
     offlineMinSeconds: 5,       // shorter absences than this aren't reported as offline progress
     maxTickGapSeconds: 5,       // one live tick simulates at most this much time (a slept tab catches up via offline progress, not here)
     startingCoins: 500,         // Cinder greets new keepers with this (was 250)
@@ -207,7 +231,8 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   shop: {
     eggCostCoins: 100,          // a base (tier-1, random element) creature egg
-    eggCostGrowth: 1.15,        // egg price ×1.15 per egg ever bought (soft cap on egg spam)
+    eggCostStep: 50,            // economy v14: +50 coins per egg ever bought...
+    eggCostCap: 1000,           // ...up to this price (10× the first egg); the element pick adds its surcharge on top
     elementEggSurcharge: 0.5,   // choosing the egg's element costs +50% on top of the egg price
     // Mercy rule: below this many creatures (a pending fusion's child counts
     // as one) eggs are free so the game can't softlock. Selling is refused
@@ -236,14 +261,12 @@ export const CONFIG = {
     radiantEggUnlockFusions: 15,
     radiantEggWeights: { common: 0, uncommon: 0, rare: 70, epic: 25, legendary: 5, mythic: 0 },
     // Staff / automation (one-time purchases):
-    autoCollectorCost: 1500,    // coins: collects revenue automatically every tick
     groundskeeperCost: 3,       // relics: +10 happiness to ALL creatures, forever
     groundskeeperHappiness: 10,
     fusionRitualistCost: 5,     // relics: fusion timers run 2x faster
     fusionRitualistSpeed: 2,
     // Staff unlock gates: hire becomes available once the lifetime counter reaches `at`.
     staffUnlocks: {
-      autoCollector:   { counter: 'collects', at: 15 },
       groundskeeper:   { counter: 'discoveries', at: 8 },
       fusionRitualist: { counter: 'fusions', at: 10 },
     },
@@ -469,7 +492,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 13,         // bump + add a migration in save.js when shape changes
+    schemaVersion: 14,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -485,6 +508,9 @@ export const CONFIG = {
                                 // v12: `limits` (4-hour allowances), items as one ×5 charge, `rev`, `deviceId`,
                                 //      `grantsApplied`; battle.dailyWins gone (brief 076)
                                 // v13: `shop` (the rotating shop's rotation number and copies bought per slot, brief 087)
+                                // v14: per-habitat chest { keeper, pool, kW, kBanked, tendW }; `collectPool` paid into
+                                //      the purse and gone; upgrades.autoCollector → Keeper 1 everywhere; `trainers`;
+                                //      creature.skills hold the class moves (economy brief A)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)

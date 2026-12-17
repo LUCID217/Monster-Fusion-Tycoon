@@ -20,7 +20,7 @@ import { DEX_PAGES, dexKey } from './dex.js';
 import { rollTraits } from './traits.js';
 import { computeChild, childSeedFor, fusionOdds, registerDiscovery } from './fusion.js';
 import { recordFusion } from './lineage.js';
-import { economyTick, totalPerSec, makeHabitat } from './economy.js';
+import { economyTick, makeHabitat, habitatPerSec, chestCap } from './economy.js';
 import { hashStr } from './rng.js';
 import { allowanceCap, windowNo } from './limits.js';
 import { artOptions, artStatus, intendedArtKey, resolveCreatureArt, stageOf, artImage, hybridPairOf, shownCode, creatureArtUrl } from './art.js';
@@ -41,10 +41,10 @@ const BIOMES = ['meadow', ...ELEMENT_CYCLE];
  *  economyTick floors coins at 0, so the refund is exactly what it drained. */
 export function tickEconomy(dt) {
   if (!devRuntime.upkeepPaused) { economyTick(dt); return; }
-  const before = S.resources.coins;
-  const { maintenance } = totalPerSec();
+  // Economy v14: upkeep comes out of each island's chest, so pausing it puts the eaten coins back into the chests.
+  const before = S.habitatOrder.map(hid => [S.habitats[hid], S.habitats[hid] ? habitatPerSec(S.habitats[hid]).maintenance : 0]);
   economyTick(dt);
-  S.resources.coins += Math.min(before, maintenance * dt);
+  for (const [h, m] of before) if (h && m > 0) h.pool = Math.min(chestCap(h), h.pool + m * dt);
 }
 
 /** Jump the game clock forward: economy, the pending fusion timer and (for a day or more) the

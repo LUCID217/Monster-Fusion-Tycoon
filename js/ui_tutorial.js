@@ -136,10 +136,10 @@ const STEPS = [
   {
     id: 'rarity', tab: 'den',
     say: () => {
-      const R = CONFIG.economy.rarityRevenuePerSec, pct = Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100);
+      const R = CONFIG.economy.earnPerMinByRarity, pct = Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100);
       return `Here's a big tip! <b>Rarer monsters earn way more</b> (a Rare makes about
         ${Math.round(R.rare / R.common)}× a Common). But from <b>Uncommon</b> up they also <b>cost upkeep</b>,
-        even waiting in the Reserve pen. 🌾 Meadows charge no upkeep, but Rare and better only earn ${pct}% there.`;
+        eaten out of their island's chest. 🌾 Meadows charge no upkeep, but Rare and better only earn ${pct}% there.`;
     },
     next: 'Good to know!',
   },
