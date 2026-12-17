@@ -33,7 +33,8 @@ export function settingsFrom(env) {
     testKey: /^sk_test_/.test(key) || /^rk_test_/.test(key),
     stripeKey: key,
     webhookSecret: String(e.STRIPE_WEBHOOK_SECRET || ''),
-    returnUrl: String(e.STORE_RETURN_URL || e.DEPLOY_PRIME_URL || e.URL || ''),
+    // Review 097 F2: only an explicit return address (set per deploy context); Netlify's runtime URL is production's.
+    returnUrl: String(e.STORE_RETURN_URL || ''),
   };
 }
 
@@ -181,7 +182,7 @@ export async function handleCreateCheckout(req, env, deps) {
 export async function handleWebhook(req, env, deps) {
   const s = settingsFrom(env);
   if (req.method !== 'POST') return json(405, { error: 'method' });
-  if (!s.webhookSecret) return json(503, { error: 'off' });
+  if (!s.enabled || !s.webhookSecret) return json(503, { error: 'off' }); // review 097 F4: the switch gates events too
   const raw = await req.text();
   const nowSec = Math.floor((deps.now ? deps.now() : new Date()).getTime() / 1000);
   if (!verifyStripeSignature(raw, req.headers.get('stripe-signature') || '', s.webhookSecret, nowSec)) return json(400, { error: 'signature' });
@@ -253,7 +254,8 @@ async function refunded(o, deps) {
 
 // --- store (the game's one window on its purchases) ------------------------------------------------------------------
 
-/** GET → { items, spentCents, capCents, entitlements, grants (paid, not yet claimed) }.
+/** GET → { items, spentCents, capCents, entitlements, grants (paid, not yet claimed), claimed (claimed in the last
+ *  LIMITS.claimedWindowDays, purchase still paid: the game applies any its save's grantsApplied lacks) }.
  *  POST { claim, grants: [ids] } → { grants } claimed under that claim id. The same claim id again returns the same
  *  grants (a lost answer is retried with the same id, so nothing is lost and nothing is applied twice). */
 export async function handleStore(req, env, deps) {
@@ -266,10 +268,17 @@ export async function handleStore(req, env, deps) {
   if (req.method === 'GET') {
     const purchases = await deps.store.purchasesFor(who.id);
     const grants = await deps.store.unclaimedGrants(who.id);
+    // Review 097 F1: grants already claimed (in the window) and still paid for, so the game re-applies any its
+    // current save lacks. The save's grantsApplied is the source of truth for "applied once".
+    const since = new Date(now.getTime() - LIMITS.claimedWindowDays * 86400000).toISOString();
+    const paidSessions = new Set(purchases.filter(p => p.status === 'paid').map(p => p.session_id));
+    const claimed = (await deps.store.claimedGrants(who.id, since))
+      .filter(g => g.status === 'granted' && paidSessions.has(g.session_id));
     return json(200, {
       items: itemsFor(purchases, now), spentCents: spentCents(purchases, now), capCents: LIMITS.monthlyCapCents,
       entitlements: entitlementsOf(purchases), blocked: purchases.some(p => p.status === 'disputed'),
       grants: grants.map(g => ({ id: g.id, item: g.item, contents: g.contents })),
+      claimed: claimed.map(g => ({ id: g.id, item: g.item, contents: g.contents })),
     });
   }
   if (req.method === 'POST') {

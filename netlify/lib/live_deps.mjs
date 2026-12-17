@@ -98,6 +98,9 @@ export function liveDeps(env) {
       async unclaimedGrants(userId) {
         return rows(await rest(`grants?user_id=eq.${enc(userId)}&status=eq.granted&claim_id=is.null&select=id,item,contents`));
       },
+      async claimedGrants(userId, sinceIso) {
+        return rows(await rest(`grants?user_id=eq.${enc(userId)}&claim_id=not.is.null&claimed_at=gte.${enc(sinceIso)}&select=id,item,contents,session_id,status`));
+      },
       async claimGrants(userId, claimId, ids) {
         if (ids.length) {
           await rest(`grants?user_id=eq.${enc(userId)}&status=eq.granted&claim_id=is.null&id=in.(${ids.map(enc).join(',')})`,

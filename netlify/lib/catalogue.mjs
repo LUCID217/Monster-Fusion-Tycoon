@@ -29,6 +29,9 @@ export const LIMITS = Object.freeze({
   // A checkout that is still open counts toward the cap until it expires (Stripe's shortest expiry is 30 minutes),
   // so two quick checkouts can't both slip under it.
   checkoutExpiresMinutes: 30,
+  // Review 097 F1: the store keeps listing grants already claimed for this long, so a save that lost one (the cloud
+  // save kept at sign-in, a backup restored, an import) applies it again, once (the save's grantsApplied decides).
+  claimedWindowDays: 90,
 });
 
 export function itemById(id) {

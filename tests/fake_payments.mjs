@@ -16,6 +16,7 @@ export const TEST_ENV = Object.freeze({
   STRIPE_SECRET_KEY: 'sk_test_fake_never_real',
   STRIPE_WEBHOOK_SECRET: 'whsec_fake_test_secret',
   URL: 'https://game.example.test/',
+  STORE_RETURN_URL: 'https://game.example.test/', // review 097 F2: required; URL alone no longer opens the store
 });
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'stripe');
@@ -71,9 +72,10 @@ export function createFakePayments() {
             if (g && g.status === status && !(claimed === false && g.claim_id)) Object.assign(g, copy(patch));
           },
           async unclaimedGrants(u) { return [...grants.values()].filter(g => g.user_id === u && g.status === 'granted' && !g.claim_id).map(copy); },
+          async claimedGrants(u, since) { return [...grants.values()].filter(g => g.user_id === u && g.claim_id && g.claimed_at >= since).map(copy); },
           async claimGrants(u, claim, ids) {
             for (const g of grants.values()) {
-              if (g.user_id === u && g.status === 'granted' && !g.claim_id && ids.includes(g.id)) { g.claim_id = claim; g.claimed_at = new Date().toISOString(); }
+              if (g.user_id === u && g.status === 'granted' && !g.claim_id && ids.includes(g.id)) { g.claim_id = claim; g.claimed_at = fake.now().toISOString(); }
             }
             return [...grants.values()].filter(g => g.user_id === u && g.claim_id === claim).map(copy);
           },
