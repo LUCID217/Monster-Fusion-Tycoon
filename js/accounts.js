@@ -230,7 +230,19 @@ export async function uploadNow({ force = false, keepalive = false } = {}) {
  * { kind: 'uploaded' | 'same' | 'choose' | 'cloud-newer' | 'offline' | 'blocked' | 'signed-out', cloud?, local? }.
  * 'choose' is also told to the listener, which shows both saves.
  */
-export async function signedIn() {
+// Review 097 F1: the cloud check in flight (or the last one), so the store waits for it before it claims or applies.
+let checking = Promise.resolve();
+/** Resolves once the current sign-in comparison with the cloud has finished (at once when none is running). */
+export function cloudCheckDone() { return checking.then(() => {}, () => {}); }
+/** True while this browser's save is held: the keeper hasn't chosen a save yet, or the cloud's is newer than this build. */
+export function saveOnHold() { return !!(rec && rec.hold); }
+
+export function signedIn() {
+  const run = compareWithCloud();
+  checking = run.catch(() => {});
+  return run;
+}
+async function compareWithCloud() {
   if (!accountsOn() || !hasSession() || !rec.user) return { kind: 'signed-out' };
   if (transferBlocked()) { setStatus('idle'); return { kind: 'blocked' }; } // saving is off here: touch nothing
   setStatus('busy');
@@ -293,6 +305,7 @@ export async function keepThisDevice(row) {
   rec.stamp = up.stamp; rec.pendingStamp = null; rec.hold = null; rec.lastUploadAt = Date.now(); rec.lastUploadRev = up.rev;
   write();
   setStatus('ok');
+  for (const fn of signInHooks) fn(); // review 097 F1: the save is settled, so the store may claim now
   return { ok: true, backupKey };
 }
 
@@ -356,8 +369,9 @@ export function startAccounts(onEvent) {
         if (!u) { tell('sign-in-failed', { offline: true }); carryOn(); return; }
         adoptSession(d, { id: String(u.id), email: String(u.email || '') });
         tell('signed-in', rec.user);
-        for (const fn of signInHooks) fn();
+        // Review 097 F1: compare with the cloud first; the store claims only once the save is settled.
         await signedIn();
+        for (const fn of signInHooks) fn();
       })();
     }
   } else if (back && back.refused) {

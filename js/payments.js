@@ -9,14 +9,17 @@
 // purchase record every time, never from the save; Lantern Night is also earned at 60 species in the Dex.
 //
 // The claim in flight is kept under its own key `mft_store`, outside the save: { pending: { claim, grants } | null }.
-// No save format change (schema 13: `grantsApplied` already exists). With CONFIG.payments.enabled false (or accounts off) nothing here runs.
+// Review 097 F1: the store also lists grants already claimed (90 days, still paid); any not in this save's
+// grantsApplied are applied once, so a save replaced at sign-in, restored or imported never loses a purchase. Nothing
+// is claimed or applied while the account holds the save (the "which save?" choice open, or the cloud's newer).
+// No save format change (`grantsApplied` exists since schema 12; the launch save is v14). With CONFIG.payments.enabled false (or accounts off) nothing here runs.
 // ============================================================================
 
 import { CONFIG } from './config.js';
 import { S } from './state.js';
 import { storeGet, storeSet, saveGame } from './save.js';
 import { grant, CURRENCIES } from './wallet.js';
-import { accountsOn, accessTokenForServer, onSignIn } from './accounts.js';
+import { accountsOn, accessTokenForServer, onSignIn, cloudCheckDone, saveOnHold } from './accounts.js';
 import { paymentsConfigured, fetchStore, claimGrants, createCheckout } from './net.js';
 
 const STORE_KEY = 'mft_store';
@@ -75,6 +78,16 @@ function applyGrant(g) {
   return 1;
 }
 
+/** Apply claimed grants this save lacks (review 097 F1). Saved at once; if the save can't be written here (another tab
+ *  wrote, saving off) nothing is lost: the server keeps listing them and the next load applies them to the stored save. */
+function reapplyClaimed(list) {
+  if (!Array.isArray(list)) return 0;
+  let n = 0;
+  for (const g of list) n += applyGrant(g);
+  if (n) saveGame();
+  return n;
+}
+
 /** Claim and apply what the server says is ours. The claim id is written before asking, and reused on a retry. */
 async function claim(tok, ids) {
   const l = readLocal();
@@ -104,6 +117,10 @@ export function refreshStore() {
 async function refreshOnce() {
   if (!paymentsOn()) return { done: 'off' };
   status = 'busy'; tell('status', status);
+  // Review 097 F1: never claim or apply into a save that may be about to be replaced. Wait for the sign-in comparison;
+  // while the keeper chooses a save (or the cloud's is newer than this build) grants stay on the server.
+  await cloudCheckDone();
+  if (saveOnHold()) { status = 'held'; tell('status', status); return { done: 'held' }; }
   const tok = await accessTokenForServer();
   if (!tok) { status = 'signed-out'; tell('status', status); return { done: 'signed-out' }; }
   // A claim whose answer was lost goes again first, with the same id.
@@ -116,6 +133,10 @@ async function refreshOnce() {
     return { done: status };
   }
   last = r.data;
+  // Review 097 F1: grants already claimed (by this browser or another, before a save was replaced) that this save
+  // hasn't applied: apply each once now. grantsApplied in the save is the source of truth.
+  if (saveOnHold()) { status = 'held'; tell('status', status); return { done: 'held' }; }
+  added += reapplyClaimed(r.data.claimed);
   const ids = Array.isArray(r.data.grants) ? r.data.grants.map(g => g && g.id).filter(x => typeof x === 'string') : [];
   const fresh = ids.filter(id => !applied().includes(id));
   if (fresh.length) added += await claim(tok, fresh);

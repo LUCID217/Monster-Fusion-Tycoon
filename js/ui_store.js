@@ -60,6 +60,7 @@ export async function showStoreModal() {
     body.querySelector('#store-signin').addEventListener('click', () => { closeModal(); showAccountModal(); });
     return;
   }
+  if (r.done === 'held') { body.textContent = 'Choose which save to keep first (👤 Account). Your purchases wait safely on your account until then.'; return; }
   if (r.done !== 'ok') { body.textContent = r.done === 'closed' ? 'The store is closed right now.' : 'You\'re offline. The store opens when you\'re back online.'; return; }
   body.classList.remove('dim');
   body.innerHTML = `
