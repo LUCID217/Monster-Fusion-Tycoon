@@ -579,6 +579,21 @@ export const CONFIG = {
     // volume × (1 + volumePerDecade × log10(amount)), capped at volumeMax; follows fusionReveal.sound.
     coinBurst: { min: 5, perDecade: 3, max: 16, maxBig: 28, spreadPx: 64, durationMs: 750, staggerMs: 22, sparkleRatio: 0.8, tapShieldMs: 350, tapShieldPx: 40,
       volume: 0.05, volumePerDecade: 0.12, volumeMax: 0.08, chinksMin: 5, chinksMax: 16 },
+    // Egg hatch juice (Eugene, 17 Dec 2026: "more juice for the egg cracks"; js/ui_hatch.js). Each tap wobbles the egg,
+    // grows its cracks and throws shell chips with a crack sound rising in pitch; the last tap splits the shell along
+    // its crack with a soft flash, element sparkles and the card popping out with a ding (NEW! for a first species).
+    // Presentation only: the creature is bought and saved before the egg shows. Reduced motion: no chips, sparkles,
+    // flash or split, a plain fade. `enabled: false` brings back the plain crack-and-reveal.
+    hatchJuice: {
+      enabled: true,
+      chipsPerTap: [5, 8, 11],  // shell chips thrown by tap 1, 2, 3 (later taps reuse the last)
+      burstMs: 420,             // shell split + flash before the card shows (a tap skips it)
+      flashMs: 320,             // the soft white flash
+      sparkles: [34, 46, 64, 86, 110, 140], // burst size by rarity, common .. mythic
+      doneLockMs: 300,          // the card's button ignores taps this long, so a rapid tap cannot close it unseen
+      crackHz: [520, 640, 790, 960], // pitch of the crack sound for tap 1, 2, 3 … (rises)
+      volume: 0.06,             // gentle; follows fusionReveal.sound
+    },
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
     moneyHintMs: 15000,         // brief 053: Cinder's one-time currency hint stays this long unless tapped away
     // Storybook Dex (brief 046): turning a page by swipe or drag.

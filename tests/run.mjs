@@ -9246,6 +9246,145 @@ await test('economy A migration: a v13 save boots as v14 (collect pool paid in, 
 });
 
 
+// --- Egg hatch juice (Eugene, 17 Dec 2026: "more juice for the egg cracks"; CONFIG.ui.hatchJuice, js/ui_hatch.js) ---
+const hatchShots = process.env.MFT_SHOTS || null;
+const openHatchTest = async (page, { isNew = true, rarity = 'uncommon', element = 'tide' } = {}) => page.evaluate(async ({ isNew, rarity, element }) => {
+  const { makeBaseCreature } = await import('/js/creature.js'); const { showHatch } = await import('/js/ui_hatch.js');
+  window.__hatchDone = false;
+  showHatch(makeBaseCreature({ element, rarity, seed: 4242 }), { eggKey: element, isNew }).then(() => { window.__hatchDone = true; });
+}, { isNew, rarity, element });
+const hatchState = page => page.evaluate(() => { const h = document.getElementById('hatch'); return { stage: +h.dataset.stage, phase: h.dataset.phase,
+  fx: +h.dataset.fx, cracksOn: h.querySelectorAll('.hatch-cracks path.on').length, cards: h.querySelector('#hatch-art')?.children.length || 0,
+  canvas: !!h.querySelector('.hatch-fx'), flash: !!h.querySelector('.hatch-flash'), halves: h.querySelectorAll('.hatch-half').length,
+  resultClass: h.querySelector('#hatch-result')?.className || '', skipShown: !h.querySelector('#hatch-skip')?.classList.contains('hidden'),
+  isNewBadge: !!h.querySelector('.hatch-new') }; });
+
+await test('egg hatch juice: each tap cracks further and throws chips, the last splits the shell with a flash and sparkles, the card pops once (390x844 DPR 3 shots)', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
+  await openHatchTest(page);
+  let st = await hatchState(page);
+  assert(st.stage === 0 && st.phase === 'crack' && st.cracksOn === 0 && st.canvas, 'a fresh egg is uncracked with its particle layer: ' + JSON.stringify(st));
+  let lastOn = 0, lastFx = 0;
+  for (let i = 1; i <= 2; i++) {
+    await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(60);
+    st = await hatchState(page);
+    assert(st.stage === i && st.phase === 'crack', `tap ${i} should be crack stage ${i}: ` + JSON.stringify(st));
+    assert(st.cracksOn > lastOn && st.fx > lastFx, `tap ${i} should grow the cracks and throw chips: ` + JSON.stringify(st));
+    lastOn = st.cracksOn; lastFx = st.fx;
+  }
+  assert(st.skipShown, 'the skip hint shows after the first crack');
+  const dpr = await page.evaluate(() => { const c = document.querySelector('.hatch-fx'); return c.width / c.clientWidth; });
+  assert(Math.abs(dpr - 3) < 0.01, 'the particle canvas draws at the device pixel ratio (3): ' + dpr);
+  await page.waitForTimeout(140);
+  if (hatchShots) await page.screenshot({ path: join(hatchShots, 'hatch-mid-crack-390x844@3x.png') });
+  await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(70);
+  if (hatchShots) await page.screenshot({ path: join(hatchShots, 'hatch-burst-390x844@3x.png') });
+  st = await hatchState(page);
+  assert(st.phase !== 'crack' && st.halves === 2 && st.fx > lastFx, 'the last tap splits the shell with sparkles: ' + JSON.stringify(st));
+  await page.waitForSelector('#hatch-result:not(.hidden)', { timeout: 3000 });
+  await page.waitForTimeout(250);
+  if (hatchShots) await page.screenshot({ path: join(hatchShots, 'hatch-card-390x844@3x.png') });
+  st = await hatchState(page);
+  assert(st.phase === 'result' && st.cards === 1 && /pop/.test(st.resultClass) && st.isNewBadge, 'the card pops out once with NEW!: ' + JSON.stringify(st));
+  for (let i = 0; i < 4; i++) await page.click('#hatch', { position: { x: 10, y: 10 }, force: true }); // taps on the backdrop never re-show the card
+  assert((await hatchState(page)).cards === 1, 'the card must show exactly once');
+  await page.click('#hatch-done');
+  assert(await page.evaluate(() => window.__hatchDone && document.getElementById('hatch').classList.contains('hidden')), 'Yay! closes the hatch');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('egg hatch juice: after the first crack a tap anywhere skips to the card; a tap during the burst skips it too', async () => {
+  const { page, ctx, errors } = await openPage();
+  await openHatchTest(page, { isNew: false });
+  await page.click('#hatch', { position: { x: 10, y: 10 }, force: true });
+  assert((await hatchState(page)).stage === 0 && (await hatchState(page)).phase === 'crack', 'no skip before the first crack');
+  await page.click('#hatch-egg', { force: true });
+  await page.click('#hatch', { position: { x: 10, y: 10 }, force: true });
+  let st = await hatchState(page);
+  assert(st.phase === 'result' && st.stage === 1 && st.cards === 1 && !st.isNewBadge, 'a tap after the first crack skips to the card: ' + JSON.stringify(st));
+  await page.click('#hatch-done');
+  await openHatchTest(page, { isNew: false });
+  for (let i = 0; i < 3; i++) await page.click('#hatch-egg', { force: true });
+  assert((await hatchState(page)).phase === 'burst', 'third tap starts the burst');
+  await page.click('#hatch', { position: { x: 10, y: 10 }, force: true });
+  st = await hatchState(page);
+  assert(st.phase === 'result' && st.cards === 1, 'a tap during the burst skips to the card: ' + JSON.stringify(st));
+  await page.click('#hatch-done');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('egg hatch juice: reduced motion has no chips, sparkles, flash or split; the egg fades and the card fades in', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openHatchTest(page);
+  for (let i = 1; i <= 3; i++) {
+    await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(40);
+    const st = await hatchState(page);
+    assert(st.stage === i && st.fx === 0 && !st.canvas && !st.flash && st.halves === 0, `reduced motion tap ${i}: ` + JSON.stringify(st));
+  }
+  await page.waitForSelector('#hatch-result:not(.hidden)', { timeout: 3000 });
+  const st = await hatchState(page);
+  assert(/fade/.test(st.resultClass) && !/pop/.test(st.resultClass) && st.cards === 1, 'the card fades in: ' + JSON.stringify(st));
+  await page.click('#hatch-done');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('egg hatch juice: rapid taps pay for and hatch the egg exactly once', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(250);
+  const before = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const { eggPrice } = await import('/js/shop.js');
+    S.resources.coins = 99000; return { coins: S.resources.coins, n: Object.keys(S.creatures).length, bought: S.counters.eggsBought, price: eggPrice(null) }; });
+  const after = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    document.getElementById('buy-egg').click();
+    const mid = { coins: S.resources.coins, n: Object.keys(S.creatures).length, bought: S.counters.eggsBought };
+    const egg = document.getElementById('hatch-egg'), h = document.getElementById('hatch');
+    for (let i = 0; i < 15; i++) { egg.click(); h.click(); } // a storm of taps on the egg and the backdrop, same frame
+    return mid;
+  });
+  await page.waitForTimeout(120);
+  for (let i = 0; i < 8; i++) await page.click('#hatch-egg', { force: true }).catch(() => {});
+  const st = await hatchState(page);
+  const end = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: Object.keys(S.creatures).length, bought: S.counters.eggsBought }; });
+  assert(after.coins === before.coins - before.price && after.bought === before.bought + 1 && after.n === before.n + 1, 'one egg bought: ' + JSON.stringify({ before, after }));
+  assert(end.n === after.n && end.bought === after.bought, 'tapping the egg never hatches or pays again: ' + JSON.stringify({ after, end }));
+  assert(st.phase === 'result' && st.cards === 1, 'one card: ' + JSON.stringify(st));
+  assert(await page.evaluate(() => !document.getElementById('hatch').classList.contains('hidden')), 'the rapid taps did not close the card before it was seen');
+  await page.waitForTimeout(350); await page.click('#hatch-done');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('egg hatch juice: the hatched creature, price and counters are identical with the juice on and off', async () => {
+  const seedPage = await openPage();
+  const raw = await seedPage.page.evaluate(async () => { const { S } = await import('/js/state.js'); S.resources.coins = 99000; (await import('/js/save.js')).saveGame(); return localStorage.getItem('mft_save'); });
+  await seedPage.ctx.close();
+  const hatchWith = async juice => {
+    const { page, ctx, errors } = await openPage(BASE, { init: seedEachLoad(raw) });
+    await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(250);
+    const out = await page.evaluate(async juice => {
+      const { S } = await import('/js/state.js'); const { CONFIG } = await import('/js/config.js');
+      CONFIG.ui.hatchJuice.enabled = juice;
+      const ids0 = new Set(Object.keys(S.creatures)), c0 = S.resources.coins;
+      const dn = Date.now, mr = Math.random; Date.now = () => 1.8e12; Math.random = () => 0.4321; // the same fresh seed both runs
+      try { document.getElementById('buy-egg').click(); } finally { Date.now = dn; Math.random = mr; }
+      const id = Object.keys(S.creatures).find(k => !ids0.has(k));
+      return { creature: JSON.stringify(S.creatures[id]), paid: c0 - S.resources.coins, bought: S.counters.eggsBought, discovered: Object.keys(S.discovered).length };
+    }, juice);
+    for (let i = 0; i < 3; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(60); }
+    await page.waitForSelector('#hatch-done:not([disabled])', { state: 'visible', timeout: 3000 }); await page.click('#hatch-done');
+    const saved = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return Object.keys(S.creatures).length; });
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+    return { ...out, saved };
+  };
+  const on = await hatchWith(true), off = await hatchWith(false);
+  assert(JSON.stringify(on) === JSON.stringify(off), `the hatch result must not depend on the juice:\n  on  ${JSON.stringify(on)}\n  off ${JSON.stringify(off)}`);
+});
+
 await browser.close();
 server.close();
 // Brief 072: a list entry that matches no test, or several, would silently skip or forgive the wrong test.

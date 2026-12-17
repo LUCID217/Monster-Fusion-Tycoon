@@ -498,6 +498,27 @@ h3 { font-size: 1rem; }
 .hatch-cracks { position: absolute; inset: 14% 22%; width: 56%; height: 72%; pointer-events: none; }
 .hatch-cracks path { fill: none; stroke: #2a2238; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .15s; }
 .hatch-cracks path.on { opacity: .85; }
+/* Hatch juice (CONFIG.ui.hatchJuice, js/ui_hatch.js): cracks grow along their length, with a light edge under each. */
+.hatch-egg.juice .hatch-cracks path { opacity: 1; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .2s ease-out; }
+.hatch-egg.juice .hatch-cracks path.sh { stroke: #fff8e8; stroke-width: 2; transform: translate(1.2px, 1.2px); opacity: .8; }
+.hatch-egg.juice .hatch-cracks path.on { stroke-dashoffset: 0; }
+#hatch.reduced .hatch-egg.juice .hatch-cracks path { transition: none; }
+.hatch-egg.juice.split { animation: none; }
+.hatch-egg.split .hatch-whole, .hatch-egg.split .hatch-cracks { visibility: hidden; }
+.hatch-egg .hatch-half { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; will-change: transform, opacity; }
+.hatch-egg.fadeout { animation: none; opacity: 0; transition: opacity .25s; }
+.hatch-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.hatch-flash { position: fixed; left: 0; top: 0; width: 420px; height: 420px; border-radius: 50%; pointer-events: none; opacity: 0; z-index: 1;
+  background: radial-gradient(circle, #fff 0 18%, var(--hc, #ffd36b) 36%, transparent 68%); will-change: transform, opacity; }
+.hatch-card { position: relative; }
+.hatch-skip { font-size: .78rem; margin-top: 6px; }
+.hatch-result { position: relative; }
+.hatch-result.pop { animation: hatchpop .42s cubic-bezier(.2,1.5,.4,1) both; }
+.hatch-result.fade { animation: hatchfade .3s ease both; }
+@keyframes hatchfade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hatchpop { 0% { transform: scale(.55); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+.hatch-new { position: absolute; top: -30px; left: 50%; transform: translateX(-50%) rotate(-4deg); z-index: 3;
+  background: #ffd36b; color: #2A2238; font-weight: 800; padding: 3px 14px; border-radius: 999px; border: 2px solid #2A2238; letter-spacing: .06em; }
 .hatch-egg.wobble { animation: eggwobble .4s ease; }
 .hatch-egg.burst { animation: eggburst .3s ease forwards; }
 .hatch-dots { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
