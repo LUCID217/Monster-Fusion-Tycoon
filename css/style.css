@@ -957,3 +957,64 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
   .isl-track, .isl-body, .isl-dot::after { transition: none; }
 }
 /* islands:end */
+
+/* world:start: the Menagerie as one floating island (js/ui_world.js, art map js/world_art.js, ISLAND_ART.md) */
+.wld-stage { padding: 8px 0 6px; overflow: hidden; scroll-margin-top: 64px; }
+.wld-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 10px 6px; }
+.wld-title { font-weight: 700; font-size: .9rem; }
+.wld-tools { display: inline-flex; gap: 4px; }
+.wld-tools button { min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 1rem; }
+.wld-viewport {
+  position: relative; overflow: hidden; height: clamp(260px, min(56vh, 92vw), 540px); touch-action: pan-y;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab;
+  background: radial-gradient(ellipse at 50% 30%, #4b3c8f 0%, #2a2160 45%, #140f33 100%);
+}
+.wld-backdrop { position: absolute; inset: 0; pointer-events: none; }
+.wld-bg, .wld-bg-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.wld-cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.wld-island, .wld-base { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
+.wld-ov { position: absolute; pointer-events: none; }
+.wld-zone { position: absolute; border-radius: 50%; cursor: pointer; outline: none; }
+.wld-zone.on { box-shadow: 0 0 0 4px #fff, 0 0 0 7px rgba(42, 34, 56, .55); }
+.wld-zone:focus-visible { box-shadow: 0 0 0 4px #ffd75e; }
+.wld-zone.locked { background: rgba(40, 36, 60, .28); }
+.wld-patch.locked { opacity: .8; }
+.wld-bld { position: absolute; cursor: pointer; }
+.wld-bld svg, .wld-bimg { width: 100%; height: 100%; display: block; }
+.wld-blv {
+  position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font: 700 11px/1 system-ui, sans-serif; color: #fff; background: #2A2238; border-radius: 8px; padding: 2px 5px;
+}
+/* A creature: its picture is ICON world units; the tap box reaches 76 units wide (about 44 px on a 390 px phone). */
+.wld-mon {
+  position: absolute; cursor: pointer; outline: none;
+  animation: wld-wander var(--wd, var(--wld-wander-ms, 5200ms)) ease-in-out infinite;
+}
+.wld-mon::before { content: ''; position: absolute; left: -13px; right: -13px; top: 0; bottom: -13px; } /* not upward: never over the row behind */
+.wld-mon:focus-visible .art { outline: 3px solid #ffd75e; border-radius: 50%; }
+.wld-mon .art { position: relative; width: 100%; height: 100%; }
+.wld-mon .art svg, .wld-mon .art img { width: 100%; height: 100%; display: block; }
+.wld-foot {
+  position: absolute; left: 16%; right: 16%; bottom: -4%; height: 16%; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(var(--depth-shadow-rgb), .4) 0%, rgba(var(--depth-shadow-rgb), 0) 70%);
+}
+@keyframes wld-wander {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(var(--wx, 8px), -4px); }
+  50% { transform: translate(0, var(--wy, 4px)); }
+  75% { transform: translate(calc(var(--wx, 8px) * -1), -3px); }
+}
+.wld-label {
+  position: absolute; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font: 700 13px/1 system-ui, sans-serif; color: #2A2238; background: rgba(255, 255, 255, .9);
+  border: 2px solid #2A2238; border-radius: 10px; padding: 4px 8px;
+}
+.wld-label.locked { color: #fff; background: rgba(42, 34, 56, .82); border-color: #fff; }
+.wld-more { margin-left: 5px; color: #fff; background: #e8603c; border-radius: 8px; padding: 1px 5px; }
+.wld-hint { font-size: .74rem; padding: 6px 10px 0; }
+.wld-zone-panel { border-left: 6px solid var(--biome, #8fbf5a); }
+.wld-zone-panel.locked button { min-height: 44px; }
+.wld-listbar { padding: 4px 2px 6px; }
+.wld-listbar button { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .wld-mon { animation: none; } }
+/* world:end */
