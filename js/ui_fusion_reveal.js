@@ -46,20 +46,22 @@ export function revealEnabled() {
 }
 
 // --- glow sprites (pre-drawn once per colour: drawImage is cheap, live gradients and blur are not) -------------
+const SPRITE_PX = 256;
 const sprites = new Map();
 function glowSprite(color) {
   let c = sprites.get(color);
   if (c) return c;
   c = document.createElement('canvas');
-  c.width = c.height = 64;
+  const S = SPRITE_PX; // sized for on-screen size x DPR (a ~50px glow at 3x is 150px), so it is never scaled up
+  c.width = c.height = S;
   const g = c.getContext('2d');
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
   grad.addColorStop(0, '#ffffff');
   grad.addColorStop(0.18, color);
   grad.addColorStop(0.5, color + '55');
   grad.addColorStop(1, color + '00');
   g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
+  g.fillRect(0, 0, S, S);
   sprites.set(color, c);
   return c;
 }
@@ -126,11 +128,13 @@ export function drawHelix(g, w, h, t, { colA, colB, power = 0.5, pulse = 1, band
     pts.push({ y, xa: cx + amp * Math.sin(th), xb: cx - amp * Math.sin(th), za: Math.cos(th), glow });
   }
   // Rungs first (behind the strand lights).
-  g.lineWidth = 2;
+  g.lineWidth = 2; // CSS px; rung y snapped to whole device pixels so the lines stay crisp
+  const dprNow = g.getTransform().a || 1;
   for (let i = 0; i <= N; i += 3) {
     const p = pts[i];
+    const sy = Math.round(p.y * dprNow) / dprNow;
     g.strokeStyle = `rgba(255,255,255,${(0.12 + 0.5 * p.glow).toFixed(3)})`;
-    g.beginPath(); g.moveTo(p.xa, p.y); g.lineTo(p.xb, p.y); g.stroke();
+    g.beginPath(); g.moveTo(p.xa, sy); g.lineTo(p.xb, sy); g.stroke();
   }
   // Strand lights: the back strand first, nearer and lit points bigger.
   const dot = (spr, x, y, z, glow) => {
@@ -154,8 +158,20 @@ export function parentColors(child) {
   return [ca, cb];
 }
 
+// Real pixel ratio (cap 3). Frame-time guard: if frames average >20 ms over 1 s, step the cap down to 2 for good.
+let dprCap = 3, ftSum = 0, ftN = 0, ftT0 = 0, ftLast = 0;
+function frameGuard() {
+  const now = performance.now();
+  if (ftLast && now - ftLast < 250) { ftSum += now - ftLast; ftN++; } else { ftSum = 0; ftN = 0; ftT0 = now; }
+  ftLast = now;
+  if (now - ftT0 >= 1000) {
+    if (dprCap > 2 && ftN > 10 && ftSum / ftN > 20) dprCap = 2;
+    ftSum = 0; ftN = 0; ftT0 = now;
+  }
+}
 function sizeCanvas(cv) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  frameGuard();
+  const dpr = Math.min(dprCap, window.devicePixelRatio || 1);
   const w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d');
