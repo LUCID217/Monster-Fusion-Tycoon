@@ -8963,7 +8963,7 @@ await test('brief 094: sign in by emailed link, then the first upload; "continue
   await acctUntil(() => fake.rows.get(id), 5000, 'the first upload');
   const me = await page.evaluate(() => import('/js/state.js').then(({ S }) => ({ n: Object.keys(S.creatures).length, d: S.deviceId, v: S.version })));
   const row = fake.rows.get(id);
-  assert(row.version === 13 && me.v === 13 && row.creatures === me.n && row.save.deviceId === me.d && row.device_id === me.d && row.user_id === id, `first upload: ${JSON.stringify({ ...row, save: undefined })}`);
+  assert(row.version === 14 && me.v === 14 && row.creatures === me.n && row.save.deviceId === me.d && row.device_id === me.d && row.user_id === id, `first upload: ${JSON.stringify({ ...row, save: undefined })}`);
   assert(!(await page.isVisible('#acct-conflict')), 'no choice when the cloud had no save');
   assert(/signed in/.test(await page.textContent('#btn-account')), 'Settings shows signed in');
   await page.click('#btn-menu'); await page.click('#btn-account');
@@ -9480,7 +9480,7 @@ await test('brief 096: the starter pack can\'t be bought twice: a second checkou
 await test('brief 096: switched off (or without a Stripe TEST key) every payment function refuses; the shipped config has payments off, in test mode, with no price in the page', async () => {
   const fake = createFakePayments();
   const tok = fake.token(KEEPER);
-  for (const [what, env] of [['off', { ...TEST_ENV, PAYMENTS_ENABLED: 'false' }], ['unset', {}], ['live key', { ...TEST_ENV, STRIPE_SECRET_KEY: 'sk_live_x' }], ['no key', { ...TEST_ENV, STRIPE_SECRET_KEY: '' }]]) {
+  for (const [what, env] of [['off', { ...TEST_ENV, PAYMENTS_ENABLED: 'false' }], ['unset', {}], ['live key', { ...TEST_ENV, STRIPE_SECRET_KEY: 'sk_live_x' }], ['no key', { ...TEST_ENV, STRIPE_SECRET_KEY: '' }], ['no return address (review 097 F2: Netlify\'s URL is production\'s)', { ...TEST_ENV, STORE_RETURN_URL: '' }]]) {
     const c = await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item: 'pouch' } }), env, fake.deps());
     const s = await PAY.handleStore(fnReq('store', { token: tok }), env, fake.deps());
     assert(c.status === 503 && s.status === 503, `${what}: create-checkout ${c.status}, store ${s.status}`);
@@ -9632,6 +9632,98 @@ await test('brief 096: a claim whose answer is lost is retried with the same cla
   await acctUntil(async () => JSON.parse(await page.evaluate(() => localStorage.getItem('mft_store'))).pending === null, 6000, 'the repeated claim');
   assert(await relicsNow() === relics0 + 3, `a repeated claim applied twice: relics ${await relicsNow()}`);
   await ctx.close();
+});
+
+
+// --- Review 097 F1 (mft/purchases, launch ship item 12): a player who pays gets it exactly once, whatever replaces the save ---
+/** Pay for `item` as `email`'s keeper through the real handlers (checkout, then the signed webhook). Returns the grant id. */
+async function paidGrant(fsb, fpay, item, email = EMAIL) {
+  const tok = fpay.token(fsb.userId(email), email);
+  const r = await resJson(await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item } }), TEST_ENV, fpay.deps()));
+  assert(r.status === 200, `checkout ${item}: ${r.status}`);
+  const sid = fpay.sessions[fpay.sessions.length - 1].id;
+  assert((await hook(fpay, fpay.completedEvent(sid))).data.done === 'granted', 'webhook');
+  return fpay.grants.get(sid).id;
+}
+const appliedIds = page => page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')).grantsApplied || []);
+
+await test('review 097 F1: a purchase waiting at sign-in is never lost on "keep the cloud save": nothing is claimed while the choice is open, and the kept save gets the essence once, also across reloads', async () => {
+  const fsb = createFakeSupabase(), fpay = createFakePayments();
+  const { page, ctx, errors } = await openPage(BASE, { setup: paymentsOnSetup(fsb, fpay) });
+  await setCoins(page, 4321);
+  const cloudSave = await saveFrom(page, 777777, 'other-device');
+  const cloudEssence = cloudSave.resources.essence;
+  fsb.seed(EMAIL, rowOf(cloudSave, 'other-stamp'));
+  const gid = await paidGrant(fsb, fpay, 'satchel');
+  await signIn(page, fsb);
+  await page.waitForSelector('#acct-conflict');
+  await page.waitForTimeout(1500);
+  assert(![...fpay.grants.values()][0].claim_id, 'the grant was claimed while the keeper was choosing a save');
+  assert(!(await appliedIds(page)).includes(gid), 'the grant went into the save about to be replaced');
+  await Promise.all([page.waitForNavigation(), page.click('#acct-keep-cloud')]);
+  await page.waitForSelector('#tabs .tab');
+  await acctUntil(async () => (await essenceOf(page)) === cloudEssence + 400, 6000, 'the satchel in the kept cloud save');
+  await acctUntil(async () => (await savedEssence(page)) === cloudEssence + 400, 4000, 'the grant saved');
+  for (let i = 0; i < 2; i++) { await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(1500); }
+  assert(await essenceOf(page) === cloudEssence + 400, `applied more than once: ${await essenceOf(page)} (cloud had ${cloudEssence})`);
+  assert(JSON.stringify(await appliedIds(page)) === JSON.stringify([gid]), `grantsApplied: ${JSON.stringify(await appliedIds(page))}`);
+  assert(errors.length === 0, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('review 097 F1: a purchase claimed before the save was replaced (claimed on the old save, then an older save restored) comes back once; a refunded one does not', async () => {
+  const fsb = createFakeSupabase(), fpay = createFakePayments();
+  const { page, ctx, errors } = await openPage(BASE, { setup: paymentsOnSetup(fsb, fpay) });
+  await signIn(page, fsb);
+  const before = await page.evaluate(() => localStorage.getItem('mft_save')); // the save before any purchase
+  const e0 = JSON.parse(before).resources.essence, r0 = JSON.parse(before).resources.relics;
+  const gid = await paidGrant(fsb, fpay, 'satchel');
+  const refundedSid = (await paidGrant(fsb, fpay, 'relic-trio'), fpay.sessions[fpay.sessions.length - 1].id);
+  await page.reload(); await page.waitForSelector('#tabs .tab');
+  await acctUntil(async () => (await appliedIds(page)).length === 2, 6000, 'both grants claimed and saved');
+  assert([...fpay.grants.values()].every(g => g.claim_id), 'not claimed on the server');
+  assert((await hook(fpay, fpay.refundEvent(refundedSid))).data.done === 'refunded', 'refund');
+  // The keeper's save goes back to one without either grant (a backup restore, an import, or another device's save).
+  const put = await page.evaluate(t => import('/js/save.js').then(({ replaceSave }) => replaceSave(t)), before);
+  assert(put.ok, `restore: ${JSON.stringify(put)}`);
+  await page.reload(); await page.waitForSelector('#tabs .tab');
+  await acctUntil(async () => (await savedEssence(page)) === e0 + 400, 6000, 'the claimed satchel re-applied to the older save');
+  for (let i = 0; i < 2; i++) { await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(1500); }
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')));
+  assert(s.resources.essence === e0 + 400 && s.resources.relics === r0, `once, refunded one left out: essence ${s.resources.essence - e0}, relics ${s.resources.relics - r0}`);
+  assert(JSON.stringify(s.grantsApplied) === JSON.stringify([gid]), `grantsApplied: ${JSON.stringify(s.grantsApplied)}`);
+  assert(errors.length === 0, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('review 097 F1: an interrupted grant (page gone after the server claimed it, before the save was written) arrives once; two tabs open at once apply it once', async () => {
+  const fsb = createFakeSupabase(), fpay = createFakePayments();
+  const A = await openPage(BASE, { setup: paymentsOnSetup(fsb, fpay) });
+  await signIn(A.page, fsb);
+  const e0 = await savedEssence(A.page);
+  const gid = await paidGrant(fsb, fpay, 'satchel');
+  // The crash: the server holds the claim under this browser's claim id, the save never got the essence or the id.
+  const claim = 'interruptedclaim0001';
+  const sid = fpay.sessions[0].id;
+  Object.assign(fpay.grants.get(sid), { claim_id: claim, claimed_at: new Date().toISOString() });
+  await A.page.evaluate(p => localStorage.setItem('mft_store', JSON.stringify({ pending: p })), { claim, grants: [gid] });
+  // Two tabs on the same save load at once.
+  const B = await A.ctx.newPage();
+  await Promise.all([A.page.reload(), B.goto(BASE)]);
+  await Promise.all([A.page.waitForSelector('#tabs .tab'), B.waitForSelector('#tabs .tab')]);
+  await acctUntil(async () => (await savedEssence(A.page)) === e0 + 400, 6000, 'the interrupted satchel');
+  await A.page.waitForTimeout(2500);
+  for (const p of [A.page, B]) { await p.reload(); await p.waitForSelector('#tabs .tab'); }
+  await A.page.waitForTimeout(2000);
+  const s = await A.page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')));
+  assert(s.resources.essence === e0 + 400, `two tabs, one grant: essence +${s.resources.essence - e0}`);
+  assert(JSON.stringify(s.grantsApplied) === JSON.stringify([gid]), `grantsApplied: ${JSON.stringify(s.grantsApplied)}`);
+  // Each tab's live game holds the grant at most once (the other tab may show play since, never a second +400).
+  const live = p => p.evaluate(id => import('/js/state.js').then(({ S }) => (S.grantsApplied || []).filter(x => x === id).length), gid);
+  const counts = [await live(A.page), await live(B)];
+  assert(counts.every(n => n <= 1) && await essenceOf(A.page) - e0 < 800 && await essenceOf(B) - e0 < 800, `a tab holds the purchase twice: ${JSON.stringify(counts)}`);
+  assert(A.errors.length === 0, `console errors: ${A.errors.join(' | ')}`);
+  await A.ctx.close();
 });
 
 
