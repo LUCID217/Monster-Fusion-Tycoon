@@ -8,7 +8,7 @@ import {
   CONFIG, ELEMENTS, ELEMENT_CYCLE, CLASSES, CLASS_KEYS, CLASS_RECIPES,
   overcomesTarget,
 } from './config.js';
-import { openModal, closeModal, fmt, currencyIcon } from './ui.js';
+import { openModal, closeModal, fmt, currencyIcon, toast } from './ui.js';
 import { TRAITS } from './traits.js';
 import { allowanceRefillText } from './limits.js';
 import { radiantEggOdds } from './shop.js';
@@ -22,17 +22,19 @@ import { radiantEggOdds } from './shop.js';
 export const MONEY = [
   {
     key: 'coins', icon: 'coin', emoji: '🪙', name: 'Coins',
-    get: () => `Monsters living in a habitat earn coins every second; tap <b>Collect</b> to bank them.
+    line: () => 'Coins run your islands: monsters fill each island\'s chest; tap Collect or hire a Keeper.',
+    get: () => `Monsters living on an island fill its chest; tap <b>Collect</b> (or hire the island's Keeper) to bank them.
       A daily objective pays ${fmt(CONFIG.objectives.dailyRewardCoins)}, a paid Ring win from ${fmt(CONFIG.battle.rewards.coinsBase)},
       and selling a monster pays coins too.`,
     use: () => `Running your menagerie: eggs (from ${fmt(CONFIG.shop.eggCostCoins)}, free while you own fewer than
       ${CONFIG.shop.mercyMinCreatures} monsters), fusions (${fmt(CONFIG.fusion.baseCostCoins)} for two freshly hatched monsters,
       less with 🌱 Fertile parents), new habitats (from ${fmt(CONFIG.habitats.newHabitatBaseCost)}), upgrades and decorations
-      (${fmt(CONFIG.habitats.decorationCost)} each). Upkeep is paid in coins too.`,
-    tip: () => 'Meadows charge no upkeep, so they can never drain your coins.',
+      (${fmt(CONFIG.habitats.decorationCost)} each), and each island's Keeper. Upkeep comes out of each island's chest, never your purse.`,
+    tip: () => 'Meadows charge no upkeep, and upkeep never touches the coins you have banked.',
   },
   {
     key: 'essence', icon: 'essence', emoji: '💠', name: 'Essence',
+    line: () => 'Essence fuels fusing: Collect, new species, dailies and Ring wins pay it.',
     get: () => `+${CONFIG.economy.essenceTricklePerCollect} each time you tap Collect
       (${allowanceRefillText('collectEssence')}), +${CONFIG.economy.discoveryEssenceBonus} for each new species,
       +${CONFIG.objectives.dailyRewardEssence} per daily objective and +${CONFIG.battle.rewards.essence} per paid Ring win.`,
@@ -43,10 +45,11 @@ export const MONEY = [
   },
   {
     key: 'relics', icon: 'relic', emoji: '🏺', name: 'Relics',
+    line: () => 'Relics buy permanent unlocks (staff, top Keeper levels): milestones pay them.',
     get: () => `Each milestone in the <b>Objectives</b> tab pays ${CONFIG.objectives.milestoneRelics} 🏺. The Shop forges one
       from ${fmt(CONFIG.shop.relicCostEssence)} 💠, or sells one for ${whole(CONFIG.shop.relicCostCoins)} 🪙
       (${allowanceRefillText('buyRelic')}).`,
-    use: () => `Staff who work for you forever: 🧑‍🌾 Groundskeeper (${CONFIG.shop.groundskeeperCost} 🏺) and
+    use: () => `Keeper levels 4 and 5 (${CONFIG.economy.keeperCost[4].relics} and ${CONFIG.economy.keeperCost[5].relics} 🏺), and staff who work for you forever: 🧑‍🌾 Groundskeeper (${CONFIG.shop.groundskeeperCost} 🏺) and
       🧙 Fusion Ritualist (${CONFIG.shop.fusionRitualistCost} 🏺). After ${CONFIG.shop.radiantEggUnlockFusions} fusions,
       a ✨ Radiant egg (${CONFIG.shop.radiantEggRelics} 🏺) hatches ${radiantOddsText()}.`,
     tip: () => `Relics are rare: breaking one only gives ${fmt(CONFIG.shop.essencePerRelic)} 💠. Save them for staff.`,
@@ -128,13 +131,16 @@ export function showHelp({ money = null } = {}) {
     ${sec('🏡 Habitats &amp; upkeep', `
       <p><b>Meadows are free.</b> Nothing living in a meadow costs upkeep, so it can never bankrupt you.
       Rare and better creatures only earn ${pct(CONFIG.habitats.sanctuaryExoticRevenueMult)} there.</p>
-      <p><b>Element habitats</b> (🔥⛰️❄️🌊🌿) pay much more, but uncommon and better creatures there charge upkeep
-      whether they earn or not.</p>
+      <p><b>Element habitats</b> (🔥⛰️❄️🌊🌿) pay much more, but uncommon and better creatures there eat upkeep.
+      Upkeep comes out of that island's chest, never your purse: each island shows "earns, eats, nets".</p>
+      <p><b>Chests and Keepers.</b> Each island fills a chest at its net rate until it is full. Tap Collect any time, or hire the
+      island's Keeper, who collects up to one chest every 4 hours while the game is open. Away time fills chests only.</p>
       <p>If you start losing coins, the Keeper's Advisor in the Menagerie tells you which creature is costing you and why.</p>`)}
     ${sec('😊 Happiness', `
       <p>Happy creatures earn more. Put a creature in a habitat that matches its element, add decorations,
-      don't overcrowd, and add a 🛡️ Guardian. Below ${CONFIG.economy.unhappyThreshold} happiness a creature
-      <i>sulks</i>: it earns nothing but still costs upkeep.</p>
+      don't overcrowd, add a 🛡️ Guardian, and <b>Tend</b> each island once every 4 hours (+${CONFIG.economy.tend.happiness}).
+      Three bands: 😠 Grumpy (under ${CONFIG.economy.bands.grumpyBelow}) earns ×${CONFIG.economy.bands.grumpyMult}, 🙂 Content ×${CONFIG.economy.bands.contentMult},
+      😄 Joyful (${CONFIG.economy.bands.joyfulAt}+) ×${CONFIG.economy.bands.joyfulMult}, and a Joyful island's chest holds ${Math.round(CONFIG.economy.bands.joyfulChestBonus * 100)}% more.</p>
       <p>Tap any creature to see exactly what it earns and costs.</p>`)}
     ${sec('🧬 Fusing', `
       <p>Pick two creatures in the <b>Fusion Chamber</b>. They are used up, and one new creature is born.
@@ -177,4 +183,8 @@ export function showHelp({ money = null } = {}) {
 }
 export function wireHelpButton() {
   document.getElementById('btn-help')?.addEventListener('click', () => showHelp());
+  // Economy v14 (checklist 9): tapping a currency in the top bar says in one line what it's for and how to get it.
+  for (const m of MONEY) {
+    document.getElementById(`res-${m.key}`)?.addEventListener('click', () => toast(`${m.emoji} ${m.line()}`));
+  }
 }

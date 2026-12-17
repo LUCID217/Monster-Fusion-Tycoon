@@ -1018,3 +1018,33 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .wld-listbar button { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .wld-mon { animation: none; } }
 /* world:end */
+
+/* Economy v14 (brief A): each island's chest, Keeper, Tend and "earns, eats, nets"; the away panel. */
+.hb-chest { margin: 6px 0 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .72);
+  box-shadow: inset 0 0 0 1px rgba(42, 34, 56, .08); font-size: .82rem; }
+.hb-econ { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.hb-band { margin-left: auto; padding: 1px 8px; border-radius: 999px; font-size: .74rem; font-weight: 600; }
+.hb-grumpy { background: #f6d6d0; color: #8a2a1c; }
+.hb-content { background: #e7e3f6; color: #463a78; }
+.hb-joyful { background: #d6f1d8; color: #1f6b2a; }
+.hb-bar { height: 8px; margin: 6px 0 4px; border-radius: 999px; background: rgba(42, 34, 56, .12); overflow: hidden; }
+.hb-bar > div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f3c552, #e59a1c); transition: width .4s; }
+.hb-chest-line { font-size: .76rem; line-height: 1.3; }
+.hb-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.hb-actions button { flex: 1 1 auto; min-width: 0; padding: 6px 8px; font-size: .78rem; }
+.away-panel { border: 2px solid #f3c552; }
+@media (prefers-reduced-motion: reduce) { .hb-bar > div { transition: none; } }
+/* Chest burst (report 126 E2): a chest pops open over Collect and coins fly to the purse. Transform/opacity only. */
+.chest-pop { position: fixed; z-index: 60; width: 34px; height: 28px; pointer-events: none; }
+.chest-pop.big { width: 46px; height: 38px; }
+.chest-pop .chest-box { position: absolute; left: 0; right: 0; bottom: 0; height: 62%; border-radius: 4px 4px 6px 6px;
+  background: linear-gradient(#b86a2c, #8a4a1c); box-shadow: inset 0 0 0 2px #2A2238, inset 0 -4px 0 #f3c552; }
+.chest-pop .chest-lid { position: absolute; left: 0; right: 0; top: 0; height: 42%; border-radius: 10px 10px 3px 3px;
+  background: linear-gradient(#d4843c, #a85a22); box-shadow: inset 0 0 0 2px #2A2238; transform-origin: 8% 100%; }
+.chest-pop, .coin-burst, .spark-burst { left: 0; top: 0; will-change: transform, opacity; }
+.coin-burst { position: fixed; z-index: 61; width: 14px; height: 14px; border-radius: 50%; pointer-events: none; box-sizing: border-box;
+  border: 1.5px solid #2A2238; background: radial-gradient(circle at 35% 35%, #fff3b8, #f3c552 45%, #d18f12); }
+.coin-burst::after { content: ''; position: absolute; inset: 2.5px; border-radius: 50%; border: 1px solid rgba(160, 100, 10, .55); }
+.spark-burst { position: fixed; z-index: 62; width: 12px; height: 12px; pointer-events: none;
+  background: radial-gradient(circle, #fff 0 12%, #ffe27a 28%, rgba(243, 197, 82, 0) 62%);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }

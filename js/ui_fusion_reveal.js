@@ -68,6 +68,9 @@ function glowSprite(color) {
 
 // --- sound (WebAudio, synthesised: no asset, no download) ------------------------------------------------------
 let actx = null;
+/** The one shared WebAudio context (null when CONFIG.ui.fusionReveal.sound is off or audio is missing). Also used by
+ *  the chest burst (ui_burst.js), so the game keeps one context and one sound switch. */
+export function gameAudio() { return audio(); }
 function audio() {
   if (!R().sound) return null;
   try {

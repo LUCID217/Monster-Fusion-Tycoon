@@ -6,14 +6,17 @@
 //  - Creatures only earn while placed in a habitat, and only if happy enough.
 //  - Maintenance is charged ALWAYS (even for miserable or reserve creatures),
 //    so high-rarity monsters are a genuine liability when mismanaged.
-//  - Revenue accrues into S.collectPool; the player manually collects (grind
-//    loop + essence trickle) unless they've bought the Auto-Collector.
+//  - Economy v14 (brief A): each habitat (island) has a CHEST that fills at its
+//    net rate (earnings − upkeep) up to a size set by its Keeper level. Upkeep
+//    comes out of the chest, never the purse. The keeper taps Collect (never
+//    capped), or the island's Keeper moves up to one chest a 4-hour window
+//    while the game is open. Away time fills chests only.
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, creaturesInHabitat, habitatCapacity, ownedCreatureCount } from './state.js';
-import { earnCoins, grant, spendCost, drainUpkeep } from './wallet.js';
-import { useAllowance } from './limits.js';
+import { S, session, creaturesInHabitat, habitatCapacity, ownedCreatureCount } from './state.js';
+import { earnCoins, grant, spendCost } from './wallet.js';
+import { useAllowance, windowNo, clockBehind, noteClock } from './limits.js';
 import { baseRevenuePerSec, maintenancePerSec, grownStats } from './creature.js';
 import { ownMults, auraOn } from './traits.js';
 const CL = CONFIG.classes;
@@ -35,7 +38,10 @@ export function biomeName(biome) { return BIOME_NAMES[biome] || biome; }
 
 export function makeHabitat(biome) {
   const id = `h${habitatIdCounter++}`;
-  return { id, biome, level: 1, decorations: 0, name: BIOME_NAMES[biome] || biome, fixture: null }; // fixture: v11, used from build C
+  // fixture: v11, used from build C. v14 chest: keeper level, pool (coins in the chest), kW/kBanked (the Keeper's
+  // window and what it moved in it), tendW (the window last tended, or null).
+  return { id, biome, level: 1, decorations: 0, name: BIOME_NAMES[biome] || biome, fixture: null,
+    keeper: 0, pool: 0, kW: windowNo(), kBanked: 0, tendW: null };
 }
 
 /** Called once on new game: the starter habitat. */
@@ -223,6 +229,7 @@ export function happinessBreakdown(c) {
   if (aura) parts.push(['Habitat-mates’ auras', aura]);
   const own = ownMults(c).happiness;
   if (own) parts.push(['Own trait (biome bonus)', own]);
+  if (tendedNow(h)) parts.push(['Tended this window', E.tend.happiness]);
   const total = Math.max(0, Math.min(100, Math.round(parts.reduce((s, [, v]) => s + v, 0))));
   return { total, parts };
 }
@@ -232,31 +239,44 @@ export function happinessOf(c) {
   return happinessBreakdown(c).total;
 }
 
+// --- Happiness bands (economy v14) -----------------------------------------------
+
+/** 'grumpy' | 'content' | 'joyful' for a happiness value. */
+export function bandOf(hp) {
+  const B = E.bands;
+  return hp < B.grumpyBelow ? 'grumpy' : hp >= B.joyfulAt ? 'joyful' : 'content';
+}
+
+/** The earnings multiplier of a band. */
+export function bandMult(band) {
+  const B = E.bands;
+  return band === 'grumpy' ? B.grumpyMult : band === 'joyful' ? B.joyfulMult : B.contentMult;
+}
+
+export const BAND_LABEL = { grumpy: '😠 Grumpy', content: '🙂 Content', joyful: '😄 Joyful' };
+
 // --- Per-creature net income (also used by UI to show the balance sheet) -----
 
-/** Coins/sec this creature earns after happiness + habitat quality + traits
- *  (own multipliers and habitat-mates' auras). 0 if reserve/unhappy. */
+/** Coins/sec this creature earns: rate × band × level × class × traits (own and habitat-mates' auras), × themed
+ *  exhibit, × the Meadow's cut for exotics. 0 in reserve or while sparring. Shown per minute on screen. */
 export function revenuePerSec(c) {
-  if (c.habitatId === null) return 0;
+  if (c.habitatId === null || !S.habitats[c.habitatId]) return 0;
   if (inSparringRing(c)) return 0; // fighting in the Sparring Ring: earns nothing until it's back
-  const hp = happinessOf(c);
-  if (hp < E.unhappyThreshold) return 0; // sulking: earns nothing, still costs upkeep
-  const h = S.habitats[c.habitatId];
   const themed = themedExhibitElement(c.habitatId) ? 1 + H.themedExhibitBonus : 1;
   // Sanctuaries can't showcase exotics — rare+ earn only a fraction there.
   const sanctuaryMult = inSanctuary(c) && isExotic(c) ? H.sanctuaryExoticRevenueMult : 1;
   return baseRevenuePerSec(c)
-    * Math.pow(hp / 100, E.happinessRevenueCurve)
-    * habitatQualityMult(h)
+    * bandMult(bandOf(happinessOf(c)))
     * themed
     * sanctuaryMult
     * ownMults(c).revenue
     * auraOn(c).revenueMult;
 }
 
-/** Coins/sec upkeep after trait multipliers (Ravenous, Frugal…).
- *  Charged everywhere EXCEPT sanctuary habitats — the meadow feeds its own. */
+/** Coins/sec upkeep after trait multipliers (Ravenous, Frugal…), billed to the creature's island chest.
+ *  Nothing in a sanctuary (the meadow feeds its own) or in the reserve pen (no island to bill). */
 export function upkeepPerSec(c) {
+  if (c.habitatId === null || !S.habitats[c.habitatId]) return 0;
   if (inSanctuary(c)) return 0;
   return maintenancePerSec(c) * ownMults(c).maint * tenderMaintMult(c);
 }
@@ -274,23 +294,22 @@ export function incomeBreakdown(c) {
  */
 export function moneyIssueOf(c) {
   const { revenue, maintenance, net } = incomeBreakdown(c);
-  if (c.habitatId === null) {
-    return maintenance > 0
-      ? `sits in the reserve pen paying ${maintenance.toFixed(1)}/s upkeep and earning nothing — move it to a ${H.sanctuaryBiomes[0]} (no upkeep there) or sell it`
-      : null; // free-to-keep commons can idle in reserve harmlessly
-  }
+  if (c.habitatId === null) return null; // the reserve pen earns nothing and eats nothing
   const hb = happinessBreakdown(c);
-  if (hb.total < E.unhappyThreshold) {
+  if (net < 0) {
+    return `eats more than it earns (${perMin(revenue)}/min earned vs ${perMin(maintenance)}/min upkeep from its island's chest): try a matching biome, decorations, Tend, a ${H.sanctuaryBiomes[0]} (upkeep-free), or sell it`;
+  }
+  if (bandOf(hb.total) === 'grumpy') {
     const worst = hb.parts.filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1])[0];
     const missing = hb.parts.find(([label]) => label.startsWith('No biome match'));
     const cause = worst ? worst[0].toLowerCase() : (missing ? missing[0].toLowerCase() : 'low happiness');
-    return `is sulking (happiness ${hb.total} < ${E.unhappyThreshold}): earns NOTHING but still bills upkeep — main cause: ${cause}`;
-  }
-  if (net < 0) {
-    return `runs at a loss (${revenue.toFixed(1)}/s earned vs ${maintenance.toFixed(1)}/s upkeep) — try a matching biome, decorations, a ${H.sanctuaryBiomes[0]} (upkeep-free), or sell it`;
+    return `is Grumpy (happiness ${hb.total}, under ${E.bands.grumpyBelow}): earns ×${E.bands.grumpyMult} — main cause: ${cause}`;
   }
   return null;
 }
+
+/** Coins per minute, whole, for display. */
+export function perMin(perSec) { return Math.round(perSec * 60); }
 
 /** Menagerie-wide totals per second. */
 export function totalPerSec() {
@@ -302,47 +321,206 @@ export function totalPerSec() {
   return { revenue, maintenance, net: revenue - maintenance };
 }
 
+// --- Island chests, Keepers and Tend (economy v14) -------------------------------
+
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+
+/** Make sure a habitat carries every chest field (a hand-edited or partial save can't break the tick). */
+export function chestFields(h) {
+  if (!Number.isInteger(h.keeper) || h.keeper < 0) h.keeper = 0;
+  if (h.keeper > E.chestByKeeper.length - 1) h.keeper = E.chestByKeeper.length - 1;
+  if (!isNum(h.pool) || h.pool < 0) h.pool = 0;
+  if (!Number.isInteger(h.kW)) h.kW = windowNo();
+  if (!isNum(h.kBanked) || h.kBanked < 0) h.kBanked = 0;
+  if (h.tendW !== null && !Number.isInteger(h.tendW)) h.tendW = null;
+  return h;
+}
+
+/** An island's { revenue, maintenance, net } per second (its residents summed). */
+export function habitatPerSec(h) {
+  let revenue = 0, maintenance = 0;
+  for (const c of creaturesInHabitat(h.id)) {
+    revenue += revenuePerSec(c);
+    maintenance += upkeepPerSec(c);
+  }
+  return { revenue, maintenance, net: revenue - maintenance };
+}
+
+/** An island's happiness: its residents' average (0 when empty), and its band. */
+export function habitatHappiness(h) {
+  const res = creaturesInHabitat(h.id);
+  const avg = res.length ? Math.round(res.reduce((s, c) => s + happinessOf(c), 0) / res.length) : 0;
+  return { avg, band: res.length ? bandOf(avg) : 'content' };
+}
+
+/** Coins a full chest holds: by Keeper level, +25% on a Joyful island. */
+export function chestCap(h) {
+  const base = E.chestByKeeper[Math.min(h.keeper | 0, E.chestByKeeper.length - 1)];
+  return Math.round(base * (habitatHappiness(h).band === 'joyful' ? 1 + E.bands.joyfulChestBonus : 1));
+}
+
+/** The current 4-hour window for a stored window number `stored`, with the moved-clock rules of limits.js: a clock
+ *  behind starts no new window; a window stored later than maxSeen after the hold came down is stranded (brought
+ *  back to now). Returns { w, fresh }: `fresh` when a new window has started since `stored`. */
+function windowFor(stored, now) {
+  noteClock(now);
+  const w = windowNo(now);
+  if (!Number.isInteger(stored)) return { w, fresh: true };
+  if (clockBehind(now)) return { w: stored, fresh: false };
+  if (stored > w && stored > windowNo(S.clock.maxSeen)) return { w, fresh: true }; // stranded
+  return { w, fresh: w > stored };
+}
+
+/** What the Keeper may still move this window (0 without a Keeper). Rolls the window over when a new one began. */
+export function keeperBudgetLeft(h, now = Date.now()) {
+  if (!(h.keeper >= 1)) return 0;
+  const { w, fresh } = windowFor(h.kW, now);
+  if (fresh) { h.kW = w; h.kBanked = 0; }
+  return Math.max(0, chestCap(h) - h.kBanked);
+}
+
+/** True while the island is tended (it was tended in the current window). */
+export function tendedNow(h, now = Date.now()) {
+  if (!h || !Number.isInteger(h.tendW)) return false;
+  return h.tendW === windowNo(now) && !clockBehind(now);
+}
+
+/** Can the island be tended now? A Tend in a window the clock has since moved back from still counts. */
+export function canTend(h, now = Date.now()) {
+  if (!h) return false;
+  if (!Number.isInteger(h.tendW)) return true;
+  const { fresh } = windowFor(h.tendW, now);
+  return fresh;
+}
+
+/** Tend an island: +happiness to its residents for the rest of the window, + pool XP. Once per island per window. */
+export function tendHabitat(h, now = Date.now()) {
+  if (!h || !S.habitats[h.id]) return { ok: false, why: 'No such island.' };
+  if (!canTend(h, now)) return { ok: false, why: 'Already tended: come back next window.' };
+  if (!creaturesInHabitat(h.id).length) return { ok: false, why: 'Nobody lives here to tend yet.' };
+  h.tendW = windowNo(now);
+  S.xpPool = (Number.isFinite(S.xpPool) ? S.xpPool : 0) + E.tend.poolXp;
+  return { ok: true, happiness: E.tend.happiness, xp: E.tend.poolXp };
+}
+
+/** The cost of the next Keeper level on this island, or null at the top. */
+export function keeperNextCost(h) {
+  const next = (h.keeper | 0) + 1;
+  return next < E.keeperCost.length ? E.keeperCost[next] : null;
+}
+
+/** True once the first Keeper is for hire (lifetime manual collects). */
+export function keeperUnlocked() {
+  return (S.counters[E.keeperUnlock.counter] || 0) >= E.keeperUnlock.at;
+}
+
+/** Hire or raise this island's Keeper one level. */
+export function buyKeeper(h) {
+  if (!h || !S.habitats[h.id]) return { ok: false, why: 'No such island.' };
+  chestFields(h);
+  const cost = keeperNextCost(h);
+  if (!cost) return { ok: false, why: 'This Keeper is at the top level.' };
+  if (!keeperUnlocked()) return { ok: false, why: `Locked: collect ${E.keeperUnlock.at} times first.` };
+  if (!spendCost(cost, `keeper level ${h.keeper + 1}`)) return { ok: false, why: 'Not enough resources.' };
+  h.keeper++;
+  return { ok: true, level: h.keeper };
+}
+
+// --- Coins that wait for the keeper's tap (Eugene, report 126 E2: no) -------------
+// Whatever a chest holds when the page loads (away time included) waits for the keeper's own tap: the Keeper banks
+// only what the chest gains while the game is open. Kept in state.js `session` for this page load only (no save
+// field): after a reload, what is in the chest waits again.
+const held = session.heldForTap; // habitat id -> whole coins waiting for a tap
+/** Call once on boot, after offline progress: every chest's current coins wait for a tap. */
+export function holdChestsForTap() {
+  held.clear();
+  for (const hid of S.habitatOrder) if (S.habitats[hid]) held.set(hid, Math.floor(S.habitats[hid].pool || 0));
+}
+/** Coins in this chest waiting for the keeper's tap (the Keeper leaves them). */
+export function heldForTap(h) { return h ? Math.min(held.get(h.id) || 0, Math.floor(h.pool || 0)) : 0; }
+
 // --- The tick ----------------------------------------------------------------
 
 /**
- * Advance the economy by dt seconds. Revenue accrues to the collect pool
- * (capped); maintenance drains coins directly (can push you toward zero —
- * that's the pressure that makes roster choices matter). Coins floor at 0:
- * we don't do debt, the punishment is stalled progress.
+ * Advance the economy by dt seconds. Each island's chest fills at its net rate (upkeep comes out of the chest,
+ * floored at 0, never the purse) and stops when full. With `keepers` (the game is open), each island's Keeper moves
+ * whole coins from its chest to the purse, up to one chest's worth per 4-hour window. Away time passes keepers false.
+ * Returns the coins the chests gained in total (after upkeep).
  */
-export function economyTick(dt) {
-  const { revenue, maintenance } = totalPerSec();
-  S.collectPool = Math.min(S.collectPool + revenue * dt, revenue * E.collectCapSeconds);
-  drainUpkeep(maintenance * dt);
-  if (S.upgrades.autoCollector && S.collectPool >= 1) collectRevenue(true);
+export function economyTick(dt, { keepers = true, now = Date.now() } = {}) {
+  let gained = 0;
+  if (!(dt > 0)) return 0;
+  for (const hid of S.habitatOrder) {
+    const h = S.habitats[hid];
+    if (!h) continue;
+    chestFields(h);
+    const before = h.pool;
+    const cap = chestCap(h);
+    const { net } = habitatPerSec(h);
+    // A chest already over its cap (a Joyful island turned Content) keeps what it holds but gains no more.
+    h.pool = Math.max(0, net >= 0 ? Math.max(before, Math.min(cap, before + net * dt)) : before + net * dt);
+    gained += h.pool - before;
+    if (held.has(hid)) held.set(hid, heldForTap(h)); // upkeep may have eaten into what waits
+    if (keepers && h.keeper >= 1 && h.pool - heldForTap(h) >= 1) {
+      const move = Math.floor(Math.min(h.pool - heldForTap(h), keeperBudgetLeft(h, now)));
+      if (move >= 1) {
+        h.pool -= move;
+        h.kBanked += move;
+        earnCoins(move, 'keeper');
+      }
+    }
+  }
+  return gained;
 }
 
-/**
- * Collect: the pool's whole coins → the purse (the fraction of a coin stays in the pool, brief 076: currencies move
- * in whole amounts). A manual collect also pays the essence trickle while the 4-hour collectEssence allowance lasts
- * (report 093 F2). Returns the coins collected.
- */
-export function collectRevenue(auto = false) {
-  const amount = Math.floor(S.collectPool);
+/** Coins waiting in all chests. */
+export function chestsTotal() {
+  return S.habitatOrder.reduce((s, hid) => s + (S.habitats[hid] && isNum(S.habitats[hid].pool) ? S.habitats[hid].pool : 0), 0);
+}
+
+/** Collect one island's chest by hand (never capped): its whole coins → the purse. */
+export function collectHabitat(h, { essence = true } = {}) {
+  if (!h || !S.habitats[h.id]) return 0;
+  chestFields(h);
+  const amount = Math.floor(h.pool);
   if (amount <= 0) return 0;
-  S.collectPool -= amount;
-  earnCoins(amount, auto ? 'auto-collect' : 'collect');
-  if (!auto) {
-    if (useAllowance('collectEssence', E.essenceTricklePerCollect)) grant('essence', E.essenceTricklePerCollect, 'collect');
-    S.counters.collects++;
-  }
+  h.pool -= amount;
+  held.delete(h.id);
+  earnCoins(amount, 'collect');
+  if (essence) countCollect();
   return amount;
 }
 
-/** Offline progress: simulate elapsed seconds (capped) in one coarse step. */
+function countCollect() {
+  if (useAllowance('collectEssence', E.essenceTricklePerCollect)) grant('essence', E.essenceTricklePerCollect, 'collect');
+  S.counters.collects++;
+}
+
+/**
+ * Collect every chest by hand (the Menagerie's main Collect button). One press counts as one collect: it pays the
+ * essence trickle once while the 4-hour collectEssence allowance lasts (report 093 F2). Returns the coins collected.
+ */
+export function collectRevenue() {
+  let total = 0;
+  for (const hid of S.habitatOrder) total += collectHabitat(S.habitats[hid], { essence: false });
+  if (total > 0) countCollect();
+  return total;
+}
+
+/** Offline progress: away time (capped at offlineCapSeconds) fills chests only: no Keeper, nothing to the purse.
+ *  Returns { seconds, earned, capSeconds, full: [island names whose chest is full], chests: [{ name, pool, cap }] }. */
 export function applyOfflineProgress(elapsedSec) {
   const dt = Math.min(elapsedSec, E.offlineCapSeconds);
-  if (dt <= 1) return null;
-  const before = { pool: S.collectPool, coins: S.resources.coins };
-  economyTick(dt);
+  if (!(dt > 1)) return null;
+  const earned = economyTick(dt, { keepers: false });
+  const chests = S.habitatOrder.map(hid => S.habitats[hid]).filter(Boolean)
+    .map(h => ({ id: h.id, name: h.name, pool: Math.floor(h.pool), cap: chestCap(h) }));
   return {
     seconds: dt,
-    earned: S.collectPool - before.pool,
-    drained: Math.max(0, before.coins - S.resources.coins),
+    away: elapsedSec,
+    earned: Math.max(0, earned),
+    drained: 0,
+    full: chests.filter(c => c.pool >= c.cap).map(c => c.name),
+    chests,
   };
 }
