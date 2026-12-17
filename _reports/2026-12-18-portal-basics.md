@@ -11,10 +11,10 @@ Branch `mft/portal-basics` from `mft/launch-2026-12` @ `cb26e3b`. Pushed, no PR,
 6. **ETSAO core:** `js/etsao.js` with `CONFIG.etsao`. It probes frame times 1.5 s after boot and samples while effects play. The p90 of each 30 frames steps four tiers (render scale 1/0.8/0.6/0.5, density 1/0.75/0.5/0.35, pacing 60 (120 on fast screens)/60/60/30) down after two slow windows and up after four calm ones. Render scale shrinks only the hatch and reveal effect canvases' backing store, which the browser then upscales; the UI stays native. Density thins the hatch chips, hatch sparkles and reveal sparkles. Idle capping: Cinder's spotlight loop (which ran every frame) is now paced and drops to 30 fps after 3 s untouched. A test covers stepping down, stepping back up, the idle cap and the unscaled UI. No telemetry (no IDs or network in this item).
 
 ## Check
-`bash tools/check.sh` green (see the commit). New tests: five `ship item 8` / `ETSAO core` tests.
+**Not fully green.** In this cloud box the full suite takes 943 s, over check.sh's 780 s limit (the first run was cut off there; the second ran with `CHECK_TIMEOUT_S=1100`). Two failures remain, and both pass when run alone. (a) `world island buildings ... a tap on the tide islet opens its zone`: the tap landed on frost, 1 failure in 3 runs. That is the bobbing islets from today's island merge; nothing in this item touches the island. (b) `ETSAO core`, the step back up under a loaded machine: the test now waits up to 10 s for it. It passed 2 of 3 alone after that change. Fixed here: the old `a press held across a tick` failure (it already failed on `cb26e3b`: the skip-gift toast covers Buy egg) and a false positive in the reveal's static scan (`suspend(` matched `spend(`). New tests: five `ship item 8` / `ETSAO core` tests.
 
 ## Needs Eugene
-- None blocking. Real-phone feel on the S24 before release, as usual.
+- No. Recommendation: the manager decides whether to quarantine the island-tap test or give it to the island lane, and whether to raise the 780 s check limit (or move tests to release-only). The suite is now over that limit in the cloud box. Real-phone feel on the S24 before release, as usual.
 
 ## Playbook
 - Stripping comments from bundled modules at build time (scanner-based, sources untouched) took 280 KiB off a 1 MB page. Other web games with inlined modules can do the same.

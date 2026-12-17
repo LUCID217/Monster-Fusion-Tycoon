@@ -9772,7 +9772,9 @@ await test('ETSAO core: steps down under slow frames, back up when smooth, caps 
     let stop2 = false;
     const fast = () => { if (stop2) return; E.wake(); E.frame(fast); };
     E.frame(fast);
-    await new Promise(res => setTimeout(res, 3000)); stop2 = true;
+    // Up to 10 s: on a loaded machine (the full check) smooth frames take longer to come back.
+    for (let w = 0; w < 40 && E.etsaoState().tier >= out.slow.tier; w++) await new Promise(res => setTimeout(res, 250));
+    stop2 = true;
     out.fast = E.etsaoState();
     // Idle: nothing touched for idleAfterMs, a paced loop runs at about idleFps.
     await new Promise(res => setTimeout(res, 800));
