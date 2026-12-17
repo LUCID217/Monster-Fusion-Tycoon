@@ -14,6 +14,8 @@
 // ============================================================================
 
 import { CONFIG, ELEMENTS } from './config.js';
+import { muted, onMuteChange } from './sound.js';
+import { effectDpr, dense, wake } from './etsao.js';
 import { mountArt, esc, levelText, depthText } from './ui.js';
 import { rarityColor, displayName } from './creature.js';
 import { lineageRecord } from './lineage.js';
@@ -74,13 +76,17 @@ let actx = null;
  *  the chest burst (ui_burst.js), so the game keeps one context and one sound switch. */
 export function gameAudio() { return audio(); }
 function audio() {
-  if (!R().sound) return null;
+  if (!R().sound || muted() || document.visibilityState === 'hidden') return null;
   try {
     if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; actx = new A(); }
     if (actx.state === 'suspended') actx.resume().catch(() => {});
     return actx;
   } catch { return null; }
 }
+// Mute and a hidden tab both suspend the context, so nothing already playing keeps sounding.
+const quiet = () => { if (actx && (muted() || document.visibilityState === 'hidden')) actx.suspend().catch(() => {}); };
+onMuteChange(quiet);
+document.addEventListener('visibilitychange', quiet);
 function tone(ctx, freq, at, len, peak, type = 'sine') {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.value = freq;
@@ -178,7 +184,7 @@ function frameGuard() {
 }
 function sizeCanvas(cv) {
   frameGuard();
-  const dpr = Math.min(dprCap, window.devicePixelRatio || 1);
+  const dpr = Math.min(dprCap, effectDpr()); // ETSAO: a lower render scale is upscaled by the browser (UI stays native)
   const w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d');
@@ -293,7 +299,8 @@ function showCard(o) {
     if (o.phase === 'card' && performance.now() - o.phaseAt >= R().cardMinMs) { teardown(o); o.done?.(true); }
   });
   const r = card.getBoundingClientRect();
-  o.burst = makeBurst(o.timing.sparkles, r, ['#ffd36b', '#ffffff', o.colA, o.colB, color]);
+  wake(); // ETSAO: full frame rate while the burst plays
+  o.burst = makeBurst(dense(o.timing.sparkles), r, ['#ffd36b', '#ffffff', o.colA, o.colB, color]);
   if (o.timing.sparkles > 0 && !o.fx) { // a pointer-events:none layer above the card, so the sparkles are in front of it
     o.fx = document.createElement('canvas'); o.fx.className = 'fr-fx'; o.ov.appendChild(o.fx);
   }

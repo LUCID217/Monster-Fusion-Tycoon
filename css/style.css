@@ -104,7 +104,9 @@ h3 { font-size: 1rem; }
 .res {
   white-space: nowrap;
 }
-#topbar-actions { position: relative; }
+#topbar-actions { position: relative; margin-right: 38px; } /* room for the fixed mute switch */
+#btn-mute { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: 10px; z-index: 97; /* above Cinder (90) and the reveal (95) */
+  width: 36px; height: 36px; padding: 0; font-size: 1.05rem; line-height: 1; border-radius: 50%; }
 #btn-menu { padding: 4px 8px; font-size: 1.1rem; }
 #menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;

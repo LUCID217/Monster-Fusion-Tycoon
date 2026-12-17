@@ -34,7 +34,10 @@ import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
 import './ui_card.js';    // registers the showcase card into ui.js (briefs 047, 090)
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
-import { initDevKit, tickEconomy } from './devkit.js'; // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
+import { initDevKit, tickEconomy } from './devkit.js';
+import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
+import { startEtsao } from './etsao.js';  // ETSAO core: frame-time tiers, idle capping
+import { initPortal, gameplayStart } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
 
 // Brief 035: what the keeper is told when saving is switched off for this session.
 const SAVING_OFF_TEXT = {
@@ -219,6 +222,7 @@ function boot() {
   }
 
   mountCurrencyIcons();
+  wireMute();
   initDevKit();
   registerOfflineCache();
   renderResources();
@@ -231,6 +235,9 @@ function boot() {
   const importing = handleImportHash(); // brief 085: a #import=… save code from the old address opens Import save
   // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import).
   if (!location.hash && !importing && !S.tutorial.done) startTutorial();
+  startEtsao();
+  initPortal();
+  if (document.visibilityState !== 'hidden') gameplayStart(); // the first playable screen is up
 }
 
 // --- The loop ----------------------------------------------------------------
@@ -238,8 +245,10 @@ function boot() {
 let lastTick = Date.now();
 let autosaveAcc = 0;
 
+let loopId = null;
 function startLoop() {
-  setInterval(() => {
+  lastTick = Date.now();
+  loopId = setInterval(() => {
     const now = Date.now();
     const dt = Math.min(CONFIG.economy.maxTickGapSeconds, Math.max(0, (now - lastTick) / 1000)); // clamp huge gaps (tab slept); a clock moved back runs no time
     lastTick = now;
@@ -269,11 +278,30 @@ function startLoop() {
   }, CONFIG.economy.tickSeconds * 1000);
 }
 
-// Save when the tab is hidden/closed — cheap insurance.
+// Save when the tab is hidden/closed — cheap insurance. Ship item 8: a hidden tab also pauses (the tick stops; sound
+// is suspended in ui_fusion_reveal.js) and coming back counts the hidden time exactly as the away logic does at boot.
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') saveGame();
-  else if (otherTabSaved() && document.hasFocus()) reloadForOtherTab(); // brief 072: a stale tab reloads when shown
+  if (document.visibilityState === 'hidden') {
+    saveGame();
+    if (loopId !== null) { clearInterval(loopId); loopId = null; hiddenAt = Date.now(); }
+  } else if (otherTabSaved() && document.hasFocus()) reloadForOtherTab(); // brief 072: a stale tab reloads when shown
+  else if (loopId === null && hiddenAt) resumeFromHidden();
 });
+
+function resumeFromHidden() {
+  const now = Date.now(), awaySec = (now - hiddenAt) / 1000; // a clock moved back gives no time (as at boot)
+  hiddenAt = 0;
+  noteClock(now);
+  if (awaySec > CONFIG.economy.offlineMinSeconds) {
+    const rep = applyOfflineProgress(awaySec);
+    if (rep && rep.earned >= 1) setAwayReport(rep);
+    holdChestsForTap();
+  }
+  startLoop();
+  renderResources();
+  renderActiveTab();
+}
 
 // Brief 072 (report 093 F4): another tab saved, so this tab's game is older than the stored save. It stops saving
 // (save.js) and reloads from the stored save: now if the keeper is using it, else when it is shown or focused again.
