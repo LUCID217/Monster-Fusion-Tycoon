@@ -185,12 +185,35 @@ if (OFFLINE) {
   if (existsSync(join(outDir, 'assets', 'world'))) prune(join(outDir, 'assets', 'world'), worldKeep);
 }
 
+// The journal look (UI pass, 17 Dec 2026): the currency icons, the paper and leather tiles (assets/ui/) and the two
+// subset fonts (assets/fonts/) ship as plain files with a content hash (?v=), precached by the worker after the page
+// loads; none of them is in the page's first download. The stylesheet names them as ../assets/...; the bundled copy
+// gets the hashed paths. The one-file offline build inlines the three small currency icons and leaves the tiles and
+// fonts out (ui.js never turns them on there).
+const uiUrls = {};
+for (const sub of ['ui', 'fonts']) {
+  const dir = join(root, 'assets', sub), keep = new Set();
+  if (!existsSync(dir)) continue;
+  for (const f of readdirSync(dir)) {
+    if (!/\.(webp|woff2)$/.test(f)) continue;
+    const bytes = readFileSync(join(dir, f));
+    if (OFFLINE) { if (sub === 'ui' && /^(coin|essence|relic)-/.test(f)) uiUrls[`../assets/${sub}/${f}`] = `data:image/webp;base64,${bytes.toString('base64')}`; continue; }
+    const path = `assets/${sub}/${f}?v=${sha(bytes)}`;
+    put(join(outDir, 'assets', sub, f), bytes);
+    keep.add(f);
+    uiUrls[`../assets/${sub}/${f}`] = path;
+    gameFiles.push(path);
+  }
+  if (!OFFLINE) prune(join(outDir, 'assets', sub), keep);
+}
+
 const imports = {};
 for (const [name, src] of Object.entries(sources)) {
   imports[name] = 'data:text/javascript;base64,' + Buffer.from(bareify(src), 'utf8').toString('base64');
 }
 
-const css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
+let css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
+for (const [from, to] of Object.entries(uiUrls)) css = css.split(`url(${from})`).join(`url(${to})`);
 let html = readFileSync(join(root, 'index.html'), 'utf8');
 
 html = html.replace(

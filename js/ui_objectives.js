@@ -8,7 +8,7 @@ import {
   ensureDailies, dailyProgress, claimDaily, milestoneList, claimMilestone, claimableCount,
 } from './objectives.js';
 import { S } from './state.js';
-import { registerTab, fmt, toast, renderResources, renderActiveTab } from './ui.js';
+import { registerTab, fmt, toast, renderResources, renderActiveTab, COIN, ESS, REL } from './ui.js';
 import { saveGame } from './save.js';
 
 registerTab('objectives', render);
@@ -49,7 +49,7 @@ function render(panel) {
       <span class="num dim">${fmt(m.value)}/${fmt(m.target)}</span>
       ${m.claimed
         ? '<span class="good">✅</span>'
-        : m.done ? `<button class="primary" data-milestone="${m.id}">🏺 Claim</button>` : ''}
+        : m.done ? `<button class="primary" data-milestone="${m.id}">${REL} Claim</button>` : ''}
     </div>`;
   const ms = shown.map(msRow).join('');
   const claimedCount = all.filter(m => m.claimed).length;
@@ -59,12 +59,12 @@ function render(panel) {
   panel.innerHTML = `
     <div class="section">
       <h2 style="margin-bottom:2px">📅 Today</h2>
-      <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.dailyRewardCoins} 🪙 + ${O.dailyRewardEssence} 💠. New ones every day.</div>
+      <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.dailyRewardCoins} ${COIN} + ${O.dailyRewardEssence} ${ESS}. New ones every day.</div>
       ${dailies}
     </div>
     <div class="section">
       <h2 style="margin-bottom:2px">🏆 Milestones</h2>
-      <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.milestoneRelics} 🏺 relic. Spend relics on staff in the Shop.</div>
+      <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.milestoneRelics} ${REL} relic. Spend relics on staff in the Shop.</div>
       ${ms}
       ${allMs}
     </div>
@@ -75,11 +75,11 @@ function render(panel) {
           ['🧬 Fusions', S.counters.fusions],
           ['✦ Species', S.counters.discoveries],
           ['🥚 Eggs', S.counters.eggsBought],
-          ['🪙 Earned', fmt(S.counters.coinsEarned)],
+          [`${COIN} Earned`, fmt(S.counters.coinsEarned)],
           ['🫳 Collects', S.counters.collects],
           ['🏞️ Habitats', S.counters.habitatsBuilt],
           ['⬆️ Upgrades', S.counters.habitatUpgrades],
-        ].map(([k, v]) => `<span class="dim">${k}: <b class="num" style="color:var(--text)">${v}</b></span>`).join('')}
+        ].map(([k, v]) => `<span class="dim">${k}: <b class="num" style="color:var(--ink)">${v}</b></span>`).join('')}
       </div>
     </div>`;
 
@@ -87,7 +87,7 @@ function render(panel) {
     b.addEventListener('click', () => {
       const res = claimDaily(S.objectives.daily[+b.dataset.daily]);
       if (!res.ok) return toast(res.why, 'bad');
-      toast(`Objective complete! +${res.coins} 🪙 +${res.essence} 💠`, 'gold');
+      toast(`Objective complete! +${res.coins} ${COIN} +${res.essence} ${ESS}`, 'gold');
       saveGame(); renderResources(); renderActiveTab(); updateBadge();
     }));
 
@@ -95,7 +95,7 @@ function render(panel) {
     b.addEventListener('click', () => {
       const res = claimMilestone(b.dataset.milestone);
       if (!res.ok) return toast(res.why, 'bad');
-      toast(`Milestone reached! +${res.relics} 🏺 relic`, 'gold');
+      toast(`Milestone reached! +${res.relics} ${REL} relic`, 'gold');
       saveGame(); renderResources(); renderActiveTab(); updateBadge();
     }));
 }

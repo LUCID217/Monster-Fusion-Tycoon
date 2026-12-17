@@ -436,7 +436,7 @@ function rebuild() {
       <span class="wld-tools">
         <button id="wld-zoom-out" class="ghost" aria-label="Zoom out">−</button>
         <button id="wld-zoom-in" class="ghost" aria-label="Zoom in">+</button>
-        <button id="wld-reset" class="ghost" aria-label="Reset the view">⟲</button>
+        <button id="wld-reset" class="ghost" aria-label="Reset the view"><svg class="ico" aria-hidden="true"><use href="#i-reset"/></svg></button>
         <button id="wld-list" class="ghost" aria-label="Show habitats as a list">☰ List</button>
       </span>
     </div>

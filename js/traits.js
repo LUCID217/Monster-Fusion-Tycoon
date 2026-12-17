@@ -40,7 +40,7 @@ const DEFS = {
   ravenous:   { boon: false, icon: '🍖', name: 'Ravenous',    desc: e => `×${e.ownMaintMult} own maintenance.` },
   tyrant:     { boon: false, icon: '👑', name: 'Tyrant',      desc: e => `−${-e.habitatHappiness} happiness to habitat-mates, ${up(e.ownRevenueMult)} own revenue.` },
   fragile:    { boon: false, icon: '🥀', name: 'Fragile',     desc: e => `Own revenue ${down(e.ownRevenueMult)}.` },
-  hoarder:    { boon: false, icon: '🪙', name: 'Hoarder',     desc: e => `${down(e.habitatRevenueMult)} revenue from habitat-mates.` },
+  hoarder:    { boon: false, icon: '💰', name: 'Hoarder',     desc: e => `${down(e.habitatRevenueMult)} revenue from habitat-mates.` },
 };
 
 // key -> full definition (identity + CONFIG numbers + built text).

@@ -18,7 +18,7 @@
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
-import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText } from './ui.js';
+import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText, COIN, ESS, REL } from './ui.js';
 import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf, tapEnergy, isAnswer } from './battle.js';
 import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, tapChargeKeys, tapChargesOwned, buyTapCharge } from './sparring.js';
 import { allowanceText, refillsInMs, spanText, clockBehind, CLOCK_MOVED_BACK } from './limits.js';
@@ -70,7 +70,7 @@ function render(panel) {
       <div class="row spread"><b>${esc(displayName(picked))}</b><span class="dim">${elementIcons(picked)} ${levelText(picked)}</span></div>
       ${movesHtml(picked)}
       <div class="dim" style="font-size:.78rem;margin:6px 0">⏸️ While it spars, ${esc(displayName(picked))} earns nothing in its habitat.
-        ${left > 0 ? `A win pays <b>${fmt(winReward(picked).coins)} 🪙 + ${winReward(picked).essence} 💠</b>.` : ''}</div>
+        ${left > 0 ? `A win pays <b>${fmt(winReward(picked).coins)} ${COIN} + ${winReward(picked).essence} ${ESS}</b>.` : ''}</div>
       ${chargesHtml()}
       <button id="btn-spar" class="primary" style="width:100%;padding:12px;font-size:1rem">🥊 Spar!${pickedCharge ? ` (⚡×${CONFIG.battle.tap.multipliers[pickedCharge]})` : ''}</button>
     </div>` : ''}
@@ -107,7 +107,7 @@ function chargesHtml() {
     const cost = CONFIG.shop.tapCharges[k].essence;
     return `<div class="charge-row${pickedCharge === k ? ' on' : ''}">
       <button class="charge-use" data-use="${k}" ${own ? '' : 'disabled'}>⚡×${T.multipliers[k]} <span class="dim">(${own})</span></button>
-      <button class="ghost charge-buy" data-buy="${k}" ${S.resources.essence >= cost ? '' : 'disabled'}>Buy ${cost} 💠</button></div>`;
+      <button class="ghost charge-buy" data-buy="${k}" ${S.resources.essence >= cost ? '' : 'disabled'}>Buy ${cost} ${ESS}</button></div>`;
   }).join('');
   return `<div class="charges" id="ring-charges">
     <div class="row spread"><b style="font-size:.85rem">⚡ Tap charges</b>
@@ -340,7 +340,7 @@ function winBanner(b, res) {
     <div class="fb-icon">🏆</div>
     <div class="fb-title">VICTORY!</div>
     <div class="fb-sub">${esc(displayName(b.you.c))} wins!</div>
-    ${r ? `<div class="fb-reward"><span>+${fmt(r.coins)} 🪙</span><span>+${r.essence} 💠</span></div>`
+    ${r ? `<div class="fb-reward"><span>+${fmt(r.coins)} ${COIN}</span><span>+${r.essence} ${ESS}</span></div>`
       : `<div class="fb-sub">Bragging rights! Next paid win: ${refillText()}.</div>`}
     ${S.battle.streak > 1 ? `<div class="fb-streak">🔥 ${S.battle.streak} wins in a row!</div>` : ''}
     ${xpLine(res.xp)}

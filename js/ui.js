@@ -7,7 +7,7 @@
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
 import {
-  generateCreatureArt, peekCreatureArt, artKey, artImage as artImageFn, intendedArtKey, shownCode, stageOf,
+  generateCreatureArt, peekCreatureArt, artKey, intendedArtKey, shownCode, stageOf,
 } from './art.js';
 import { rarityColor, displayName, freshName, bodyLabel, levelOf, xpToNext, grown, grownStats, growthMult } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic, perMin, bandOf, BAND_LABEL } from './economy.js';
@@ -133,22 +133,30 @@ export function esc(s) {
 
 // --- Resource bar ------------------------------------------------------------
 
-/** Swap the top-bar emoji for currency art once at boot (emoji stays if art is missing). */
+/** The journal look (UI pass, 17 Dec 2026). Fonts and the paper and leather tiles are separate files that load after the
+ * first paint, never in the first download: html.tex turns the tiles on and html.ff swaps the fonts in once they have
+ * arrived (until then a matching serif fallback shows, so text is never invisible). The one-file offline build has no
+ * files beside it, so it keeps the plain colours and fallback fonts. Called once at boot. */
 export function mountCurrencyIcons() {
-  for (const [id, key] of [['res-coins', 'coin'], ['res-essence', 'essence'], ['res-relics', 'relic']]) {
-    const el = document.getElementById(id), src = artImageFn?.('icon', key);
-    if (!el || !src || el.querySelector('img')) continue;
-    const first = el.firstChild;
-    if (first && first.nodeType === 3) first.textContent = ' ';
-    el.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" class="res-ico">`);
-  }
+  if (document.querySelector('meta[data-offline-file]')) return;
+  const root = document.documentElement;
+  const go = () => {
+    root.classList.add('tex');
+    const f = document.fonts;
+    if (!f || !f.load) return;
+    Promise.all(['800 1em "Journal Display"', '400 1em "Journal Body"', '700 1em "Journal Body"'].map(q => f.load(q)))
+      .then(faces => { if (faces.every(a => a.length)) root.classList.add('ff'); }, () => {});
+  };
+  requestAnimationFrame(() => setTimeout(go, 0));
 }
 
-/** A currency's art icon as inline HTML (the emoji if the art is missing). Brief 053. */
-export function currencyIcon(key, emoji) {
-  const src = artImageFn?.('icon', key);
-  return src ? `<img src="${src}" alt="${emoji}" class="res-ico">` : emoji;
+/** A currency icon (coin, essence, relic) as inline HTML: one component for every place a currency is shown. The picture
+ * is a CSS background (assets/ui/*-48/96.webp), so it is crisp at any device pixel ratio. Brief 053's PNG art retired. */
+const CUR_TEXT = { coin: '🪙', essence: '💠', relic: '🏺' }; // kept as hidden text: copy, find-in-page and the tests read it
+export function currencyIcon(key) {
+  return `<i class="cic cic-${key}" aria-hidden="true">${CUR_TEXT[key] || ''}</i>`;
 }
+export const COIN = currencyIcon('coin'), ESS = currencyIcon('essence'), REL = currencyIcon('relic');
 
 export function renderResources() {
   document.querySelector('#res-coins b').textContent = fmt(S.resources.coins);

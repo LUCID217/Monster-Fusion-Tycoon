@@ -4560,7 +4560,7 @@ await test('shipped build over http (F4): a picture opened in its own tab is not
   const { stop, base } = await shippedServer();
   const o = await shippedInstalled(base);
   try {
-    const img = await o.page.$eval('img.res-ico', i => i.getAttribute('src'));
+    const img = await o.page.$eval('#res-coins .cic', i => getComputedStyle(i).backgroundImage.replace(/^url\("?(.*?)"?\)$/, '$1').replace(location.href.replace(/[^/]*$/, ''), '')); // the journal coin (UI pass)
     const tab2 = await o.ctx.newPage();
     await tab2.goto(base + img); await tab2.waitForTimeout(500); await tab2.close(); // "Open image in new tab"
     const s = await swState(o.page);
@@ -8057,7 +8057,7 @@ await test('brief 091: faux 3D on every main tab and a window (raised panels, ta
   // Off: the flat look is back (one line in CONFIG).
   const flat = { bar: (await depthOf(page, '#tabs')).shadow, act: (await depthOf(page, '#tabs .tab.active')).transform, modal: (await depthOf(page, '#modal')).anim,
     edge: (await depthOf(page, '#modal .sc-edge')).bottom, top: (await depthOf(page, '#topbar')).backdrop };
-  assert(flat.bar === 'none' && flat.act === 'none' && flat.modal === 'none' && flat.edge === '0px' && /blur/.test(flat.top), `CONFIG.ui.faux3d off gives the flat look: ${JSON.stringify(flat)}`);
+  assert(flat.bar === 'none' && flat.act === 'none' && flat.modal === 'none' && flat.edge === '0px' && flat.top === 'none', `CONFIG.ui.faux3d off gives the flat look: ${JSON.stringify(flat)}`);
   await page.click('#modal-close');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
@@ -9491,6 +9491,78 @@ await test('egg hatch juice: the hatched creature, price and counters are identi
   };
   const on = await hatchWith(true), off = await hatchWith(false);
   assert(JSON.stringify(on) === JSON.stringify(off), `the hatch result must not depend on the juice:\n  on  ${JSON.stringify(on)}\n  off ${JSON.stringify(off)}`);
+});
+
+// --- UI look pass (17 Dec 2026): the explorer's journal (parchment, worn leather, brass) ---------------------------------
+await test('journal look: no old palette tokens, the currency icon component everywhere a currency shows, every glyph in the fonts, readable contrast, fonts and tiles after first paint (390x844 DPR 3, every tab and window)', async () => {
+  const css = readFileSync(join(ROOT, 'css', 'style.css'), 'utf8');
+  const old = css.match(/--bg-panel|--bg-card|--accent\b|--text-dim|#8b5cf6|#7a48ee|#fff4e8|#fdeef7|#eef4ff|#ffb36b/gi);
+  assert(!old, 'old placeholder palette tokens are still in css/style.css: ' + [...new Set(old || [])].join(', '));
+  const page1 = readFileSync(join(ROOT, 'dist', 'monster-fusion-tycoon.html'), 'utf8');
+  assert(!/data:font|woff2;base64|parchment\.webp;base64/.test(page1), 'fonts and tiles must not be in the first download');
+  const glyphs = JSON.parse(readFileSync(join(ROOT, 'assets', 'fonts', 'glyphs.json'), 'utf8'));
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
+  await page.waitForFunction(() => document.documentElement.classList.contains('ff') && document.documentElement.classList.contains('tex'), null, { timeout: 8000 });
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const Cr = await import('/js/creature.js');
+    const hid = S.habitatOrder[0];
+    ['ember', 'tide', 'grove'].forEach((element, i) => { const c = { ...Cr.makeBaseCreature({ element, rarity: 'common', seed: 8800 + i }), habitatId: hid }; S.creatures[c.id] = c; });
+    Object.assign(S.resources, { coins: 12500, essence: 84, relics: 3 });
+    const U = await import('/js/ui.js'); U.renderResources(); U.renderActiveTab();
+  });
+  // One look at whatever is on screen: currencies, glyphs, overflow.
+  const look = (where) => page.evaluate(({ where, body, display }) => {
+    const bodySet = new Set(body), dispSet = new Set(display), fails = [];
+    const emoji = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}\u{1F3FB}-\u{1F3FF}]/u;
+    const seen = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let t; (t = w.nextNode());) {
+      const el = t.parentElement; if (!el || !t.data.trim() || el.closest('#devkit, #devkit-btns, .confetti, script, style, svg') || !seen(el)) continue;
+      if (/[\u{1FA99}\u{1F4A0}\u{1F3FA}]/u.test(t.data) && !el.closest('.cic')) fails.push(`${where}: a currency is drawn as an emoji, not the icon: "${t.data.trim().slice(0, 50)}"`);
+      if (el.closest('.cic')) continue;
+      const head = el.closest('h1, h2, h3, .hatch-title, .tut-name, .sc-name, .logo-text');
+      for (const ch of t.data) {
+        if (/\s/.test(ch) || emoji.test(ch) || ch.codePointAt(0) >= 0x2190 && ch.codePointAt(0) <= 0x2bff && !bodySet.has(ch.codePointAt(0)) && /\p{So}/u.test(ch)) continue;
+        if (!bodySet.has(ch.codePointAt(0))) fails.push(`${where}: "${ch}" (U+${ch.codePointAt(0).toString(16)}) has no glyph in the body font`);
+        if (head && !dispSet.has(ch.codePointAt(0))) fails.push(`${where}: "${ch}" in a heading has no glyph in the display font`);
+      }
+    }
+    for (const c of document.querySelectorAll('.cic')) if (seen(c) && !/(coin|essence|relic)-(48|96)\.webp/.test(getComputedStyle(c).backgroundImage)) fails.push(`${where}: a currency icon has no picture`);
+    const o = document.documentElement.scrollWidth - innerWidth; if (o > 1) fails.push(`${where}: overflows by ${o}px`);
+    return { fails: [...new Set(fails)], curs: [...document.querySelectorAll('.cic')].filter(seen).length };
+  }, { where, ...glyphs });
+  const all = [];
+  const SHOTS = process.env.MFT_SHOTS;
+  const check = async (where, minCur = 3) => {
+    await page.waitForTimeout(300);
+    const r = await look(where); all.push(...r.fails);
+    if (r.curs < minCur) all.push(`${where}: only ${r.curs} currency icons on screen`);
+    if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `journal-${where}.png`) }); }
+  };
+  for (const t of MAIN_TABS) {
+    await page.click(`#tabs .tab[data-tab="${t}"]`);
+    await check(`tab-${t}`, t === 'menagerie' || t === 'shop' || t === 'objectives' ? 4 : 3);
+    // Every brass and leather button on the tab is a 44 px tap target.
+    const small = await page.evaluate(() => [...document.querySelectorAll('#main .panel.active button.primary')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 44).map(b => b.textContent.trim().slice(0, 30)));
+    if (small.length) all.push(`tab-${t}: brass buttons under 44 px: ${small.join(' | ')}`);
+  }
+  await page.click('#btn-menu'); await check('menu'); await page.click('#btn-help'); await check('help-window');
+  await page.evaluate(async () => { const U = await import('/js/ui.js'); const { S } = await import('/js/state.js'); U.closeModal(); U.showCreatureModal(Object.values(S.creatures)[0]); });
+  await check('creature-window');
+  await page.evaluate(async () => { const U = await import('/js/ui.js'); U.closeModal(); U.toast(`Collected <b class="gold">340</b> ${U.COIN}`, 'gold'); });
+  await check('toast', 4);
+  // Contrast (WCAG AA, 4.5:1): body text and dim text on parchment, labels on the leather and brass buttons.
+  const contrast = await page.evaluate(() => {
+    const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    const lum = hex => { const c = hex.replace('#', '').match(/../g).map(x => parseInt(x, 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+    return { ink: ratio(v('--ink'), v('--paper')), dim: ratio(v('--ink-dim'), v('--paper')), dimCard: ratio(v('--ink-dim'), v('--paper-2')),
+      leather: ratio('#f4e3bd', v('--leather')), brass: ratio('#3a2410', v('--plate')), brassLo: ratio('#3a2410', v('--plate-lo')) };
+  });
+  for (const [k, r] of Object.entries(contrast)) if (r < 4.5) all.push(`contrast ${k} is ${r.toFixed(2)}:1 (under 4.5)`);
+  assert(all.length === 0, all.join('\n  '));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
 });
 
 await browser.close();

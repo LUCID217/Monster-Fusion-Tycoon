@@ -16,7 +16,7 @@ import { payFarewellGift } from './wallet.js';
 import { allowanceRefillText } from './limits.js';
 import { nextHabitatCost } from './economy.js';
 import { saveGame } from './save.js';
-import { switchTab, renderResources, renderActiveTab, toast, fmt, mountArt } from './ui.js';
+import { switchTab, renderResources, renderActiveTab, toast, fmt, mountArt, COIN, ESS, REL } from './ui.js';
 import { isHatchOpen } from './ui_hatch.js';
 import { setRingVisitHook, setFightHold } from './ui_battle.js';
 import { activeSpar } from './sparring.js';
@@ -274,7 +274,7 @@ const RING_STEPS = [
   },
   {
     id: 'ring-rewards', rewind: backToStart,
-    say: () => `<b>Win</b> and you earn 🪙 coins and 💠 essence (${allowanceRefillText('paidWins')}). <b>Don't win?</b> No problem at all:
+    say: () => `<b>Win</b> and you earn ${COIN} coins and ${ESS} essence (${allowanceRefillText('paidWins')}). <b>Don't win?</b> No problem at all:
       it costs nothing, so just tap <b>Rematch</b> and try again!`,
     next: 'Good to know!',
   },

@@ -8,7 +8,7 @@ import {
   CONFIG, ELEMENTS, ELEMENT_CYCLE, CLASSES, CLASS_KEYS, CLASS_RECIPES,
   overcomesTarget,
 } from './config.js';
-import { openModal, closeModal, fmt, currencyIcon, toast } from './ui.js';
+import { openModal, closeModal, fmt, currencyIcon, toast, COIN, ESS, REL } from './ui.js';
 import { TRAITS } from './traits.js';
 import { allowanceRefillText } from './limits.js';
 import { radiantEggOdds } from './shop.js';
@@ -38,21 +38,21 @@ export const MONEY = [
     get: () => `+${CONFIG.economy.essenceTricklePerCollect} each time you tap Collect
       (${allowanceRefillText('collectEssence')}), +${CONFIG.economy.discoveryEssenceBonus} for each new species,
       +${CONFIG.objectives.dailyRewardEssence} per daily objective and +${CONFIG.battle.rewards.essence} per paid Ring win.`,
-    use: () => `Fusions cost essence as well as coins: ${CONFIG.fusion.baseCostEssence} 💠 for two freshly hatched monsters,
+    use: () => `Fusions cost essence as well as coins: ${CONFIG.fusion.baseCostEssence} ${ESS} for two freshly hatched monsters,
       less with 🌱 Fertile parents, more for deeper fusions. A ⚡ tap charge for the Ring costs
-      ${fmt(CONFIG.shop.tapCharges.tapX5.essence)} 💠.`,
+      ${fmt(CONFIG.shop.tapCharges.tapX5.essence)} ${ESS}.`,
     tip: () => 'New species pay essence back, so keep fusing new mixes. The Shop trades it for coins (table below).',
   },
   {
     key: 'relics', icon: 'relic', emoji: '🏺', name: 'Relics',
     line: () => 'Relics buy permanent unlocks (staff, top Keeper levels): milestones pay them.',
-    get: () => `Each milestone in the <b>Objectives</b> tab pays ${CONFIG.objectives.milestoneRelics} 🏺. The Shop forges one
-      from ${fmt(CONFIG.shop.relicCostEssence)} 💠, or sells one for ${whole(CONFIG.shop.relicCostCoins)} 🪙
+    get: () => `Each milestone in the <b>Objectives</b> tab pays ${CONFIG.objectives.milestoneRelics} ${REL}. The Shop forges one
+      from ${fmt(CONFIG.shop.relicCostEssence)} ${ESS}, or sells one for ${whole(CONFIG.shop.relicCostCoins)} ${COIN}
       (${allowanceRefillText('buyRelic')}).`,
-    use: () => `Keeper levels 4 and 5 (${CONFIG.economy.keeperCost[4].relics} and ${CONFIG.economy.keeperCost[5].relics} 🏺), and staff who work for you forever: 🧑‍🌾 Groundskeeper (${CONFIG.shop.groundskeeperCost} 🏺) and
-      🧙 Fusion Ritualist (${CONFIG.shop.fusionRitualistCost} 🏺). After ${CONFIG.shop.radiantEggUnlockFusions} fusions,
-      a ✨ Radiant egg (${CONFIG.shop.radiantEggRelics} 🏺) hatches ${radiantOddsText()}.`,
-    tip: () => `Relics are rare: breaking one only gives ${fmt(CONFIG.shop.essencePerRelic)} 💠. Save them for staff.`,
+    use: () => `Keeper levels 4 and 5 (${CONFIG.economy.keeperCost[4].relics} and ${CONFIG.economy.keeperCost[5].relics} ${REL}), and staff who work for you forever: 🧑‍🌾 Groundskeeper (${CONFIG.shop.groundskeeperCost} ${REL}) and
+      🧙 Fusion Ritualist (${CONFIG.shop.fusionRitualistCost} ${REL}). After ${CONFIG.shop.radiantEggUnlockFusions} fusions,
+      a ✨ Radiant egg (${CONFIG.shop.radiantEggRelics} ${REL}) hatches ${radiantOddsText()}.`,
+    tip: () => `Relics are rare: breaking one only gives ${fmt(CONFIG.shop.essencePerRelic)} ${ESS}. Save them for staff.`,
   },
 ];
 
@@ -71,11 +71,11 @@ export function exchangeTableHtml() {
   const row = (what, give, get, limit) => `<tr><td>${what}</td><td>${give}</td><td>${get}</td><td>${limit}</td></tr>`;
   return `<table class="exchange-table" aria-label="Currency exchange">
     <tr><th>Exchange</th><th>Pay</th><th>Get</th><th>Limit</th></tr>
-    ${row('🪙 → 💠', `${whole(SH.essenceCostCoins)} 🪙`, '1 💠', allowanceRefillText('buyEssence'))}
-    ${row('💠 → 🪙', '1 💠', `${whole(SH.coinsPerEssence)} 🪙`, 'none')}
-    ${row('💠 → 🏺', `${whole(SH.relicCostEssence)} 💠`, '1 🏺', 'none')}
-    ${row('🏺 → 💠', '1 🏺', `${whole(SH.essencePerRelic)} 💠`, 'none')}
-    ${row('🪙 → 🏺', `${whole(SH.relicCostCoins)} 🪙`, '1 🏺', allowanceRefillText('buyRelic'))}
+    ${row(`${COIN} → ${ESS}`, `${whole(SH.essenceCostCoins)} ${COIN}`, `1 ${ESS}`, allowanceRefillText('buyEssence'))}
+    ${row(`${ESS} → ${COIN}`, `1 ${ESS}`, `${whole(SH.coinsPerEssence)} ${COIN}`, 'none')}
+    ${row(`${ESS} → ${REL}`, `${whole(SH.relicCostEssence)} ${ESS}`, `1 ${REL}`, 'none')}
+    ${row(`${REL} → ${ESS}`, `1 ${REL}`, `${whole(SH.essencePerRelic)} ${ESS}`, 'none')}
+    ${row(`${COIN} → ${REL}`, `${whole(SH.relicCostCoins)} ${COIN}`, `1 ${REL}`, allowanceRefillText('buyRelic'))}
   </table>
   <div class="dim" style="font-size:.74rem">Every trade back loses value, so trade only what you need.</div>`;
 }
@@ -83,7 +83,7 @@ export function exchangeTableHtml() {
 /** The "How money works" cards (brief 053), then the exchange table (brief 076). */
 export function moneyCardsHtml() {
   return MONEY.map(m => `<div class="money-card" data-money="${m.key}">
-      <div class="money-head">${currencyIcon(m.icon, m.emoji)} <b>${m.name}</b></div>
+      <div class="money-head">${currencyIcon(m.icon)} <b>${m.name}</b></div>
       <p><b>Get it:</b> ${m.get()}</p>
       <p><b>Spend it on:</b> ${m.use()}</p>
       <p class="money-tip">💡 ${m.tip()}</p>
@@ -123,10 +123,10 @@ export function showHelp({ money = null } = {}) {
     <h2 style="margin-top:0">❓ How to play</h2>
     ${sec('🏞️ Earning coins', `
       <p>Creatures living in a habitat earn coins every second. Coins pile up until you tap <b>Collect</b>,
-      which also gives you a little 💠 essence.</p>
+      which also gives you a little ${ESS} essence.</p>
       <p>Creatures in the <b>Reserve pen</b> earn nothing. Move them into a habitat.</p>`, !money)}
     ${sec('💰 How money works', `
-      <p>There are three currencies: 🪙 coins, 💠 essence and 🏺 relics. Here is where each comes from and what it's for.</p>
+      <p>There are three currencies: ${COIN} coins, ${ESS} essence and ${REL} relics. Here is where each comes from and what it's for.</p>
       ${moneyCardsHtml()}`, !!money, 'help-money')}
     ${sec('🏡 Habitats &amp; upkeep', `
       <p><b>Meadows are free.</b> Nothing living in a meadow costs upkeep, so it can never bankrupt you.
@@ -167,7 +167,7 @@ export function showHelp({ money = null } = {}) {
       the ⚡ energy bar. <b>Tap a special</b> to fire it on your next move.</p>
       <p>Every creature has 4 moves: two from its element, two from its class (tap it to see them).
       An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
-      <p>Wins pay 🪙 and 💠 while you have a paid win: ${allowanceRefillText('paidWins')}. Losing costs nothing.
+      <p>Wins pay ${COIN} and ${ESS} while you have a paid win: ${allowanceRefillText('paidWins')}. Losing costs nothing.
       A creature earns nothing in its habitat while it fights.</p>`)}
     ${CONFIG.ui.sharing ? sec('📤 Sharing', `
       <p>Tap a creature, then 📤 Share, to send it to a friend. Import a friend's creature at the bottom of the Bestiary.</p>`) : ''}
@@ -185,6 +185,6 @@ export function wireHelpButton() {
   document.getElementById('btn-help')?.addEventListener('click', () => showHelp());
   // Economy v14 (checklist 9): tapping a currency in the top bar says in one line what it's for and how to get it.
   for (const m of MONEY) {
-    document.getElementById(`res-${m.key}`)?.addEventListener('click', () => toast(`${m.emoji} ${m.line()}`));
+    document.getElementById(`res-${m.key}`)?.addEventListener('click', () => toast(`${currencyIcon(m.icon)} ${m.line()}`));
   }
 }

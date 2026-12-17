@@ -15,8 +15,7 @@ import {
 } from './economy.js';
 import {
   registerTab, creatureCard, fmt, fmtSigned, esc, toast, switchTab, openModal,
-  showCreatureModal, closeModal, confirmModal, renderResources, renderActiveTab,
-} from './ui.js';
+  showCreatureModal, closeModal, confirmModal, renderResources, renderActiveTab, COIN, ESS, REL } from './ui.js';
 import { saveGame } from './save.js';
 import { allowanceText, spanText } from './limits.js';
 import { chestBurst, tapShield } from './ui_burst.js';
@@ -49,7 +48,7 @@ function awayHtml() {
     `<div class="row spread"><span>🧰 ${esc(h.name)}</span><b class="gold">${fmt(Math.floor(h.pool))}</b></div>`).join('')}</div>` : '';
   return `<div class="section away-panel" id="away-panel">
     <h3 style="margin:0 0 4px">⏳ While you were away${r.away ? ` · ${spanText(r.away * 1000)}` : ''}${counted}</h3>
-    <div><b class="gold num">+${fmt(Math.floor(r.earned))}</b> 🪙 went into your island chests.</div>
+    <div><b class="gold num">+${fmt(Math.floor(r.earned))}</b> ${COIN} went into your island chests.</div>
     ${full}${list}
     <div class="dim" style="font-size:.78rem;margin-top:4px">Away time fills chests only: up to one full chest per island, and at most
       ${spanText(E.offlineCapSeconds * 1000)} counted. It waits in the chests for your tap; Keepers only bank what comes in while you play.</div>
@@ -72,12 +71,12 @@ function render(panel) {
     <div class="section earn-hero">
       <div class="earn-rate">
         <div class="dim">Earning</div>
-        <div class="big num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}<span class="dim" style="font-size:.85rem"> 🪙/min</span></div>
+        <div class="big num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}<span class="dim" style="font-size:.85rem"> ${COIN}/min</span></div>
         ${maintenance > 0 ? `<div class="dim num" style="font-size:.76rem">earns ${perMin(revenue)} · eats ${perMin(maintenance)} (from chests)</div>` : ''}
-        <div class="dim limit-line" data-limit="collectEssence">💠 from Collect: ${allowanceText('collectEssence')}</div>
+        <div class="dim limit-line" data-limit="collectEssence">${ESS} from Collect: ${allowanceText('collectEssence')}</div>
       </div>
       <button id="btn-collect" class="primary" ${inChests < 1 ? 'disabled' : ''}>
-        🪙 Collect ${fmt(inChests)}
+        ${COIN} Collect ${fmt(inChests)}
       </button>
     </div>`;
 
@@ -117,7 +116,7 @@ function render(panel) {
   html += `
     <details class="section" id="expand-box">
       <summary style="cursor:pointer;font-weight:600">🏗️ Build a new habitat
-        ${canExpand ? `<span class="dim">— <b class="gold num">${fmt(nextHabitatCost())}</b> 🪙</span>` : '<span class="dim">— maximum reached</span>'}</summary>
+        ${canExpand ? `<span class="dim">— <b class="gold num">${fmt(nextHabitatCost())}</b> ${COIN}</span>` : '<span class="dim">— maximum reached</span>'}</summary>
       ${canExpand ? `<div class="dim" style="font-size:.8rem;margin-top:6px">Meadows are free to run. Element habitats earn more from matching creatures but charge upkeep.</div>
       <div class="biome-pick" id="biome-buttons">
         ${CONFIG.habitats.biomes.map(b =>
@@ -171,7 +170,7 @@ function render(panel) {
     if (btn.disabled) return;
     btn.disabled = true; tapShield(e); // pays once; a quick second tap lands nowhere
     const got = collectRevenue();
-    if (got > 0) { chestBurst(btn, got, { big: true }); toast(`Collected <b class="gold">${fmt(got)}</b> 🪙`, 'gold'); }
+    if (got > 0) { chestBurst(btn, got, { big: true }); toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}`, 'gold'); }
     awayReport = null; renderResources(); render(panel);
   });
 
@@ -183,7 +182,7 @@ function render(panel) {
     const got = collectRevenue();
     if (got > 0) chestBurst(panel.querySelector('#btn-collect'), got, { big: true });
     const ess = S.resources.essence - ess0; // 0 once the 4-hour collectEssence allowance is used (brief 076)
-    if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> 🪙${ess > 0 ? ` (+${ess} 💠)` : ''}`, 'gold');
+    if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}${ess > 0 ? ` (+${ess} ${ESS})` : ''}`, 'gold');
     renderResources(); render(panel);
   });
 
@@ -239,7 +238,7 @@ function zonePanelHtml(zone) {
     <h3 style="margin:0">🔒 ${el.icon} ${el.label} zone</h3>
     <div class="dim" style="font-size:.82rem;margin:4px 0 8px">Locked: build ${an(el.label)} ${el.label} habitat to open this zone. ${happy}; ${upkeep}.</div>
     ${full ? '<div class="dim">Your menagerie is at its maximum number of habitats.</div>'
-      : `<button id="wld-build" class="primary" data-biome="${zone}" ${S.resources.coins < cost ? 'disabled' : ''}>🏗️ Build ${an(el.label)} ${el.label} habitat · <b class="num">${fmt(cost)}</b> 🪙</button>`}
+      : `<button id="wld-build" class="primary" data-biome="${zone}" ${S.resources.coins < cost ? 'disabled' : ''}>🏗️ Build ${an(el.label)} ${el.label} habitat · <b class="num">${fmt(cost)}</b> ${COIN}</button>`}
   </div>`;
 }
 
@@ -298,7 +297,7 @@ function habitatHtml(h, detail = false) {
           ? `<span class="htag good" title="Sanctuary: residents cost no upkeep. Rare+ creatures earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% here.">🕊️ no upkeep</span>` : ''}
         ${themed
           ? `<span class="htag gold" title="All residents share an element: +${Math.round(CONFIG.habitats.themedExhibitBonus * 100)}% revenue">${ELEMENTS[themed]?.icon || ''} themed +${Math.round(CONFIG.habitats.themedExhibitBonus * 100)}%</span>` : ''}
-        <button class="hb-manage ghost" data-h="${h.id}" title="Upgrade, decorate or change biome">⋯ Manage</button>
+        <button class="hb-manage ghost" data-h="${h.id}" title="Upgrade, decorate or change biome">… Manage</button>
       </div>
       ${chestHtml(h)}
       <div class="habitat-slots"></div>
@@ -315,7 +314,7 @@ function chestHtml(h) {
   const residents = creaturesInHabitat(h.id).length;
   const pct = Math.max(0, Math.min(100, Math.round(100 * pool / cap)));
   const next = keeperNextCost(h);
-  const costText = c => [c.coins ? `${fmt(c.coins)} 🪙` : '', c.relics ? `${c.relics} 🏺` : ''].filter(Boolean).join(' + ');
+  const costText = c => [c.coins ? `${fmt(c.coins)} ${COIN}` : '', c.relics ? `${c.relics} ${REL}` : ''].filter(Boolean).join(' + ');
   const affordable = c => (!c.coins || S.resources.coins >= c.coins) && (!c.relics || S.resources.relics >= c.relics);
   const keeperLine = h.keeper >= 1
     ? `🧑‍🌾 Keeper Lv ${h.keeper}: collects up to ${fmt(cap)} every 4 h while you play (${fmt(keeperBudgetLeft(h))} left this window)`
@@ -325,14 +324,14 @@ function chestHtml(h) {
       : `<button class="hb-keeper" data-h="${h.id}" ${affordable(next) ? '' : 'disabled'}>${h.keeper ? `⬆️ Keeper Lv ${h.keeper + 1}` : '🧑‍🌾 Hire Keeper'} · ${costText(next)}</button>`;
   const tendOk = canTend(h) && residents > 0;
   return `<div class="hb-chest" data-chest="${h.id}">
-    <div class="hb-econ num"><span>Earns <b class="good">${perMin(revenue)}</b>, eats <b class="bad">${perMin(maintenance)}</b>, nets <b class="${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '' : '−'}${Math.abs(perMin(net))}</b> 🪙/min</span>
+    <div class="hb-econ num"><span>Earns <b class="good">${perMin(revenue)}</b>, eats <b class="bad">${perMin(maintenance)}</b>, nets <b class="${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '' : '−'}${Math.abs(perMin(net))}</b> ${COIN}/min</span>
       ${residents ? `<span class="hb-band hb-${band}" title="Island happiness ${avg} (residents' average)">${BAND_LABEL[band]} ${avg}</span>` : ''}</div>
     <div class="hb-bar" title="Chest ${fmt(pool)} of ${fmt(cap)}"><div style="width:${pct}%"></div></div>
     <div class="dim hb-chest-line num">🧰 Chest ${fmt(pool)} / ${fmt(cap)}${band === 'joyful' && residents ? ` (Joyful +${Math.round(E.bands.joyfulChestBonus * 100)}%)` : ''}${pool >= cap ? ' · full' : ''}</div>
     <div class="dim hb-chest-line">${keeperLine}</div>
     <div class="hb-actions">
-      <button class="hb-collect primary" data-h="${h.id}" ${pool < 1 ? 'disabled' : ''}>🪙 Collect ${fmt(pool)}</button>
-      <button class="hb-tend" data-h="${h.id}" ${tendOk ? '' : 'disabled'} title="Once every 4 h: +${E.tend.happiness} happiness to every resident, +${E.tend.poolXp} XP to your pool">${canTend(h) ? `🤲 Tend +${E.tend.happiness}` : '🤲 Tended ✓'}</button>
+      <button class="hb-collect primary" data-h="${h.id}" ${pool < 1 ? 'disabled' : ''}>${COIN} Collect ${fmt(pool)}</button>
+      <button class="hb-tend" data-h="${h.id}" ${tendOk ? '' : 'disabled'} title="Once every 4 h: +${E.tend.happiness} happiness to every resident, +${E.tend.poolXp} XP to your pool">${canTend(h) ? `🤲 Tend +${E.tend.happiness}` : '🤲 Tended ✔'}</button>
       ${keeperBtn}
     </div>
   </div>`;
@@ -349,7 +348,7 @@ function wireHabitat(panel, h) {
     const got = collectHabitat(h);
     if (got > 0) chestBurst(btn, got, { fill });
     const ess = S.resources.essence - ess0;
-    if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> 🪙${ess > 0 ? ` (+${ess} 💠)` : ''}`, 'gold');
+    if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}${ess > 0 ? ` (+${ess} ${ESS})` : ''}`, 'gold');
     renderResources(); render(panel);
   });
   root.querySelector('.hb-tend')?.addEventListener('click', () => {
@@ -389,15 +388,15 @@ function openManage(h) {
     <div class="manage-list">
       <div class="manage-row">
         <div class="mtext"><b>⬆️ Upgrade</b>${upCost === null ? 'Maximum level reached.' : 'More slots for more monsters.'}</div>
-        ${upCost === null ? '' : `<button id="mg-up" class="primary" ${coins < upCost ? 'disabled' : ''}>${fmt(upCost)} 🪙</button>`}
+        ${upCost === null ? '' : `<button id="mg-up" class="primary" ${coins < upCost ? 'disabled' : ''}>${fmt(upCost)} ${COIN}</button>`}
       </div>
       <div class="manage-row">
         <div class="mtext"><b>🌸 Decorate</b>${h.decorations < H.maxDecorations
           ? `Makes residents happier (${h.decorations}/${H.maxDecorations}).` : 'Fully decorated.'}</div>
-        ${h.decorations < H.maxDecorations ? `<button id="mg-dec" class="primary" ${coins < H.decorationCost ? 'disabled' : ''}>${fmt(H.decorationCost)} 🪙</button>` : ''}
+        ${h.decorations < H.maxDecorations ? `<button id="mg-dec" class="primary" ${coins < H.decorationCost ? 'disabled' : ''}>${fmt(H.decorationCost)} ${COIN}</button>` : ''}
       </div>
       <div class="manage-row" style="display:block">
-        <div class="mtext"><b>🔁 Change biome</b>Keeps upgrades and decorations. Costs ${fmt(rbCost)} 🪙.</div>
+        <div class="mtext"><b>🔁 Change biome</b>Keeps upgrades and decorations. Costs ${fmt(rbCost)} ${COIN}.</div>
         <div class="biome-pick">
           ${H.biomes.filter(b => b !== h.biome).map(b =>
             `<button data-rb="${b}" ${coins < rbCost ? 'disabled' : ''}>${ELEMENTS[b]?.icon || '🌾'} ${biomeLabel(b)}</button>`).join('')}
@@ -456,11 +455,11 @@ function openCreature(c) {
     m.querySelector('#btn-feed')?.addEventListener('click', () => openFeed(c));
     m.querySelector('#btn-release').addEventListener('click', () => {
       confirmModal(
-        `Sell <b>${esc(displayName(c))}</b> for <b class="gold">${fmt(sellValue(c))}</b> 🪙? This is permanent.`,
+        `Sell <b>${esc(displayName(c))}</b> for <b class="gold">${fmt(sellValue(c))}</b> ${COIN}? This is permanent.`,
         () => {
           const res = sellCreature(c);
           if (!res.ok) return toast(res.why, 'bad');
-          toast(`${esc(displayName(c))} retired to a loving farm. <b class="gold">+${fmt(res.value)}</b> 🪙`, 'gold');
+          toast(`${esc(displayName(c))} retired to a loving farm. <b class="gold">+${fmt(res.value)}</b> ${COIN}`, 'gold');
           saveGame(); renderResources();
         },
         '💰 Sell');
