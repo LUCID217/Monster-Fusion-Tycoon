@@ -8,10 +8,11 @@ import { S } from './state.js';
 import { fusionCost, fusionTimeSec, canFuse, startFusion, fusionOdds } from './fusion.js';
 import { classRecipeTableHtml, elementCycleHtml } from './ui_help.js';
 import {
-  registerTab, creatureCard, mountArt, fmt, esc, toast, renderResources, warmSoon, levelText, depthText,
+  registerTab, creatureCard, mountArt, fmt, esc, toast, renderResources, warmSoon, levelText, depthText, currentTab,
 } from './ui.js';
 import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf } from './creature.js';
 import { saveGame } from './save.js';
+import { playFusionReveal, revealEnabled, revealOpen, prewarmReveal, runMiniHelix } from './ui_fusion_reveal.js';
 
 registerTab('den', render);
 
@@ -19,6 +20,7 @@ registerTab('den', render);
 let pickA = null, pickB = null;
 let lastRevealId = null; // creature id to show a one-time reveal animation for
 let revealStartedAt = 0;  // when that reveal began (the den re-renders every tick)
+let queuedReveal = null; // { id, isNew }: a fusion that resolved off the den plays its reveal when the den opens
 let sortBy = 'newest';   // roster sort: newest | level | tier | rarity | power
 let filterEl = '';       // roster element filter ('' = all)
 
@@ -40,6 +42,7 @@ function sortedRoster() {
 function render(panel) {
   // A fusion in progress owns the whole stage.
   if (S.pendingFusion) return renderPending(panel);
+  if (queuedReveal) startReveal();
 
   const roster = sortedRoster();
   // Drop stale picks (parent may have been consumed/released).
@@ -126,6 +129,7 @@ function render(panel) {
   panel.querySelector('#den-filter').addEventListener('change', e => { filterEl = e.target.value; render(panel); });
 
   panel.querySelector('#btn-fuse')?.addEventListener('click', () => {
+    prewarmReveal([a?.element, b?.element].filter(Boolean)); // the tap wakes audio and draws the glow sprites
     const res = startFusion(pickA, pickB);
     if (!res.ok) return toast(res.why, 'bad');
     pickA = pickB = null;
@@ -175,14 +179,32 @@ function renderPending(panel) {
   const total = p.resolveAt - (p.startedAt ?? (p.startedAt = Date.now()));
   const remaining = Math.max(0, p.resolveAt - Date.now());
   const pct = total > 0 ? 100 * (1 - remaining / total) : 100;
+  // The den re-renders every tick: update the brewing screen in place so its helix keeps spinning.
+  const live = panel.querySelector('.fusion-progress[data-seed]');
+  if (live && live.dataset.seed === String(p.childSeed)) {
+    live.querySelector('.fusion-bar > div').style.width = `${pct.toFixed(1)}%`;
+    live.querySelector('.fusion-left').textContent = `${Math.ceil(remaining / 1000)}s remaining`;
+    return;
+  }
   panel.innerHTML = `
-    <div class="section fusion-progress">
+    <div class="section fusion-progress" data-seed="${esc(String(p.childSeed))}">
       <h2>🔮 Fusion in progress…</h2>
       <div class="dim">${esc(displayName(p.parentSnapshotA))} × ${esc(displayName(p.parentSnapshotB))}</div>
+      ${revealEnabled() ? '<canvas class="fusion-helix-mini" aria-hidden="true"></canvas>' : ''}
       <div class="fusion-bar"><div style="width:${pct.toFixed(1)}%"></div></div>
-      <div class="num dim">${Math.ceil(remaining / 1000)}s remaining</div>
+      <div class="num dim fusion-left">${Math.ceil(remaining / 1000)}s remaining</div>
     </div>`;
+  const cv = panel.querySelector('.fusion-helix-mini');
+  if (cv) runMiniHelix(cv, [p.parentSnapshotA.element, p.parentSnapshotB.element]);
   // main.js's tick calls tryResolveFusion(); reveal happens on next render.
+}
+
+/** Play the big fusion reveal for the queued newborn (the child already exists and is saved). */
+function startReveal() {
+  const q = queuedReveal; queuedReveal = null;
+  const c = q && S.creatures[q.id];
+  if (!c || revealOpen()) return;
+  playFusionReveal(c, { isNew: q.isNew }).then(() => { revealStartedAt = Date.now(); });
 }
 
 /** First render after a fusion resolves shows the newborn full-width. */
@@ -209,6 +231,11 @@ export function onFusionResolved(child, isNewSpecies) {
   lastRevealId = child.id;
   revealStartedAt = Date.now();
   warmSoon(); // brief 041: the newborn's card on every screen is ready at the next idle moment
+  if (revealEnabled()) { // the big reveal shows who it is: the toast never spoils it
+    queuedReveal = { id: child.id, isNew: !!isNewSpecies };
+    if (currentTab() === 'den') return startReveal();
+    return toast('🧬 Your fusion is ready! Open the <b>Fusion Chamber</b> to meet it.', 'gold');
+  }
   toast(`🧬 <b style="color:${rarityColor(child)}">${esc(displayName(child))}</b> is born!` +
     (isNewSpecies ? ' <span class="gold">✦ New species discovered!</span>' : ''), 'gold');
 }

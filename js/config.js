@@ -520,6 +520,19 @@ export const CONFIG = {
     islandSwipeFraction: 0.18,  // a swipe past this share of an island's width moves to the next; less springs back
     islandTapSlopPx: 8,         // a press that moves less than this is a tap, not a swipe
     islandEdgeDrag: 0.3,        // how far the first and last island follow a swipe that has nowhere to go
+    // Fusion reveal (Eugene's playtest, 17 Dec 2026; js/ui_fusion_reveal.js): a glowing double helix in the parents'
+    // colours, then the newborn's card with a ding and sparkles. Presentation only: the child is already made and
+    // saved before it plays. `enabled: false` brings back the plain reveal card.
+    fusionReveal: {
+      enabled: true,
+      helixMs: { common: 4000, uncommon: 5000, rare: 6000, epic: 7500, legendary: 9000, mythic: 10000 },
+      reducedMs: 1500,          // prefers-reduced-motion: short, no spin, no flash, no burst
+      skipAfterMs: 2000,        // a tap skips to the card only after this long; the card itself always shows
+      cardMinMs: 800,           // the card stays at least this long before a tap closes it
+      sparkles: [24, 36, 56, 80, 110, 150], // burst size by rarity, common .. mythic
+      sound: true,              // synthesised ding + glitter (WebAudio, no asset); the game has no mute switch yet
+      volume: 0.08,             // gentle
+    },
     revealPops: 3,             // times the newborn reveal card pops in, then it sits still
     revealPopMs: 500,           // length of one pop
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long

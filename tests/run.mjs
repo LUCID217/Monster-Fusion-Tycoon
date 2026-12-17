@@ -8433,6 +8433,114 @@ await test('brief 104: Cinder in the tutorial is the baby Cinderhound Tender pic
 
 rmSync(SHIP_TMP, { recursive: true, force: true });
 
+
+// --- Fusion reveal (Eugene's playtest, 17 Dec 2026; js/ui_fusion_reveal.js) -----------------------------------
+/** Start a fusion of the first two creatures with the reveal on (tests opt in) and resolve it on the next tick. */
+async function revealFusion(page, { on = true } = {}) {
+  return page.evaluate(async on => {
+    window.__mftFusionReveal = on;
+    const { S, spend } = await import('/js/state.js');
+    const { startFusion, computeChild } = await import('/js/fusion.js');
+    S.resources.coins = 1e6; S.resources.essence = 1e4;
+    const [a, b] = Object.keys(S.creatures);
+    startFusion(a, b, spend);
+    const p = S.pendingFusion;
+    const expect = computeChild(p.parentSnapshotA, p.parentSnapshotB, p.childSeed);
+    const res = JSON.stringify(S.resources);
+    S.pendingFusion.resolveAt = 0; // the main loop resolves it on its next tick
+    return { expect, res };
+  }, on);
+}
+const childNow = page => page.evaluate(async () => { const { S } = await import('/js/state.js');
+  return S.pendingFusion ? null : Object.values(S.creatures).sort((x, y) => y.bornAt - x.bornAt)[0]; });
+const phase = page => page.evaluate(() => document.getElementById('fusion-reveal')?.dataset.phase || null);
+
+await test('fusion reveal: helix length by rarity (common 4 s .. mythic 10 s), reduced motion 1.5 s with no burst, skip only after 2 s, bigger burst for rarer', async () => {
+  const { page, ctx, errors } = await openPage();
+  const t = await page.evaluate(async () => {
+    const { revealTiming } = await import('/js/ui_fusion_reveal.js');
+    const order = (await import('/js/config.js')).CONFIG.rarity.order;
+    return { full: order.map(r => revealTiming(r, false)), reduced: order.map(r => revealTiming(r, true)) };
+  });
+  assert(t.full[0].helixMs === 4000 && t.full.at(-1).helixMs === 10000, `common/mythic ${t.full[0].helixMs}/${t.full.at(-1).helixMs}`);
+  for (let i = 1; i < t.full.length; i++) {
+    assert(t.full[i].helixMs > t.full[i - 1].helixMs, `helix not longer at rarity ${i}`);
+    assert(t.full[i].sparkles > t.full[i - 1].sparkles, `burst not bigger at rarity ${i}`);
+  }
+  assert(t.full.every(x => x.skipAfterMs === 2000), 'skip is not at 2 s');
+  assert(t.reduced.every(x => x.helixMs === 1500 && x.sparkles === 0), 'reduced motion is not short and burst-free');
+  assert(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+
+await test('fusion reveal: a fusion on the den plays the helix, a tap before 2 s does nothing, a tap after skips to the card (NEW! for a first species), the card closes only by a later tap; no errors or overflow at 390x844', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.click('#tabs .tab[data-tab="den"]');
+  await revealFusion(page);
+  await page.waitForSelector('#fusion-reveal', { timeout: 4000 });
+  const c = await until(() => childNow(page), 3000);
+  const helixMs = await page.evaluate(() => +document.getElementById('fusion-reveal').dataset.helixMs);
+  const want = await page.evaluate(async r => (await import('/js/ui_fusion_reveal.js')).revealTiming(r, false).helixMs, c.rarity);
+  assert(helixMs === want, `helix ${helixMs} ms for a ${c.rarity}, want ${want}`);
+  await page.mouse.click(195, 300); await page.waitForTimeout(150);
+  assert(await phase(page) === 'helix', 'a tap before 2 s skipped the helix');
+  await page.waitForTimeout(2100);
+  assert(await phase(page) === 'helix', 'the helix ended before its time');
+  await page.mouse.click(195, 300); await page.waitForTimeout(150);
+  assert(await phase(page) === 'card', 'a tap after 2 s did not skip to the card');
+  const card = await page.evaluate(() => ({ text: document.querySelector('#fusion-reveal .fr-card')?.textContent || '', isNew: !!document.querySelector('#fusion-reveal .fr-new') }));
+  assert(card.text.includes(c.name || '') , 'card does not name the newborn');
+  const isNew = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const { speciesSignature } = await import('/js/creature.js');
+    const n = Object.values(S.creatures).sort((x, y) => y.bornAt - x.bornAt)[0]; return S.discovered[speciesSignature(n)]?.count === 1; }).catch(() => null);
+  if (isNew !== null) assert(card.isNew === isNew, `NEW! banner ${card.isNew}, first of its species ${isNew}`);
+  await page.mouse.click(195, 120); await page.waitForTimeout(100);
+  assert(await phase(page) === 'card', 'a tap straight away closed the card (it must always be seen)');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, `overflow ${overflow}px`);
+  await page.waitForTimeout(800);
+  await page.click('#fusion-reveal .fr-ok');
+  assert(!(await page.$('#fusion-reveal')), 'the card did not close');
+  assert(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+
+await test('fusion reveal: left alone, the helix plays its full length then the card shows (never skipped); the child matches the sealed result, and the reveal module writes no state, spends nothing and never saves, with and without the reveal', async () => {
+  // The reveal module only reads: it writes no state, spends nothing and never saves.
+  const src = readFileSync(join(ROOT, 'js', 'ui_fusion_reveal.js'), 'utf8');
+  assert(!/\bS\.[\w.[\]'"]+\s*(=(?!=)|\+\+|--|\+=|-=)/.test(src) && !/saveGame|spend\(|Math\.random/.test(src), 'ui_fusion_reveal.js writes game state, spends or saves');
+  for (const on of [true, false]) {
+    const { page, ctx, errors } = await openPage();
+    await page.click('#tabs .tab[data-tab="den"]');
+    const { expect } = await revealFusion(page, { on });
+    const c = await until(() => childNow(page), 3000);
+    if (on) {
+      const helixMs = await page.evaluate(() => +document.getElementById('fusion-reveal').dataset.helixMs);
+      await page.waitForTimeout(helixMs - 900);
+      assert(await phase(page) === 'helix', 'the card showed early');
+      await page.waitForTimeout(1500);
+      assert(await phase(page) === 'card', 'the card did not show at the end of the helix');
+    } else assert(!(await page.$('#fusion-reveal')), 'the reveal played with it off');
+    for (const k of Object.keys(expect)) if (k !== 'id' && !/At$/.test(k))
+      assert(JSON.stringify(c[k]) === JSON.stringify(expect[k]), `${on ? 'with' : 'without'} the reveal, child.${k} differs from the sealed result`);
+    assert(errors.length === 0, errors.join('\n'));
+    await ctx.close();
+  }
+});
+
+await test('fusion reveal: reduced motion plays a short still helix (1.5 s, no burst) then the card', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.click('#tabs .tab[data-tab="den"]');
+  await revealFusion(page);
+  await page.waitForSelector('#fusion-reveal', { timeout: 4000 });
+  const r = await page.evaluate(() => { const o = document.getElementById('fusion-reveal'); return { ms: +o.dataset.helixMs, reduced: o.classList.contains('reduced') }; });
+  assert(r.ms === 1500 && r.reduced, `reduced reveal ${JSON.stringify(r)}`);
+  await page.waitForTimeout(2000);
+  assert(await phase(page) === 'card', 'the card did not show after the short helix');
+  assert(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+
 await browser.close();
 server.close();
 // Brief 072: a list entry that matches no test, or several, would silently skip or forgive the wrong test.
