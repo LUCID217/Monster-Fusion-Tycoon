@@ -14,6 +14,7 @@
 // ============================================================================
 
 import { CONFIG, ELEMENTS } from './config.js';
+import { effectDpr, dense, wake } from './etsao.js';
 import { rarityColor, displayName } from './creature.js';
 import { artImage } from './art.js';
 import { esc, mountShowcase, warmSoon, levelText } from './ui.js';
@@ -84,7 +85,7 @@ function playCrack(step) {
 
 // --- particles: one canvas over the whole overlay ---------------------------------------------------------------
 function sizeFx(cv) {
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const dpr = effectDpr(); // ETSAO render scale: drawn smaller, upscaled to full size
   const w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d');
@@ -124,7 +125,8 @@ function kick() { if (run && !run.raf && run.parts.length) { run.last = performa
 
 /** Shell chips flung from the newest crack. */
 function throwChips(r, step) {
-  const j = J(), n = j.chipsPerTap[Math.min(step, j.chipsPerTap.length - 1)];
+  const j = J(), n = dense(j.chipsPerTap[Math.min(step, j.chipsPerTap.length - 1)]);
+  wake();
   const b = r.egg.getBoundingClientRect(), paths = stageOf(step);
   for (let i = 0; i < n; i++) {
     const pts = [...paths[i % paths.length].matchAll(/(-?[\d.]+) (-?[\d.]+)/g)];
@@ -141,7 +143,7 @@ function throwChips(r, step) {
 /** The burst: element sparkles out of the egg's middle, plus bigger shell chips; more for a rarer creature. */
 function throwSparkles(r) {
   const j = J(), tier = Math.max(0, CONFIG.rarity.order.indexOf(r.creature.rarity));
-  const n = j.sparkles[Math.min(tier, j.sparkles.length - 1)];
+  const n = dense(j.sparkles[Math.min(tier, j.sparkles.length - 1)]);
   const b = r.egg.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height * 0.52;
   const cols = ['#ffd36b', '#ffffff', r.col, r.col2, rarityColor(r.creature)];
   for (let i = 0; i < n; i++) {

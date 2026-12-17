@@ -21,6 +21,7 @@ import { isHatchOpen } from './ui_hatch.js';
 import { setRingVisitHook, setFightHold } from './ui_battle.js';
 import { activeSpar } from './sparring.js';
 import { DEX_TOTAL } from './dex.js';
+import { frame as paced } from './etsao.js';
 
 const T = () => S.tutorial;
 const $ = sel => document.querySelector(sel);
@@ -313,7 +314,7 @@ let running = false;
 let interactive = true;   // first run: block taps outside the spotlight
 let shownStep = -1;       // step whose bubble is on screen
 let scrolledFor = -1;     // step we already scrolled the target into view for
-let pollId = null, rafId = null;
+let pollId = null, rafId = 0; // rafId: the spotlight loop's generation (a stale loop stops itself)
 
 /** Is the guided tour on screen right now? */
 export function tutorialRunning() { return running; }
@@ -351,8 +352,10 @@ function begin(isInteractive, { resume }) {
   loadCinder();
   enterStep(resume ? Math.min(tour.state().step || 0, tour.steps.length - 1) : 0, { resume });
   pollId = setInterval(poll, 200);
-  const frame = () => { placeSpotlight(); rafId = requestAnimationFrame(frame); };
-  rafId = requestAnimationFrame(frame);
+  // ETSAO idle capping: the spotlight follows its target at full rate while the keeper is touching things, 30 fps when calm.
+  const gen = ++rafId;
+  const frame = () => { if (!running || gen !== rafId) return; placeSpotlight(); paced(frame); };
+  paced(frame);
 }
 
 function enterStep(i, { resume = false } = {}) {
@@ -398,7 +401,7 @@ function finish({ skipped = false } = {}) {
   if (!skipped && tour === MAIN_TOUR && S.moneyHints) S.moneyHints.coins = true;
   Object.assign(tour.state(), { done: true, base: null });
   running = false;
-  clearInterval(pollId); cancelAnimationFrame(rafId);
+  clearInterval(pollId); rafId++;
   document.getElementById('tut')?.remove();
   saveGame();
   renderActiveTab();
@@ -513,7 +516,7 @@ function guardClick(e) {
   if (!running || !interactive) return;
   const t = e.target;
   if (isHatchOpen() && t.closest('#hatch')) return; // hatching is never blocked
-  if (t.closest('#tut-bubble') || t.closest('#toasts')) return;
+  if (t.closest('#tut-bubble') || t.closest('#toasts') || t.closest('#btn-mute')) return; // mute works anywhere
   const st = tour.steps[tour.state().step];
   if (st && !st.next || (st && st.id === 'build-pick')) {
     const { all } = targetsOf(st);

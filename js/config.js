@@ -570,7 +570,7 @@ export const CONFIG = {
       reducedMs: 1500,          // prefers-reduced-motion: the Fuse helix closes itself after this (still, no flash, no burst)
       cardMinMs: 800,           // the card stays at least this long before a tap closes it
       sparkles: [24, 36, 56, 80, 110, 150], // burst size by rarity, common .. mythic
-      sound: true,              // synthesised ding + glitter (WebAudio, no asset); the game has no mute switch yet
+      sound: true,              // synthesised ding + glitter (WebAudio, no asset); the 🔊 switch (js/sound.js) mutes it all
       volume: 0.08,             // gentle
     },
     // Chest burst (report 126 E2): tapping Collect pops the island's chest open and coins fly to the purse.
@@ -642,6 +642,28 @@ export const CONFIG = {
     },
   },
 
+  // ETSAO core (performance standard, 17 Dec 2026; js/etsao.js). Frame times are measured on start (probeMs) and while
+  // effects play (from probeDelayMs after boot); every windowFrames frames the 90th-percentile frame time steps the tier
+  // down (stepDownWindows windows in a row slower than stepDownAt x budget) or, after stepUpWindows calm windows
+  // (under stepUpAt x budget), back up. A tier sets the effect canvases' render scale (upscaled to full size; UI
+  // stays native), the particle density and the paced frame rate.
+  // Idle capping: loops paced by ETSAO run at idleFps once nothing was touched for idleAfterMs. highRefresh lets a
+  // 90/120 Hz screen run effects above 60 at the top tier. Presentation only: no save, no network.
+  etsao: {
+    enabled: true,
+    probeDelayMs: 1500, probeMs: 1200, windowFrames: 30, stepDownAt: 1.5, stepDownWindows: 2, stepUpAt: 1.15, stepUpWindows: 4,
+    idleAfterMs: 3000, idleFps: 30, highRefresh: true,
+    tiers: [
+      { scale: 1, density: 1, fps: 120 },
+      { scale: 0.8, density: 0.75, fps: 60 },
+      { scale: 0.6, density: 0.5, fps: 60 },
+      { scale: 0.5, density: 0.35, fps: 30 },
+    ],
+  },
+  // Portal basics (ship item 8). The CrazyGames SDK is never part of our own site: only the portal copy built with
+  // `node tools/build-single.mjs --portal crazygames` (into dist-portal/, not committed) loads it. js/portal.js
+  // does nothing when the SDK is absent. muteKey: the mute switch is a device setting kept beside the save, not in it.
+  portal: { muteKey: 'mft_muted' },
   // ART DELIVERY (brief 028): creature pictures are files loaded when their box nears the screen. Not balance.
   artDelivery: {
     thumbMaxDevicePx: 128,      // boxes up to this many device pixels wide get the 128px thumbnail, else 256px
