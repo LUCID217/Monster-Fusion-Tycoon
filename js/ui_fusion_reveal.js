@@ -48,6 +48,8 @@ export function revealEnabled() {
 // --- glow sprites (pre-drawn once per colour: drawImage is cheap, live gradients and blur are not) -------------
 const SPRITE_PX = 256;
 const sprites = new Map();
+/** The pre-drawn glow sprite for a colour (shared with the egg hatch, ui_hatch.js: one particle look, one cache). */
+export function glowSpriteFor(color) { return glowSprite(color); }
 function glowSprite(color) {
   let c = sprites.get(color);
   if (c) return c;
@@ -88,6 +90,8 @@ function tone(ctx, freq, at, len, peak, type = 'sine') {
   o.connect(g).connect(ctx.destination);
   o.start(at); o.stop(at + len + 0.05);
 }
+/** The reveal's ding (shared with the egg hatch, ui_hatch.js). */
+export function playRevealDing(tier = 0) { playDing(tier); }
 /** A gentle two-note ding, then a short glitter of high blips (more for rarer). */
 function playDing(tier) {
   const ctx = audio();
