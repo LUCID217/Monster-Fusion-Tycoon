@@ -44,6 +44,7 @@ export const ICONS = {
   feather: F('M19.8 3.4C12 4 6.4 9.6 6 17.2l1.4 1.4c7.6-.4 13.2-6 12.4-15.2z') + D('M3.8 20.6 15.6 8.6M9.6 14.4h4.2M12.4 11.4h3.6'),
   beetle: D('M6.8 10 3.6 8M6.4 14H3M6.8 18l-3 2M17.2 10l3.2-2M17.6 14H21M17.2 18l3 2') + C(12, 5.6, 2.4) +
     F('M12 7.2c3 0 5.4 2.9 5.4 6.6S15 20.8 12 20.8s-5.4-3.3-5.4-7S9 7.2 12 7.2z') + D('M12 8v12.6'),
+  hoof: F('M5.6 3.6h3.8v8.6a2.6 2.6 0 0 0 5.2 0V3.6h3.8v8.6a6.4 6.4 0 0 1-12.8 0z') + K('M6.8 6h1.4v1.4H6.8zM6.8 9.4h1.4v1.4H6.8zM15.8 6h1.4v1.4h-1.4zM15.8 9.4h1.4v1.4h-1.4z'),
   idol: F('M7 3.4h10l1.6 17.2H5.4z') + K('M8.8 9h2.4v1.8H8.8zM12.8 9h2.4v1.8h-2.4z') + D('M9.6 15h4.8M12 11.6v2'),
   burst: F('M12 1.8l2.1 6 5.6-3-2.7 5.7 6.2 1.5-6.2 1.6 2.7 5.6-5.6-3L12 22.2l-2.1-6-5.6 3 2.7-5.6L.8 12l6.2-1.5-2.7-5.7 5.6 3z'),
   sun: D('M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3M4.8 4.8l2.1 2.1M17.1 17.1l2.1 2.1M4.8 19.2l2.1-2.1M17.1 6.9l2.1-2.1', 2) + C(12, 12, 5),
@@ -117,7 +118,7 @@ const EMOJI = {
   // elements, body types, classes
   '🔥': 'fire', '⛰': 'mountain', '🪨': 'mountain', '❄': 'frost', '🌨': 'frost', '🥶': 'frost', '🌊': 'wave', '💧': 'drop',
   '🌿': 'leaf', '🍃': 'leaf', '🌱': 'sprout', '🌵': 'sprout',
-  '🐾': 'paw', '🐈': 'claw', '🪶': 'feather', '🕊': 'feather', '🦂': 'beetle', '🐞': 'beetle', '🗿': 'idol',
+  '🐾': 'paw', '🐈': 'claw', '🪶': 'feather', '🕊': 'feather', '🦂': 'beetle', '🐎': 'hoof', '🐞': 'beetle', '🗿': 'idol',
   '🪓': 'axe', '⚒': 'hammer', '🔨': 'hammer', '🛠': 'hammer', '🏗': 'hammer', '🛡': 'shield', '🧺': 'basket', '🔮': 'orb', '🎭': 'mask',
   // the Ring
   '💥': 'burst', '🌞': 'sun', '❤': 'heart', '💚': 'heart', '💖': 'heart', '😊': 'heart', '💔': 'heartbreak', '🥀': 'heartbreak',

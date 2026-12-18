@@ -28,22 +28,26 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
 ## The game
 
 - **Base species: 5 × 5 × 5 = 125.** Every creature is an **element** (Ember,
-  Stone, Frost, Tide, Grove) × a **body type** (Beast, Pouncer, Avian, Crawler,
+  Stone, Frost, Tide, Grove) × a **body type** (Beast, Pouncer, Avian, Galloper (key `crawler`),
   Construct) × a **class** (Brute, Guardian, Tender, Seer, Trickster). The set
   is finite and knowable; dice, traits, growth and lineage depth keep
   individuals varied inside it.
 - **Hybrid species: 250 more, 375 in all** (brief 046, ADR 0013). A creature
   fused from two different bodies is a hybrid species: element × hybrid family
   (10) × class. It has its own Dex slot and never fills a base slot.
-- **Names follow the art** (brief 029). A creature is "<body name> <class>",
-  e.g. "Cinderhound Brute" (`BODY_NAMES`). A creature fused from two different
+- **Names follow the art** (brief 029; catalogue renamed 18 Dec 2026). A creature is "<body name> <class>",
+  e.g. "Cindermira Brute" (`BODY_NAMES`). Body names (element: Beast, Pouncer, Avian, Galloper, Construct):
+  Ember Cindermira, Emberpurr, Flarelark, Cinderwyn, Sparkwick; Stone Cragmira, Pebblepurr, Crystlark, Quartzwyn,
+  Gravelwick; Frost Rimemira, Snowpurr, Frostlark, Flurrywyn, Icewick; Tide Reefmira, Tidepurr, Reeflark, Surfwyn,
+  Bubblewick; Grove Mossmira, Bloompurr, Leaflark, Thistlewyn, Twigwick. A creature fused from two different
   bodies draws that pair's hybrid image and takes the pair's family name
   (`HYBRID_FAMILY_NAMES`, no element in it), whichever body it rolls: Avian +
-  Pouncer **Griffkit**, Pouncer + Beast **Chimurr**, Pouncer + Crawler
-  **Carapurr**, Pouncer + Construct **Cogwhisker**, Avian + Beast **Skyhoof**,
-  Avian + Construct **Cogwing**, Avian + Crawler **Chitterwing**, Beast +
-  Construct **Ironhide**, Beast + Crawler **Manticor**, Crawler + Construct
-  **Boltbug** ("Griffkit Seer"). The den preview names the family before you
+  Pouncer **Griffkit**, Pouncer + Beast **Chimurr**, Pouncer + Galloper
+  **Purrtrot**, Pouncer + Construct **Ticklepaw**, Avian + Beast **Cloudhorn**,
+  Avian + Construct **Clocklark**, Avian + Galloper **Skyfoal**, Beast +
+  Construct **Brasshorn**, Beast + Galloper **Bramblehoof**, Galloper + Construct
+  **Cogcolt** ("Griffkit Seer"). Saved creatures and the ledger keep the name they were made with; every old name
+  is in `RETIRED_BODY_NAMES` and shows as today's name. The den preview names the family before you
   fuse. Its body line reads "Avian × Pouncer". The UI
   shows names through `displayName()` (creature.js), worked out at render time
   from config and the art's pair, so creatures saved with Wyrm-era names show
@@ -375,7 +379,7 @@ Everything a designer would tune, in one block, grouped:
 Identity data sits below CONFIG in the same file: `ELEMENT_CYCLE` +
 `ELEMENTS` (icons, palettes), `TYPES`, `CLASSES`, the `CLASS_RECIPES` table,
 `BODY_NAMES` (25 element × type names; the class is the title, e.g.
-"Cinderhound Brute"), and the `LEGACY_*` maps used to remap pre-v5 data.
+"Cindermira Brute"), and the `LEGACY_*` maps used to remap pre-v5 data.
 
 ## The `generateCreatureArt()` boundary (`js/art.js`)
 

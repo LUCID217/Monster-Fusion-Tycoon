@@ -1303,3 +1303,7 @@ select { min-height: 40px; }
 .show-card.list .sc-pips, .cc-pips { gap: 3px; }
 .cc-pips { display: flex; justify-content: center; margin: 1px 0 3px; }
 .show-card.dex-mini .sc-pips { display: none; }
+/* Names on list tiles (catalogue rename, 18 Dec 2026): body or family on one line, the class title under it, so every
+   one of the 375 names shows whole at 390 px (the ellipsis stays only as a guard). */
+.show-card.list .sc-name { white-space: normal; overflow-wrap: normal; word-break: keep-all; font-size: .68rem; line-height: 1.15; padding: 1px 0; }
+.creature-card:not(.list-card) .cname { overflow-wrap: normal; word-break: keep-all; }

@@ -640,7 +640,7 @@ export const CONFIG = {
         beast: 'beast',
         wyrm: 'pouncer',
         avian: 'flier',
-        crawler: 'crawler',
+        crawler: 'galloper',
         construct: 'construct',
       },
       cls: {
@@ -758,7 +758,7 @@ export const TYPES = {
   beast:     { icon: '🐾', label: 'Beast' },
   wyrm:      { icon: '🐈', label: 'Pouncer' },  // key stays 'wyrm' (saved data); shown as Pouncer, ADR 0010
   avian:     { icon: '🪶', label: 'Avian' },
-  crawler:   { icon: '🦂', label: 'Crawler' },
+  crawler:   { icon: '🐎', label: 'Galloper' },  // key stays 'crawler' (saved data); shown as Galloper (18 Dec 2026)
   construct: { icon: '🗿', label: 'Construct' },
 };
 export const TYPE_KEYS = Object.keys(TYPES);
@@ -803,38 +803,47 @@ export const CLASS_RECIPES = {
 
 // ----------------------------------------------------------------------------
 // SPECIES NAMES — 25 body names (element × type); the class is the title.
-// 25 × 5 classes = the 125 base species, e.g. "Cinderhound Brute".
+// 25 × 5 classes = the 125 base species, e.g. "Cindermira Brute".
 // ----------------------------------------------------------------------------
-export const BODY_NAMES = {
-  ember: { beast: 'Cinderhound', wyrm: 'Emberclaw',  avian: 'Flarewing', crawler: 'Ashmite',    construct: 'Kilnheart' },
-  stone: { beast: 'Cragmaw',     wyrm: 'Pebblepaw',  avian: 'Slatebeak', crawler: 'Gravelback', construct: 'Pillarborn' },
-  frost: { beast: 'Rimefang',    wyrm: 'Frostwhisker', avian: 'Sleetwing', crawler: 'Icetick',    construct: 'Shardsentry' },
-  tide:  { beast: 'Surfmane',    wyrm: 'Tidepounce', avian: 'Spraywing', crawler: 'Reefcrab',   construct: 'Coralforge' },
-  grove: { beast: 'Mossback',    wyrm: 'Fernprowl',  avian: 'Leafwing',  crawler: 'Thornmite',  construct: 'Barkwarden' },
+export const BODY_NAMES = {   // renamed 18 Dec 2026 (Eugene): the old names live on in RETIRED_BODY_NAMES
+  ember: { beast: 'Cindermira', wyrm: 'Emberpurr', avian: 'Flarelark', crawler: 'Cinderwyn', construct: 'Sparkwick' },
+  stone: { beast: 'Cragmira', wyrm: 'Pebblepurr', avian: 'Crystlark', crawler: 'Quartzwyn', construct: 'Gravelwick' },
+  frost: { beast: 'Rimemira', wyrm: 'Snowpurr', avian: 'Frostlark', crawler: 'Flurrywyn', construct: 'Icewick' },
+  tide:  { beast: 'Reefmira', wyrm: 'Tidepurr', avian: 'Reeflark', crawler: 'Surfwyn', construct: 'Bubblewick' },
+  grove: { beast: 'Mossmira', wyrm: 'Bloompurr', avian: 'Leaflark', crawler: 'Thistlewyn', construct: 'Twigwick' },
 };
 
 // HYBRID FAMILY NAMES (brief 029). A creature fused from two different bodies draws the pair's
 // hybrid image (art.js hybridPairOf, read from the lineage ledger); for these pairs its name
 // follows that art: "<family> <class>", e.g. "Griffkit Seer". Keys are the sorted game body keys
 // ('wyrm' = Pouncer, ADR 0010). Every one of the 10 pairs has a family; no element in the name.
-export const HYBRID_FAMILY_NAMES = {
-  avian_wyrm: 'Griffkit',      // winged cat
-  beast_wyrm: 'Chimurr',       // cat with a Beast partner's feature (horns, hump, fringe)
-  crawler_wyrm: 'Carapurr',    // shell-backed / bug-feature cat
-  construct_wyrm: 'Cogwhisker', // clockwork cat
-  avian_beast: 'Skyhoof',
-  avian_construct: 'Cogwing',
-  avian_crawler: 'Chitterwing',
-  beast_construct: 'Ironhide',
-  beast_crawler: 'Manticor',
-  construct_crawler: 'Boltbug',
+export const HYBRID_FAMILY_NAMES = {   // renamed 18 Dec 2026 (Eugene); key ORDER is the Dex page order (dex.js HYBRID_PAIRS): keep it
+  avian_wyrm: 'Griffkit',
+  beast_wyrm: 'Chimurr',
+  crawler_wyrm: 'Purrtrot',
+  construct_wyrm: 'Ticklepaw',
+  avian_beast: 'Cloudhorn',
+  avian_construct: 'Clocklark',
+  avian_crawler: 'Skyfoal',
+  beast_construct: 'Brasshorn',
+  beast_crawler: 'Bramblehoof',
+  construct_crawler: 'Cogcolt',
 };
 
-// Pouncer names before brief 024 (the Wyrm era). Creatures and lineage records keep the name
-// they were made with (saved data, append-only ledger), so the UI swaps these at render time.
+// Old body and family names (the Wyrm era before brief 024, and everything before the 18 Dec 2026
+// rename). Creatures and lineage records keep the name they were made with (saved data, append-only ledger), so the UI swaps these at render time.
 // Lookup keys only: never shown.
 export const RETIRED_BODY_NAMES = {
-  Scorchcoil: 'Emberclaw', Bouldrake: 'Pebblepaw', Glaciwyrm: 'Frostwhisker', Brinecoil: 'Tidepounce', Vinecoil: 'Fernprowl',
+  // Wyrm era (before brief 024), pointed at today's names:
+  Scorchcoil: 'Emberpurr', Bouldrake: 'Pebblepurr', Glaciwyrm: 'Snowpurr', Brinecoil: 'Tidepurr', Vinecoil: 'Bloompurr',
+  // Before the 18 Dec 2026 rename (body and hybrid family names):
+  Cinderhound: 'Cindermira', Emberclaw: 'Emberpurr', Flarewing: 'Flarelark', Ashmite: 'Cinderwyn', Kilnheart: 'Sparkwick',
+  Cragmaw: 'Cragmira', Pebblepaw: 'Pebblepurr', Slatebeak: 'Crystlark', Gravelback: 'Quartzwyn', Pillarborn: 'Gravelwick',
+  Rimefang: 'Rimemira', Frostwhisker: 'Snowpurr', Sleetwing: 'Frostlark', Icetick: 'Flurrywyn', Shardsentry: 'Icewick',
+  Surfmane: 'Reefmira', Tidepounce: 'Tidepurr', Spraywing: 'Reeflark', Reefcrab: 'Surfwyn', Coralforge: 'Bubblewick',
+  Mossback: 'Mossmira', Fernprowl: 'Bloompurr', Leafwing: 'Leaflark', Thornmite: 'Thistlewyn', Barkwarden: 'Twigwick',
+  Carapurr: 'Purrtrot', Cogwhisker: 'Ticklepaw', Skyhoof: 'Cloudhorn', Cogwing: 'Clocklark', Chitterwing: 'Skyfoal',
+  Ironhide: 'Brasshorn', Manticor: 'Bramblehoof', Boltbug: 'Cogcolt',
 };
 
 // ----------------------------------------------------------------------------

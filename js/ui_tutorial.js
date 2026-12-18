@@ -440,7 +440,7 @@ function ensureLayer() {
   document.addEventListener('click', guardClick, true);
 }
 
-// Brief 104 (Eugene, 13 Dec): Cinder is the baby Cinderhound Tender's approved picture (beast_tender_baby_ember),
+// Brief 104 (Eugene, 13 Dec): Cinder is the baby Cindermira Tender's approved picture (was Cinderhound) (beast_tender_baby_ember),
 // loaded through the normal creature art path, so it's cached like any creature. While it loads, or if it can't,
 // the box shows 🔥 (css .tut-cinder.art-loading).
 const CINDER = { id: 'cinder', name: 'Cinder', element: 'ember', type: 'beast', cls: 'tender', rarity: 'rare', tier: 1, seed: 7, stats: {} };

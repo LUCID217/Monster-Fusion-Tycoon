@@ -20,10 +20,10 @@ export function syncIdCounter(n) { idCounter = Math.max(idCounter, n); }
 // --- Species naming ---------------------------------------------------------
 // v5: a base species is element × type × class (125 of them). The body name comes
 // from the 5×5 BODY_NAMES table (element × type) and the class is the title,
-// e.g. "Cinderhound Brute". Every individual of a species shares the name —
+// e.g. "Cindermira Brute". Every individual of a species shares the name —
 // individuality lives in stats, colour/pattern variant, traits and lineage.
 // v10 (brief 046): a creature fused from two different bodies is a hybrid species,
-// element × hybrid family × class (250 more, e.g. "Skyhoof Guardian"): 375 in all.
+// element × hybrid family × class (250 more, e.g. "Cloudhorn Guardian"): 375 in all.
 
 /** Deterministic species name. */
 export function speciesName(c) {

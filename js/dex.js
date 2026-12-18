@@ -2,7 +2,7 @@
 // dex.js — the storybook Dex's species list, and the Dex rebuild that the
 // v9 → v10 save step runs once (brief 046, ADR 0013).
 //
-// Up to save v9 a creature fused from two different bodies (a hybrid: Skyhoof,
+// Up to save v9 a creature fused from two different bodies (a hybrid: Cloudhorn,
 // Griffkit, ...) was filed in the Dex under the body it took after, `element|type|cls`,
 // so the 250 hybrid species had no slots of their own. This module lists all 375
 // species (per element: 25 base + 50 hybrid) and works out, from what a v9 save

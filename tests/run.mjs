@@ -189,6 +189,28 @@ await test('UI finishing pass: no emoji is rendered anywhere in the UI (every on
   await ctx.close();
 });
 
+await test('catalogue rename (18 Dec 2026): an old-save "Cinderhound Brute" shows as "Cindermira Brute" (stored name untouched); every old body and family name maps to a current one; a whole name and its lineage line read new', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js'); const { displayName, freshName } = await import('/js/creature.js');
+    const { makeBaseCreature } = await import('/js/creature.js'); const { S } = await import('/js/state.js');
+    const old = { ...makeBaseCreature({ element: 'ember', seed: 4242 }), type: 'beast', cls: 'brute', name: 'Cinderhound Brute' };
+    S.creatures[old.id] = old;
+    const odd = { id: 'x1', name: 'Cinderhound Brute', element: 'nope', type: 'nope', cls: 'nope' }; // unknown shape: the stored name, freshened
+    const current = new Set([...Object.values(C.BODY_NAMES).flatMap(e => Object.values(e)), ...Object.values(C.HYBRID_FAMILY_NAMES)]);
+    const ui = await import('/js/ui.js'); ui.showCreatureModal(old); await new Promise(r => setTimeout(r, 200));
+    return { shown: displayName(old), stored: old.name, odd: displayName(odd), lineage: freshName('Ironhide Seer × Glaciwyrm Seer'),
+      modal: document.querySelector('#modal .sc-name')?.textContent.trim(),
+      retiredOk: Object.values(C.RETIRED_BODY_NAMES).every(v => current.has(v)) && Object.keys(C.RETIRED_BODY_NAMES).every(k => !current.has(k)),
+      count: Object.keys(C.RETIRED_BODY_NAMES).length };
+  });
+  assert(out.shown === 'Cindermira Brute' && out.stored === 'Cinderhound Brute' && out.modal === 'Cindermira Brute', `old save name: ${JSON.stringify(out)}`);
+  assert(out.odd === 'Cindermira Brute' && out.lineage === 'Brasshorn Seer × Snowpurr Seer', `stored strings freshened: ${JSON.stringify(out)}`);
+  assert(out.retiredOk && out.count >= 38, `every retired name points at a current name: ${JSON.stringify(out)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('fusion rules: element / type / class axes', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
@@ -331,8 +353,8 @@ await test('migration: v4 save → v5 → v6 → v7 → v8 → v10, creatures ca
     const d = S.discovered['ember|wyrm|brute'];
     if (!d || d.count !== 3 || d.rarity !== 'common' || d.tier !== 1 || d.firstAt !== 5) fails.push('base slot after the rebuild ' + JSON.stringify(d));
     const hA = S.discovered['ember|hybrid:construct_wyrm|brute'], hP = S.discovered['ember|hybrid:beast_construct|brute'];
-    if (!hA || hA.count !== 1 || hA.rarity !== 'rare' || hA.tier !== 3 || hA.seed !== 111 || hA.name !== 'Cogwhisker Brute' || hA.pair !== 'construct_wyrm') fails.push('cA hybrid slot ' + JSON.stringify(hA));
-    if (!hP || hP.count !== 1 || hP.rarity !== 'uncommon' || hP.seed !== 5 || hP.name !== 'Ironhide Brute' || hP.pair !== 'beast_construct') fails.push('p1 hybrid slot ' + JSON.stringify(hP));
+    if (!hA || hA.count !== 1 || hA.rarity !== 'rare' || hA.tier !== 3 || hA.seed !== 111 || hA.name !== 'Ticklepaw Brute' || hA.pair !== 'construct_wyrm') fails.push('cA hybrid slot ' + JSON.stringify(hA));
+    if (!hP || hP.count !== 1 || hP.rarity !== 'uncommon' || hP.seed !== 5 || hP.name !== 'Brasshorn Brute' || hP.pair !== 'beast_construct') fails.push('p1 hybrid slot ' + JSON.stringify(hP));
     if (Object.keys(S.discovered).length !== 4 || S.discovered['grove|avian|seer']?.count !== 1) fails.push('dex after the rebuild ' + Object.keys(S.discovered));
     if (S.dexRebuild !== undefined) fails.push('the rebuild was marked for a retry');
     if (S.counters.discoveries !== 3 || S.resources.essence !== 50 || S.resources.relics !== 2) fails.push('the rebuild paid or counted something');
@@ -3355,9 +3377,9 @@ await test('names follow the art: every catalogue code (bodies, stages, elements
     }
     // Hybrid codes: the name's pair, the label's pair and the art's pair are one and the same.
     const fam = C.HYBRID_FAMILY_NAMES;
-    const FAMILIES = { avian_wyrm: 'Griffkit', beast_wyrm: 'Chimurr', crawler_wyrm: 'Carapurr', construct_wyrm: 'Cogwhisker',
-      avian_beast: 'Skyhoof', avian_construct: 'Cogwing', avian_crawler: 'Chitterwing', beast_construct: 'Ironhide',
-      beast_crawler: 'Manticor', construct_crawler: 'Boltbug' };
+    const FAMILIES = { avian_wyrm: 'Griffkit', beast_wyrm: 'Chimurr', crawler_wyrm: 'Purrtrot', construct_wyrm: 'Ticklepaw',
+      avian_beast: 'Cloudhorn', avian_construct: 'Clocklark', avian_crawler: 'Skyfoal', beast_construct: 'Brasshorn',
+      beast_crawler: 'Bramblehoof', construct_crawler: 'Cogcolt' };
     if (JSON.stringify(Object.entries(fam).sort()) !== JSON.stringify(Object.entries(FAMILIES).sort()))
       fails.push('family names ' + JSON.stringify(fam));
     for (let i = 0; i < C.TYPE_KEYS.length; i++) for (let j = 0; j < C.TYPE_KEYS.length; j++) {
@@ -3394,8 +3416,8 @@ await test('names follow the art: every catalogue code (bodies, stages, elements
     }
     // Saves made before the rename: the stored name stays, the UI shows the current one.
     const old = { ...makeBaseCreature({ element: 'ember', seed: 31 }), type: 'wyrm', cls: 'brute', name: 'Scorchcoil Brute' };
-    if (displayName(old) !== 'Emberclaw Brute' || old.name !== 'Scorchcoil Brute') fails.push('old save name ' + displayName(old));
-    if (freshName('Glaciwyrm Seer') !== 'Frostwhisker Seer' || freshName('Cragmaw Brute') !== 'Cragmaw Brute') fails.push('freshName');
+    if (displayName(old) !== 'Emberpurr Brute' || old.name !== 'Scorchcoil Brute') fails.push('old save name ' + displayName(old));
+    if (freshName('Glaciwyrm Seer') !== 'Snowpurr Seer' || freshName('Cragmira Brute') !== 'Cragmira Brute') fails.push('freshName');
     return { fails: fails.slice(0, 15), n, examples };
   });
   assert(out.fails.length === 0, out.fails.join('\n'));
@@ -3416,7 +3438,7 @@ await test('no Wyrm on screen: an old save with Wyrm-era names, a Pouncer hybrid
     // An old-save Pouncer (stored Wyrm-era name, legacy archetype name) and a Griffkit fused from it.
     const oldCat = { ...makeBaseCreature({ element: 'frost', seed: 71 }), type: 'wyrm', cls: 'seer', name: 'Glaciwyrm Seer', legacyName: 'Air Wyrm', habitatId: hid };
     const bird = { ...makeBaseCreature({ element: 'ember', seed: 72 }), type: 'avian', cls: 'seer', habitatId: hid };
-    const kid = { ...makeBaseCreature({ element: 'frost', seed: 73 }), type: 'avian', cls: 'seer', tier: 2, name: 'Sleetwing Seer', parents: ['Glaciwyrm Seer', 'Flarewing Seer'], habitatId: hid };
+    const kid = { ...makeBaseCreature({ element: 'frost', seed: 73 }), type: 'avian', cls: 'seer', tier: 2, name: 'Frostlark Seer', parents: ['Glaciwyrm Seer', 'Flarelark Seer'], habitatId: hid };
     for (const c of [oldCat, bird, kid]) S.creatures[c.id] = c;
     S.lineage[kid.id] = { at: 0, a: { ...oldCat, traits: [] }, b: { ...bird, traits: [] } };
     document.body.classList.add('dk-codes');
@@ -3433,11 +3455,11 @@ await test('no Wyrm on screen: an old save with Wyrm-era names, a Pouncer hybrid
     const all = seen.join('\n');
     return {
       bad: [...new Set((all.match(/[^\n]{0,30}(wyrm|drake|serpent|coil|slither|basilisk|naga|lizard|snake)[^\n]{0,30}/gi) || []))].slice(0, 8),
-      griffkit: all.includes('Griffkit Seer'), frost: all.includes('Frostwhisker Seer'), pouncerCode: all.includes('pouncer_seer_'),
+      griffkit: all.includes('Griffkit Seer'), frost: all.includes('Snowpurr Seer'), pouncerCode: all.includes('pouncer_seer_'),
     };
   });
   assert(out.bad.length === 0, 'reptile words on screen: ' + out.bad.join(' | '));
-  assert(out.griffkit && out.frost, `expected Griffkit Seer and Frostwhisker Seer on screen (${JSON.stringify(out)})`);
+  assert(out.griffkit && out.frost, `expected Griffkit Seer and Snowpurr Seer on screen (${JSON.stringify(out)})`);
   assert(out.pouncerCode, 'creature codes should read pouncer, not wyrm');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
@@ -3571,7 +3593,7 @@ await test('brief 046: the Dex rebuild gives the frozen v9 test save exactly the
   assert(!out.main.lost.length && !out.main.unsure.length, `nothing should be unproven in the test save: lost ${out.main.lost}, unsure ${out.main.unsure}`);
   // Best specimens: the hybrid slot shows the rarer twin; the shared base slot shows a base creature again.
   const hy = out.entries[made.owned.key], sh = out.entries[made.sharedBase];
-  assert(hy.rarity === made.again.rarity && hy.seed === made.again.seed && hy.name === 'Skyhoof Guardian' && hy.pair === 'avian_beast', `hybrid entry: ${JSON.stringify(hy)}`);
+  assert(hy.rarity === made.again.rarity && hy.seed === made.again.seed && hy.name === 'Cloudhorn Guardian' && hy.pair === 'avian_beast', `hybrid entry: ${JSON.stringify(hy)}`);
   assert(sh.rarity === 'common' && sh.tier === 1 && sh.seed !== made.again.seed && sh.seed !== made.owned.seed, `the shared base slot should show a base creature, not the hybrid: ${JSON.stringify(sh)}`);
   assert(out.untouched, 'rebuildDex changed the save it was given');
   assert(out.againSame, 'running the rebuild on its own answer changed it');
@@ -3621,7 +3643,7 @@ await test('brief 046 migration: a v9 save boots as v10 with exactly the base an
   }
   assert(!a.live.discovered[made.fusedAway.baseKey] && !a.live.discovered[made.sold.baseKey], 'the base slots only a hybrid filled should be undiscovered again');
   const hy = a.live.discovered[made.owned.key];
-  assert(hy.name === 'Skyhoof Guardian' && hy.pair === 'avian_beast' && hy.count === 2 && hy.seed === made.again.seed, `the Skyhoof Guardian entry: ${JSON.stringify(hy)}`);
+  assert(hy.name === 'Cloudhorn Guardian' && hy.pair === 'avian_beast' && hy.count === 2 && hy.seed === made.again.seed, `the Cloudhorn Guardian entry: ${JSON.stringify(hy)}`);
   // Backed up first: one timestamped backup holding the save exactly as stored. The keeper is not told a save was lost.
   let b = await backupsOf(page);
   assert(b.length === 1 && b[0].v === raw, `expected one backup holding the v9 save byte for byte, got ${b.length}${b[0] && b[0].v !== raw ? ' (text differs)' : ''}`);
@@ -3793,7 +3815,7 @@ await test('brief 046 migration (report 065 E4): if the backup cannot be written
   await two.ctx.close();
 });
 
-await test('brief 046: a fresh fusion that makes a Skyhoof Guardian fills the hybrid slot, not a base slot; the whole seeded script gives exactly its tally; a first hybrid is a new species', async () => {
+await test('brief 046: a fresh fusion that makes a Cloudhorn Guardian fills the hybrid slot, not a base slot; the whole seeded script gives exactly its tally; a first hybrid is a new species', async () => {
   const { page, ctx, errors } = await openPage();
   const built = await page.evaluate(buildDexTestSave);
   const out = await page.evaluate(async made => {
@@ -3802,7 +3824,7 @@ await test('brief 046: a fresh fusion that makes a Skyhoof Guardian fills the hy
     const { speciesSignature } = await import('/js/creature.js');
     const owned = S.creatures[made.owned.id];
     const dexBefore = JSON.parse(JSON.stringify(S.discovered));
-    // The pending fusion (an Ironhide Seer and a Thornmite Seer) resolves on the game's own tick. Its child takes
+    // The pending fusion (an Brasshorn Seer and a Thistlewyn Seer) resolves on the game's own tick. Its child takes
     // after one of two bodies; both of those base slots are seen a second time first, so "new species" can only
     // come from the hybrid slot (a base slot seen once would look new to code that asked about the wrong slot).
     const { makeBaseCreature } = await import('/js/creature.js');
@@ -3817,12 +3839,12 @@ await test('brief 046: a fresh fusion that makes a Skyhoof Guardian fills the hy
   }, built.made);
   const { made, truth } = built;
   const got = splitDex(out.dexBefore);
-  assert(made.owned.key === 'ember|hybrid:avian_beast|guardian' && out.name === 'Skyhoof Guardian', `the script's first fusion should make an Ember Skyhoof Guardian: ${made.owned.key}, ${out.name}`);
-  assert(out.sig === made.owned.key && out.baseSig === 'ember|avian|guardian', `a fused Skyhoof Guardian's species signature should be its hybrid key: ${out.sig} (base ${out.baseSig})`);
+  assert(made.owned.key === 'ember|hybrid:avian_beast|guardian' && out.name === 'Cloudhorn Guardian', `the script's first fusion should make an Ember Cloudhorn Guardian: ${made.owned.key}, ${out.name}`);
+  assert(out.sig === made.owned.key && out.baseSig === 'ember|avian|guardian', `a fused Cloudhorn Guardian's species signature should be its hybrid key: ${out.sig} (base ${out.baseSig})`);
   const e = out.dexBefore[made.owned.key];
-  assert(e && e.count === 2 && e.pair === 'avian_beast' && e.name === 'Skyhoof Guardian' && e.cls === 'guardian' && e.element === 'ember' && e.seed === made.again.seed && e.rarity === made.again.rarity,
-    `the Skyhoof Guardian's Dex entry (made twice, the rarer one shown): ${JSON.stringify(e)}`);
-  assert(out.dexBefore['ember|avian|guardian'].count === 3, `the base slot should count only the three hatched Flarewing Guardians: ${out.dexBefore['ember|avian|guardian'].count}`);
+  assert(e && e.count === 2 && e.pair === 'avian_beast' && e.name === 'Cloudhorn Guardian' && e.cls === 'guardian' && e.element === 'ember' && e.seed === made.again.seed && e.rarity === made.again.rarity,
+    `the Cloudhorn Guardian's Dex entry (made twice, the rarer one shown): ${JSON.stringify(e)}`);
+  assert(out.dexBefore['ember|avian|guardian'].count === 3, `the base slot should count only the three hatched Flarelark Guardians: ${out.dexBefore['ember|avian|guardian'].count}`);
   assert(!out.dexBefore[made.fusedAway.baseKey] && !out.dexBefore[made.sold.baseKey], 'a hybrid filled a base slot');
   assert(sortedCounts(got.base) === sortedCounts(truth.base) && sortedCounts(got.hybrid) === sortedCounts(truth.hybrid),
     `the Dex after the seeded script differs from its tally:\n${sortedCounts(got.base)}\n${sortedCounts(truth.base)}\n${sortedCounts(got.hybrid)}\n${sortedCounts(truth.hybrid)}`);
@@ -4068,8 +4090,8 @@ await test('brief 046: the Dex is a storybook for everyone: 3 pages an element, 
   }));
   assert(/16 \/ 375 species/.test(shape.text), `the Dex should count 16 / 375 species: ${shape.text.slice(0, 80)}`);
   assert(shape.pages.join() === '25,25,25', `each element should have 3 pages of 25 cells: ${shape.pages}`);
-  assert(shape.rows[0] === 'Beast,Pouncer,Avian,Crawler,Construct' && shape.rows[1] === 'Griffkit,Chimurr,Carapurr,Cogwhisker,Skyhoof'
-    && shape.rows[2] === 'Cogwing,Chitterwing,Ironhide,Manticor,Boltbug', `page rows: ${JSON.stringify(shape.rows)}`);
+  assert(shape.rows[0] === 'Beast,Pouncer,Avian,Galloper,Construct' && shape.rows[1] === 'Griffkit,Chimurr,Purrtrot,Ticklepaw,Cloudhorn'
+    && shape.rows[2] === 'Clocklark,Skyfoal,Brasshorn,Bramblehoof,Cogcolt', `page rows: ${JSON.stringify(shape.rows)}`);
   assert(/\/75/.test(shape.tab), `the element tab should count out of 75: ${shape.tab}`);
   assert(!shape.kit, 'this test must run on the release build, without the dev kit');
   let s = await settled(0);
@@ -4114,12 +4136,12 @@ await test('brief 046: the Dex is a storybook for everyone: 3 pages an element, 
   };
   await swipe(0.8, 0.3); s = await settled(1);
   assert(!s.modal, 'a swipe opened a creature window');
-  // A found hybrid opens its window with the hybrid picture and family name (the Skyhoof Guardian the save made twice).
+  // A found hybrid opens its window with the hybrid picture and family name (the Cloudhorn Guardian the save made twice).
   await page.click(`#dex-strip .dex-cell.found[data-key="${built.made.owned.key}"]`);
   await page.waitForSelector('#modal .art-big [data-key]');
   const win = await page.evaluate(() => ({ name: document.querySelector('#modal h2').textContent, text: document.getElementById('modal').textContent.replace(/\s+/g, ' '),
     art: document.querySelector('#modal .art-big [data-key]').dataset.key }));
-  assert(win.name === 'Skyhoof Guardian' && win.art === 'hybrid_avian_beast_guardian_ember' && /Avian × .*Beast/.test(win.text) && /Seen 2 times/.test(win.text),
+  assert(win.name === 'Cloudhorn Guardian' && win.art === 'hybrid_avian_beast_guardian_ember' && /Avian × .*Beast/.test(win.text) && /Seen 2 times/.test(win.text),
     `hybrid window: ${JSON.stringify(win)}`);
   await page.keyboard.press('ArrowRight'); await settled(1); // arrow keys do nothing under a window
   await page.click('#sp-close');
@@ -4134,7 +4156,7 @@ await test('brief 046: the Dex is a storybook for everyone: 3 pages an element, 
   assert(keyed.onCell && keyed.offPages === 2, `a found cell should take focus and the two pages off screen should not: ${JSON.stringify(keyed)}`);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(100);
-  assert((await state()).modal && await page.textContent('#modal h2') === 'Skyhoof Guardian', 'Enter on a focused creature did not open its window');
+  assert((await state()).modal && await page.textContent('#modal h2') === 'Cloudhorn Guardian', 'Enter on a focused creature did not open its window');
   await page.click('#sp-close');
   // The cell shows the hybrid's 128px picture; the base slot no base creature filled is a "?".
   await page.waitForSelector(`#dex-strip .dex-cell.found[data-key="${built.made.owned.key}"] [data-key]`);
@@ -4155,7 +4177,7 @@ await test('brief 046: the Dex is a storybook for everyone: 3 pages an element, 
     const hy = S.discovered['tide|hybrid:beast_crawler|seer'];
     return { total: DEX_TOTAL, had, added, now: Object.keys(S.discovered).length, hy };
   });
-  assert(rest.had + rest.added === 375 && rest.now === 375 && rest.hy && rest.hy.pair === 'beast_crawler' && rest.hy.name === 'Manticor Seer',
+  assert(rest.had + rest.added === 375 && rest.now === 375 && rest.hy && rest.hy.pair === 'beast_crawler' && rest.hy.name === 'Bramblehoof Seer',
     `the dev kit should fill all 375 slots, hybrids with their pair and family name: ${JSON.stringify(rest)}`);
   await page.evaluate(async () => { const { renderActiveTab } = await import('/js/ui.js'); renderActiveTab(); });
   assert(/375 \/ 375 species/.test((await page.textContent('#tab-collection')).replace(/\s+/g, ' ')), 'a full Dex should read 375 / 375 species');
@@ -4184,7 +4206,7 @@ await test('built bundle: no player-visible "wyrm" (only allowlisted internal id
     /^\s*\w+:\s*\{[^}]*\bwyrm:\s*'[A-Z]/,              // BODY_NAMES row (value is the cat name)
     /^\s*(Drake|Wyrm|Serpent):\s*\['wyrm'/,            // LEGACY_ARCHETYPE_MAP: MFT1 import lookup, never rendered
     /^\s*(avian|beast|crawler|construct)_wyrm:\s*'/,   // HYBRID_FAMILY_NAMES keys
-    /^\s*Scorchcoil: 'Emberclaw'/,                     // RETIRED_BODY_NAMES lookup keys
+    /^\s*Scorchcoil: 'Emberpurr'/,                     // RETIRED_BODY_NAMES lookup keys
     /type === 'wyrm'|type !== 'wyrm'|\.wyrm\b/,        // key comparisons
     /replace\(\/wyrm\/g, 'pouncer'\)/,                 // shownCode
   ];
@@ -7894,7 +7916,7 @@ await test('brief 090: the showcase card renders for a base, a hybrid and Cinder
     CONFIG.cards.enabled = true;
     return r;
   });
-  assert(out.base.name === 'Pillarborn Guardian' && /Guardian/.test(out.base.cls) && out.base.bars.split(',').length === 3 && out.base.artBox, `base card: ${JSON.stringify(out.base)}`);
+  assert(out.base.name === 'Gravelwick Guardian' && /Guardian/.test(out.base.cls) && out.base.bars.split(',').length === 3 && out.base.artBox, `base card: ${JSON.stringify(out.base)}`);
   assert(/^A stone-shelled construct that never leaves its post\.$/.test(out.base.blurb), `base blurb from CONFIG.cards.blurb: ${out.base.blurb}`);
   assert(out.hybrid.name === 'Griffkit Seer' && /griffkit/.test(out.hybrid.blurb) && /frost-tipped/.test(out.hybrid.blurb) && out.hybrid.bars === '', `hybrid card (family + class; a Dex record has no stats): ${JSON.stringify(out.hybrid)}`);
   assert(out.cinder.cls === '' && out.cinder.bars === '' && /warm word/.test(out.cinder.blurb), `Cinder (no class, no stats) still gets a card: ${JSON.stringify(out.cinder)}`);
@@ -8980,7 +9002,7 @@ await test('brief 102: each found species on a Dex page is a list card (frame, r
   }
 });
 
-await test('brief 104: Cinder in the tutorial is the baby Cinderhound Tender picture (beast_tender_baby_ember) through the creature art path, not the old generated Cinder; 🔥 while the picture can\'t load', async () => {
+await test('brief 104: Cinder in the tutorial is the baby Cindermira Tender picture (beast_tender_baby_ember) through the creature art path, not the old generated Cinder; the flame icon while the picture can\'t load', async () => {
   const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
   await page.waitForSelector('#tut-cinder');
   await page.waitForFunction(() => !!document.querySelector('#tut-cinder image[data-key]'), null, { timeout: 8000 });
