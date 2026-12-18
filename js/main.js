@@ -38,6 +38,9 @@ import { initDevKit, tickEconomy } from './devkit.js';
 import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
 import { startEtsao } from './etsao.js';  // ETSAO core: frame-time tiers, idle capping
 import { initPortal, gameplayStart } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
+import { startIcons } from './ui_icons.js'; // UI finishing pass: every emoji drawn as a journal icon
+
+startIcons();
 
 // Brief 035: what the keeper is told when saving is switched off for this session.
 const SAVING_OFF_TEXT = {
