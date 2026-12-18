@@ -11,7 +11,7 @@
 
 import { CONFIG, ELEMENTS, ELEMENT_CYCLE, TYPES, CLASS_KEYS, CLASSES } from './config.js';
 import { S } from './state.js';
-import { registerTab, mountArt, mountShowcase, mountListCard, listCardsOn, esc, openModal, closeModal, setDexWarmList, currentTab } from './ui.js';
+import { registerTab, mountArt, mountShowcase, mountListCard, listCardsOn, esc, openModal, closeModal, setDexWarmList, currentTab, openCardView } from './ui.js';
 import { tryImportString } from './ui_share.js';
 import { displayName, bodyLabel, hybridFamily } from './creature.js';
 import { DEX_PAGES, DEX_PER_ELEMENT, DEX_TOTAL, dexKey } from './dex.js';
@@ -113,7 +113,7 @@ function renderBook(panel) {
   panel.innerHTML = `
     <div class="section">
       <div class="row spread">
-        <h2 style="margin:0">📖 Species dex</h2>
+        <h2 style="margin:0">📖 Bestiary</h2>
         <span><b class="num">${found}</b> <span class="dim">/ ${DEX_TOTAL} species</span></span>
       </div>
       <div class="dex-progress"><div style="width:${(100 * found / DEX_TOTAL).toFixed(1)}%"></div></div>
@@ -135,19 +135,21 @@ function renderBook(panel) {
         `<button class="dex-dot" data-page="${i}" aria-label="Page ${i + 1}: ${p.title}"></button>`).join('')}</div>
       <div class="dim dex-hint">Swipe or tap the arrows to turn the page.</div>
     </div>
-    <details class="section">
+    ${CONFIG.ui.sharing ? `<details class="section">
       <summary style="cursor:pointer;font-weight:600">📥 Import a friend's creature</summary>
       <div class="row" style="margin-top:8px">
         <input type="text" id="import-box" placeholder="Paste a share string or link" style="flex:1;min-width:0">
         <button id="import-btn" class="primary">View</button>
       </div>
-    </details>`;
+    </details>` : ''}`;
 
   panel.querySelectorAll('.dex-tab').forEach(b =>
     b.addEventListener('click', () => { dexEl = b.dataset.el; renderBook(panel); }));
-  const doImport = () => tryImportString(panel.querySelector('#import-box').value);
-  panel.querySelector('#import-btn').addEventListener('click', doImport);
-  panel.querySelector('#import-box').addEventListener('keydown', e => { if (e.key === 'Enter') doImport(); });
+  if (CONFIG.ui.sharing) { // hidden for launch (CONFIG.ui.sharing)
+    const doImport = () => tryImportString(panel.querySelector('#import-box').value);
+    panel.querySelector('#import-btn').addEventListener('click', doImport);
+    panel.querySelector('#import-box').addEventListener('keydown', e => { if (e.key === 'Enter') doImport(); });
+  }
 
   panel.querySelector('#dex-prev').addEventListener('click', () => turnPage(-1));
   panel.querySelector('#dex-next').addEventListener('click', () => turnPage(1));
@@ -246,7 +248,9 @@ if (typeof document !== 'undefined') {
 }
 
 /** Brief 090: the Dex window's line under a species card: its best find (Dex records keep no stats). */
-const bestMeta = (sp, e) => `${ELEMENTS[sp.element].icon}${CLASSES[sp.cls].icon} Best: <span class="sc-rarity">${e.rarity}</span> · Lv ${bestLevelOf(e)}`;
+const bestMeta = (sp, e) => `${ELEMENTS[sp.element].icon}${CLASSES[sp.cls].icon} Best: <span class="sc-rarity">${esc(e.rarity)}</span> · Lv ${bestLevelOf(e)}`;
+
+const stageMeta = (sp, s) => `${ELEMENTS[sp.element].icon}${CLASSES[sp.cls].icon} ${s.label} · Lv ${s.minLevel}`;
 
 /** The species window for a Dex cell: a hybrid shows its family name, both bodies and its hybrid picture.
  *  Brief 090: with showcase cards on, the hybrid's picture is a card, and a base species' stage cards are small
@@ -262,17 +266,25 @@ function showBookSpecies(sp, e) {
         ${bodyLabel(c)} · ${CLASSES[sp.cls].icon} ${CLASSES[sp.cls].label}</div>
       ${sp.pair ? `<div class="dim" style="font-size:.8rem;margin-top:3px">Hybrid: fuse ${pairLabel(sp.pair).replace(' × ', ' with ')} to make one</div>` : ''}
       ${stageCardsHtml(sp, e)}
-      <div style="margin-top:8px">Best found: <span class="rarity-tag" style="--rarity:${CONFIG.rarity.colors[e.rarity]}">${e.rarity}</span>
+      <div style="margin-top:8px">Best found: <span class="rarity-tag" style="--rarity:${CONFIG.rarity.colors[e.rarity]}">${esc(e.rarity)}</span>
         · Lv ${bestLevelOf(e)} · fusion depth ${e.tier}</div>
       <div class="dim" style="margin-top:4px">Seen ${e.count} time${e.count === 1 ? '' : 's'}</div>
     </div>
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="sp-close">Close</button></div>`);
-  if (sp.pair) mountShowcase(m.querySelector('#dex-showcase'), c, { meta: bestMeta(sp, e) });
+  const own = Object.values(S.creatures).find(x => dexKey(x) === dexKey(sp));
+  if (sp.pair) mountShowcase(m.querySelector('#dex-showcase'), c, { meta: bestMeta(sp, e), full: true });
   else for (const s of STAGE_CARDS()) {
     const slot = m.querySelector(`.stage-card[data-stage="${s.stage}"]`);
-    const stageC = { ...c, level: s.minLevel };
-    if (!cards) { mountArt(slot.querySelector('.stage-art'), stageC); continue; }
+    const stageC = { ...c, level: s.minLevel, stats: own?.stats }; // stats: one the keeper owns (Dex records keep none)
     const locked = slot.classList.contains('locked');
+    if (!locked) { // ship item 5: a reached stage opens its full card; Back returns here
+      const open = () => openCardView(stageC, stageMeta(sp, s), () => showBookSpecies(sp, e));
+      slot.setAttribute('role', 'button');
+      slot.tabIndex = 0;
+      slot.onclick = open;
+      slot.onkeydown = ev => { if (ev.key === 'Enter') open(); };
+    }
+    if (!cards) { mountArt(slot.querySelector('.stage-art'), stageC); continue; }
     // The slot keeps its .stage-card hooks; its contents become a small showcase card (the picture box keeps .stage-art).
     const host = document.createElement('div');
     slot.replaceChildren(host);

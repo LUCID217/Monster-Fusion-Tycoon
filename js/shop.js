@@ -13,13 +13,14 @@ import { mulberry32, weightedPick, freshSeed } from './rng.js';
 
 const SH = CONFIG.shop;
 
-/** Current egg price — creeps up with every egg ever bought (soft cap).
+/** Current egg price: +CONFIG.shop.eggCostStep per egg ever bought, capped at eggCostCap (economy v14).
  *  MERCY RULE: with fewer than 2 creatures the menagerie can't fuse or grow,
  *  so eggs are free — a hard-softlock (no creatures, no coins) is impossible. */
 export function eggPrice(element = null) {
   if (ownedCreatureCount() < SH.mercyMinCreatures) return 0;
   if (tutorialFreeEgg()) return 0; // Cinder's treat: the first tutorial egg
-  const base = Math.round(SH.eggCostCoins * Math.pow(SH.eggCostGrowth, S.counters.eggsBought));
+  const bought = Number.isInteger(S.counters.eggsBought) && S.counters.eggsBought > 0 ? S.counters.eggsBought : 0;
+  const base = Math.min(SH.eggCostCap, SH.eggCostCoins + SH.eggCostStep * bought);
   return element ? Math.round(base * (1 + SH.elementEggSurcharge)) : base;
 }
 
@@ -126,7 +127,7 @@ export function buyRelic() {
   return { ok: true };
 }
 
-// --- Staff / automation (one-time purchases) ---------------------------------
+// --- Staff (one-time purchases). The Auto-Collector became each island's Keeper (economy v14, economy.js). ---
 
 // Staff hires gate behind progression milestones — they appear in the shop
 // once earned, giving the mid-game something to reach for. Gates live in
@@ -136,13 +137,6 @@ function staffUnlock(key, label) {
   return { counter, at, label: label(at) };
 }
 export const STAFF = [
-  {
-    key: 'autoCollector',
-    name: '🤖 Auto-Collector',
-    cost: { coins: SH.autoCollectorCost },
-    desc: 'A tireless clockwork attendant. Revenue is collected automatically every second (no essence trickle — hands-on keepers still profit).',
-    unlock: staffUnlock('autoCollector', n => `Collect revenue ${n} times`),
-  },
   {
     key: 'groundskeeper',
     name: '🧑‍🌾 Groundskeeper',
@@ -154,7 +148,7 @@ export const STAFF = [
     key: 'fusionRitualist',
     name: '🧙 Fusion Ritualist',
     cost: { relics: SH.fusionRitualistCost },
-    desc: `A robed specialist of the den. Fusion rituals complete ${SH.fusionRitualistSpeed}× faster.`,
+    desc: `A robed specialist of the Fusion Chamber. Fusion rituals complete ${SH.fusionRitualistSpeed}× faster.`,
     unlock: staffUnlock('fusionRitualist', n => `Perform ${n} fusions`),
   },
 ];

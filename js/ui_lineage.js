@@ -41,7 +41,7 @@ function nodeHtml(snap, depth, mounts, isFocus = false) {
         <div class="lin-name"${snap.legacyName && snap.type !== 'wyrm' ? ` title="Formerly ${esc(snap.legacyName)}"` : ''}>${esc(displayName(snap))}
           ${snap.mutated ? '<span title="Mutated into an element neither parent had">⚡</span>' : ''}</div>
         <div class="lin-meta dim">${elementIcons(snap)}${levelOf(snap) ? ` ${levelText(snap)} ·` : ''} ${depthText(snap)} ·
-          <span class="rarity-tag" style="--rarity:${rarityColor(snap)}">${snap.rarity}</span>
+          <span class="rarity-tag" style="--rarity:${rarityColor(snap)}">${esc(snap.rarity)}</span>
           · Gen ${generationOf(snap.id)}</div>
       </div>
       <div class="lin-badges">
@@ -62,7 +62,7 @@ function treeHtml(snap, depth, mounts, isFocus = false) {
         ${treeHtml(rec.b, depth + 1, mounts)}
       </div>`;
     html += depth >= OPEN_DEPTH
-      ? `<details class="lin-more"><summary class="dim">⤴ show earlier generations</summary>${children}</details>`
+      ? `<details class="lin-more"><summary class="dim">↑ show earlier generations</summary>${children}</details>`
       : children;
   }
   return html;
@@ -82,7 +82,7 @@ export function showLineageModal(c) {
   const m = openModal(`
     <div class="row spread" style="margin-bottom:8px">
       <h2 style="margin:0">🌳 Lineage</h2>
-      <span class="dim">Gen <b class="num" style="color:var(--text)">${gen}</b>
+      <span class="dim">Gen <b class="num" style="color:var(--ink)">${gen}</b>
         ${ancestors ? ` · ${ancestors} ancestors` : ''}</span>
     </div>
     <div class="lin-tree">${body}</div>

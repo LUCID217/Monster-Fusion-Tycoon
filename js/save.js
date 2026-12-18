@@ -20,7 +20,9 @@ import { applyDexRebuild } from './dex.js';
 const DISCOVERY_STEPS_V9 = [3, 8, 20, 50, 120];
 // Steps that re-file data a keeper can see: the save as stored is copied to a timestamped backup before they run.
 // Brief 076: the 11 -> 12 step converts tap charges (paid for with essence), so it backs up first too.
-const BACKUP_BEFORE_STEPS = [9, 10, 11];
+// Economy brief A: the 13 -> 14 step pays the collect pool into the purse and turns a bought Auto-Collector into
+// Keepers, so it backs up first too.
+const BACKUP_BEFORE_STEPS = [9, 10, 11, 13];
 
 // The v11 -> v12 allowances (brief 076), frozen here like TIER_LEVEL_V11: each starts with one refill's worth,
 // counted in its own period from the load time. Never read from CONFIG.limits, so a later change can't change
@@ -34,6 +36,13 @@ const LIMITS_V12 = {
 // The v12 -> v13 rotating shop (brief 087), frozen here like LIMITS_V12: the 4-hour rotation and 2 slots, never read
 // from CONFIG, so a later change can't change what this old step does.
 const SHOP_V13 = { rotationSeconds: 14400, slots: 2 };
+// The v13 -> v14 economy step (economy brief A), frozen here like SHOP_V13: the 4-hour window, and each class's two
+// moves as CONFIG.battle.classMoves had them on 17 Dec 2026 (every existing creature keeps all four of its moves).
+const ECONOMY_V14 = { windowSeconds: 14400, autoCollectorKeeper: 1 };
+const CLASS_MOVES_V14 = {
+  brute: ['heavySlam', 'armourBreak'], guardian: ['bulwark', 'taunt'], tender: ['mend', 'cleanse'],
+  seer: ['weaken', 'foresight'], trickster: ['energyDrain', 'switcheroo'],
+};
 // The v11 charge keys; every charge held becomes one ×5 charge (brief 076, report 093 F5).
 const CHARGES_V11 = ['tapX3', 'tapX5', 'tapX10'];
 
@@ -254,6 +263,44 @@ const MIGRATIONS = {
     save.version = 13;
     return save;
   },
+  // v13 -> v14: the economy (economy brief A, one-pager section 8; Eugene 17 Dec). Each habitat gains its chest:
+  // { keeper, pool: 0, kW: the window of the load time, kBanked: 0, tendW: null }. The global `collectPool` is paid
+  // into the purse (whole coins; never taken) and removed. A bought Auto-Collector becomes Keeper 1 on every island
+  // and `upgrades.autoCollector` is removed. `trainers` {} is added. Each creature's `skills` gains its class's two
+  // moves at rank 1 (kept if already there), so existing creatures keep all four moves. Balances otherwise untouched.
+  13: (save) => {
+    const w = Math.floor(Date.now() / 1000 / ECONOMY_V14.windowSeconds);
+    const auto = isPlainObject(save.upgrades) && save.upgrades.autoCollector === true;
+    if (isPlainObject(save.habitats)) {
+      for (const h of Object.values(save.habitats)) {
+        if (!isPlainObject(h)) continue;
+        if (!Number.isInteger(h.keeper) || h.keeper < 0) h.keeper = auto ? ECONOMY_V14.autoCollectorKeeper : 0;
+        if (!(typeof h.pool === 'number' && Number.isFinite(h.pool) && h.pool >= 0)) h.pool = 0;
+        if (!Number.isInteger(h.kW)) h.kW = w;
+        if (!(typeof h.kBanked === 'number' && Number.isFinite(h.kBanked) && h.kBanked >= 0)) h.kBanked = 0;
+        if (!Number.isInteger(h.tendW)) h.tendW = null;
+      }
+    }
+    const pool = typeof save.collectPool === 'number' && Number.isFinite(save.collectPool) ? Math.floor(save.collectPool) : 0;
+    if (pool > 0 && isPlainObject(save.resources) && typeof save.resources.coins === 'number' && Number.isFinite(save.resources.coins)) {
+      save.resources.coins += pool;
+    }
+    delete save.collectPool;
+    if (isPlainObject(save.upgrades)) delete save.upgrades.autoCollector;
+    if (!isPlainObject(save.trainers)) save.trainers = {};
+    if (isPlainObject(save.creatures)) {
+      for (const c of Object.values(save.creatures)) {
+        if (!isPlainObject(c)) continue;
+        const skills = Array.isArray(c.skills) ? c.skills : [];
+        for (const id of CLASS_MOVES_V14[c.cls] || []) {
+          if (!skills.some(k => isPlainObject(k) && k.id === id)) skills.push({ id, rank: 1 });
+        }
+        c.skills = skills;
+      }
+    }
+    save.version = 14;
+    return save;
+  },
 };
 
 /** True if localStorage is actually usable (private mode / quota can kill it). */
@@ -464,7 +511,7 @@ function backupsToPrune(existing, keepUnreadable) {
  * pruned; the oldest readable ones go instead (none left: the pool runs one over). Every other backup keeps brief 036's
  * rule (oldest first, so a full store can make room for an unreadable save).
  */
-function writeBackup(key, raw, { keepUnreadable = false } = {}) {
+export function writeBackup(key, raw, { keepUnreadable = false } = {}) {
   if (lockIfNewerStored(key)) return null; // report 067 F6: a newer save was stored meanwhile
   try {
     const existing = listBackups(key);
@@ -768,11 +815,12 @@ const TRANSFER_DONE = 'mft_transfer_done';
 export function noteTransferDone(kind) {
   try { sessionStorage.setItem(TRANSFER_DONE, kind); } catch { /* the reload still happens */ }
 }
-/** 'import' or 'restore' once, on the first load after noteTransferDone(); else null. */
+/** 'import', 'restore' or 'cloud' once, on the first load after noteTransferDone(); else null. */
 export function takeTransferDone() {
   try {
     const kind = sessionStorage.getItem(TRANSFER_DONE);
     sessionStorage.removeItem(TRANSFER_DONE);
-    return kind === 'import' || kind === 'restore' ? kind : null;
+    return kind === 'import' || kind === 'restore' || kind === 'cloud' ? kind : null;
   } catch { return null; }
 }
+

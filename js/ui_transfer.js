@@ -7,7 +7,7 @@
 import { newDeviceId } from './state.js';
 import { replaceSave, transferBlocked, saveBackups, noteTransferDone, exportBlocked, lockedSaveText, transferWouldRemove } from './save.js';
 import { exportFileText, exportFileName, exportCode, readTransfer, readBackupText, importSaveText, importCodeFromHash } from './transfer.js';
-import { openModal, closeModal, esc, fmt, toast, downloadText, copyText } from './ui.js';
+import { openModal, closeModal, esc, fmt, toast, downloadText, copyText, COIN, ESS, REL } from './ui.js';
 
 const BLOCKED_TEXT = {
   'no-storage': 'This browser can\'t store a save here, so nothing can be imported or restored.',
@@ -150,7 +150,7 @@ function askReplace(r) {
     <h2 style="margin-top:0">📥 This save holds</h2>
     <div id="imp-summary" style="margin:10px 0;line-height:1.6">
       🐾 <b>${fmt(s.creatures)}</b> creatures<br>
-      🪙 <b>${fmt(s.coins)}</b> coins · 💠 <b>${fmt(s.essence)}</b> essence · 🏺 <b>${fmt(s.relics)}</b> relics<br>
+      ${COIN} <b>${fmt(s.coins)}</b> coins · ${ESS} <b>${fmt(s.essence)}</b> essence · ${REL} <b>${fmt(s.relics)}</b> relics<br>
       <span class="dim">Save version ${s.version} · exported ${esc(when(s.exportedAt))}</span>
     </div>
     <div style="margin:10px 0"><b>Replace your current save?</b> Your current save is kept as a backup first, so you can restore it from ⚙️ → Restore backup.</div>
@@ -207,5 +207,7 @@ function finish(result, kind) {
 
 /** Called at boot after a reload for an import or restore. */
 export function sayTransferDone(kind) {
-  toast(kind === 'import' ? '📥 Save imported. Your previous save is kept as a backup.' : '🗂️ Backup restored. The save it replaced is kept as a backup.', 'gold');
+  toast(kind === 'import' ? '📥 Save imported. Your previous save is kept as a backup.'
+    : kind === 'cloud' ? '☁️ Cloud save loaded. Your previous save is kept as a backup.'
+      : '🗂️ Backup restored. The save it replaced is kept as a backup.', 'gold');
 }

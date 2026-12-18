@@ -49,7 +49,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   from config and the art's pair, so creatures saved with Wyrm-era names show
   the current ones (the stored name is never changed). Share strings carry no
   lineage, so an imported hybrid draws its body image and takes that body's name.
-- **Breeding Den** — pick two parents (the roster sorts by newest, level,
+- **Fusion Chamber** (bottom tab "Fusion"; internal key `den`, launch rename 17 Dec 2026) — pick two parents (the roster sorts by newest, level,
   fusion depth, rarity or power and filters by element), pay coins + essence, watch the
   ritual resolve. Parents are consumed. The child resolves **one axis at a time**:
   - *Element* follows the cycle Ember → Stone → Frost → Tide → Grove → Ember.
@@ -233,7 +233,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   prize), pays no coins and is refused at or below the sell floor
   (`mercyMinCreatures`), exactly like selling. The dialog shows the new
   rarity's upkeep before it confirms.
-- **Sharing** — export any creature as an offline share string / URL; import
+- **Sharing** (hidden for launch: `CONFIG.ui.sharing` false, 17 Dec 2026) — export any creature as an offline share string / URL; import
   and view someone else's (view-only: imports never join your game).
 
 ## Rendering choice: DOM + inline SVG
@@ -308,6 +308,10 @@ monster-fusion-tycoon/
     legacy.js        — pre-v5 → 5/5/5 remap (shared by save migration + MFT1 import)
     share.js         — share-string encode/decode (view-only imports)
     transfer.js      — save transfer: export file and code, import checks (brief 082, ADR 0014)
+    net.js           — the one network module: Supabase sign-in and the cloud save row (brief 094, ADR 0017)
+    accounts.js      — sign-in and cloud saves: upload timer, the save choice, newer-version guard (brief 094)
+    payments.js      — the cash store's game side: grants from the server record only, claimed once (brief 096, ADR 0018)
+    ui_store.js      — ⚙️ → 💎 Store: seven items, days of play, the month's spending, one confirm per purchase (brief 096)
     state.js         — single owner of mutable state (S) + shared helpers
     ui.js            — UI core: tab registry, cards, modal, toasts, formatting
     ui_menagerie.js  — Menagerie tab
@@ -320,6 +324,7 @@ monster-fusion-tycoon/
     ui_objectives.js — Objectives tab (+ claimable badge)
     ui_share.js      — share/import modals, #c= URL handling
     ui_transfer.js   — Settings: Export save, Import save, Restore backup
+    ui_account.js    — Settings → Account: sign in, account state, "which save do you want to keep?" (brief 094)
     ui_help.js       — "How to play" guide (⚙️ menu)
     ui_lineage.js    — the 🌳 family-tree view
     ui_money.js      — Cinder's one-time currency hints (brief 053)
@@ -330,6 +335,8 @@ monster-fusion-tycoon/
     devflags.js      — dev kit on/off (?dev=1) and which save slot is live (brief 027)
     devkit.js        — the dev kit panel: gallery, spawn, fusion tester, time, saves (see DEVKIT.md)
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
+  tests/fake_supabase.mjs — a local fake of the Supabase API the accounts tests run against (brief 094)
+  supabase/migrations/ — the cloud_saves table, row-level security and its guard trigger (brief 094; not run anywhere yet)
   tests/dex_seed.mjs — the seeded Dex script (brief 046); tests/fixtures/dex_v9_save.json is the save it left on the v9 game (frozen)
   tools/build-single.mjs — builds dist/: the page, picture files and sw.js (from tools/sw.template.js); --offline for one file; --kill-sw for the kill switch (tools/sw.kill.js, ADR 0012); --moved for dist-moved/, the old address's hand-over build (brief 085)
   tools/measure_islands.cjs — brief 092: frame times while swiping the islands (3/4 and 5/5), sitting on the Habitats tab and switching to it, islands on vs off, on the phone profile (shipped build)
@@ -348,12 +355,12 @@ Everything a designer would tune, in one block, grouped:
 |---|---|
 | `CONFIG.fusion` | fusion coin/essence costs + per-tier scaling, resolve time, stat variance (±25%), per-tier stat growth, max tier, and the per-axis rules: feeds stat bonus, volatile odds/mutation/stat/rarity bonuses, base mutation chance, the rarer-parent type weight and the full-tie type weight |
 | `CONFIG.classes` | Brute revenue/upkeep multipliers, Guardian happiness, Tender upkeep cuts, Seer egg luck + rarity bonus, Trickster mutation bonus |
-| `CONFIG.economy` | per-rarity revenue/sec and maintenance/sec tables, vitality upkeep discount, happiness→revenue curve, the sulk threshold (below it: zero income, full upkeep), happiness drivers (biome match, crowding and the fill where it starts, charm, decorations), collect-pool cap, offline cap + the shortest absence reported, the longest live tick, starting resources |
+| `CONFIG.economy` | economy v14 (brief A, on trial): per-rarity earnings and upkeep per minute, +4% a level, the three happiness bands (Grumpy/Content/Joyful and their multipliers, Joyful chest +25%), Tend (+20 happiness, +10 pool XP once per island per 4 h), chest size by Keeper level and Keeper prices and unlock, vitality upkeep discount, happiness drivers (biome match, crowding and the fill where it starts, charm, decorations), offline cap (4 h; chests are the real cap) + the shortest absence reported, the longest live tick, starting resources |
 | `CONFIG.creatures` | base egg/starter stat roll (min, range, + per rarity step) |
 | `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
-| `CONFIG.shop` | egg price + creep rate, element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence), `rotating` (brief 087: the monster shop's slots, rarity, `copyCoins` 4,000, `copyEssence` 40, `copiesPerRotation` 5, `scheduleRotations` 6) |
+| `CONFIG.shop` | egg price (+50 an egg, capped at 1,000), element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence), `rotating` (brief 087: the monster shop's slots, rarity, `copyCoins` 4,000, `copyEssence` 40, `copiesPerRotation` 5, `scheduleRotations` 6) |
 | `CONFIG.limits` | the 4-hour clock (brief 076): `windowSeconds` 14,400, `maxStoredRefills` 2, and `allowances` (each `refill`, `periodSeconds`, `maxStoredRefills`): `buyEssence` 10, `collectEssence` 2, `paidWins` 1, `buyRelic` 1 per 43,200 s holding 1 |
 | `CONFIG.clock` | the moved-clock guard: `backwardsToleranceSec` 600, `holdMaxSec` 86400 (the longest it holds) |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
@@ -414,7 +421,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 13**.
+- Key: `mft_save`; current **schemaVersion: 14**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -436,6 +443,14 @@ source sheets are kept in `assets/_reference/`.
   shop's state: `r`, the latest rotation the shop has seen, and `bought`, the
   copies bought from each slot in it (the step sets the rotation of the load
   time and nothing bought; it re-files nothing, so it writes no backup).
+  v13→v14 (economy brief A, 17 Dec 2026) is the island economy: each habitat
+  gains its chest `{ keeper, pool, kW, kBanked, tendW }` (pool 0, Keeper 0, or
+  1 on every island when the save had bought the Auto-Collector); the global
+  `collectPool` is paid into the purse (whole coins) and removed, as is
+  `upgrades.autoCollector`; `trainers` `{}` is added (trainers brief B); each
+  creature's `skills` gains its class's two moves at rank 1, so existing
+  creatures keep all four moves. It backs up first. Coin balances are otherwise
+  untouched. This release is the new rollback floor.
 - **v9→v10: the Dex rebuild** (brief 046, ADR 0013). The Dex (`discovered`) is
   keyed by `speciesSignature()`: `element|type|cls` for a base species,
   `element|hybrid:<pair>|cls` for a hybrid species (the pair is the two body
@@ -610,6 +625,59 @@ import or a restore **replaces** the save: it always asks first and always backs
   check, summary and "Replace your current save?"); the fragment is cleared from the address bar at once, whether the
   code is imported, refused or cancelled. Cinder's tour doesn't open over it.
 
+## Accounts and cloud saves (brief 094, ADR 0017): built, switched off
+
+`CONFIG.accounts.enabled` is `false` until Eugene has made the Supabase project; off, the game is exactly as before
+(no Account button, no request, no timer). Switched on (with `supabaseUrl` and the public `anonKey`):
+
+- **Sign in:** ⚙️ → 👤 Account → email → "Email me a link" (Supabase magic link, no password), or "Continue without an
+  account". The link is PKCE-bound (brief 101): the page keeps a random secret and sends only its hash, so the link
+  works only in the browser that asked for it. It comes back with `?code=…`, swapped once with that secret and then
+  cleared from the address; session tokens arriving in the address are refused (nothing signed in, nothing sent). The
+  sign-in is kept under `mft_account` (outside the save, never exported), with the account's last stamp kept across a
+  sign-out so signing back in here doesn't ask which save to keep. Settings shows signed in / signed out, the
+  last upload and why nothing uploads (offline, waiting for a choice, newer cloud save).
+- **Cloud save:** one row per keeper (`cloud_saves`: the whole save as jsonb, plus version, rev, creatures, coins, last
+  played, device id, stamp). The local save is the source of truth while playing; a copy uploads every
+  `uploadEverySeconds` (only when it changed) and as the page hides, never in the tick.
+- **At sign-in:** no cloud save → upload; another save → both shown (creatures, coins, last played): "Keep this
+  device's" backs the cloud save up in this browser first, then writes over it; "Keep the cloud save" backs this
+  browser's save up first and loads the cloud one through `replaceSave()` (reload, new `deviceId`); "Decide later"
+  uploads nothing.
+- **Never written over:** each write is filtered on the stamp it last saw and on `version <= ours`, so another
+  device's newer save or a newer game's save is never overwritten (the page asks again or says why). A database
+  trigger refuses a lower version too.
+- **Offline:** nothing changes for play or saving; uploads wait and go when back online.
+- **Server:** `supabase/migrations/20261211000000_cloud_saves.sql` (table, RLS: own row only, no deletes; trigger). No
+  Netlify Function is needed for this; no server secret is in the client.
+
+## Cash store (brief 096, ADR 0018): built, switched off, Stripe test mode
+
+`CONFIG.payments.enabled` is `false` (and needs accounts on); off, there is no Store button and no request. The server
+side is three Netlify Functions in `netlify/functions/` (logic in `netlify/lib/payments_core.mjs`), which refuse
+everything unless the site's environment variables say `PAYMENTS_ENABLED=true` with a Stripe **test** key (`sk_test_…`);
+a live key is refused in this build.
+
+- **Catalogue:** the seven items of `docs/design/store-and-ads.md` section 3, prices and contents in one server-side
+  file, `netlify/lib/catalogue.mjs` (proposals until the price re-model). The page shows what the `store` function sends
+  and only ever sends an item id: never a price.
+- **Buying:** ⚙️ → 💎 Store (signed in) → an item → one confirm (item, price in AUD, the month's total after it) →
+  `create-checkout` builds a Stripe Checkout Session from the catalogue → Stripe's hosted page → back to `?checkout=done`,
+  which only makes the game ask the server (it grants nothing).
+- **Granting:** `stripe-webhook` checks Stripe's signature (and test mode, the amount, currency, item and keeper of a
+  session it made) and on `checkout.session.completed` marks the purchase paid and makes one grant per session (a
+  replay grants nothing). The game asks `store` on load, after a sign-in and after a checkout return; it claims new grants
+  under a claim id kept in `mft_store` before asking (a lost answer is retried with the same id), adds them through
+  `wallet.js` and records their ids in the save's `grantsApplied` (schema 12 field) in the same save.
+- **Lasting items:** the starter pack (once per account; its founder banner) and Lantern Night are read from the
+  purchase record, never from the save. Lantern Night is also earned at `CONFIG.payments.themeEarnedAtSpecies` (60)
+  species. The banner and the theme's look are not drawn yet (placeholders, brief 096 report).
+- **Limits:** A$100 a month per account (Australia's month), counting paid purchases and checkouts still open, enforced
+  by `create-checkout`. A full refund marks the purchase refunded: an unclaimed grant is cancelled and a one-off item
+  goes; essence and relics already applied stay (design 6d). A dispute pauses purchases on the account.
+- **Server:** `supabase/migrations/20261213000000_payments.sql` (`purchases`, `grants`, `stripe_events`; RLS on with no
+  policy: only the functions' service-role key reads or writes them). Not run anywhere yet.
+
 ## Tests
 
 ```
@@ -632,5 +700,7 @@ creature modal, the lineage tree and the den preview.
 
 - No API keys or secrets anywhere in shipped files.
 - No external fetches, CDNs, or copyrighted art — everything is generated
-  in-page from the creature's own data.
+  in-page from the creature's own data. The one exception is `js/net.js` (ADR 0017): with
+  `CONFIG.accounts.enabled` on, it calls the game's own Supabase project (sign-in, the keeper's cloud save) with the
+  public anon key only.
 - Sharing is fully offline (string/URL encoding, no server).

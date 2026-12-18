@@ -7,10 +7,10 @@
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
 import {
-  generateCreatureArt, peekCreatureArt, artKey, artImage as artImageFn, intendedArtKey, shownCode, stageOf,
+  generateCreatureArt, peekCreatureArt, artKey, intendedArtKey, shownCode, stageOf,
 } from './art.js';
 import { rarityColor, displayName, freshName, bodyLabel, levelOf, xpToNext, grown, grownStats, growthMult } from './creature.js';
-import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
+import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic, perMin, bandOf, BAND_LABEL } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
 
 // ui_lineage.js registers its modal here on import (mirrors the tab
@@ -133,22 +133,30 @@ export function esc(s) {
 
 // --- Resource bar ------------------------------------------------------------
 
-/** Swap the top-bar emoji for currency art once at boot (emoji stays if art is missing). */
+/** The journal look (UI pass, 17 Dec 2026). Fonts and the paper and leather tiles are separate files that load after the
+ * first paint, never in the first download: html.tex turns the tiles on and html.ff swaps the fonts in once they have
+ * arrived (until then a matching serif fallback shows, so text is never invisible). The one-file offline build has no
+ * files beside it, so it keeps the plain colours and fallback fonts. Called once at boot. */
 export function mountCurrencyIcons() {
-  for (const [id, key] of [['res-coins', 'coin'], ['res-essence', 'essence'], ['res-relics', 'relic']]) {
-    const el = document.getElementById(id), src = artImageFn?.('icon', key);
-    if (!el || !src || el.querySelector('img')) continue;
-    const first = el.firstChild;
-    if (first && first.nodeType === 3) first.textContent = ' ';
-    el.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" class="res-ico">`);
-  }
+  if (document.querySelector('meta[data-offline-file]')) return;
+  const root = document.documentElement;
+  const go = () => {
+    root.classList.add('tex');
+    const f = document.fonts;
+    if (!f || !f.load) return;
+    Promise.all(['800 1em "Journal Display"', '400 1em "Journal Body"', '700 1em "Journal Body"'].map(q => f.load(q)))
+      .then(faces => { if (faces.every(a => a.length)) root.classList.add('ff'); }, () => {});
+  };
+  requestAnimationFrame(() => setTimeout(go, 0));
 }
 
-/** A currency's art icon as inline HTML (the emoji if the art is missing). Brief 053. */
-export function currencyIcon(key, emoji) {
-  const src = artImageFn?.('icon', key);
-  return src ? `<img src="${src}" alt="${emoji}" class="res-ico">` : emoji;
+/** A currency icon (coin, essence, relic) as inline HTML: one component for every place a currency is shown. The picture
+ * is a CSS background (assets/ui/*-48/96.webp), so it is crisp at any device pixel ratio. Brief 053's PNG art retired. */
+const CUR_TEXT = { coin: '🪙', essence: '💠', relic: '🏺' }; // kept as hidden text: copy, find-in-page and the tests read it
+export function currencyIcon(key) {
+  return `<i class="cic cic-${key}" aria-hidden="true">${CUR_TEXT[key] || ''}</i>`;
 }
+export const COIN = currencyIcon('coin'), ESS = currencyIcon('essence'), REL = currencyIcon('relic');
 
 export function renderResources() {
   document.querySelector('#res-coins b').textContent = fmt(S.resources.coins);
@@ -515,11 +523,8 @@ function keepImages(panel, before) {
 let showcaseBuilder = null;
 export function setShowcaseBuilder(fn) { showcaseBuilder = fn; }
 
-/**
- * Show a creature in `host` (an empty box): a showcase card while CONFIG.cards.enabled is on, else the plain
- * picture (the box becomes the old `.art-big`). Returns the card element, or null for the plain picture.
- * opts go to the card (see ui_card.js): mini, locked, title, hint, meta, artClass, className.
- */
+/** A creature in the empty box `host`: a showcase card (opts: see ui_card.js), or with cards off the plain picture
+ *  (.art-big). Returns the card, or null. */
 export function mountShowcase(host, c, opts = {}) {
   if (CONFIG.cards.enabled && showcaseBuilder) {
     const { card, art } = showcaseBuilder(c, opts);
@@ -534,15 +539,20 @@ export function mountShowcase(host, c, opts = {}) {
   return null;
 }
 
-/** Brief 102: whether the menagerie grid and the Dex pages show list cards (CONFIG.cards.lists, under cards.enabled). */
+/** Ship item 5: the one full card alone in a window (Bestiary stages); back() runs on its Back button. */
+export function openCardView(c, meta, back) {
+  const m = openModal(`<div class="showcase-host" id="card-view-host"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="card-view-close">Back</button></div>`);
+  mountShowcase(m.querySelector('#card-view-host'), c, { full: true, meta });
+  m.querySelector('#card-view-close').onclick = back;
+}
+
+/** Brief 102: list cards in the menagerie and Dex (CONFIG.cards.lists under cards.enabled). */
 export function listCardsOn() {
   return !!(CONFIG.cards.enabled && CONFIG.cards.lists === true && showcaseBuilder);
 }
 
-/**
- * Brief 102: put a list card (ui_card.js, opts.list) for `c` into `host` and mount its picture through the art node
- * pool (thumb: the Dex's 128px picture). Still: no tilt, no listeners of its own. Returns the card element.
- */
+/** Brief 102: a still list card for `c` in `host`, picture through the art pool (thumb: 128 px). */
 export function mountListCard(host, c, { thumb = false, ...opts } = {}) {
   const { card, art } = showcaseBuilder(c, { ...opts, list: true });
   host.replaceChildren(card);
@@ -552,11 +562,8 @@ export function mountListCard(host, c, { thumb = false, ...opts } = {}) {
 
 // --- Creature card widget ----------------------------------------------------
 
-/**
- * Build a creature card element. opts: { onClick(c), selected, showNet, list }.
- * Used by menagerie, den parent picker, and reserve lists. Brief 102: with `list` (the menagerie) and list cards on,
- * the tile is a small showcase card; it keeps the .creature-card hooks (.art, .cname, .cmeta, .net).
- */
+/** A creature tile. opts: onClick(c), selected, showNet, list (brief 102: a list card, same hooks), onInfo(c) (ship
+ *  item 5: an "i" button opening the card, where a tap on the tile picks: the fusion list). */
 export function creatureCard(c, opts = {}) {
   const card = document.createElement('div');
   card.className = 'creature-card' + (opts.selected ? ' selected' : '');
@@ -564,7 +571,7 @@ export function creatureCard(c, opts = {}) {
   card.dataset.code = shownCode(intendedArtKey(c)); // shown under the card only with the dev kit's "show codes" switch
   const { net } = incomeBreakdown(c);
   const netHtml = opts.showNet
-    ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</div>` : '';
+    ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}/min</div>` : '';
   if (opts.list && listCardsOn()) {
     card.classList.add('list-card');
     mountListCard(card, c, { artClass: 'art', foot: netHtml });
@@ -574,10 +581,16 @@ export function creatureCard(c, opts = {}) {
   card.innerHTML = `
     <div class="art"></div>
     <div class="cname">${esc(displayName(c))}</div>
-    <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> ${traitChips(c)}</div>
+    <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> ${traitChips(c)}</div>
     ${netHtml}`;
   mountArt(card.querySelector('.art'), c);
   if (opts.onClick) card.addEventListener('click', () => opts.onClick(c));
+  if (opts.onInfo) {
+    const b = card.appendChild(document.createElement('button'));
+    b.className = 'cc-info';
+    b.textContent = 'i';
+    b.onclick = e => { e.stopPropagation(); opts.onInfo(c); };
+  }
   return card;
 }
 
@@ -646,6 +659,7 @@ const modalEl = () => document.getElementById('modal');
 export function openModal(html) {
   modalEl().innerHTML = html;
   backdrop().classList.remove('hidden');
+  modalEl().scrollTop = 0; // a new window opens at its top, with its card in view
   return modalEl();
 }
 export function closeModal() { backdrop().classList.add('hidden'); }
@@ -717,7 +731,7 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
       <div class="showcase-host" id="creature-showcase"></div>
       <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
       <div class="cmeta dim">${elementIcons(c)} ${levelText(c)} ·
-        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> · ${depthText(c)}
+        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> · ${depthText(c)}
         ${c.mutated ? ' · <span class="gold">⚡ mutant</span>' : ''}</div>
       <div class="dim" style="font-size:.8rem;margin-top:3px">${speciesLine(c)}</div>
       ${CLASSES[c.cls] ? `<div class="dim" style="font-size:.76rem">${CLASSES[c.cls].icon} ${CLASSES[c.cls].label}: ${CLASSES[c.cls].role}</div>` : ''}
@@ -734,9 +748,9 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
       ${lineageOpener ? `<div style="margin-top:6px"><button id="btn-lineage" class="ghost">🌳 Lineage</button></div>` : ''}
     </div>
     ${growthHtml(c)}
-    <div style="margin:12px 0">
+    ${CONFIG.cards.enabled ? '' : `<div style="margin:12px 0">
       ${(gs => `${stat('Power', gs.power)}${stat('Charm', gs.charm)}${stat('Vitality', gs.vitality)}`)(grownStats(c))}
-    </div>
+    </div>`}
     ${traitsOf(c).length ? `<div class="section" style="margin-bottom:10px">
       ${traitsOf(c).map(t => `<div class="row spread" style="margin:2px 0">
         <span>${t.icon} <b>${t.name}</b> <span class="dim" style="font-size:.72rem">${t.boon ? '' : 'burden'}</span></span>
@@ -744,33 +758,32 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
     </div>` : ''}
     ${sparringSection(c)}
     <div class="section" style="margin-bottom:10px">
-      <div class="row spread"><span>😊 Happiness</span><b class="num">${hp}/100</b></div>
+      <div class="row spread"><span>😊 Happiness</span><b class="num">${c.habitatId !== null ? BAND_LABEL[bandOf(hp)] + ' · ' : ''}${hp}/100</b></div>
       <details style="margin:2px 0 8px">
         <summary class="dim" style="cursor:pointer;font-size:.8rem">Why? (happiness breakdown)</summary>
         <div style="font-size:.8rem;margin-top:4px">
           ${hb.parts.map(([label, v]) => `<div class="row spread">
             <span class="dim">${esc(label)}</span>
             <span class="num ${v > 0 ? 'good' : v < 0 ? 'bad' : 'dim'}">${v > 0 ? '+' : ''}${v}</span></div>`).join('')}
-          ${hp < CONFIG.economy.unhappyThreshold && c.habitatId !== null
-            ? `<div class="bad" style="margin-top:4px">Below ${CONFIG.economy.unhappyThreshold}: earns NOTHING until happier.</div>` : ''}
+          ${c.habitatId !== null ? `<div class="dim" style="margin-top:4px">Grumpy under ${CONFIG.economy.bands.grumpyBelow} earns ×${CONFIG.economy.bands.grumpyMult}, Content ×${CONFIG.economy.bands.contentMult}, Joyful at ${CONFIG.economy.bands.joyfulAt}+ earns ×${CONFIG.economy.bands.joyfulMult}.</div>` : ''}
         </div>
       </details>
-      <div class="row spread"><span class="good">Revenue</span><b class="num good">+${fmt(revenue)}/s</b></div>
-      <div class="row spread"><span class="bad">Upkeep</span><b class="num bad">−${fmt(maintenance)}/s</b></div>
+      <div class="row spread"><span class="good">Revenue</span><b class="num good">+${perMin(revenue)}/min</b></div>
+      <div class="row spread"><span class="bad">Upkeep</span><b class="num bad">−${perMin(maintenance)}/min</b></div>
       <div class="dim" style="font-size:.76rem;margin:2px 0 4px">
         ${inSanctuary(c)
-          ? `🕊️ Housed in a sanctuary — no upkeep while it stays here.${isExotic(c) ? ` The trade-off: ${c.rarity} creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary; an elemental habitat pays more but bills ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s base upkeep.` : ''}`
+          ? `🕊️ Housed in a sanctuary — no upkeep while it stays here.${isExotic(c) ? ` The trade-off: ${esc(c.rarity)} creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary; an elemental habitat pays more but eats ${fmt(CONFIG.economy.upkeepPerMinByRarity[c.rarity])}/min base upkeep from its island's chest.` : ''}`
           : maintenance === 0
-            ? `${c.rarity} creatures are free to keep — upkeep starts at uncommon and grows steeply with rarity.`
-            : `Upkeep bills in elemental habitats, while sulking, and in the reserve pen — but NOT in meadow sanctuaries. Base ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s for ${c.rarity}, reduced by vitality${c.cls === 'brute' ? ', ×' + CONFIG.classes.brute.maintMult + ' for a Brute' : ''}${(c.traits || []).length ? ', modified by traits' : ''}.`}
+            ? `${esc(c.rarity)} creatures are free to keep — upkeep starts at uncommon and grows steeply with rarity.`
+            : `Upkeep comes out of its island's chest (never your purse) in elemental habitats, but NOT in meadow sanctuaries. Base ${fmt(CONFIG.economy.upkeepPerMinByRarity[c.rarity])}/min for ${esc(c.rarity)}, reduced by vitality${c.cls === 'brute' ? ', ×' + CONFIG.classes.brute.maintMult + ' for a Brute' : ''}${(c.traits || []).length ? ', modified by traits' : ''}.`}
       </div>
-      <div class="row spread"><span>Net</span><b class="num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</b></div>
+      <div class="row spread"><span>Net</span><b class="num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}/min</b></div>
     </div>
     ${extraActionsHtml}
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button id="modal-close">Close</button>
     </div>`);
-  mountShowcase(m.querySelector('#creature-showcase'), c);
+  mountShowcase(m.querySelector('#creature-showcase'), c, { full: true });
   m.querySelector('#modal-close').addEventListener('click', closeModal);
   m.querySelector('#btn-lineage')?.addEventListener('click', () => lineageOpener(c));
   if (wireExtra) wireExtra(m);
