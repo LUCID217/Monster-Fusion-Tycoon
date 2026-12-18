@@ -11,7 +11,7 @@ import json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from build_creature_art import ROOT, IMG_DIR, BUDGET, game_key, sources  # noqa: E402
-from PIL import Image  # noqa: E402
+from PIL import Image, ImageFilter  # noqa: E402
 import io  # noqa: E402
 
 HI = 1024
@@ -31,8 +31,21 @@ def webp_bytes(path, size, q):
         buf = io.BytesIO()
         sq.save(buf, 'WEBP', quality=q, method=4, exact=False)
         data = buf.getvalue()
-        if len(data) <= BUDGET or q <= 20:  # the budget always holds (check.sh); a busy picture goes lower than 60
+        if len(data) <= BUDGET:
             return data, q
+        if q <= 20:  # a very busy picture: method 6 (smaller, slower), stepping on down until the budget holds
+            for q6 in range(40, 0, -5):
+                buf = io.BytesIO()
+                sq.save(buf, 'WEBP', quality=q6, method=6, exact=False)
+                if len(buf.getvalue()) <= BUDGET:
+                    return buf.getvalue(), q6
+            # still over (fine moss/fur noise and a busy edge): soften 0.7 px and encode the edge at alpha quality 30
+            soft = sq.filter(ImageFilter.GaussianBlur(0.7))
+            for q6 in range(40, 0, -5):
+                buf = io.BytesIO()
+                soft.save(buf, 'WEBP', quality=q6, method=6, alpha_quality=30, exact=False)
+                if len(buf.getvalue()) <= BUDGET or q6 <= 5:
+                    return buf.getvalue(), q6
         q -= 5
 
 
