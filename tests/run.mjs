@@ -143,6 +143,47 @@ await test('smoke: every tab renders, zero console errors, no 390px overflow', a
   await ctx.close();
 });
 
+await test('UI finishing pass: no emoji is rendered anywhere in the UI (every one is a journal icon or dropped); every icon resolves; title and aria-label carry none', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepMoneyHints: true });
+  const scan = () => page.evaluate(() => {
+    const re = /\p{Extended_Pictographic}/u, out = [];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const p = n.parentElement;
+      if (!p || p.closest('.cic, script, style, textarea') || !re.test(n.data)) continue; // .cic: the painted currency art keeps its emoji as hidden text
+      out.push(`${p.tagName}#${p.id}.${p.className}: ${n.data.trim().slice(0, 30)}`);
+    }
+    for (const el of document.querySelectorAll('[title],[aria-label],[placeholder],[alt]'))
+      for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (re.test(el.getAttribute(a) || '')) out.push(`${el.tagName}[${a}]`);
+    const missing = [...document.querySelectorAll('svg.ico use')].map(u => u.getAttribute('href')).filter(h => h.startsWith('#ico-') && !document.querySelector(h));
+    return { out, missing, icons: document.querySelectorAll('svg.ico').length };
+  });
+  const seen = [];
+  const add = async where => { const r = await scan(); seen.push({ where, ...r }); };
+  await page.evaluate(async () => { // one creature of each rarity in the reserve pen, so every card and tile is drawn
+    const { S } = await import('/js/state.js'); const { makeBaseCreature } = await import('/js/creature.js');
+    ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'].forEach((r, i) => { const c = makeBaseCreature({ element: 'ember', rarity: r, seed: 9300 + i }); S.creatures[c.id] = c; });
+    (await import('/js/ui.js')).renderActiveTab();
+  });
+  for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
+    await page.click(`#tabs .tab[data-tab="${t}"]`); await page.waitForTimeout(250); await add(t);
+  }
+  await page.click('#btn-menu'); await page.waitForTimeout(150); await add('menu');
+  await page.keyboard.press('Escape');
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); const ui = await import('/js/ui.js'); ui.showCreatureModal(Object.values(S.creatures).find(c => c.rarity === 'legendary')); });
+  await page.waitForTimeout(200); await add('creature window');
+  await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
+  await page.evaluate(async () => { const { toast } = await import('/js/ui.js'); toast('Fresh start. Welcome back, keeper. 🌱 🎁 ❓'); }); // a mapped one and two dropped ones
+  await page.waitForTimeout(50); await add('toast');
+  const bad = seen.filter(s => s.out.length || s.missing.length);
+  assert(!bad.length, `emoji still rendered or icons missing: ${JSON.stringify(bad)}`);
+  assert(seen.every(s => s.icons > 0), `every screen shows journal icons: ${JSON.stringify(seen.map(s => [s.where, s.icons]))}`);
+  const t = await page.evaluate(() => [...document.querySelectorAll('#toasts *')].map(n => n.textContent).join('|'));
+  assert(/Welcome back, keeper\./.test(t), `the toast keeps its words: ${t}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('fusion rules: element / type / class axes', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
@@ -605,10 +646,10 @@ await test('brief 053: Help has "How money works" with a card per currency, its 
   const C = await page.evaluate(async () => (await import('/js/config.js')).CONFIG);
   await page.click('#btn-menu'); await page.click('#btn-help');
   await page.click('#help-money > summary');
-  const cards = await page.$$eval('#help-money .money-card', ns => ns.map(n => ({ key: n.dataset.money, text: n.innerText })));
+  const cards = await page.$$eval('#help-money .money-card', ns => ns.map(n => ({ key: n.dataset.money, text: n.innerText.replace(/[ \t]+/g, ' '), tip: !!n.querySelector('.money-tip .ico-bulb') })));
   const radiantPcts = await page.evaluate(async () => (await import('/js/shop.js')).radiantEggOdds().odds.map(o => o.pct));
   assert(cards.map(c => c.key).join() === 'coins,essence,relics', 'one card each for coins, essence, relics: ' + cards.map(c => c.key));
-  for (const c of cards) assert(/Get it:/.test(c.text) && /Spend it on:/.test(c.text) && /💡/.test(c.text), `${c.key} card lacks get / spend / tip: ${c.text}`);
+  for (const c of cards) assert(/Get it:/.test(c.text) && /Spend it on:/.test(c.text) && c.tip, `${c.key} card lacks get / spend / tip (bulb icon): ${c.text}`);
   const has = (key, n, what) => assert(cards.find(c => c.key === key).text.includes(n.toLocaleString('en-US')) || cards.find(c => c.key === key).text.includes(String(n)),
     `${key} card should show ${what} = ${n} from CONFIG: ${cards.find(c => c.key === key).text}`);
   has('coins', C.objectives.dailyRewardCoins, 'objectives.dailyRewardCoins'); has('coins', C.shop.eggCostCoins, 'shop.eggCostCoins');
@@ -635,9 +676,9 @@ await test('brief 053: Help has "How money works" with a card per currency, its 
   });
   assert(cost.tutorialDone, 'the tutorial must be done so fusionCost() is the real price');
   const coinText = cards.find(c => c.key === 'coins').text;
-  assert(coinText.includes(`fusions (${cost.plain.coins.toLocaleString('en-US')} for two freshly hatched monsters, less with 🌱 Fertile parents)`),
+  assert(coinText.includes(`fusions (${cost.plain.coins.toLocaleString('en-US')} for two freshly hatched monsters, less with Fertile parents)`),
     `coins card should state fusionCost() for two freshly hatched monsters (${cost.plain.coins}): ${coinText}`);
-  assert(ess.includes(`${cost.plain.essence} 💠 for two freshly hatched monsters`) && ess.includes('less with 🌱 Fertile parents'),
+  assert(ess.includes(`${cost.plain.essence} 💠 for two freshly hatched monsters`) && ess.includes('less with Fertile parents'),
     `essence card should state fusionCost() for two freshly hatched monsters (${cost.plain.essence}): ${ess}`);
   for (const p of [cost.one, cost.two]) assert(p.coins < cost.plain.coins && p.essence < cost.plain.essence, `a Fertile pair should pay less: ${JSON.stringify(cost)}`);
   assert(!/from \d+ 💠|fusions \(from/.test(coinText + ess), 'the fusion price still says "from"');
@@ -1282,10 +1323,10 @@ await test('brief 036: Wipe while saving is off downloads the exact raw save fir
   await page.waitForTimeout(200);
   const game = await page.evaluate(async () => {
     const { S } = await import('/js/state.js');
-    return { creatures: Object.keys(S.creatures).length, fusions: S.counters.fusions, label: document.getElementById('btn-save').textContent };
+    return { creatures: Object.keys(S.creatures).length, fusions: S.counters.fusions, label: document.getElementById('btn-save').textContent.trim(), icon: !!document.querySelector('#btn-save .ico-save') };
   });
   assert(game.creatures === 3 && game.fusions === 0, `Start over kept the old session's game: ${JSON.stringify(game)}`);
-  assert(game.label === '💾 Save now', `the Save button still says: ${game.label}`);
+  assert(game.label === 'Save now' && game.icon, `the Save button still says: ${game.label} (save icon ${game.icon})`);
   st = await state();
   assert(st.off === null, `saving is still off: ${st.off}`);
   assert(st.now && st.now !== raw && JSON.parse(st.now).version >= 9, 'the fresh game was not saved over the deleted save');
@@ -2951,7 +2992,7 @@ await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves
   });
   await page.waitForSelector('#moves-panel');
   const mp = await page.textContent('#moves-panel');
-  assert((await page.$$('#moves-panel .move')).length === 4 && /HP/.test(mp) && /⚡/.test(mp), 'moves panel missing details');
+  assert((await page.$$('#moves-panel .move')).length === 4 && /HP/.test(mp) && !!(await page.$('#moves-panel .ico-bolt')), 'moves panel missing details');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -5418,7 +5459,7 @@ await test('brief 058: the Dex stage cards: a base species shows baby, kid and t
     return page.evaluate(() => ({
       cards: [...document.querySelectorAll('#stage-cards .stage-card')].map(n => ({ stage: n.dataset.stage, locked: n.classList.contains('locked'),
         text: n.textContent.replace(/\s+/g, ' ').trim(), dark: getComputedStyle(n.querySelector('.stage-art')).filter })),
-      chips: [...document.querySelectorAll('#stage-chips .stage-chip')].map(n => n.textContent.trim()),
+      chips: [...document.querySelectorAll('#stage-chips .stage-chip')].map(n => n.textContent.trim()), locks: document.querySelectorAll('#stage-chips .stage-chip .ico-lock').length,
       bigs: document.querySelectorAll('#modal .art-big').length,
       text: document.getElementById('modal').textContent.replace(/\s+/g, ' '),
       overflow: document.documentElement.scrollWidth > window.innerWidth || [...document.querySelectorAll('#stage-cards .stage-card')].some(n => n.getBoundingClientRect().right > window.innerWidth),
@@ -5440,7 +5481,7 @@ await test('brief 058: the Dex stage cards: a base species shows baby, kid and t
   assert(b11.cards.every(c => !c.locked) && /Lv 11/.test(b11.text), `at level 11 every card is open: ${JSON.stringify(b11.cards)}`);
   await close();
   const hy = await openCell(setup.hk, setup.hPage);
-  assert(hy.bigs === 1 && hy.cards.length === 0 && hy.chips.join('|') === 'Baby ✓|Kid 🔒|Teen 🔒', `a hybrid species: one picture and stage chips: ${JSON.stringify(hy)}`);
+  assert(hy.bigs === 1 && hy.cards.length === 0 && hy.chips.join('|') === 'Baby ✓|Kid|Teen' && hy.locks === 2, `a hybrid species: one picture and stage chips: ${JSON.stringify(hy)}`);
   assert(!hy.overflow, 'the hybrid window overflows at 390px');
   await close();
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
@@ -5972,7 +6013,7 @@ await test('brief 067 UI: the Ring sells and seals a charge, the energy bar is a
   const pops = await page.$$eval('#tap-energy .tap-pop', els => els.map(e => e.textContent));
   // Brief 076: with the ×5, each counted tap pops what it adds until the action's cap; the rest show nothing.
   const want = await page.evaluate(async () => { const Bt = await import('/js/battle.js'); const T = (await import('/js/config.js')).CONFIG.battle.tap;
-    return [1, 2, 3, 4, 5, 6].map(n => Bt.tapGain(n, T.multipliers.tapX5)).filter(g => g > 0).map(g => `+${g}⚡`); });
+    return [1, 2, 3, 4, 5, 6].map(n => Bt.tapGain(n, T.multipliers.tapX5)).filter(g => g > 0).map(g => `+${g}`); });
   assert(want.length >= 1 && JSON.stringify(pops) === JSON.stringify(want), `×5: the taps should pop ${JSON.stringify(want)}, the rest nothing: ` + JSON.stringify(pops));
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 1, `fight overflows by ${overflow}px`);
@@ -6153,11 +6194,11 @@ await test('brief 069 UI: four move buttons in a fixed order (1 basic, 2-3 class
     await page.click('#ring-roster .creature-card');
     await page.click('#btn-spar');
     await page.waitForSelector('#specials button');
-    const btns = await page.$$eval('#specials button', els => els.map(e => ({ id: e.dataset.move, basic: !!e.dataset.basic, text: e.textContent.replace(/\s+/g, ' ').trim(), q: e.classList.contains('queued') })));
+    const btns = await page.$$eval('#specials button', els => els.map(e => ({ id: e.dataset.move, basic: !!e.dataset.basic, text: e.textContent.replace(/\s+/g, ' ').trim(), bolt: !!e.querySelector('.ico-bolt'), q: e.classList.contains('queued') })));
     assert(btns.map(b => b.id).join() === want.join(), `${cls}: buttons ${btns.map(b => b.id)} (want ${want})`);
     assert(btns.map(b => b.text[0]).join('') === '1234', `${cls}: numbered 1-4: ${btns.map(b => b.text)}`);
     assert(btns[0].basic && /Basic · auto/.test(btns[0].text) && btns[0].q, `${cls}: 1 is the basic, lit as auto: ${JSON.stringify(btns[0])}`);
-    assert(btns.slice(1).every(b => !b.basic && /\d+⚡/.test(b.text)), `${cls}: 2-4 show their cost`);
+    assert(btns.slice(1).every(b => !b.basic && /\d+/.test(b.text) && b.bolt), `${cls}: 2-4 show their cost`);
     if (cls === classes[0]) {
       // Queue the element special: the bar dims, the hint says basic turns only, taps pop nothing.
       await page.click('#specials button[data-move]:nth-child(4)');
@@ -6465,7 +6506,7 @@ await test('brief 073 UI: a tap moves the bar at once; a queued special fires wi
   await page.click('#tap-energy');
   st = await info();
   const tapE = await page.evaluate(async () => { const Bt = await import('/js/battle.js'); return Bt.tapGain(1, 1); });
-  assert(st.youE < 100 && st.en === `${st.youE + Math.min(100 - st.youE, tapE)}⚡` && parseFloat(st.pend) > 0 && st.actions === before + 1,
+  assert(st.youE < 100 && st.en === `${st.youE + Math.min(100 - st.youE, tapE)}` && parseFloat(st.pend) > 0 && st.actions === before + 1,
     `the bar should fill on the tap: ${JSON.stringify(st)}`);
   // The rival's signalled move meets the brace: "Blocked!" floats (Bulwark's shield may soak the rest: "blocked").
   await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 400; });
@@ -7813,7 +7854,7 @@ const cardTilt = (page, sel) => page.$eval(sel, n => ({ x: n.__tilt ? n.__tilt.x
   tilt: n.querySelector('.sc-tilt').style.transform, layer: n.querySelector('.sc-layer').style.transform,
   still: n.dataset.still === '1', tab: n.tabIndex }));
 
-await test('brief 090: the showcase card renders for a base, a hybrid and Cinder (name, class, bars, blurb from data, picture); foil only on rare and up; the switch puts the plain picture back', async () => {
+await test('brief 090: the showcase card renders for a base, a hybrid and Cinder (name, class, bars, blurb from data, picture); no rainbow foil, rarity in the rim metal; the switch puts the plain picture back', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
     const { mountShowcase } = await import('/js/ui.js');
@@ -7830,7 +7871,7 @@ await test('brief 090: the showcase card renders for a base, a hybrid and Cinder
       const card = mountShowcase(host, c);
       return { card: !!card, name: card.querySelector('.sc-name').textContent, cls: card.querySelector('.sc-cls')?.textContent.trim() || '',
         bars: [...card.querySelectorAll('.sc-bar')].map(b => b.dataset.stat + ':' + b.querySelector('em').textContent).join(),
-        blurb: card.querySelector('.sc-blurb')?.textContent || '', foil: !!card.querySelector('.sc-foil'), rarity: card.dataset.rarity,
+        blurb: card.querySelector('.sc-blurb')?.textContent || '', foil: !!card.querySelector('.sc-foil'), glint: !!card.querySelector('.sc-glint'), rim: getComputedStyle(card).getPropertyValue('--fr').trim(), rarity: card.dataset.rarity,
         artBox: !!card.querySelector('.sc-window .sc-art.art-big') };
     };
     const r = { base: read(base), rare: read(rare), hybrid: read(hybrid), cinder: read(cinder) };
@@ -7852,7 +7893,8 @@ await test('brief 090: the showcase card renders for a base, a hybrid and Cinder
   assert(/^A stone-shelled construct that never leaves its post\.$/.test(out.base.blurb), `base blurb from CONFIG.cards.blurb: ${out.base.blurb}`);
   assert(out.hybrid.name === 'Griffkit Seer' && /griffkit/.test(out.hybrid.blurb) && /frost-tipped/.test(out.hybrid.blurb) && out.hybrid.bars === '', `hybrid card (family + class; a Dex record has no stats): ${JSON.stringify(out.hybrid)}`);
   assert(out.cinder.cls === '' && out.cinder.bars === '' && /warm word/.test(out.cinder.blurb), `Cinder (no class, no stats) still gets a card: ${JSON.stringify(out.cinder)}`);
-  assert(!out.base.foil && out.rare.foil && out.hybrid.foil, `foil from CONFIG.cards.foilFrom (rare) up: ${[out.base.foil, out.rare.foil, out.hybrid.foil]}`);
+  assert([out.base, out.rare, out.hybrid].every(c => !c.foil && !c.glint) && new Set([out.base.rim, out.rare.rim, out.hybrid.rim]).size === 3,
+    `no rainbow foil; rarity shows in the rim's metal (glint only from legendary): ${JSON.stringify([out.base, out.rare, out.hybrid].map(c => [c.rarity, c.rim, c.foil, c.glint]))}`);
   assert(out.drawn.every(Boolean), `every card drew its picture: ${out.drawn}`);
   assert(out.width <= 390, `cards overflow 390px: ${out.width}`);
   assert(out.off.ret === null && /art-big/.test(out.off.cls) && !out.off.card, `CONFIG.cards.enabled off gives the plain picture: ${JSON.stringify(out.off)}`);
@@ -7915,7 +7957,7 @@ await test('brief 090: the card tilts with the pointer and the arrow keys and sp
   await page.mouse.move(b2.x + b2.w * 0.9, b2.y + b2.h * 0.1, { steps: 4 });
   await page.waitForTimeout(500);
   const still = await cardTilt(page, sel);
-  const hidden = await page.$eval(sel, n => ['.sc-foil', '.sc-glare'].map(q => n.querySelector(q)).filter(Boolean).every(e => getComputedStyle(e).display === 'none'));
+  const hidden = await page.$eval(sel, n => ['.sc-glint', '.sc-glare'].map(q => n.querySelector(q)).filter(Boolean).every(e => getComputedStyle(e).display === 'none'));
   assert(still.still && still.x === null && still.tilt === '' && still.tab === -1 && hidden, `under reduced motion the card stays still with no sheen: ${JSON.stringify({ still, hidden })}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
@@ -8464,7 +8506,7 @@ await test('world island: every habitat stands in exactly one of six zones (Mead
   assert(s.zones.stone.locked && s.zones.grove.locked && ['meadow', 'ember', 'frost', 'tide'].every(z => !s.zones[z].locked), `Stone and Grove are locked: ${JSON.stringify(s.zones)}`);
   assert(s.blds.length === order.length && new Set(s.blds).size === order.length, `a building per habitat: ${s.blds.length}`);
   assert(placed === 50 && s.mons.length === 4 * 6, `50 creatures, 6 drawn per open zone: ${s.mons.length}`);
-  assert(s.labels.some(l => /🔒 Stone · build a habitat/.test(l)) && s.labels.some(l => /🔒 Grove · build a habitat/.test(l)) && s.labels.some(l => /Meadow 10\s*\+4/.test(l)) && s.labels.some(l => /Ember 20\s*\+14/.test(l)) && s.labels.some(l => /Frost 10\s*\+4/.test(l)), `labels with unlock condition and +N: ${JSON.stringify(s.labels)}`);
+  assert(s.labels.some(l => /Stone · build a habitat/.test(l)) && s.labels.some(l => /Grove · build a habitat/.test(l)) && s.labels.some(l => /Meadow 10\s*\+4/.test(l)) && s.labels.some(l => /Ember 20\s*\+14/.test(l)) && s.labels.some(l => /Frost 10\s*\+4/.test(l)), `labels with unlock condition and +N: ${JSON.stringify(s.labels)}`);
   const ovf = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(ovf <= 1, `no overflow at 390px: ${ovf}`);
   const small = await page.$$eval('#wld-stage .wld-tools button', bs => bs.map(b => { const r = b.getBoundingClientRect(); return [b.id, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 44 || h < 44));
@@ -8830,20 +8872,20 @@ const listLook = page => page.evaluate(() => {
     tilted: document.querySelectorAll('#tab-menagerie .show-card.list .sc-glare, #tab-menagerie .show-card.list.moving').length
       + [...document.querySelectorAll('#tab-menagerie .show-card.list')].filter(c => c.__tilt || c.tabIndex >= 0 && c.hasAttribute('tabindex')).length,
     still: [...document.querySelectorAll('#tab-menagerie .show-card.list')].every(c => c.dataset.still === '1'),
-    foil: [...document.querySelectorAll('#tab-menagerie .show-card.list.foil')].map(c => c.dataset.rarity).sort(),
-    foilStill: [...document.querySelectorAll('#tab-menagerie .show-card.list .sc-foil')].every(f => getComputedStyle(f).animationName === 'none' && !f.style.transform),
+    foil: document.querySelectorAll('#tab-menagerie .show-card.list.foil, #tab-menagerie .show-card.list .sc-foil, #tab-menagerie .show-card.list .sc-glint').length,
+    rims: [...new Set([...document.querySelectorAll('#tab-menagerie .show-card.list')].map(c => `${c.dataset.rarity}:${getComputedStyle(c).getPropertyValue('--fr').trim()}`))].sort(),
     nameFits: [...document.querySelectorAll('#tab-menagerie .show-card.list .sc-name')].every(n => getComputedStyle(n).textOverflow === 'ellipsis' && n.getBoundingClientRect().right <= n.closest('.sc-head').getBoundingClientRect().right + 0.5),
     over: document.documentElement.scrollWidth - innerWidth,
   };
 });
 
-await test('brief 102: the menagerie shows a list card per creature (name with ellipsis, element frame, rarity, net), still (no tilt or glare; rare and above keep a still foil); a tap opens that creature; at 390 px as many per row as the old tiles or one fewer; the switch off (or cards off) gives the old tiles', async () => {
+await test('brief 102: the menagerie shows a list card per creature (name with ellipsis, element frame, rarity, net), still (no tilt, glare, foil or glint; rarity in the rim metal); a tap opens that creature; at 390 px as many per row as the old tiles or one fewer; the switch off (or cards off) gives the old tiles', async () => {
   const { page, ctx, errors, ids } = await listCardsPage(390, 844);
   const on = await listLook(page);
   assert(on.tiles === ids.length && on.cards === ids.length, `a list card per creature: ${JSON.stringify(on)}`);
   assert(ids.every(c => on.names.includes(c.name)), `each card shows its creature's name: ${JSON.stringify(on.names)}`);
   assert(on.tilted === 0 && on.still, `list cards never tilt and carry no glare: ${JSON.stringify(on)}`);
-  assert(JSON.stringify(on.foil) === JSON.stringify(['epic', 'legendary', 'rare']) && on.foilStill, `rare and above show the foil at rest, still: ${JSON.stringify(on)}`);
+  assert(on.foil === 0 && new Set(on.rims.map(r => r.split(':')[1])).size === new Set(on.rims.map(r => r.split(':')[0])).size, `no foil or glint on list cards; each rarity its own rim metal: ${JSON.stringify(on)}`);
   assert(on.nameFits, 'a long name stays inside the card (ellipsis)');
   assert(on.over <= 0, `no horizontal overflow at 390 px: ${on.over}`);
   // A tap opens the window of the creature tapped (the last reserve card).
@@ -8943,11 +8985,11 @@ await test('brief 104: Cinder in the tutorial is the baby Cinderhound Tender pic
   assert(got.key === 'beast_tender_baby_ember' && got.vinyl === 0, `Cinder draws the approved picture: ${JSON.stringify({ ...got, href: got.href.slice(0, 60) })}`);
   const src = readFileSync(join(ROOT, 'js', 'ui_tutorial.js'), 'utf8');
   assert(!/generateCreatureArt/.test(src) && /mountArt\(/.test(src), 'the tutorial no longer calls the old generator for Cinder; it mounts the picture through mountArt');
-  // The picture unreachable: the art path leaves the box in its loading state (brief 039), which shows the old 🔥.
+  // The picture unreachable: the art path leaves the box in its loading state (brief 039), which shows the journal's flame icon (was the 🔥 emoji).
   const fb = await page.evaluate(() => { const box = document.getElementById('tut-cinder');
     box.replaceChildren(); box.classList.add('art-loading', 'art-nosignal');
-    return { mark: getComputedStyle(box, '::before').content, after: getComputedStyle(box, '::after').display }; });
-  assert(/🔥/.test(fb.mark) && fb.after === 'none', `Cinder falls back to 🔥 while the picture can't load: ${JSON.stringify(fb)}`);
+    const b = getComputedStyle(box, '::before'); return { mark: b.content, bg: b.backgroundImage.slice(0, 40), after: getComputedStyle(box, '::after').display }; });
+  assert(fb.mark === '""' && /svg/.test(fb.bg) && fb.after === 'none', `Cinder falls back to the flame icon while the picture can't load: ${JSON.stringify(fb)}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

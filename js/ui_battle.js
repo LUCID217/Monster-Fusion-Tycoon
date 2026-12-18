@@ -167,12 +167,12 @@ function startFight(fighter) {
     for (const f of [b.you, b.foe]) {
       const el = root.querySelector(`.fighter.${f.side}`);
       el.querySelector('.hp > div').style.width = `${100 * f.hp / f.maxHp}%`;
-      el.querySelector('.hp-num').textContent = `${f.hp}/${f.maxHp}${f.shield ? ` +${f.shield}🛡️` : ''}`;
+      setText(el.querySelector('.hp-num'), `${f.hp}/${f.maxHp}${f.shield ? ` +${f.shield}🛡️` : ''}`);
       el.querySelector('.en > div').style.width = `${100 * f.energy / B.maxEnergy}%`;
       const pend = f === b.you ? pending : 0;
       el.querySelector('.en > .pend')?.style.setProperty('width', `${100 * pend / B.maxEnergy}%`);
-      el.querySelector('.en-num').textContent = `${f.energy + pend}⚡`;
-      el.querySelector('.fx').textContent = statusIcons(f);
+      el.querySelector('.en-num').textContent = String(f.energy + pend); // the bolt icon sits after it in the markup
+      setText(el.querySelector('.fx'), statusIcons(f));
     }
     // The rival's signalled big move (or, after Seer foresight, its next move) on its card.
     const wind = root.querySelector('#windup');
@@ -384,16 +384,20 @@ export function buttonOrder(moves) {
   return [builder, class0, class1, special];
 }
 
+// Text that may carry emoji (drawn as icons by ui_icons.js) is only rewritten when it changes, so a fight's paint
+// doesn't rebuild the same icons every beat.
+function setText(el, v) { if (el.dataset.v !== v) { el.dataset.v = v; el.textContent = v; } }
+
 const HINT = 'Tap the ⚡ bar on basic turns. Rival winding up? Answer with your glowing move. Tap 1 Basic to cancel.';
 
 /** One side of the fight. The keeper's side (`mult` given) has its energy bar as a big tap target (brief 067). */
 function sideHtml(f, label, mult = null) {
   const el = ELEMENTS[f.c.element];
   const energy = mult === null
-    ? '<div class="bar en"><div></div></div><div class="num tiny en-num"></div><div id="windup" class="windup hidden"></div>'
+    ? '<div class="bar en"><div></div></div><div class="num tiny"><span class="en-num"></span>⚡</div><div id="windup" class="windup hidden"></div>'
     : `<button id="tap-energy" class="en-tap" aria-label="Tap to fill energy">
         <div class="bar en"><div></div><div class="pend"></div></div>
-        <span class="tap-label"><span class="num en-num"></span> · Tap to fill${mult > 1 ? ` <b>×${mult}</b>` : ''}</span>
+        <span class="tap-label"><span class="num en-num"></span>⚡ · Tap to fill${mult > 1 ? ` <b>×${mult}</b>` : ''}</span>
       </button>`;
   return `<div class="fart"></div>
     <div class="finfo">
