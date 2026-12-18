@@ -1,6 +1,6 @@
 // ============================================================================
 // ui_card.js: the showcase card (briefs 047, 090, 102; ship item 5): the creature as a collectible card. Element
-// frame, rarity edge, name and class, stat bars, blurb from data. Faux 3D tilt, parallax, glare and foil, all 2D
+// frame, rarity edge, name and class, stat bars, blurb from data. Faux 3D tilt, parallax and glare, all 2D
 // (transform and opacity only); still under prefers-reduced-motion. Registered into ui.js on import; callers use
 // mountShowcase() / mountListCard() / openCardView() in ui.js.
 // ============================================================================
@@ -23,8 +23,9 @@ export function cardBlurb(c) {
   return `${/^[aeiou]/i.test(adj) ? 'An' : 'A'} ${adj} ${noun} ${tail}.`;
 }
 
-/** Whether rarity `r` gets the foil sheen (CONFIG.cards.foilFrom and above). */
-const isFoil = r => CONFIG.rarity.order.indexOf(r) >= CONFIG.rarity.order.indexOf(CONFIG.cards.foilFrom);
+/** Whether rarity `r` gets the slow warm glint on its open card (CONFIG.cards.glintFrom and above; UI finishing pass:
+ *  rarity shows in the rim's metal, no rainbow foil). */
+const hasGlint = r => CONFIG.rarity.order.indexOf(r) >= CONFIG.rarity.order.indexOf(CONFIG.cards.glintFrom);
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -39,9 +40,9 @@ function showcaseCard(c, opts = {}) {
   const full = !!opts.full && !mini && !locked;
   const el = ELEMENTS[c.element] || ELEMENTS.ember;
   const rarity = CONFIG.rarity.colors[c.rarity] ? c.rarity : 'common';
-  const foil = (!mini || list) && !locked && isFoil(rarity);
+  const glint = !mini && !locked && hasGlint(rarity);
   const card = document.createElement('div');
-  card.className = `show-card${mini ? ' mini' : ''}${list ? ' list' : ''}${foil ? ' foil' : ''}${locked ? ' locked' : ''}${full ? ' full' : ''}${opts.className ? ' ' + opts.className : ''}`;
+  card.className = `show-card${mini ? ' mini' : ''}${list ? ' list' : ''}${locked ? ' locked' : ''}${full ? ' full' : ''}${opts.className ? ' ' + opts.className : ''}`;
   card.dataset.rarity = rarity;
   card.style.cssText = `--el:${el.palette[0]};--el-dark:${el.dark};--el-light:${el.palette[3]};--el-accent:${el.palette[2]};--rar:${CONFIG.rarity.colors[rarity]};--plum:${PLUM}`;
   const name = opts.title ?? esc(displayName(c));
@@ -62,7 +63,7 @@ function showcaseCard(c, opts = {}) {
           <i><b style="transform:scaleX(${(Math.min(100, stats[k] / 2) / 100).toFixed(3)})"></b></i><em class="num">${stats[k]}</em></div>`).join('')}</div>` : ''}
         ${blurb ? `<div class="sc-blurb">${esc(blurb)}</div>` : ''}
         ${opts.hint ? `<div class="dim stage-hint">${opts.hint}</div>` : ''}
-        ${foil ? `<div class="sc-foil" aria-hidden="true" style="opacity:${CONFIG.cards.foilRest}"></div>` : ''}
+        ${glint ? '<div class="sc-glint" aria-hidden="true"></div>' : ''}
         ${mini || locked ? '' : '<div class="sc-glare" aria-hidden="true"></div>'}
       </div>
     </div>`;
@@ -93,7 +94,7 @@ let frame = 0, last = 0;
 function wireTilt(card, label) {
   const st = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, rect: null, down: false,
     tilt: card.querySelector('.sc-tilt'), layer: card.querySelector('.sc-layer'), edge: card.querySelector('.sc-edge'),
-    shadow: card.querySelector('.sc-shadow'), glare: card.querySelector('.sc-glare'), foil: card.querySelector('.sc-foil') };
+    shadow: card.querySelector('.sc-shadow'), glare: card.querySelector('.sc-glare') };
   card.__tilt = st; // tests and the measurement read the live tilt here
   card.tabIndex = 0;
   card.setAttribute('role', 'img');
@@ -162,10 +163,6 @@ function paint(st, max) {
   if (st.glare) {
     st.glare.style.transform = move([-nx, -ny], k.glareTravelPct, k.glareTravelPct, '%');
     st.glare.style.opacity = (mag * k.glareMax).toFixed(3);
-  }
-  if (st.foil) {
-    st.foil.style.transform = move([nx, ny], k.foilTravelPct, k.foilTravelPct / 2, '%');
-    st.foil.style.opacity = (k.foilRest + mag * (k.foilMax - k.foilRest)).toFixed(3);
   }
 }
 

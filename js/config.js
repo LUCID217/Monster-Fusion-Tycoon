@@ -629,13 +629,10 @@ export const CONFIG = {
     shadowPx: 12,               // how far the shadow slides at full tilt
     perspectivePx: 700,         // the viewing distance of the tilt (smaller: a stronger 3D look)
     glareTravelPct: 25,         // how far the glare sweeps across the card at full tilt (share of the card)
-    glareMax: 0.55,             // the glare's opacity at full tilt (none when flat)
-    foilTravelPct: 30,          // how far the foil sheen slides at full tilt (share of the card)
-    foilRest: 0.18,             // the foil sheen's opacity when the card lies flat …
-    foilMax: 0.68,              // … and at full tilt
+    glareMax: 0.4,              // the glare's opacity at full tilt (none when flat)
     spring: 0.16,               // pull towards the target per 1/60 s step (springs back on release)
     damping: 0.72,              // velocity kept per 1/60 s step (below 1: settles; lower settles sooner)
-    foilFrom: 'rare',           // this rarity and above get the moving foil sheen in their element colour
+    glintFrom: 'legendary',     // this rarity and above get a slow warm glint across the open card (no rainbow foil, 18 Dec 2026)
     // Blurbs from data (brief 047 part A 4): "A <element word> <body or family> <class phrase>."
     blurb: {
       element: { ember: 'ember-hearted', stone: 'stone-shelled', frost: 'frost-tipped', tide: 'tide-born', grove: 'moss-wrapped' },

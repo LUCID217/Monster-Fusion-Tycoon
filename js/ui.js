@@ -568,6 +568,7 @@ export function creatureCard(c, opts = {}) {
   const card = document.createElement('div');
   card.className = 'creature-card' + (opts.selected ? ' selected' : '');
   card.style.setProperty('--rarity', rarityColor(c));
+  card.dataset.rarity = CONFIG.rarity.colors[c.rarity] ? c.rarity : 'common'; // the journal tile's rim metal (style.css)
   card.dataset.code = shownCode(intendedArtKey(c)); // shown under the card only with the dev kit's "show codes" switch
   const { net } = incomeBreakdown(c);
   const netHtml = opts.showNet
