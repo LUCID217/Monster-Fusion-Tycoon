@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="4f3732c263" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="9403df058a" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -836,12 +836,19 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
    common brass, uncommon green-tinted brass, rare silver, epic violet enamel inlay, legendary gold filigree with a slow
    warm glint, mythic rose gold with crimson enamel and the glint. Gradients only, painted once; the glint is one
    transform animation on the open card (never on list tiles), off under reduced motion. */
-.show-card, .creature-card { --fr: #d6a64e; --fr-hi: #fbe7a6; --fr-lo: #7d5112; --gem: #b9a58a; --gem-hi: #f3e9d8; --enamel: transparent; --rim: 4px; }
-:is(.show-card, .creature-card)[data-rarity="uncommon"] { --fr: #b3b25a; --fr-hi: #eef0b8; --fr-lo: #56601a; --gem: #2f9a62; --gem-hi: #b8f0cc; }
-:is(.show-card, .creature-card)[data-rarity="rare"] { --fr: #b9c0ca; --fr-hi: #fbfcff; --fr-lo: #5c6470; --gem: #2f6fc6; --gem-hi: #bcd8ff; }
-:is(.show-card, .creature-card)[data-rarity="epic"] { --fr: #d0a24c; --fr-hi: #f8e2a0; --fr-lo: #74480f; --gem: #8a3fd0; --gem-hi: #e2c4ff; --enamel: #4a2378; }
-:is(.show-card, .creature-card)[data-rarity="legendary"] { --fr: #eab83a; --fr-hi: #fff3b8; --fr-lo: #94600a; --gem: #e0860c; --gem-hi: #ffe2a6; --rim: 5px; }
-:is(.show-card, .creature-card)[data-rarity="mythic"] { --fr: #e2a08a; --fr-hi: #ffe6da; --fr-lo: #87393a; --gem: #d42c58; --gem-hi: #ffc0d0; --enamel: #6e1230; --rim: 5px; }
+.show-card, .creature-card { --fr: #c99a4a; --fr-hi: #f6dc9a; --fr-lo: #6e4810; --gem: #c9b28e; --gem-hi: #fff4dc; --enamel: transparent; --rim: 4px;
+  --plaque: linear-gradient(180deg, #7b4f2c, #4a2d18); --plaque-ink: #f3dfae; --plaque-glow: rgba(0, 0, 0, .6); }
+/* One clear colour per tier on the rim and the plaque (Eugene, 18 Dec: the metal shades were too close), plus pips. */
+:is(.show-card, .creature-card)[data-rarity="uncommon"] { --fr: #2f9a55; --fr-hi: #9fe3b4; --fr-lo: #12502a; --gem: #3fcf73; --gem-hi: #d4ffe2;
+  --plaque: linear-gradient(180deg, #3aa862, #1d6b3a); }
+:is(.show-card, .creature-card)[data-rarity="rare"] { --fr: #2f6fd0; --fr-hi: #a8ccff; --fr-lo: #14336e; --gem: #4a9dff; --gem-hi: #dcecff;
+  --plaque: linear-gradient(180deg, #3d7fe0, #1c4596); }
+:is(.show-card, .creature-card)[data-rarity="epic"] { --fr: #8a3fd0; --fr-hi: #d6b0ff; --fr-lo: #3e1470; --gem: #b56cff; --gem-hi: #f0dcff;
+  --plaque: linear-gradient(180deg, #9a52dc, #55209a); }
+:is(.show-card, .creature-card)[data-rarity="legendary"] { --fr: #e8b020; --fr-hi: #fff3b0; --fr-lo: #8a5a00; --gem: #ffc83a; --gem-hi: #fff6cc; --rim: 5px;
+  --plaque: linear-gradient(180deg, #ffe07a, #d99a10); --plaque-ink: #3a2208; --plaque-glow: rgba(255, 246, 210, .7); }
+:is(.show-card, .creature-card)[data-rarity="mythic"] { --fr: #c8284a; --fr-hi: #ffb0c0; --fr-lo: #5c0a1e; --gem: #ff4f76; --gem-hi: #ffe0e8; --rim: 5px;
+  --plaque: linear-gradient(180deg, #d8405e, #8a1430); }
 .show-card .sc-edge { background: linear-gradient(180deg, #3a2414, #24150a); box-shadow: 0 0 0 1.5px #1e1108; }
 .show-card .sc-face {
   --metal: linear-gradient(160deg, var(--fr-hi) 0%, var(--fr) 38%, var(--fr-lo) 100%);
@@ -864,9 +871,9 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
     linear-gradient(45deg, var(--fr) 0, var(--fr-lo) 12px, #1e1108 12.5px, transparent 13.5px) 0 100%/22px 22px no-repeat,
     linear-gradient(315deg, var(--fr) 0, var(--fr-lo) 12px, #1e1108 12.5px, transparent 13.5px) 100% 100%/22px 22px no-repeat; }
 .show-card .sc-head { position: relative; z-index: 1; border: 1px solid var(--fr-lo); border-radius: 6px; padding: 3px 4px 3px 14px;
-  background: var(--rivet) 3px 50%/8px 8px no-repeat, var(--metal);
-  box-shadow: inset 0 1px 0 rgba(255, 250, 225, .7), inset 0 -1px 0 rgba(60, 36, 12, .35), 0 1px 2px rgba(0, 0, 0, .45); }
-.show-card .sc-name { color: #2c1a0b; text-shadow: 0 1px 0 rgba(255, 248, 220, .75); letter-spacing: .02em; }
+  background: var(--rivet) 3px 50%/8px 8px no-repeat, var(--plaque);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 225, .45), inset 0 -1px 0 rgba(60, 36, 12, .35), 0 1px 2px rgba(0, 0, 0, .45); }
+.show-card .sc-name { color: var(--plaque-ink); text-shadow: 0 1px 0 var(--plaque-glow); letter-spacing: .02em; }
 .show-card .sc-cls { display: inline-flex; align-items: center; gap: 3px; background: linear-gradient(180deg, #4a2d18, #2e1b0d); color: #f3dfae;
   border: 1px solid var(--fr-lo); padding: 1px 7px 1px 4px; }
 .show-card .sc-window { z-index: 1; border: 3px solid transparent; border-radius: 8px; box-shadow: 0 0 0 1px #1e1108, 0 2px 3px rgba(0, 0, 0, .5);
@@ -880,8 +887,6 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
   background: linear-gradient(180deg, #f8ebcb, #e8d2a2); box-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
 .show-card .sc-meta .ico { width: 1.15em; height: 1.15em; }
 .show-card .sc-rarity { white-space: nowrap; color: var(--fr-lo); -webkit-text-stroke: 0; font-variant: small-caps; letter-spacing: .03em; }
-.show-card[data-rarity="epic"] .sc-rarity { color: var(--enamel); }
-.show-card[data-rarity="mythic"] .sc-rarity { color: var(--enamel); }
 .show-card .sc-bars { position: relative; z-index: 1; }
 .show-card .sc-bar span, .show-card .sc-bar em { color: #f3dfae; text-shadow: 0 1px 0 #1e1108; font-variant: small-caps; }
 .show-card .sc-bar i { height: 8px; border-radius: 2px; background: linear-gradient(180deg, #e9d3a3, #f6e8c6); border: 1px solid #1e1108;
@@ -903,7 +908,9 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .show-card.mini .sc-face::before, .show-card.list .sc-face::before { inset: 3px; border-width: 1px; border-radius: 7px; }
 .show-card.mini .sc-face::after, .show-card.list .sc-face::after { background-size: 7px 7px, 7px 7px, 7px 7px, 7px 7px, 16px 16px, 16px 16px, 16px 16px, 16px 16px;
   background-position: 2px 2px, calc(100% - 2px) 2px, 2px calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), 0 0, 100% 0, 0 100%, 100% 100%; }
-.show-card.mini .sc-head, .show-card.list .sc-head { padding: 1px 6px; border-radius: 4px; background: var(--metal); }
+.show-card.mini .sc-head, .show-card.list .sc-head { padding: 1px 6px; border-radius: 4px; background: var(--plaque); }
+.show-card.list .sc-head { flex-wrap: wrap; row-gap: 0; }
+.show-card.list .sc-pips { flex-basis: 100%; justify-content: center; margin: 0 0 2px; }
 .show-card.mini .sc-window, .show-card.list .sc-window { border-width: 2px; border-radius: 6px; }
 .show-card.list .sc-meta { color: var(--ink); background: linear-gradient(180deg, #f8ebcb, #e8d2a2); }
 .show-card.list .net { color: #2e6b1e; background: linear-gradient(180deg, #f8ebcb, #e8d2a2); border: 1px solid rgba(60, 36, 12, .4); }
@@ -1301,6 +1308,15 @@ select { min-height: 40px; }
   background: radial-gradient(circle at 36% 32%, var(--gem-hi) 0 12%, var(--gem) 55%, #1e1108 85%); box-shadow: 0 0 0 1px var(--fr-lo); }
 .creature-card:not(.list-card) .net { color: #bfe3a0; }
 .creature-card:not(.list-card) .net.bad { color: #ffb4a0; }
+
+/* Rarity pips: small cut gems in brass settings, 1 (common) to 6 (mythic). Read by count at list size. */
+.sc-pips { display: inline-flex; align-items: center; gap: 2px; flex: none; margin: 0 4px 0 6px; pointer-events: none; }
+.sc-pips i { display: block; width: 8px; height: 8px; border-radius: 50%; transform: rotate(45deg); border-radius: 2px;
+  background: radial-gradient(circle at 35% 30%, #fffbe6 0 20%, #f2c955 55%, #a8700e 100%); box-shadow: 0 0 0 1.2px #1e1108, 0 1px 1px rgba(0, 0, 0, .5); }
+.show-card.list .sc-pips i, .show-card.mini .sc-pips i, .cc-pips i { width: 6px; height: 6px; }
+.show-card.list .sc-pips, .cc-pips { gap: 3px; }
+.cc-pips { display: flex; justify-content: center; margin: 1px 0 3px; }
+.show-card.dex-mini .sc-pips { display: none; }
 
 </style>
 </head>

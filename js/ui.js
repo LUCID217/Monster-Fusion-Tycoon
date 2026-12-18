@@ -564,6 +564,9 @@ export function mountListCard(host, c, { thumb = false, ...opts } = {}) {
 
 /** A creature tile. opts: onClick(c), selected, showNet, list (brief 102: a list card, same hooks), onInfo(c) (ship
  *  item 5: an "i" button opening the card, where a tap on the tile picks: the fusion list). */
+// Rarity pips (UI finishing pass): the same count as the card's plaque (ui_card.js rarityPips), 1 common .. 6 mythic.
+const pipsHtml = r => `<div class="sc-pips cc-pips" aria-hidden="true">${'<i></i>'.repeat(Math.max(1, CONFIG.rarity.order.indexOf(r) + 1))}</div>`;
+
 export function creatureCard(c, opts = {}) {
   const card = document.createElement('div');
   card.className = 'creature-card' + (opts.selected ? ' selected' : '');
@@ -582,6 +585,7 @@ export function creatureCard(c, opts = {}) {
   card.innerHTML = `
     <div class="art"></div>
     <div class="cname">${esc(displayName(c))}</div>
+    ${pipsHtml(card.dataset.rarity)}
     <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> ${traitChips(c)}</div>
     ${netHtml}`;
   mountArt(card.querySelector('.art'), c);

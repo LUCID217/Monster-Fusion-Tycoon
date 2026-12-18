@@ -143,7 +143,7 @@ await test('smoke: every tab renders, zero console errors, no 390px overflow', a
   await ctx.close();
 });
 
-await test('UI finishing pass: no emoji is rendered anywhere in the UI (every one is a journal icon or dropped); every icon resolves; title and aria-label carry none', async () => {
+await test('UI finishing pass: no emoji is rendered anywhere in the UI (every one is a journal icon or dropped); every icon resolves; title and aria-label carry none; rarity pips 1-6', async () => {
   const { page, ctx, errors } = await openPage(BASE, { keepMoneyHints: true });
   const scan = () => page.evaluate(() => {
     const re = /\p{Extended_Pictographic}/u, out = [];
@@ -175,6 +175,11 @@ await test('UI finishing pass: no emoji is rendered anywhere in the UI (every on
   await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
   await page.evaluate(async () => { const { toast } = await import('/js/ui.js'); toast('Fresh start. Welcome back, keeper. 🌱 🎁 ❓'); }); // a mapped one and two dropped ones
   await page.waitForTimeout(50); await add('toast');
+  await page.click('#tabs .tab[data-tab="den"]'); await page.waitForTimeout(200);
+  const pips = await page.evaluate(async () => { const { CONFIG } = await import('/js/config.js'); const o = CONFIG.rarity.order;
+    return [...document.querySelectorAll('.show-card[data-rarity], .creature-card[data-rarity]:not(.list-card)')].filter(n => n.querySelector('.sc-pips'))
+      .map(n => [n.dataset.rarity, n.querySelectorAll('.sc-pips i').length, o.indexOf(n.dataset.rarity) + 1]); });
+  assert(pips.length >= 6 && pips.every(([, got, want]) => got === want) && new Set(pips.map(p => p[0])).size === 6, `rarity pips: 1 common .. 6 mythic on every card and tile: ${JSON.stringify(pips)}`);
   const bad = seen.filter(s => s.out.length || s.missing.length);
   assert(!bad.length, `emoji still rendered or icons missing: ${JSON.stringify(bad)}`);
   assert(seen.every(s => s.icons > 0), `every screen shows journal icons: ${JSON.stringify(seen.map(s => [s.where, s.icons]))}`);

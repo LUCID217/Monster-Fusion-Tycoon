@@ -27,6 +27,13 @@ export function cardBlurb(c) {
  *  rarity shows in the rim's metal, no rainbow foil). */
 const hasGlint = r => CONFIG.rarity.order.indexOf(r) >= CONFIG.rarity.order.indexOf(CONFIG.cards.glintFrom);
 
+/** Rarity as gem pips on the name plaque: 1 for common up to 6 for mythic, so a tier reads by count as well as colour
+ *  (colour-blind keepers, list-size tiles). The rarity word stays in the meta line for screen readers. */
+export function rarityPips(r) {
+  const n = Math.max(1, CONFIG.rarity.order.indexOf(r) + 1);
+  return `<span class="sc-pips" data-n="${n}" aria-hidden="true">${'<i></i>'.repeat(n)}</span>`;
+}
+
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const STAT_ROWS = [['power', 'Power'], ['charm', 'Charm'], ['vitality', 'Vitality']];
@@ -55,7 +62,7 @@ function showcaseCard(c, opts = {}) {
     <div class="sc-tilt">
       <div class="sc-edge"></div>
       <div class="sc-face">
-        <div class="sc-head"><span class="sc-name${list ? ' cname' : ''}">${name}</span>${!mini && cls ? `<span class="sc-cls" title="${esc(cls.role)}">${cls.icon} ${cls.label}</span>` : ''}</div>
+        <div class="sc-head"><span class="sc-name${list ? ' cname' : ''}">${name}</span>${locked ? '' : rarityPips(rarity)}${!mini && cls ? `<span class="sc-cls" title="${esc(cls.role)}">${cls.icon} ${cls.label}</span>` : ''}</div>
         <div class="sc-window"><div class="sc-layer"><div class="sc-art ${opts.artClass ?? 'art-big'}"></div></div></div>
         ${(mini && !list) || !meta ? '' : `<div class="sc-meta${list ? ' cmeta' : ''}">${meta}</div>`}
         ${list && opts.foot ? opts.foot : ''}
