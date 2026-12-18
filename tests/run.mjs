@@ -7652,7 +7652,9 @@ await test('brief 087: the clock guard: with the clock moved back the shop shows
     const f = [];
     const W = CONFIG.limits.windowSeconds * 1000;
     S.resources.coins = 1e6; S.resources.essence = 1e4;
-    const T = Date.now();
+    // One hour into the next window, not "now": in the last minutes of a window the step to the next one was shorter
+    // than the clock-back tolerance and "back again" failed (report 109 E4). Forward is a normal clock move.
+    const T = (Math.floor(Date.now() / W) + 1) * W + 3600e3;
     const r0 = RS.shopRotation(T).r;
     if (!RS.buyShopCopy(0, 'coins', T).ok) f.push('a buy now failed');
     // An hour back: behind, same rotation shown, nothing sold.
@@ -9786,6 +9788,16 @@ await test('review 097 F1: a purchase claimed before the save was replaced (clai
   await ctx.close();
 });
 
+// Two tabs on one save: a tab reloads itself when the other one saves (brief 072, main.js reloadForOtherTab), so a
+// read can land mid-reload ("Execution context was destroyed"). Read again once that page has loaded.
+async function afterTabReload(page, read) {
+  for (let i = 0; ; i++) {
+    try { return await read(); } catch (err) {
+      if (i >= 5 || !/context was destroyed|navigat/i.test(err.message)) throw err;
+      await page.waitForLoadState('load'); await page.waitForSelector('#tabs .tab');
+    }
+  }
+}
 await test('review 097 F1: an interrupted grant (page gone after the server claimed it, before the save was written) arrives once; two tabs open at once apply it once', async () => {
   const fsb = createFakeSupabase(), fpay = createFakePayments();
   const A = await openPage(BASE, { setup: paymentsOnSetup(fsb, fpay) });
@@ -9801,17 +9813,17 @@ await test('review 097 F1: an interrupted grant (page gone after the server clai
   const B = await A.ctx.newPage();
   await Promise.all([A.page.reload(), B.goto(BASE)]);
   await Promise.all([A.page.waitForSelector('#tabs .tab'), B.waitForSelector('#tabs .tab')]);
-  await acctUntil(async () => (await savedEssence(A.page)) === e0 + 400, 6000, 'the interrupted satchel');
+  await acctUntil(async () => (await afterTabReload(A.page, () => savedEssence(A.page))) === e0 + 400, 6000, 'the interrupted satchel');
   await A.page.waitForTimeout(2500);
-  for (const p of [A.page, B]) { await p.reload(); await p.waitForSelector('#tabs .tab'); }
+  for (const p of [A.page, B]) await afterTabReload(p, async () => { await p.reload(); await p.waitForSelector('#tabs .tab'); });
   await A.page.waitForTimeout(2000);
-  const s = await A.page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')));
+  const s = await afterTabReload(A.page, () => A.page.evaluate(() => JSON.parse(localStorage.getItem('mft_save'))));
   assert(s.resources.essence === e0 + 400, `two tabs, one grant: essence +${s.resources.essence - e0}`);
   assert(JSON.stringify(s.grantsApplied) === JSON.stringify([gid]), `grantsApplied: ${JSON.stringify(s.grantsApplied)}`);
   // Each tab's live game holds the grant at most once (the other tab may show play since, never a second +400).
-  const live = p => p.evaluate(id => import('/js/state.js').then(({ S }) => (S.grantsApplied || []).filter(x => x === id).length), gid);
+  const live = p => afterTabReload(p, () => p.evaluate(id => import('/js/state.js').then(({ S }) => (S.grantsApplied || []).filter(x => x === id).length), gid));
   const counts = [await live(A.page), await live(B)];
-  assert(counts.every(n => n <= 1) && await essenceOf(A.page) - e0 < 800 && await essenceOf(B) - e0 < 800, `a tab holds the purchase twice: ${JSON.stringify(counts)}`);
+  assert(counts.every(n => n <= 1) && await afterTabReload(A.page, () => essenceOf(A.page)) - e0 < 800 && await afterTabReload(B, () => essenceOf(B)) - e0 < 800, `a tab holds the purchase twice: ${JSON.stringify(counts)}`);
   assert(A.errors.length === 0, `console errors: ${A.errors.join(' | ')}`);
   await A.ctx.close();
 });
