@@ -11,6 +11,12 @@
 
 const INK = '#3a2615';
 const PAPER = '#f6e7c3';
+// Twilight (20 Dec 2026): the dark ink outline vanished on the dusk glass at small sizes. Every symbol now sits on a
+// light warm rim, its own silhouette drawn a little wider in RIM underneath, so the icon reads dark-to-light on the
+// dark glass and still holds its ink line on the gold buttons. Baked into the sprite once (no CSS filter per icon).
+const RIM = '#ffe9bd';
+const RIM_GROW = 2.6;   // extra stroke width of the rim, in the symbol's 24-unit box (about 1 px each side at 20 px)
+const RIM_ALPHA = 0.85;
 const F = (d, fill = 'url(#icb)') => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`;
 const L = d => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` +
   `<path d="${d}" fill="none" stroke="url(#icb)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -217,13 +223,25 @@ export function iconize(root) {
   for (const n of found) fixText(n);
 }
 
+/** The light rim under a symbol: each shape again in RIM, filled shapes filled, every stroke RIM_GROW wider. */
+export function rim(v) {
+  const shapes = v.match(/<(path|circle)\b[^>]*\/>/g) || [];
+  return `<g opacity="${RIM_ALPHA}">${shapes.map(el => {
+    const sw = el.match(/stroke-width="([\d.]+)"/);
+    const width = (sw ? parseFloat(sw[1]) : 0) + RIM_GROW;
+    const body = el.replace(/\s(stroke|stroke-width|stroke-linejoin|stroke-linecap)="[^"]*"/g, '')
+      .replace(/fill="(?!none)[^"]*"/, `fill="${RIM}"`);
+    return body.replace(/\/>$/, ` stroke="${RIM}" stroke-width="${+width.toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"/>`);
+  }).join('')}</g>`;
+}
+
 function sprite() {
   if (document.getElementById('ico-sprite')) return;
   const box = document.createElement('div');
   box.innerHTML = `<svg id="ico-sprite" xmlns="${SVGNS}" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
     <defs><linearGradient id="icb" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22">
       <stop offset="0" stop-color="#fbe7a6"/><stop offset=".45" stop-color="#e0b25a"/><stop offset="1" stop-color="#9a6618"/></linearGradient></defs>
-    ${Object.entries(ICONS).map(([k, v]) => `<symbol id="ico-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('')}</svg>`;
+    ${Object.entries(ICONS).map(([k, v]) => `<symbol id="ico-${k}" viewBox="0 0 24 24">${rim(v)}${v}</symbol>`).join('')}</svg>`;
   document.body.prepend(box.firstElementChild);
 }
 

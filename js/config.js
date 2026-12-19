@@ -295,9 +295,10 @@ export const CONFIG = {
     dailyRewardCoins: 200,
     // Possible targets per daily kind (one is picked per day, date-seeded).
     // Keep each list's length: the daily roll indexes into it.
+    // earn was 500/2000/8000: 8000 took a new keeper ~90 minutes of play (ship item 11 playthrough, 2026-12-20).
     dailyTargets: {
       fuse: [1, 2, 3], collect: [3, 5, 10], egg: [1, 2, 3],
-      earn: [500, 2000, 8000], discover: [1, 2, 3], upgrade: [1, 2, 3],
+      earn: [500, 1500, 4000], discover: [1, 2, 3], upgrade: [1, 2, 3],
     },
     // Milestone thresholds → each step pays milestoneRelics
     fusionMilestones: [1, 5, 15, 40, 100, 250],

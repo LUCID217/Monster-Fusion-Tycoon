@@ -1,0 +1,155 @@
+// ============================================================================
+// tests/objectives_sim.mjs: the objectives playthrough (launch ship item 11).
+//
+// A fresh save played by a plain, sensible keeper bot on a virtual clock: Cinder's first run done by its actions
+// (free egg, placing, free fusion, a second island, the farewell gift), then a loop every `step` seconds that
+// collects, tends, hatches, places, fuses, upgrades, builds, hires a Keeper and spars, claiming whatever objective
+// is ready. It records when every daily kind reaches each of its targets and when each milestone track reaches
+// its first steps. The test (tests/run.mjs) and the report table both read playthrough()'s result.
+//
+// clockInit runs before any page script: Date.now reads a virtual clock that __mftAdvance(sec) moves forward, and
+// the game's own loop interval is cleared by stopLoops() so only the bot moves time (no double ticks).
+// ============================================================================
+
+export const clockInit = {
+  fn: () => {
+    const real = Date.now.bind(Date);
+    let off = 0;
+    Date.now = () => real() + off;
+    window.__mftAdvance = sec => { off += sec * 1000; };
+    const ids = [];
+    const si = window.setInterval.bind(window);
+    window.setInterval = (...a) => { const id = si(...a); ids.push(id); return id; };
+    window.__mftStopLoops = () => { for (const id of ids) clearInterval(id); ids.length = 0; };
+  },
+  arg: null,
+};
+
+/** Runs in the page. Returns { log, dailies, milestones, end }. */
+export async function playthrough(page, { minutes = 30, step = 15 } = {}) {
+  return page.evaluate(async ({ minutes, step }) => {
+    const { S, reserveCreatures, creaturesInHabitat, habitatCapacity } = await import('/js/state.js');
+    const { CONFIG } = await import('/js/config.js');
+    const E = await import('/js/economy.js');
+    const F = await import('/js/fusion.js');
+    const SH = await import('/js/shop.js');
+    const SP = await import('/js/sparring.js');
+    const O = await import('/js/objectives.js');
+    const W = await import('/js/wallet.js');
+    window.__mftStopLoops();
+    const t0 = Date.now();
+    const min = () => +((Date.now() - t0) / 60000).toFixed(1);
+    const log = [];
+    const note = s => log.push(`${min()}m ${s}`);
+    const coins = () => S.resources.coins;
+    const freeSlot = () => S.habitatOrder.find(hid => creaturesInHabitat(hid).length < habitatCapacity(S.habitats[hid]));
+    const placeAll = () => {
+      for (const c of reserveCreatures()) {
+        const match = S.habitatOrder.find(hid => S.habitats[hid].biome === c.element
+          && creaturesInHabitat(hid).length < habitatCapacity(S.habitats[hid]));
+        const hid = match || freeSlot();
+        if (!hid) break;
+        E.placeCreature(c, hid);
+      }
+    };
+    const advance = sec => {
+      for (let left = sec; left > 0; left -= CONFIG.economy.maxTickGapSeconds) {
+        const dt = Math.min(CONFIG.economy.maxTickGapSeconds, left);
+        window.__mftAdvance(dt);
+        E.economyTick(dt);
+        const child = F.tryResolveFusion();
+        if (child) { note(`fusion resolved: ${child.rarity} ${child.element} t${child.tier}`); placeAll(); }
+      }
+    };
+    // Counter baselines and the first times each daily target / milestone step was reached.
+    const base = { ...S.counters };
+    const dailyKinds = Object.entries(CONFIG.objectives.dailyTargets);
+    const counterOf = { fuse: 'fusions', collect: 'collects', egg: 'eggsBought', earn: 'coinsEarned', discover: 'discoveries', upgrade: 'habitatUpgrades' };
+    const dailies = {};
+    const milestones = {};
+    const claimed = { daily: 0, dailyCoins: 0, dailyEssence: 0, milestone: 0 };
+    const watch = () => {
+      for (const [kind, targets] of dailyKinds) for (const t of targets) {
+        const k = `${kind}:${t}`;
+        if (dailies[k] === undefined && S.counters[counterOf[kind]] - base[counterOf[kind]] >= t) dailies[k] = min();
+      }
+      for (const m of O.milestoneList()) if (m.done && milestones[m.id] === undefined) milestones[m.id] = min();
+      O.ensureDailies();
+      for (const d of S.objectives.daily) {
+        const r = O.claimDaily(d);
+        if (r.ok) { claimed.daily++; claimed.dailyCoins += r.coins; claimed.dailyEssence += r.essence; note(`claimed daily "${d.label}"`); }
+      }
+      for (const m of O.milestoneList()) if (m.done && !m.claimed && O.claimMilestone(m.id).ok) { claimed.milestone++; note(`claimed milestone ${m.id}`); }
+    };
+
+    // --- Cinder's first run, by its actions (ui_tutorial.js STEPS) ---
+    advance(10);
+    E.collectRevenue(); note('tutorial: collect');
+    const egg = SH.buyEgg(); note(`tutorial: free egg ${egg.ok} ${egg.creature?.rarity}`);
+    placeAll();
+    const two = Object.values(S.creatures).sort((a, b) => a.tier - b.tier).slice(0, 2);
+    const fu = F.startFusion(two[0].id, two[1].id); note(`tutorial: free fusion ${fu.ok}`);
+    advance(CONFIG.tutorial.freeFusionSec + 1);
+    const built = E.buyHabitat('meadow'); note(`tutorial: second island ${built.ok}`);
+    placeAll();
+    S.tutorial.done = true;
+    W.payFarewellGift(); note(`tutorial: farewell gift, coins ${Math.floor(coins())}`);
+    watch();
+
+    // --- The loop: a keeper glancing at the game every `step` seconds ---
+    let sinceCollect = 0, sinceSpar = 0;
+    const end = t0 + minutes * 60000;
+    while (Date.now() < end) {
+      advance(step);
+      sinceCollect += step; sinceSpar += step;
+      if (sinceCollect >= 30 && E.chestsTotal() >= 1) { E.collectRevenue(); sinceCollect = 0; }
+      for (const hid of S.habitatOrder) {
+        const h = S.habitats[hid];
+        if (E.canTend(h) && creaturesInHabitat(hid).length && E.tendHabitat(h).ok) note(`tend ${h.name}`);
+      }
+      if (E.keeperUnlocked()) {
+        const h = S.habitats[S.habitatOrder.find(hid => !S.habitats[hid].keeper)] || null;
+        const cost = h && E.keeperNextCost(h);
+        if (cost && W.canAfford(cost) && E.buyKeeper(h).ok) note(`hired a Keeper on ${h.name}`);
+      }
+      placeAll();
+      // Hatch an egg when there is room for it and it leaves something for a fusion.
+      if (freeSlot() && !reserveCreatures().length && coins() >= SH.eggPrice() + CONFIG.fusion.baseCostCoins) {
+        const r = SH.buyEgg(); if (r.ok) { note(`egg ${r.creature.rarity} ${r.creature.element}${r.isNew ? ' (new)' : ''}`); placeAll(); }
+      }
+      // Fuse the two shallowest creatures once there are enough to keep two earning.
+      if (!S.pendingFusion && Object.keys(S.creatures).length >= 4) {
+        const pair = Object.values(S.creatures).sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id)).slice(0, 2);
+        const cost = F.fusionCost(pair[0], pair[1]);
+        if (W.canAfford(cost) && F.startFusion(pair[0].id, pair[1].id).ok) note(`fusion started (${cost.coins}c ${cost.essence}e)`);
+      }
+      // Room to grow: upgrade the smallest island once a fusion's worth is spare, or build one when every island is full.
+      const low = S.habitatOrder.map(hid => S.habitats[hid]).sort((a, b) => a.level - b.level)[0];
+      if (low.level < CONFIG.habitats.maxLevel && coins() >= E.upgradeCost(low) + 2 * CONFIG.fusion.baseCostCoins + SH.eggPrice()) {
+        if (E.upgradeHabitat(low).ok) note(`upgrade ${low.name} -> ${low.level}`);
+      } else if (!freeSlot()) {
+        const h = S.habitatOrder.map(hid => S.habitats[hid]).sort((a, b) => a.level - b.level)[0];
+        const up = E.upgradeCost(h);
+        if (h.level < CONFIG.habitats.maxLevel && coins() >= up && up <= E.nextHabitatCost()) { if (E.upgradeHabitat(h).ok) note(`upgrade ${h.name} -> ${h.level}`); }
+        else if (coins() >= E.nextHabitatCost()) { const b = E.buyHabitat('meadow'); if (b.ok) note(`built island ${S.habitatOrder.length}`); }
+      }
+      // The Ring: a fight with the strongest creature every couple of minutes.
+      if (sinceSpar >= 120) {
+        sinceSpar = 0;
+        const best = Object.values(S.creatures).sort((a, b) => b.tier - a.tier)[0];
+        const b = best && SP.beginSpar(best.id);
+        if (b?.ok) { const r = SP.finishSpar(b.spar.id, {}); note(`spar ${r.winner}`); }
+      }
+      watch();
+    }
+    return {
+      log, dailies, milestones, claimed,
+      end: {
+        minutes: min(), coins: Math.floor(coins()), essence: S.resources.essence, relics: S.resources.relics,
+        counters: { ...S.counters }, creatures: Object.keys(S.creatures).length, islands: S.habitatOrder.length,
+        keepers: S.habitatOrder.filter(hid => S.habitats[hid].keeper).length, dex: Object.keys(S.discovered).length,
+        today: S.objectives.daily.map(d => `${d.label} ${O.dailyProgress(d)}/${d.target}${d.claimed ? ' claimed' : ''}`),
+      },
+    };
+  }, { minutes, step });
+}

@@ -75,7 +75,7 @@ def tile(size, seed, base, dark, fibres, out, q):
     print(f'{out.name}: {out.stat().st_size // 1024} KiB')
 
 
-def icon(master, name, ui, boost=1.0):
+def icon(master, name, ui, boost=1.0, bright=1.0, color=1.0, warm=None):
     """Cut a currency master out of its white background: only white joined to the border goes clear, so interior
     highlights stay; the biggest shape is kept and cropped tight, which leaves the corner watermark behind."""
     a = np.asarray(Image.open(master).convert('RGB')).astype(np.int16)
@@ -97,8 +97,13 @@ def icon(master, name, ui, boost=1.0):
     side = max(w, h)
     sq = Image.new('RGBA', (side, side))
     sq.paste(rgba, ((side - w) // 2, (side - h) // 2))
-    if boost != 1.0:  # a little contrast so the detail holds at 24-32 px
+    if boost != 1.0 or bright != 1.0 or color != 1.0:  # a little contrast so the detail holds at 24-32 px
         rgb = ImageEnhance.Contrast(sq.convert('RGB')).enhance(boost)
+        # Twilight (20 Dec 2026): the relic's grey stone read dull on the dusk glass next to the gold coin and the
+        # glowing essence, so it is lifted and warmed (bright, color) without new art.
+        rgb = ImageEnhance.Color(ImageEnhance.Brightness(rgb).enhance(bright)).enhance(color)
+        if warm:  # a warm sandstone cast (r, g, b gains) so it sits in the coin's gold family
+            rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * np.array(warm), 0, 255).astype(np.uint8), 'RGB')
         rgb.putalpha(sq.getchannel('A'))
         sq = rgb
     for px in (48, 96):
@@ -120,6 +125,6 @@ if __name__ == '__main__':
     (fonts / 'glyphs.json').write_text(json.dumps({'display': d, 'body': b}))
     icon(ref / 'coin-master.jpg', 'coin', ui, boost=1.18)
     icon(ref / 'essence-master.jpg', 'essence', ui)
-    icon(ref / 'relic-master.jpg', 'relic', ui, boost=1.08)
+    icon(ref / 'relic-master.jpg', 'relic', ui, boost=1.15, bright=1.42, color=1.15, warm=(1.02, 1.0, 1.06))
     tile(256, 7, (246, 233, 204), (214, 190, 146), True, ui / 'parchment.webp', 55)
     tile(128, 11, (112, 70, 42), (74, 44, 26), False, ui / 'leather.webp', 50)

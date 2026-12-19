@@ -9,6 +9,7 @@ import { S } from './state.js';
 import { grant } from './wallet.js';
 import { dayMayTurn } from './limits.js';
 import { mulberry32, hashStr } from './rng.js';
+import { DEX_TOTAL } from './dex.js';
 
 const O = CONFIG.objectives;
 
@@ -17,12 +18,21 @@ const O = CONFIG.objectives;
 // Target lists come from CONFIG.objectives.dailyTargets.
 const DAILY_POOL = [
   { kind: 'fuse',     label: n => `Perform ${n} fusion${n > 1 ? 's' : ''}`,        targets: O.dailyTargets.fuse, counter: 'fusions' },
-  { kind: 'collect',  label: n => `Collect revenue ${n} times`,                     targets: O.dailyTargets.collect, counter: 'collects' },
+  { kind: 'collect',  label: n => `Collect your island chests ${n} times`,         targets: O.dailyTargets.collect, counter: 'collects' },
   { kind: 'egg',      label: n => `Hatch ${n} shop egg${n > 1 ? 's' : ''}`,         targets: O.dailyTargets.egg, counter: 'eggsBought' },
   { kind: 'earn',     label: n => `Earn ${n.toLocaleString()} coins`,               targets: O.dailyTargets.earn, counter: 'coinsEarned' },
-  { kind: 'discover', label: n => `Discover ${n} new species`,                      targets: O.dailyTargets.discover, counter: 'discoveries' },
-  { kind: 'upgrade',  label: n => `Upgrade habitats ${n} time${n > 1 ? 's' : ''}`,  targets: O.dailyTargets.upgrade, counter: 'habitatUpgrades' },
+  { kind: 'discover', label: n => `Discover ${n} new species`,                      targets: O.dailyTargets.discover, counter: 'discoveries', room: dexRoom },
+  { kind: 'upgrade',  label: n => `Upgrade habitats ${n} time${n > 1 ? 's' : ''}`,  targets: O.dailyTargets.upgrade, counter: 'habitatUpgrades', room: upgradeRoom },
 ];
+
+// Ship item 11 (objectives check): a daily never asks for more than the game has left to give. A keeper with every
+// species found, or every island built and at the top level, is never offered a daily that can't be finished.
+function dexRoom() { return Math.max(0, DEX_TOTAL - Object.keys(S.discovered || {}).length); }
+function upgradeRoom() {
+  const H = CONFIG.habitats;
+  const owned = S.habitatOrder.reduce((n, hid) => n + Math.max(0, H.maxLevel - (S.habitats[hid]?.level || H.maxLevel)), 0);
+  return owned + Math.max(0, H.maxHabitats - S.habitatOrder.length) * (H.maxLevel - 1);
+}
 
 export function todayStr() {
   const d = new Date(Date.now()); // read through Date.now(), like every clock read the guard compares (brief 076)
@@ -37,14 +47,15 @@ export function ensureDailies() {
   if (!dayMayTurn(S.objectives.dailyDate, today)) return;
   const rng = mulberry32(hashStr('daily' + today));
   // Pick dailyCount distinct templates for today.
-  const pool = [...DAILY_POOL];
+  const pool = DAILY_POOL.filter(tpl => !tpl.room || tpl.room() > 0);
   const picked = [];
   while (picked.length < Math.min(O.dailyCount, pool.length)) {
     picked.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
   }
   S.objectives.dailyDate = today;
   S.objectives.daily = picked.map((tpl, i) => {
-    const target = tpl.targets[Math.floor(rng() * tpl.targets.length)];
+    const rolled = tpl.targets[Math.floor(rng() * tpl.targets.length)];
+    const target = tpl.room ? Math.min(rolled, tpl.room()) : rolled; // never more than is left (see dexRoom)
     return {
       id: `${today}_${i}`,
       kind: tpl.kind,

@@ -29,6 +29,7 @@ import { dirname, join, extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { buildDexTestSave } from './dex_seed.mjs'; // brief 046: the seeded Dex test save (runs in the page)
+import { clockInit, playthrough } from './objectives_sim.mjs'; // ship item 11: the objectives playthrough bot
 import { createFakeSupabase, FAKE_URL, FAKE_ANON } from './fake_supabase.mjs'; // brief 094: accounts against a local fake
 
 const require = createRequire(import.meta.url);
@@ -667,6 +668,46 @@ await test('tutorial: skipping still finishes cleanly and pays the farewell gift
 
 // --- Brief 053: How money works + Cinder's one-time currency hints ---------------------------------
 const moneyHint = page => page.evaluate(() => [...document.querySelectorAll('.money-hint')].map(n => n.dataset.money));
+
+await test('ship item 11: a fresh save completes the first objectives in order without a stall (30 virtual minutes)', async () => {
+  // Cinder's first run by its actions, then a plain keeper bot on a virtual clock (tests/objectives_sim.mjs).
+  const { page, ctx, errors } = await openPage(BASE, { init: clockInit, keepTutorial: true });
+  const r = await playthrough(page, { minutes: 30 });
+  const D = r.dailies, M = r.milestones;
+  // Every daily kind's easiest target is done inside the first 30 minutes...
+  for (const k of ['fuse:1', 'collect:3', 'egg:1', 'discover:1', 'upgrade:1', 'earn:500'])
+    assert(D[k] !== undefined && D[k] <= 30, `daily ${k} not reached in 30 minutes: ${JSON.stringify(D)}\n${r.log.join('\n')}`);
+  // ...and its middle target too, except earn's (1,500 coins took this bot 18-31 minutes: egg rolls vary).
+  for (const k of ['fuse:2', 'collect:5', 'egg:2', 'discover:2'])
+    assert(D[k] !== undefined && D[k] <= 30, `daily ${k} not reached in 30 minutes: ${JSON.stringify(D)}`);
+  // The first milestone of each early track, in order: the tutorial's fusion and island first, then eggs, the Dex
+  // and five fusions in the first few minutes, then the coin milestone.
+  const order = ['fusion_1', 'habitats_2', 'eggs_3', 'discovery_9', 'fusion_5', 'coins_1000'];
+  for (const id of order) assert(M[id] !== undefined, `milestone ${id} not reached in 30 minutes: ${JSON.stringify(M)}`);
+  assert(M.fusion_1 <= 1 && M.habitats_2 <= 1, 'the tutorial milestones did not come first: ' + JSON.stringify(M));
+  for (const id of ['eggs_3', 'discovery_9', 'fusion_5']) assert(M[id] <= 5 && M[id] <= M.coins_1000, `milestone ${id} late: ${JSON.stringify(M)}`);
+  assert(r.claimed.milestone >= order.length && r.claimed.daily >= 1, 'rewards were not claimed: ' + JSON.stringify(r.claimed));
+  // No stall: a maxed keeper is never offered a daily that can't be finished (upgrade, discover).
+  const maxed = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { CONFIG } = await import('/js/config.js');
+    const O = await import('/js/objectives.js'); const { DEX_TOTAL } = await import('/js/dex.js');
+    const out = [];
+    for (let day = 0; day < 40; day++) {
+      for (const hid of S.habitatOrder) S.habitats[hid].level = CONFIG.habitats.maxLevel;
+      while (S.habitatOrder.length < CONFIG.habitats.maxHabitats) { const id = `hx${S.habitatOrder.length}`; S.habitats[id] = { ...S.habitats[S.habitatOrder[0]], id }; S.habitatOrder.push(id); }
+      for (let i = 0; Object.keys(S.discovered).length < DEX_TOTAL - 1; i++) S.discovered[`x|${i}`] = { count: 1 };
+      S.objectives.dailyDate = '2000-01-01'; // any earlier day: the next ensureDailies() rolls a new set
+      window.__mftAdvance(86400);
+      O.ensureDailies();
+      for (const d of S.objectives.daily) out.push(`${d.kind}:${d.target}`);
+    }
+    return out;
+  });
+  assert(!maxed.some(k => k.startsWith('upgrade:')), 'a keeper with every island at the top was offered an upgrade daily: ' + maxed.join(' '));
+  assert(maxed.filter(k => k.startsWith('discover:')).every(k => k === 'discover:1'), 'a discover daily asked for more species than are left: ' + maxed.join(' '));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
 
 await test('brief 053: Help has "How money works" with a card per currency, its numbers read from CONFIG', async () => {
   const { page, ctx, errors } = await openPage();
