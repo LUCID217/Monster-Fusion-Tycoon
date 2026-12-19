@@ -133,10 +133,11 @@ export function esc(s) {
 
 // --- Resource bar ------------------------------------------------------------
 
-/** The journal look (UI pass, 17 Dec 2026). Fonts and the paper and leather tiles are separate files that load after the
- * first paint, never in the first download: html.tex turns the tiles on and html.ff swaps the fonts in once they have
- * arrived (until then a matching serif fallback shows, so text is never invisible). The one-file offline build has no
- * files beside it, so it keeps the plain colours and fallback fonts. Called once at boot. */
+/** The twilight look (UI direction C, 20 Dec 2026; was the journal look of 17 Dec). The baked star tiles and the
+ * display font are separate files that load after the first paint, never in the first download: html.tex turns the
+ * star layers on and html.ff swaps the display font in once it has arrived (until then a matching serif fallback shows,
+ * so text is never invisible). Body text is the system sans, so it costs nothing. The one-file offline build has no
+ * files beside it, so it keeps the painted sky gradient and the fallback font. Called once at boot. */
 export function mountCurrencyIcons() {
   if (document.querySelector('meta[data-offline-file]')) return;
   const root = document.documentElement;
@@ -144,8 +145,7 @@ export function mountCurrencyIcons() {
     root.classList.add('tex');
     const f = document.fonts;
     if (!f || !f.load) return;
-    Promise.all(['800 1em "Journal Display"', '400 1em "Journal Body"', '700 1em "Journal Body"'].map(q => f.load(q)))
-      .then(faces => { if (faces.every(a => a.length)) root.classList.add('ff'); }, () => {});
+    f.load('800 1em "MFT Display"').then(faces => { if (faces.length) root.classList.add('ff'); }, () => {});
   };
   requestAnimationFrame(() => setTimeout(go, 0));
 }
