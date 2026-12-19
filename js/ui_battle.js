@@ -19,7 +19,7 @@
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
 import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText, COIN, ESS, REL } from './ui.js';
-import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf, tapEnergy, isAnswer } from './battle.js';
+import { startBattle, stepBattle, cantUse, moveInfo, moveInfoFor, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf, tapEnergy, isAnswer } from './battle.js';
 import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, tapChargeKeys, tapChargesOwned, buyTapCharge } from './sparring.js';
 import { allowanceText, refillsInMs, spanText, clockBehind, CLOCK_MOVED_BACK } from './limits.js';
 
@@ -148,7 +148,7 @@ function startFight(fighter) {
       <div class="fight-log" id="fight-log"><div class="dim">${matchupLine(b)}</div></div>
       <div class="fighter you">${sideHtml(b.you, 'You', mult)}</div>
       <div class="specials" id="specials">
-        ${buttonOrder(b.you.moves).map((id, i) => { const mv = moveInfo(id); const basic = i === 0; return `<button data-move="${id}"${basic ? ' data-basic="1"' : ''} title="${esc(moveDesc(id))}">
+        ${buttonOrder(b.you.moves).map((id, i) => { const mv = moveInfoFor(b.you.c, id); const basic = i === 0; return `<button data-move="${id}"${basic ? ' data-basic="1"' : ''} title="${esc(moveDesc(id, b.you.c))}">
           <span class="mk">${i + 1}</span><span class="mi">${mv.icon}</span><span class="mn">${mv.name}</span><span class="dim">${basic ? 'Basic · auto' : `${moveCostOf(b.you.c, id)}⚡`}</span></button>`; }).join('')}
       </div>
       <div class="row spread" style="margin-top:8px">

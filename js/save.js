@@ -22,7 +22,7 @@ const DISCOVERY_STEPS_V9 = [3, 8, 20, 50, 120];
 // Brief 076: the 11 -> 12 step converts tap charges (paid for with essence), so it backs up first too.
 // Economy brief A: the 13 -> 14 step pays the collect pool into the purse and turns a bought Auto-Collector into
 // Keepers, so it backs up first too.
-const BACKUP_BEFORE_STEPS = [9, 10, 11, 13];
+const BACKUP_BEFORE_STEPS = [9, 10, 11, 13, 14];
 
 // The v11 -> v12 allowances (brief 076), frozen here like TIER_LEVEL_V11: each starts with one refill's worth,
 // counted in its own period from the load time. Never read from CONFIG.limits, so a later change can't change
@@ -299,6 +299,21 @@ const MIGRATIONS = {
       }
     }
     save.version = 14;
+    return save;
+  },
+  // v14 -> v15: the trainers (trainers brief, Eugene 20 Dec 2026, "yes to all"). `trainers` becomes { taught: 0,
+  // hinted: false } (lessons taken: the first is free; Cinder's trainer hint not shown yet); the v14 `{}` held nothing.
+  // The XP pool is carried as it is: it is now the trainers' pool (a missing or broken value becomes 0, never less).
+  // Lessons live in creature.skills, so no creature changes: every monster keeps its four moves exactly as they were.
+  // Backed up first (BACKUP_BEFORE_STEPS): the pool's meaning changes for the keeper.
+  14: (save) => {
+    const old = isPlainObject(save.trainers) ? save.trainers : {};
+    save.trainers = {
+      taught: Number.isInteger(old.taught) && old.taught >= 0 ? old.taught : 0,
+      hinted: old.hinted === true,
+    };
+    if (!(typeof save.xpPool === 'number' && Number.isFinite(save.xpPool) && save.xpPool >= 0)) save.xpPool = 0;
+    save.version = 15;
     return save;
   },
 };

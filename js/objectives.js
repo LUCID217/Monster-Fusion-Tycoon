@@ -91,6 +91,8 @@ export function milestoneList() {
     { key: 'habitats', label: 'Habitats built', value: S.counters.habitatsBuilt, steps: O.habitatMilestones },
     // Brief 058: levelled up into teen. Starts at 0 after the v11 step, so teens given by the migration pay nothing.
     { key: 'teen', label: 'Creatures raised to teen', value: S.counters.teensRaised, steps: O.teenMilestones },
+    // Trainers brief: step 1 points the keeper at a trainer's first (free) lesson.
+    { key: 'lessons', label: 'Trainer lessons taken', value: S.counters.skillsLearned || 0, steps: O.lessonMilestones || [] },
   ];
   // Steps reached under the old discovery numbers but not claimed then (brief 048): claimable now, once.
   const owed = S.objectives.milestonesOwed || {};

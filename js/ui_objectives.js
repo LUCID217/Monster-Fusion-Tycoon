@@ -10,8 +10,17 @@ import {
 import { S } from './state.js';
 import { registerTab, fmt, toast, renderResources, renderActiveTab, COIN, ESS, REL } from './ui.js';
 import { saveGame } from './save.js';
+import { presentTrainers, lessonReady } from './trainers.js';
 
 registerTab('objectives', render);
+
+/** Trainers brief: what to do next for the first (free) lesson, in plain words. */
+function firstLessonTip() {
+  const lv = CONFIG.trainers.lessons[0].level;
+  if (lessonReady()) return 'A lesson is ready! Tap a trainer on your island: the first one is free.';
+  if (presentTrainers().length) return `Raise a monster of a trainer's element to level ${lv}, then tap the trainer: your first lesson is free.`;
+  return `Hire a Keeper on an element island (Ember, Stone, Frost, Tide or Grove) and its trainer arrives. First lesson free at level ${lv}.`;
+}
 
 function render(panel) {
   ensureDailies();
@@ -44,7 +53,7 @@ function render(panel) {
   }
   const msRow = m => `
     <div class="objective ${m.done ? 'done' : ''}">
-      <span>${m.label}</span>
+      <span>${m.label}${m.id === 'lessons_1' && !m.done ? `<br><span class="dim ms-tip" style="font-size:.74rem">${firstLessonTip()}</span>` : ''}</span>
       <div class="obar"><div style="width:${(100 * m.value / m.target).toFixed(0)}%"></div></div>
       <span class="num dim">${fmt(m.value)}/${fmt(m.target)}</span>
       ${m.claimed

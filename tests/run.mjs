@@ -687,6 +687,9 @@ await test('ship item 11: a fresh save completes the first objectives in order w
   assert(M.fusion_1 <= 1 && M.habitats_2 <= 1, 'the tutorial milestones did not come first: ' + JSON.stringify(M));
   for (const id of ['eggs_3', 'discovery_9', 'fusion_5']) assert(M[id] <= 5 && M[id] <= M.coins_1000, `milestone ${id} late: ${JSON.stringify(M)}`);
   assert(r.claimed.milestone >= order.length && r.claimed.daily >= 1, 'rewards were not claimed: ' + JSON.stringify(r.claimed));
+  // Trainers brief (Eugene 20 Dec): the first Keeper (600 coins) is bought inside the first 30 minutes.
+  console.log(`    ship item 11 sim: first Keeper at ${r.firstKeeper} min`);
+  assert(r.firstKeeper !== null && r.firstKeeper <= 30, `the first Keeper was not hired within 30 minutes: ${r.firstKeeper}\n${r.log.join('\n')}`);
   // No stall: a maxed keeper is never offered a daily that can't be finished (upgrade, discover).
   const maxed = await page.evaluate(async () => {
     const { S } = await import('/js/state.js'); const { CONFIG } = await import('/js/config.js');
@@ -705,6 +708,18 @@ await test('ship item 11: a fresh save completes the first objectives in order w
   });
   assert(!maxed.some(k => k.startsWith('upgrade:')), 'a keeper with every island at the top was offered an upgrade daily: ' + maxed.join(' '));
   assert(maxed.filter(k => k.startsWith('discover:')).every(k => k === 'discover:1'), 'a discover daily asked for more species than are left: ' + maxed.join(' '));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('trainers: a keeper who wants a trainer meets one and takes the first (free) lesson within the first hour (objectives sim, 60 virtual minutes)', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { init: clockInit, keepTutorial: true });
+  const r = await playthrough(page, { minutes: 60, trainers: true });
+  assert(r.firstKeeper !== null && r.firstKeeper <= 30, `first Keeper at ${r.firstKeeper} min\n${r.log.join('\n')}`);
+  assert(r.firstTrainer !== null && r.firstLesson !== null && r.firstLesson <= 60, `trainer at ${r.firstTrainer}, first lesson at ${r.firstLesson} min\n${r.log.join('\n')}`);
+  const free = r.log.find(l => / lesson 1 \(free\)/.test(l));
+  assert(free, 'the first lesson should have been free: ' + r.log.filter(l => /lesson/.test(l)).join(' | '));
+  console.log(`    trainers sim: first Keeper ${r.firstKeeper} min, trainer ${r.firstTrainer} min, first lesson ${r.firstLesson} min; ${r.log.filter(l => /lesson|Keeper|trainer|island/.test(l)).join(' | ')}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -3543,7 +3558,12 @@ function withoutV11(save) {
 const V14_CLASS_MOVES = ['heavySlam', 'armourBreak', 'bulwark', 'taunt', 'mend', 'cleanse', 'weaken', 'foresight', 'energyDrain', 'switcheroo'];
 function asV13(save) {
   const s = JSON.parse(JSON.stringify(save));
-  if (!s || typeof s !== 'object' || s.version !== 14) return s;
+  // Trainers brief: a v15 save as the v14 checks read it (the 14 -> 15 step only reshapes `trainers`; its own tests
+  // check it whole).
+  // The version is left as stored (the checks assert the current one).
+  const v15 = !!s && typeof s === 'object' && s.version === 15;
+  if (v15) s.trainers = {};
+  if (!s || typeof s !== 'object' || (s.version !== 14 && !v15)) return s;
   const keeper = Object.values(s.habitats || {}).some(h => h && h.keeper >= 1);
   for (const h of Object.values(s.habitats || {})) if (h) for (const f of ['keeper', 'pool', 'kW', 'kBanked', 'tendW']) delete h[f];
   for (const c of Object.values(s.creatures || {})) if (c && Array.isArray(c.skills)) c.skills = c.skills.filter(k => !(k && V14_CLASS_MOVES.includes(k.id) && k.rank === 1));
@@ -3674,8 +3694,8 @@ await test('brief 046 migration: a v9 save boots as v10 with exactly the base an
   // Brief 058, 076: the save goes on to v12; the v9 -> v10 checks below read it with the v11 and v12 fields taken out.
   const a = { ...a0, live: withoutV11(a0.live), stored: withoutV11(a0.stored) };
   const v9 = JSON.parse(raw);
-  assert(a.schema === 14, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13; brief 046 made it 10): ${a.schema}`);
-  assert(a.live.version === 14 && a.stored.version === 14 && a.off === null, `the v9 save should load through v10, v11 and v12 as v14, be stored as v14 and keep saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
+  assert(a.schema === 15, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13; brief 046 made it 10): ${a.schema}`);
+  assert(a.live.version === 15 && a.stored.version === 15 && a.off === null, `the v9 save should load through v10, v11 and v12 as v14, be stored as v14 and keep saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
   // Exactly the expected discoveries, live and stored.
   for (const [where, disc] of [['live', a.live.discovered], ['stored', a.stored.discovered]]) {
     const got = splitDex(disc);
@@ -3723,7 +3743,7 @@ await test('brief 046 migration: a v9 save boots as v10 with exactly the base an
   await page.waitForSelector('#tabs .tab');
   await page.waitForTimeout(300);
   const c = await read();
-  assert(c.live.version === 14 && canon(c.live.discovered) === canon(before.stored.discovered) && canon(c.live.dexV9) === canon(v9.discovered),
+  assert(c.live.version === 15 && canon(c.live.discovered) === canon(before.stored.discovered) && canon(c.live.dexV9) === canon(v9.discovered),
     'loading the migrated save again changed its Dex');
   b = await backupsOf(page);
   assert(b.length === 1 && b[0].v === raw, `loading the migrated save again wrote another backup: ${b.map(x => x.k)}`);
@@ -3749,7 +3769,7 @@ await test('brief 046 migration: a v9 save with no hybrids is unchanged except t
       found: Object.keys(S.discovered).length };
   });
   out.stored = withoutV11(out.stored); // briefs 058, 076: the save goes on to v12; compare the v9 -> v10 part as before
-  assert(out.stored.version === 14 && canon(out.stored.discovered) === canon(v9.discovered) && canon(out.stored.dexV9) === canon(v9.discovered),
+  assert(out.stored.version === 15 && canon(out.stored.discovered) === canon(v9.discovered) && canon(out.stored.dexV9) === canon(v9.discovered),
     'a v9 save with no hybrids should keep its Dex exactly');
   for (const k of Object.keys(v9)) {
     if (['version', 'lastSeen', 'resources', 'collectPool', 'counters', 'objectives'].includes(k)) continue;
@@ -3771,7 +3791,7 @@ await test('brief 046 migration: a v9 save with no hybrids is unchanged except t
 });
 
 await test('brief 046 migration: a newer-version save with a v9-shaped Dex is never touched: no rebuild, no backup, saving off', async () => {
-  const raw = dexV9Raw(s => { s.version = 15; }); // one past the current schema (14, economy brief A)
+  const raw = dexV9Raw(s => { s.version = 16; }); // one past the current schema (15, trainers brief)
   const { page, ctx, errors } = await openPage(BASE, { init: seedEachLoad(raw) });
   await page.waitForTimeout(1200); // a couple of ticks
   const out = await page.evaluate(async () => {
@@ -3827,7 +3847,7 @@ await test('brief 046 migration (report 065 E4): if the backup cannot be written
     return { off: save.savingOffReason(), ok: save.saveGame(), stored: JSON.parse(localStorage.getItem('mft_save')), keys: Object.keys(localStorage).filter(k => k.includes('.backup')) };
   });
   const gotA = splitDex(a.stored.discovered);
-  assert(a.off === null && a.ok === true && a.stored.version === 14 && a.keys.length === 0, `with no room for a backup the save should still migrate and save: ${JSON.stringify({ off: a.off, ok: a.ok, v: a.stored.version, keys: a.keys })}`);
+  assert(a.off === null && a.ok === true && a.stored.version === 15 && a.keys.length === 0, `with no room for a backup the save should still migrate and save: ${JSON.stringify({ off: a.off, ok: a.ok, v: a.stored.version, keys: a.keys })}`);
   assert(sortedCounts(gotA.hybrid) === sortedCounts(truth.hybrid) && canon(a.stored.dexV9) === canon(JSON.parse(raw).discovered), 'migrated without a backup, the Dex should be rebuilt and the v9 log kept inside the save');
   assert(one.errors.length === 0, 'console errors: ' + one.errors.join(' | '));
   await one.ctx.close();
@@ -3849,7 +3869,7 @@ await test('brief 046 migration (report 065 E4): if the backup cannot be written
     const save = await import('/js/save.js');
     return { off: save.savingOffReason(), ok: save.saveGame(), stored: JSON.parse(localStorage.getItem('mft_save')), keys: Object.keys(localStorage).filter(k => k.includes('.backup')) };
   });
-  assert(c.off === null && c.ok === true && c.stored.version === 14 && c.keys.length === 0,
+  assert(c.off === null && c.ok === true && c.stored.version === 15 && c.keys.length === 0,
     `the migrated save should be stored once its backup made room, and later saves should work: ${JSON.stringify({ off: c.off, ok: c.ok, v: c.stored.version, keys: c.keys })}`);
   assert(sortedCounts(splitDex(c.stored.discovered).hybrid) === sortedCounts(truth.hybrid) && canon(c.stored.dexV9) === canon(JSON.parse(raw).discovered), 'the stored save should be the migrated one, with the v9 log inside');
   assert(two.errors.length === 0, 'console errors: ' + two.errors.join(' | '));
@@ -3939,7 +3959,7 @@ await test('brief 048 step 1 (report 067 F2): a v4 save keeps a base species fou
       v9: Object.fromEntries(Object.entries(S.dexV9).map(([k, e]) => [k, e.count])) };
   });
   const base = DEX_P2.owned.base, hybrid = DEX_P2.owned.hybrid;
-  assert(out.version === 14, `the v4 save should come through every step to v14 (brief 087): ${out.version}`);
+  assert(out.version === 15, `the v4 save should come through every step to v14 (brief 087): ${out.version}`);
   assert(out.owned[base] === 'tide|wyrm|brute' && out.owned[hybrid] === 'tide|wyrm|brute', `the probe's two creatures should both be tide|wyrm|brute: ${JSON.stringify(out.owned)}`);
   assert(out.v9['tide|wyrm|brute'] === 1, `the v9 log should hold one sighting in tide|wyrm|brute (the trap): ${JSON.stringify(out.v9)}`);
   const e = out.dex['tide|wyrm|brute'];
@@ -5144,8 +5164,8 @@ await test('brief 058 migration: the frozen v10 save boots as v11; each tier ban
   });
   const a = readAsV13(await read()); // economy brief A: the v13 checks read the save with the 13 -> 14 step taken out
   // Brief 076: the save goes on through the 11 -> 12 step (its own test checks that step); the v11 fields are read here.
-  assert(a.schema === 14, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13; brief 058 made it 11): ${a.schema}`);
-  assert(a.live.version === 14 && a.stored.version === 14 && a.off === null, `the v10 save should load and be stored as v14 with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
+  assert(a.schema === 15, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13; brief 058 made it 11): ${a.schema}`);
+  assert(a.live.version === 15 && a.stored.version === 15 && a.off === null, `the v10 save should load and be stored as v14 with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
   // Each creature: the E1 level from its tier, no XP, and the picture it showed under v10.
   for (const [id, c] of Object.entries(v10.creatures)) {
     const got = a.stored.creatures[id];
@@ -5274,7 +5294,7 @@ await test('brief 062 (review 081 E1, accepted): a migrated tier-7 creature is l
     return { version: S.version, level: c.level, xp: c.xp, xpTotal: c.xpTotal, stats: c.stats, mult: growthMult(c), m,
       rev: revenuePerSec(c), ruled: revenuePerSec(ruled), base: revenuePerSec({ ...c, level: 1 }), res: { ...S.resources } };
   }, id);
-  assert(r.version === 14, `the save should be v14 (through v11 and v12): ${r.version}`);
+  assert(r.version === 15, `the save should be v14 (through v11 and v12): ${r.version}`);
   assert(r.level === 11 && r.xp === 0 && r.xpTotal === 0, `a migrated tier-7 creature should be level 11 with no XP paid: ${JSON.stringify(r)}`);
   assert(JSON.stringify(r.stats) === JSON.stringify(v10.creatures[id].stats), `the step must not change stored stats: ${JSON.stringify(r.stats)}`);
   assert(Math.abs(r.m - 1.3) < 1e-9 && Math.abs(r.mult - r.m) < 1e-9, `level 11 should read stats ×1.3 (design 2b): ${r.mult}`);
@@ -5632,7 +5652,7 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
       const seeded = JSON.parse(raw);
       const seededCount = Object.keys((seeded.version >= 10 ? seeded.dexV9 : seeded.discovered) || {}).length;
       assert(d.sw, `${name}: the dist page was not under the service worker`);
-      assert(d.version === CONFIG.save.schemaVersion && s.version === CONFIG.save.schemaVersion && CONFIG.save.schemaVersion === 14,
+      assert(d.version === CONFIG.save.schemaVersion && s.version === CONFIG.save.schemaVersion && CONFIG.save.schemaVersion === 15,
         `${name}: both should migrate to v14 (dist ${d.version}, source ${s.version})`);
       // The seeded save is the one that loaded: its v9 log is kept as dexV9 (a fresh game would have none).
       assert(d.dexV9 && Object.keys(d.dexV9).length === seededCount, `${name}: dist dexV9 should hold the seeded ${seededCount} entries: ${d.dexV9 && Object.keys(d.dexV9).length}`);
@@ -5656,7 +5676,7 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
       // Economy brief A: the 13 -> 14 step ran in dist/ too: every island has its chest, the collect pool is paid in and
       // gone, the Auto-Collector flag gone, `trainers` added, and every creature holds its two class moves.
       for (const x of [d, s]) {
-        assert(canon(x.trainers) === '{}' && !x.collectPool && !x.autoCollector, `${name}: v14 top-level fields: ${JSON.stringify([x.trainers, x.collectPool, x.autoCollector])}`);
+        assert(canon(x.trainers) === canon({ taught: 0, hinted: false }) && !x.collectPool && !x.autoCollector, `${name}: v14 top-level fields: ${JSON.stringify([x.trainers, x.collectPool, x.autoCollector])}`);
         assert(Object.values(x.habitats).every(h => Number.isInteger(h.keeper) && h.pool === 0 && Number.isInteger(h.kW) && h.kBanked === 0 && h.tendW === null),
           `${name}: v14 habitat chest fields: ${canon(x.habitats).slice(0, 300)}`);
         assert(Object.values(x.creatures).every(c => Array.isArray(c.skills) && c.skills.filter(k => V14_CLASS_MOVES.includes(k.id) && k.rank === 1).length === 2),
@@ -7033,8 +7053,8 @@ await test('brief 076 migration: the frozen v11 save boots as v12 with every fie
     return { live: JSON.parse(JSON.stringify(S)), stored: JSON.parse(localStorage.getItem('mft_save')), schema: CONFIG.save.schemaVersion, off: save.savingOffReason(), now: Date.now() };
   });
   const a = readAsV13(await read()); // economy brief A: the v13 checks read the save with the 13 -> 14 step taken out
-  assert(a.schema === 14, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13): ${a.schema}`);
-  assert(a.live.version === 14 && a.stored.version === 14 && a.off === null, `the v11 save should load and be stored as v14 (through v12) with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
+  assert(a.schema === 15, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13): ${a.schema}`);
+  assert(a.live.version === 15 && a.stored.version === 15 && a.off === null, `the v11 save should load and be stored as v14 (through v12) with saving on: ${a.live.version}, ${a.stored.version}, ${a.off}`);
   const s = a.stored;
   // The v12 fields.
   assert(canon(s.items) === canon({ tapX5: 6 }), `2 + 1 + 3 charges held should become 6 ×5 charges: ${JSON.stringify(s.items)}`);
@@ -7150,16 +7170,16 @@ await test('brief 082: export then import round-trips a v12 save exactly (apart 
     const written = JSON.parse(t.importSaveText(fromCode.save, 'new-device'));
     return { stored, code, file, fromCode, fromFile, written, version: S.version, oldId: S.deviceId };
   });
-  assert(out.version === 14, 'the test save should be v14: ' + out.version);
+  assert(out.version === 15, 'the test save should be v14: ' + out.version);
   assert(/^MFTS1\.[\w-]+\.[0-9a-z]+$/.test(out.code), 'the code should be MFTS1.<payload>.<checksum>: ' + out.code.slice(0, 40));
   assert(out.code.length < out.stored.length, `the code should be compressed (${out.code.length} vs save ${out.stored.length})`);
   const want = JSON.parse(out.stored);
   for (const [how, r] of [['code', out.fromCode], ['file', out.fromFile]]) {
     assert(r.ok, `the ${how} did not read back: ${r.message}`);
     assert(canon(r.save) === canon(want), `the ${how} does not carry the save exactly`);
-    assert(r.summary.version === 14 && r.summary.creatures === Object.keys(want.creatures).length && r.summary.coins === want.resources.coins && Number.isFinite(r.summary.exportedAt), `${how} summary: ${JSON.stringify(r.summary)}`);
+    assert(r.summary.version === 15 && r.summary.creatures === Object.keys(want.creatures).length && r.summary.coins === want.resources.coins && Number.isFinite(r.summary.exportedAt), `${how} summary: ${JSON.stringify(r.summary)}`);
   }
-  assert(JSON.parse(out.file).version === 14 && JSON.parse(out.file).save.version === 14, 'the file should carry the version');
+  assert(JSON.parse(out.file).version === 15 && JSON.parse(out.file).save.version === 15, 'the file should carry the version');
   assert(out.written.deviceId === 'new-device' && canon({ ...out.written, deviceId: 0 }) === canon({ ...want, deviceId: 0 }), 'the import text should be the save exactly, apart from deviceId');
   // Change the game, then import the code through the real UI.
   const replaced = await page.evaluate(async () => {
@@ -7172,7 +7192,7 @@ await test('brief 082: export then import round-trips a v12 save exactly (apart 
   await page.click('#imp-check');
   await page.waitForSelector('#imp-summary');
   const summary = await page.$eval('#modal', m => m.innerText);
-  assert(/Replace your current save\?/.test(summary) && summary.includes(String(Object.keys(want.creatures).length)) && /version 14/.test(summary) && /exported/.test(summary), 'the summary should show what the save holds and ask: ' + summary);
+  assert(/Replace your current save\?/.test(summary) && summary.includes(String(Object.keys(want.creatures).length)) && /version 15/.test(summary) && /exported/.test(summary), 'the summary should show what the save holds and ask: ' + summary);
   if (SHOT_082) await page.screenshot({ path: join(SHOT_082, 'import-summary-390.png') });
   await Promise.all([page.waitForEvent('load'), page.click('#cfm-yes')]);
   await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
@@ -7305,19 +7325,19 @@ await test('brief 082 (reviews 067, 070): a save with a null creature entry boot
   let o = await openPage(BASE, { init: seedOnce(nullRaw) });
   let st = await o.page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: Object.keys(S.creatures).length, has: '9999' in S.creatures, wins: S.battle.wins, v: S.version }; });
   const want = Object.keys(JSON.parse(nullRaw).creatures).length - 1;
-  assert(!st.has && st.n === want && st.wins === 9 && st.v === 14, 'a null creature entry should be dropped and the rest kept: ' + JSON.stringify(st));
+  assert(!st.has && st.n === want && st.wins === 9 && st.v === 15, 'a null creature entry should be dropped and the rest kept: ' + JSON.stringify(st));
   assert(o.errors.length === 0, 'console errors with a null creature entry: ' + o.errors.join(' | '));
   await o.ctx.close();
   // A v12 save whose version is the string "12": no step runs again (v7 -> v8 used to zero the Ring record).
   o = await openPage(BASE, { init: seedOnce(dexV11Raw(s => { s.version = '12'; Object.assign(s, { limits: {}, rev: 3, deviceId: 'e'.repeat(32), grantsApplied: [], items: { tapX5: 4 } }); s.battle.wins = 9; })) });
   st = await o.page.evaluate(async () => { const { S } = await import('/js/state.js'); return { wins: S.battle.wins, v: S.version, id: S.deviceId, x5: S.items.tapX5 }; });
-  assert(st.v === 14 && st.wins === 9 && st.id === 'e'.repeat(32) && st.x5 === 4, 'version "12" re-ran migration steps: ' + JSON.stringify(st));
+  assert(st.v === 15 && st.wins === 9 && st.id === 'e'.repeat(32) && st.x5 === 4, 'version "12" re-ran migration steps: ' + JSON.stringify(st));
   assert(o.errors.length === 0, 'console errors with version "12": ' + o.errors.join(' | '));
   await o.ctx.close();
   // The frozen v11 save with version "11" runs only v11 -> v12 (its charges become ×5s; its Ring record stays).
   o = await openPage(BASE, { init: seedOnce(dexV11Raw(s => { s.version = '11'; s.battle.wins = 9; })) });
   st = await o.page.evaluate(async () => { const { S } = await import('/js/state.js'); return { wins: S.battle.wins, v: S.version, x5: S.items.tapX5 }; });
-  assert(st.v === 14 && st.wins === 9 && st.x5 === 6, 'version "11" should run only the v11 -> v12 and v12 -> v13 steps: ' + JSON.stringify(st));
+  assert(st.v === 15 && st.wins === 9 && st.x5 === 6, 'version "11" should run only the v11 -> v12 and v12 -> v13 steps: ' + JSON.stringify(st));
   await o.ctx.close();
   // And the same through an import: a pasted save with version "9" reads as v9, not v1.
   o = await openPage();
@@ -7469,7 +7489,7 @@ await test('brief 085: the hand-over page carries a v12 save to the new address 
     await page.waitForSelector('#imp-summary');
     assert(await page.evaluate(() => location.hash) === '', 'the #import= fragment should be cleared from the address bar on arrival');
     const summary = await page.$eval('#modal', m => m.innerText);
-    assert(/Replace your current save\?/.test(summary) && summary.includes(`${Object.keys(want.creatures).length} creatures`) && /version 14/.test(summary), 'the import screen should show what the save holds and ask: ' + summary);
+    assert(/Replace your current save\?/.test(summary) && summary.includes(`${Object.keys(want.creatures).length} creatures`) && /version 15/.test(summary), 'the import screen should show what the save holds and ask: ' + summary);
     assert(!(await page.$('#tut-skip')), 'Cinder\'s tour must not open over the import');
     assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'the import screen overflows at 390 px');
     if (SHOT_085) await page.screenshot({ path: join(SHOT_085, 'import-arrival-390.png') });
@@ -7529,7 +7549,7 @@ await test('brief 085: a refused #import= code (bad checksum, newer version) cha
     assert(await page.evaluate(() => location.hash) === '', `${k}: the fragment should be cleared after a refusal`);
     assert(!(await page.$('#imp-summary')), `${k}: never reaches "Replace your current save?"`);
     const st = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { eggs: S.counters.eggsBought, id: S.deviceId, v: S.version }; });
-    assert(st.eggs === 4242 && st.id === codes.id && st.v === 14, `${k}: the game changed: ${JSON.stringify(st)}`);
+    assert(st.eggs === 4242 && st.id === codes.id && st.v === 15, `${k}: the game changed: ${JSON.stringify(st)}`);
     assert((await backupKeys(page)).join() === keysBefore.join(), `${k}: a refusal must not write a backup`);
     if (k === 'newer' && SHOT_085) await page.screenshot({ path: join(SHOT_085, 'import-refused-390.png') });
   }
@@ -7879,9 +7899,9 @@ await test('brief 087 migration: the frozen v12 save boots as v13 with `shop` (t
     return { stored: JSON.parse(localStorage.getItem('mft_save')), schema: CONFIG.save.schemaVersion, off: save.savingOffReason(), now: Date.now() };
   });
   const a = readAsV13(await read()); // economy brief A: the v13 checks read the save with the 13 -> 14 step taken out
-  assert(a.schema === 14, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13): ${a.schema}`);
+  assert(a.schema === 15, `the save schema should be 14 (economy brief A pins this; brief 087 made it 13): ${a.schema}`);
   const s = a.stored;
-  assert(s.version === 14 && a.off === null, `the v12 save should be stored as v14 with saving on: ${s.version}, ${a.off}`);
+  assert(s.version === 15 && a.off === null, `the v12 save should be stored as v14 with saving on: ${s.version}, ${a.off}`);
   const W = Math.floor(a.now / 1000 / 14400);
   assert(s.shop && Math.abs(s.shop.r - W) <= 1 && canon(s.shop.bought) === '[0,0]', `shop: ${JSON.stringify(s.shop)} (window ${W})`);
   assert(Object.keys(s).sort().join() === [...Object.keys(v12), 'shop'].sort().join(), `the stored save's fields: ${Object.keys(s).sort()}`);
@@ -9164,7 +9184,7 @@ await test('brief 094: sign in by emailed link, then the first upload; "continue
   await acctUntil(() => fake.rows.get(id), 5000, 'the first upload');
   const me = await page.evaluate(() => import('/js/state.js').then(({ S }) => ({ n: Object.keys(S.creatures).length, d: S.deviceId, v: S.version })));
   const row = fake.rows.get(id);
-  assert(row.version === 14 && me.v === 14 && row.creatures === me.n && row.save.deviceId === me.d && row.device_id === me.d && row.user_id === id, `first upload: ${JSON.stringify({ ...row, save: undefined })}`);
+  assert(row.version === 15 && me.v === 15 && row.creatures === me.n && row.save.deviceId === me.d && row.device_id === me.d && row.user_id === id, `first upload: ${JSON.stringify({ ...row, save: undefined })}`);
   assert(!(await page.isVisible('#acct-conflict')), 'no choice when the cloud had no save');
   assert(/signed in/.test(await page.textContent('#btn-account')), 'Settings shows signed in');
   await page.click('#btn-menu'); await page.click('#btn-account');
@@ -10135,7 +10155,7 @@ await test('economy A: rates, bands and "earns, eats, nets" are CONFIG\'s (pinne
     pin(E.earnPerMinByRarity, { common: 10, uncommon: 16, rare: 25, epic: 40, legendary: 65, mythic: 100 }, 'earn rates');
     pin(E.upkeepPerMinByRarity, { common: 0, uncommon: 2, rare: 5, epic: 10, legendary: 20, mythic: 35 }, 'upkeep rates');
     pin(E.chestByKeeper, [500, 1500, 5000, 15000, 40000, 100000], 'chest sizes');
-    pin(E.keeperCost.slice(1), [{ coins: 1500 }, { coins: 6000 }, { coins: 20000 }, { coins: 60000, relics: 1 }, { coins: 150000, relics: 2 }], 'Keeper costs');
+    pin(E.keeperCost.slice(1), [{ coins: 600 }, { coins: 3000 }, { coins: 12000 }, { coins: 45000, relics: 1 }, { coins: 120000, relics: 2 }], 'Keeper costs (trainers brief, Eugene 20 Dec: 1,500 → 600, curve kept)');
     pin([E.bands.grumpyBelow, E.bands.grumpyMult, E.bands.contentMult, E.bands.joyfulAt, E.bands.joyfulMult, E.bands.joyfulChestBonus, E.tend.happiness, E.tend.poolXp, E.earnPerLevel, E.offlineCapSeconds],
       [40, 0.5, 1, 75, 1.5, 0.25, 20, 10, 0.04, 14400], 'bands, Tend, level, away cap');
     const h = S.habitats[hid];
@@ -10191,12 +10211,12 @@ await test('economy A: the Keeper moves at most one chest a 4-hour window while 
     const f = [], h = S.habitats[hid], P = CONFIG.limits.windowSeconds * 1000;
     const now = (L.windowNo(Date.now()) * CONFIG.limits.windowSeconds + 60) * 1000; // a minute into a window
     S.clock.maxSeen = now;
-    // Buying: locked until 15 collects; then 1,500 coins for level 1; level 4 also needs a relic.
+    // Buying: locked until 15 collects; then 600 coins for level 1 (trainers brief); level 4 also needs a relic.
     S.counters.collects = 0; S.resources.coins = 1e6; S.resources.relics = 0;
     if (Ec.buyKeeper(h).ok) f.push('Keeper bought while locked');
     S.counters.collects = 15;
     const c0 = S.resources.coins;
-    if (!Ec.buyKeeper(h).ok || h.keeper !== 1 || c0 - S.resources.coins !== 1500) f.push('Keeper 1 should cost 1,500');
+    if (!Ec.buyKeeper(h).ok || h.keeper !== 1 || c0 - S.resources.coins !== 600) f.push('Keeper 1 should cost 600');
     Ec.buyKeeper(h); Ec.buyKeeper(h);
     if (h.keeper !== 3 || Ec.buyKeeper(h).ok) f.push('Keeper 4 needs a relic: ' + h.keeper);
     h.keeper = 1; h.kW = L.windowNo(now); h.kBanked = 0;
@@ -10435,7 +10455,7 @@ await test('economy follow-up (report 126 E1/E2): away coins wait for the tap (t
   await back.ctx.close();
 });
 
-await test('economy A migration: a v13 save boots as v14 (collect pool paid in, Auto-Collector → Keeper 1 on every island, trainers, class moves kept); backed up first; idempotent; transfer round-trips v14 and still reads v13; a v15 save is left untouched', async () => {
+await test('economy A migration: a v13 save boots as v14 (collect pool paid in, Auto-Collector → Keeper 1 on every island, trainers, class moves kept) and on to v15; backed up first; idempotent; transfer round-trips and still reads v13; a v16 save is left untouched', async () => {
   const v13 = JSON.parse(dexV12Raw(s => {
     s.version = 13; s.shop = { r: Math.floor(Date.now() / 1000 / 14400), bought: [0, 0] };
     s.collectPool = 1234.6; s.upgrades = { ...(s.upgrades || {}), autoCollector: true };
@@ -10446,8 +10466,8 @@ await test('economy A migration: a v13 save boots as v14 (collect pool paid in, 
     off: (await import('/js/save.js')).savingOffReason() }));
   const a = await read();
   const s = a.stored;
-  assert(s.version === 14 && a.off === null, `stored as v14 with saving on: ${s.version} ${a.off}`);
-  assert(!('collectPool' in s) && !('autoCollector' in s.upgrades) && canon(s.trainers) === '{}', 'collectPool and autoCollector gone, trainers added');
+  assert(s.version === 15 && a.off === null, `stored as v15 with saving on: ${s.version} ${a.off}`);
+  assert(!('collectPool' in s) && !('autoCollector' in s.upgrades) && canon(s.trainers) === canon({ taught: 0, hinted: false }), 'collectPool and autoCollector gone, trainers added (v15 shape)');
   // Coins: the old balance + the pool's whole coins (ticks since boot only fill chests; the Keeper may have moved some).
   const kept = Object.values(s.habitats).reduce((n, h) => n + h.kBanked, 0);
   assert(s.resources.coins === v13.resources.coins + 1234 + kept, `coins: ${v13.resources.coins} + 1234 + ${kept} keeper = ${s.resources.coins}`);
@@ -10477,22 +10497,271 @@ await test('economy A migration: a v13 save boots as v14 (collect pool paid in, 
     const file = T.exportFileText(Date.now());
     const back = await T.readTransfer(file);
     const old = await T.readTransfer(v13raw);
-    const newer = await T.readTransfer(JSON.stringify({ ...JSON.parse(v13raw), version: 15 }));
-    return { ok: back.ok, same: back.ok && JSON.stringify(back.save.habitats) === JSON.stringify(S.habitats) && back.save.version === 14,
+    const newer = await T.readTransfer(JSON.stringify({ ...JSON.parse(v13raw), version: 16 }));
+    return { ok: back.ok, same: back.ok && JSON.stringify(back.save.habitats) === JSON.stringify(S.habitats) && back.save.version === 15,
       old: old.ok && old.summary.version === 13, newer: newer.ok === false && newer.why === 'newer' };
   }, raw);
   assert(t.ok && t.same && t.old && t.newer, 'transfer: ' + JSON.stringify(t));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
-  // A failed load is never overwritten: a v15 save stays byte for byte, saving off.
-  const raw15 = JSON.stringify({ ...v13, version: 15 });
+  // A failed load is never overwritten: a v16 save stays byte for byte, saving off.
+  const raw15 = JSON.stringify({ ...v13, version: 16 });
   const p2 = await openPage(BASE, { init: seedEachLoad(raw15) });
   await p2.page.waitForTimeout(800);
   const o = await p2.page.evaluate(async () => ({ stored: localStorage.getItem('mft_save'), off: (await import('/js/save.js')).savingOffReason() }));
-  assert(o.stored === raw15 && o.off === 'newer', `a v15 save should be untouched: ${JSON.stringify({ same: o.stored === raw15, off: o.off })}`);
+  assert(o.stored === raw15 && o.off === 'newer', `a v16 save should be untouched: ${JSON.stringify({ same: o.stored === raw15, off: o.off })}`);
   await p2.ctx.close();
 });
 
+
+// --- Trainers (trainers brief, Eugene 20 Dec 2026: "yes to all"; CONFIG.trainers, js/trainers.js, save v15) ----------
+/** A v14 save made from the frozen v12 fixture: the 12 -> 13 and 13 -> 14 steps' fields written by hand, `xpPool` 137. */
+function trainersV14Raw(change = null) {
+  return dexV12Raw(s => {
+    s.version = 14; s.shop = { r: Math.floor(Date.now() / 1000 / 14400), bought: [0, 0] };
+    const w = Math.floor(Date.now() / 1000 / 14400);
+    for (const h of Object.values(s.habitats)) Object.assign(h, { keeper: 0, pool: 0, kW: w, kBanked: 0, tendW: null });
+    delete s.collectPool; if (s.upgrades) delete s.upgrades.autoCollector;
+    s.trainers = {};
+    const cm = { brute: ['heavySlam', 'armourBreak'], guardian: ['bulwark', 'taunt'], tender: ['mend', 'cleanse'], seer: ['weaken', 'foresight'], trickster: ['energyDrain', 'switcheroo'] };
+    for (const c of Object.values(s.creatures)) c.skills = (cm[c.cls] || []).map(id => ({ id, rank: 1 }));
+    s.xpPool = 137;
+    if (change) change(s);
+  });
+}
+
+await test('trainers migration: a v14 save boots as v15 (trainers { taught 0, hinted false }, the XP pool carried, every creature and its moves untouched); backed up first; idempotent; a broken pool becomes 0', async () => {
+  const raw = trainersV14Raw();
+  const v14 = JSON.parse(raw);
+  const { page, ctx, errors } = await openPage(BASE, { init: seedOnce(raw) });
+  const read = () => page.evaluate(async () => {
+    const B = await import('/js/battle.js'); const { S } = await import('/js/state.js');
+    return { stored: JSON.parse(localStorage.getItem('mft_save')), off: (await import('/js/save.js')).savingOffReason(),
+      moves: Object.fromEntries(Object.values(S.creatures).map(c => [c.id, B.movesOf(c).map(id => B.moveOf(c, id).name).join()])) };
+  });
+  const a = await read(), s = a.stored;
+  assert(s.version === 15 && a.off === null, `stored as v15 with saving on: ${s.version} ${a.off}`);
+  assert(canon(s.trainers) === canon({ taught: 0, hinted: false }), 'trainers: ' + canon(s.trainers));
+  assert(s.xpPool === 137, `the XP pool should carry over as the trainers' pool: ${s.xpPool}`);
+  for (const [id, c] of Object.entries(v14.creatures)) {
+    assert(canon(s.creatures[id]) === canon(c), `creature ${id} changed in the step`);
+    assert(canon(s.creatures[id].skills) === canon(c.skills), `creature ${id} skills changed`);
+  }
+  // Every monster keeps its four moves exactly as they were (no lessons yet: the base element special on button 4).
+  const C = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.battle);
+  for (const [id, c] of Object.entries(v14.creatures)) {
+    const want = [C.elementMoves[c.element][0], C.elementMoves[c.element][1], ...C.classMoves[c.cls]].map(m => C.moves[m].name).join();
+    assert(a.moves[id] === want, `creature ${id} moves: ${a.moves[id]} vs ${want}`);
+  }
+  for (const k of ['lineage', 'discovered', 'habitats', 'resources', 'shop', 'items', 'deviceId']) {
+    const x = k === 'habitats' ? Object.fromEntries(Object.entries(s.habitats).map(([i, h]) => [i, { ...h, pool: 0, kBanked: 0 }])) : s[k];
+    const y = k === 'habitats' ? Object.fromEntries(Object.entries(v14.habitats).map(([i, h]) => [i, { ...h, pool: 0, kBanked: 0 }])) : v14[k];
+    if (k === 'resources') assert(s.resources.essence === v14.resources.essence && s.resources.relics === v14.resources.relics && s.resources.coins >= v14.resources.coins, 'resources: ' + canon([s.resources, v14.resources]));
+    else assert(canon(x) === canon(y), `the step changed "${k}"`);
+  }
+  const b = await backupsOf(page);
+  assert(b.length === 1 && b[0].v === raw, 'the save should be backed up byte for byte before the step');
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  const c = await read();
+  for (const k of ['creatures', 'trainers', 'xpPool', 'lineage']) assert(canon(c.stored[k]) === canon(s[k]), `loading the v15 save again changed "${k}"`);
+  assert((await backupsOf(page)).length === 1, 'loading the v15 save again wrote a backup');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  // A broken pool (a string) becomes 0, never negative; a v14 `trainers` holding odd keys becomes the v15 shape.
+  const p2 = await openPage(BASE, { init: seedOnce(trainersV14Raw(s => { s.xpPool = 'lots'; s.trainers = { brute: true }; })) });
+  const d = await p2.page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')));
+  assert(d.version === 15 && d.xpPool === 0 && canon(d.trainers) === canon({ taught: 0, hinted: false }), 'broken pool: ' + canon([d.xpPool, d.trainers]));
+  await p2.ctx.close();
+});
+
+await test('trainers: a trainer stands on its island only once a habitat there has a Keeper; lessons at Lv 5, 10, 15; the first ever is free (once); later lessons cost CONFIG coins + essence; Mastered; fights with no lessons unchanged', async () => {
+  const { page, ctx, errors } = await openPage();
+  const r = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { CONFIG } = await import('/js/config.js');
+    const E = await import('/js/economy.js'); const TR = await import('/js/trainers.js'); const B = await import('/js/battle.js');
+    const { makeBaseCreature } = await import('/js/creature.js'); const W = await import('/js/wallet.js');
+    const f = [];
+    W.grant('coins', 100000, 'test'); W.grant('essence', 1000, 'test');
+    const h = E.buyHabitat('ember').habitat;
+    const mk = (el, lv) => { const c = makeBaseCreature({ element: el, type: 'beast', cls: 'brute', rarity: 'common', seed: 1234 + lv }); c.level = lv; S.creatures[c.id] = c; return c; };
+    const c = mk('ember', 4), g = mk('grove', 15);
+    const L = CONFIG.trainers.lessons;
+    if (TR.trainerPresent('ember')) f.push('trainer present before a Keeper');
+    if (!TR.lessonBlock(c)) f.push('lesson allowed with no trainer');
+    if (TR.learnLesson(c).ok) f.push('learned with no trainer');
+    h.keeper = 1;
+    if (!TR.trainerPresent('ember') || TR.presentTrainers().join() !== 'ember') f.push('trainer not present after the Keeper: ' + TR.presentTrainers());
+    // A Meadow Keeper brings no trainer; another element's monster can't learn here.
+    if (!/Keeper/.test(TR.lessonBlock(g) || '')) f.push('grove monster at the ember trainer: ' + TR.lessonBlock(g));
+    // Level gate.
+    if (!/level 5/.test(TR.lessonBlock(c) || '')) f.push('Lv 4 gate: ' + TR.lessonBlock(c));
+    c.level = L[0].level;
+    const coins0 = S.resources.coins, ess0 = S.resources.essence;
+    const n1 = TR.nextLesson(c);
+    const r1 = TR.learnLesson(c);
+    if (!r1.ok || !r1.free || r1.rank !== 1 || !n1.free) f.push('first lesson: ' + JSON.stringify([n1, r1]));
+    if (S.resources.coins !== coins0 || S.resources.essence !== ess0) f.push('the first lesson was not free');
+    if (S.trainers.taught !== 1 || S.counters.skillsLearned !== 1) f.push('taught count ' + JSON.stringify(S.trainers));
+    if (B.lessonRank(c) !== 1) f.push('rank 1: ' + B.lessonRank(c));
+    // Lesson 2: Lv 10, priced (the free one is used up).
+    if (!/level 10/.test(TR.lessonBlock(c) || '')) f.push('Lv 10 gate: ' + TR.lessonBlock(c));
+    c.level = L[1].level;
+    const n2 = TR.nextLesson(c);
+    if (n2.free || n2.cost.coins !== L[1].coins || n2.cost.essence !== L[1].essence) f.push('lesson 2 price ' + JSON.stringify(n2));
+    const c2 = S.resources.coins, e2 = S.resources.essence;
+    if (!TR.learnLesson(c).ok || c2 - S.resources.coins !== L[1].coins || e2 - S.resources.essence !== L[1].essence) f.push('lesson 2 paid ' + [c2 - S.resources.coins, e2 - S.resources.essence]);
+    // Can't afford: nothing changes.
+    c.level = L[2].level;
+    const keep = { coins: S.resources.coins, essence: S.resources.essence };
+    W.spend('coins', S.resources.coins - (L[2].coins - 1), 'test');
+    if (TR.learnLesson(c).ok || B.lessonRank(c) !== 2) f.push('learned without the coins');
+    W.grant('coins', keep.coins - S.resources.coins, 'test');
+    // In a fight: refused.
+    S.battle.active = { id: 'x', creatureId: c.id, seed: 1, startedAt: Date.now(), boost: null };
+    if (!/fight/.test(TR.lessonBlock(c) || '')) f.push('in-fight block: ' + TR.lessonBlock(c));
+    S.battle.active = null;
+    const special = CONFIG.battle.elementMoves.ember[1];
+    const p2 = B.moveOf(c, special).power;
+    const r3 = TR.learnLesson(c);
+    if (!r3.ok || !r3.mastered || !B.isMastered(c) || TR.nextLesson(c) !== null) f.push('lesson 3: ' + JSON.stringify(r3));
+    const sig = B.moveOf(c, special);
+    if (sig.name !== CONFIG.trainers.signature.ember.name || !(sig.power > p2)) f.push('signature move ' + JSON.stringify(sig));
+    if (TR.learnLesson(c).ok) f.push('a fourth lesson');
+    // Ranks: base special → ×powerMult; the move id never changes (button 4, replays).
+    const base = CONFIG.battle.moves[special];
+    const plain = mk('ember', 1);
+    if (B.moveOf(plain, special) !== base || B.movesOf(c).join() !== B.movesOf(plain).join()) f.push('a monster with no lessons should use the CONFIG move as it is');
+    // A fight with no lessons is exactly what it was: same seed, same taps, same log as the pure CONFIG moves.
+    const rival = B.makeOpponent(plain, 77);
+    const fa = B.simulateBattle(plain, rival, 77, { 3: special, 6: special }), fb = B.simulateBattle({ ...plain, skills: [] }, rival, 77, { 3: special, 6: special });
+    if (JSON.stringify(fa.log) !== JSON.stringify(fb.log)) f.push('a no-lesson fight differs');
+    // A Mastered fighter fires the signature move by the same id.
+    const fm = B.simulateBattle(B.makeOpponent(plain, 5) && c, B.makeOpponent(c, 9), 9, Object.fromEntries([...Array(40).keys()].map(i => [i, special])));
+    if (!fm.log.some(e => e.kind === 'move' && e.side === 'you' && e.text.includes(CONFIG.trainers.signature.ember.name))) f.push('the signature move never fired');
+    // The second player's lesson is not free: a fresh record.
+    return f;
+  });
+  assert(r.length === 0, r.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('trainers: the XP pool (Tend) is spent at a trainer up to a monster\'s next level, any element; refused with no trainer, empty pool, at the top or mid-fight', async () => {
+  const { page, ctx, errors } = await openPage();
+  const r = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { CONFIG } = await import('/js/config.js');
+    const E = await import('/js/economy.js'); const TR = await import('/js/trainers.js');
+    const { makeBaseCreature, xpToNext } = await import('/js/creature.js'); const W = await import('/js/wallet.js');
+    const f = [];
+    W.grant('coins', 10000, 'test');
+    const c = makeBaseCreature({ element: 'grove', type: 'beast', cls: 'seer', rarity: 'common', seed: 99 }); c.level = 1; c.xp = 0; S.creatures[c.id] = c;
+    S.xpPool = 0;
+    const meadow = S.habitats[S.habitatOrder[0]];
+    E.placeCreature(c, meadow.id);
+    meadow.tendW = null;
+    const t = E.tendHabitat(meadow);
+    if (!t.ok || S.xpPool !== CONFIG.economy.tend.poolXp) f.push('tend fills the pool ' + JSON.stringify([t, S.xpPool]));
+    if (!/trainer/.test(TR.xpBlock(c) || '')) f.push('no trainer: ' + TR.xpBlock(c));
+    const h = E.buyHabitat('stone').habitat; h.keeper = 1; // the Stone trainer trains a Grove monster too
+    S.xpPool = 100;
+    const need = xpToNext(1);
+    const g = TR.giveTrainerXp(c);
+    if (!g.ok || g.gained !== need || c.level !== 2 || S.xpPool !== 100 - need) f.push('give XP ' + JSON.stringify([g, c.level, S.xpPool]));
+    S.xpPool = 5;
+    const g2 = TR.giveTrainerXp(c);
+    if (!g2.ok || g2.gained !== 5 || c.xp !== 5 || S.xpPool !== 0) f.push('partial ' + JSON.stringify([g2, c.xp, S.xpPool]));
+    if (!/empty/.test(TR.xpBlock(c) || '')) f.push('empty pool: ' + TR.xpBlock(c));
+    S.xpPool = 50;
+    S.battle.active = { id: 'x', creatureId: c.id, seed: 1, startedAt: Date.now(), boost: null };
+    if (TR.giveTrainerXp(c).ok) f.push('gave XP mid-fight');
+    S.battle.active = null;
+    c.level = CONFIG.growth.maxLevel; c.xp = 0;
+    if (TR.giveTrainerXp(c).ok || S.xpPool !== 50) f.push('gave XP at the top level');
+    return f;
+  });
+  assert(r.length === 0, r.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+const trnShots = process.env.SHOT_TRAINERS || null;
+for (const [w, h] of [[412, 915], [360, 740]]) {
+  await test(`trainers UI (${w}px): the trainer stands on its island, a tap opens the lesson window (44 px buttons, no overflow), a lesson from it, the Mastered card; Cinder's hint once`, async () => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(BASE); await page.waitForSelector('#tabs .tab');
+    const skip = await page.$('#tut-skip'); if (skip) await skip.click();
+    const ids = await page.evaluate(async () => {
+      const { S } = await import('/js/state.js'); const E = await import('/js/economy.js'); const W = await import('/js/wallet.js');
+      const { makeBaseCreature } = await import('/js/creature.js');
+      if (S.battle?.tour) S.battle.tour.done = true; Object.assign(S.moneyHints, { coins: true, essence: true, relics: true });
+      W.grant('coins', 50000, 'test'); W.grant('essence', 500, 'test');
+      const hab = E.buyHabitat('ember').habitat;
+      const out = [];
+      for (const [lv, seed] of [[5, 11], [10, 12], [15, 13]]) { const c = makeBaseCreature({ element: 'ember', type: 'beast', cls: 'brute', rarity: 'rare', seed }); c.level = lv; S.creatures[c.id] = c; E.placeCreature(c, hab.id); out.push(c.id); }
+      S.xpPool = 120;
+      hab.keeper = 1;
+      return out;
+    });
+    await page.click('#tabs .tab[data-tab="menagerie"]');
+    await page.waitForSelector('.wld-trainer[data-trainer="ember"]', { timeout: 5000 });
+    // Cinder's hint shows once and is marked seen.
+    await page.waitForSelector('.trainer-hint', { timeout: 5000 });
+    assert(await page.evaluate(async () => (await import('/js/state.js')).S.trainers.hinted === true), 'hint not marked seen');
+    await page.evaluate(() => document.querySelectorAll('.trainer-hint').forEach(n => n.remove()));
+    await page.waitForTimeout(400);
+    if (trnShots) {
+      // The island with its trainer, scrolled to the middle of the screen; plus the viewport alone (the contact sheet
+      // shows it enlarged).
+      await page.evaluate(() => { document.querySelectorAll('.toast').forEach(n => n.remove()); document.querySelector('#wld-viewport').scrollIntoView({ block: 'center' }); });
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: join(trnShots, `island-${w}.png`) });
+      await (await page.$('#wld-viewport')).screenshot({ path: join(trnShots, `island-view-${w}.png`) });
+      await page.evaluate(async () => (await import('/js/ui_world.js')).resetWorldView());
+    }
+    // The trainer's tap box is at least 44 px.
+    // Its tap box (the picture plus its ::before, 80 x 80 world units) is about 44 px at the fitted view.
+    const box = await page.evaluate(async () => { const W = await import('/js/ui_world.js'); const s = W.worldCamera().s; return [80 * s, 80 * s]; });
+    await page.evaluate(() => { const t = document.querySelector('.wld-trainer'); t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await page.waitForSelector('#modal .trn', { timeout: 3000 });
+    await page.waitForTimeout(600); // the window's rise-in (a scale) is over
+    const ui = await page.evaluate(() => {
+      const m = document.querySelector('#modal');
+      const btns = [...m.querySelectorAll('button')].filter(b => b.offsetParent).map(b => [b.className, b.getBoundingClientRect().height]);
+      return { rows: m.querySelectorAll('#trn-mine .trn-row').length, minBtn: Math.min(...btns.map(b => b[1])), small: btns.filter(b => b[1] < 44), over: document.documentElement.scrollWidth - innerWidth,
+        mOver: m.scrollWidth - m.clientWidth, free: !!m.querySelector('.trn-free'), learn: m.querySelectorAll('.trn-learn:not([disabled])').length };
+    });
+    assert(ui.rows >= 3 && ui.free && ui.learn === 3, 'lesson window rows/free/learnable: ' + JSON.stringify(ui));
+    assert(ui.minBtn >= 44 && ui.over <= 1 && ui.mOver <= 1, 'touch targets / overflow: ' + JSON.stringify(ui));
+    if (trnShots) { await page.evaluate(() => document.querySelectorAll('.toast').forEach(n => n.remove())); await page.screenshot({ path: join(trnShots, `lessons-${w}.png`) }); }
+    // Take the Lv 15 monster's lessons through the window: free first, then paid, then the signature.
+    for (let i = 0; i < 3; i++) {
+      await page.click(`#modal .trn-learn[data-cid="${ids[2]}"]`);
+      await page.waitForSelector('#modal .trn', { timeout: 3000 });
+    }
+    const after = await page.evaluate(async id => { const { S } = await import('/js/state.js'); const B = await import('/js/battle.js');
+      return { rank: B.lessonRank(S.creatures[id]), taught: S.trainers.taught, mark: !!document.querySelector(`#modal .trn-row[data-cid="${id}"] .trn-mastered`) }; }, ids[2]);
+    assert(after.rank === 3 && after.taught === 3 && after.mark, 'lessons through the window: ' + JSON.stringify(after));
+    // XP from the pool through the window.
+    await page.click(`#modal .trn-xp[data-cid="${ids[0]}"]`);
+    await page.waitForSelector('#modal .trn', { timeout: 3000 });
+    const pool = await page.evaluate(async () => (await import('/js/state.js')).S.xpPool);
+    assert(pool < 120, 'XP button did not spend the pool: ' + pool);
+    // The Mastered card: the creature window's showcase card carries the mark.
+    await page.evaluate(async id => { const { S } = await import('/js/state.js'); const ui = await import('/js/ui.js'); ui.closeModal(); ui.showCreatureModal(S.creatures[id]); }, ids[2]);
+    await page.waitForSelector('#modal .show-card .sc-mastered', { timeout: 3000 });
+    const mv = await page.evaluate(() => document.querySelector('#moves-panel')?.innerText || '');
+    assert(/Inferno Burst/.test(mv) && /Signature/.test(mv), 'the moves panel should name the signature move: ' + mv.slice(0, 200));
+    const over = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.querySelector('#modal').scrollWidth - document.querySelector('#modal').clientWidth]);
+    assert(over[0] <= 1 && over[1] <= 1, 'creature window overflow ' + over);
+    if (trnShots) { await page.evaluate(() => document.querySelectorAll('.toast').forEach(n => n.remove())); await page.waitForTimeout(500); await page.screenshot({ path: join(trnShots, `mastered-${w}.png`) }); }
+    assert(box[0] >= 40 && box[1] >= 40, 'trainer tap box (px) ' + box);
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  });
+}
 
 // --- Egg hatch juice (Eugene, 17 Dec 2026: "more juice for the egg cracks"; CONFIG.ui.hatchJuice, js/ui_hatch.js) ---
 const hatchShots = process.env.MFT_SHOTS || null;

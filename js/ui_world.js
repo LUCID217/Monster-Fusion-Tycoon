@@ -21,7 +21,8 @@ import { S, creaturesInHabitat } from './state.js';
 import { mountArt, esc } from './ui.js';
 import { storeGet, storeSet } from './save.js';
 import { displayName } from './creature.js';
-import { WORLD, WORLD_ART, ISLAND, ISLAND_PICTURE, ISLAND_PICTURE_WORLD, ISLAND_FX } from './world_art.js';
+import { WORLD, WORLD_ART, ISLAND, ISLAND_PICTURE, ISLAND_PICTURE_WORLD, ISLAND_FX, TRAINER_ART } from './world_art.js';
+import { trainerPresent, presentTrainers } from './trainers.js';
 
 /** The five element zones, the ring segments clockwise from the back. */
 export const RING = ['ember', 'stone', 'frost', 'tide', 'grove'];
@@ -373,9 +374,29 @@ function zoneHtml(zone, hids, locked) {
   const more = residents.length - shown.length;
   return {
     under: blds,
-    over: mons + `<div class="wld-label" data-zone="${zone}" style="left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px">${info.icon} ${info.label}<span class="num"> ${residents.length}</span>${more > 0 ? `<b class="wld-more num">+${more}</b>` : ''}</div>`,
+    over: mons + trainerHtml(zone, slots) + `<div class="wld-label" data-zone="${zone}" style="left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px">${info.icon} ${info.label}<span class="num"> ${residents.length}</span>${more > 0 ? `<b class="wld-more num">+${more}</b>` : ''}</div>`,
   };
 }
+
+/** Trainers brief: the zone's trainer, standing at its spot once a habitat there has a Keeper (trainers.js). A tap
+ *  opens the lesson window. Its picture loads only now (lazy); if it can't load, a round element badge stands in. */
+export const TRAINER_H = 50; // world units tall (creatures are 40-50): about 44 px with its tap box on a 390 px phone
+function trainerHtml(zone, slots) {
+  const art = TRAINER_ART[zone];
+  if (!art || !trainerPresent(zone)) return '';
+  const T = CONFIG.trainers;
+  const [fx, fy] = pictureOn() ? picToWorld(art.spot) : (slots[slots.length - 1] || [WORLD.w / 2, WORLD.h / 2]).map((v, k) => v + (k ? 0 : 34));
+  const w = TRAINER_H * 0.8;
+  const style = `left:${(fx - w / 2).toFixed(1)}px;top:${(fy - TRAINER_H).toFixed(1)}px;width:${w.toFixed(1)}px;height:${TRAINER_H}px` + (pictureOn() ? `;z-index:${Math.round(fy)}` : '');
+  const label = `${T.names[zone]}, the ${T.titles[zone]}`;
+  return `<div class="wld-trainer" data-trainer="${zone}" role="button" tabindex="0" aria-label="${esc(label)}" title="${esc(label)}" style="${style}">
+    <span class="wld-foot"></span><img src="${esc(art.sm)}" alt="" draggable="false" decoding="async">
+</div>`;
+}
+
+let trainerOpener = () => {};
+/** ui_trainers.js registers the lesson window (kept out of this module's imports: no cycle). */
+export function setTrainerOpener(fn) { trainerOpener = fn; }
 
 // --- The stage ----------------------------------------------------------------------------------------------------
 
@@ -385,7 +406,7 @@ let cb = { onZone: () => {}, onCreature: () => {}, onList: () => {} };
 
 function signature() {
   return [S.habitatOrder.map(hid => { const h = S.habitats[hid]; return h ? `${hid}:${h.biome}:${h.level}:${creaturesInHabitat(hid).map(c => `${c.id}.${c.speciesId || ''}.${c.level || ''}`).join(',')}` : ''; }).join('|'),
-    U().worldMaxIconsPerZone, pictureOn()].join('#');
+    U().worldMaxIconsPerZone, pictureOn(), presentTrainers().join()].join('#');
 }
 
 function viewportSize() {
@@ -450,6 +471,9 @@ function rebuild() {
       </div>
     </div>
     <div class="wld-hint dim">Tap a zone for its habitats, a creature for its card. Drag to look around; pinch, scroll or +/− to zoom.</div>`;
+  for (const im of stage.querySelectorAll('.wld-trainer img')) im.addEventListener('error', () => {
+    const b = document.createElement('b'); b.className = 'wld-tbadge'; b.textContent = ZONE_INFO[im.closest('.wld-trainer').dataset.trainer].icon; im.replaceWith(b);
+  }, { once: true });
   for (const el of stage.querySelectorAll('.wld-mon')) {
     const c = S.creatures[el.dataset.cid];
     if (c) mountArt(el.querySelector('.art'), c, { thumb: true });
@@ -463,6 +487,8 @@ function rebuild() {
 /** Act on a tap (or Enter / Space) on `t`: a creature opens its window, a building or zone opens the zone panel. */
 function activate(t) {
   if (!t || !t.closest) return false;
+  const trn = t.closest('.wld-trainer');
+  if (trn) { trainerOpener(trn.dataset.trainer); return true; }
   const mon = t.closest('.wld-mon');
   if (mon && S.creatures[mon.dataset.cid]) { cb.onCreature(S.creatures[mon.dataset.cid]); return true; }
   const bld = t.closest('.wld-bld');

@@ -74,7 +74,7 @@ export function freshState() {
       essence: false,     // finished Cinder's tour counts coins as explained (save.js adoptSave).
       relics: false,
     },
-    xpPool: 0,            // v11 (brief 058): the keeper's XP pool; fills from fusion refunds (spent from build C)
+    xpPool: 0,            // v11 (brief 058): the trainers' XP pool (v15); Tend, fusion and feeding refunds; spent at a trainer
     items: { tapX5: 0 },                      // v11: tap-multiplier charges (build B); one ×5 charge since v12
     clock: { maxSeen: Date.now() },           // v11: latest time seen (the moved-clock guard, limits.js, since v12)
     // v12 (brief 076): the 4-hour allowances, key -> { left, w } (limits.js); each starts with one refill's worth.
@@ -86,7 +86,7 @@ export function freshState() {
     // v13 (brief 087): the rotating shop. `r` is the latest rotation the shop has seen (rotating_shop.js), `bought`
     // the copies bought from each slot in it (CONFIG.shop.rotating.slots long).
     shop: { r: Math.floor(Date.now() / 1000 / CONFIG.limits.windowSeconds), bought: new Array(CONFIG.shop.rotating.slots).fill(0) },
-    trainers: {},         // v14: class -> true once that class trainer is hired (trainers brief B)
+    trainers: { taught: 0, hinted: false }, // v15: lessons taken (the first is free), Cinder's trainer hint shown (trainers.js)
     lastSeen: Date.now(), // for offline progress on load
   };
 }

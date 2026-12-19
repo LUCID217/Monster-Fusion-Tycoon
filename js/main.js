@@ -29,6 +29,7 @@ import { updateBadge } from './ui_objectives.js';
 import { handleShareHash } from './ui_share.js';
 import { wireHelpButton } from './ui_help.js';
 import { checkMoneyHints, resetMoneyHints } from './ui_money.js';
+import { checkTrainerHint } from './ui_trainers.js'; // trainers brief: Cinder's one-time trainer hint
 import { startTutorial, replayTutorial, tutorialRunning, startRingTour } from './ui_tutorial.js';
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
 import './ui_card.js';    // registers the showcase card into ui.js (briefs 047, 090)
@@ -280,6 +281,7 @@ function startLoop() {
     renderActiveTab();
     updateBadge();
     checkMoneyHints(); // brief 053: Cinder explains a currency the first time the keeper gains it
+    checkTrainerHint(); // trainers brief: the first trainer on the island
   }, CONFIG.economy.tickSeconds * 1000);
 }
 

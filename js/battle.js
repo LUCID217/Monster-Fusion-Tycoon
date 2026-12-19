@@ -50,9 +50,44 @@ export function moveInfo(id) {
   return m ? { id, ...m } : null;
 }
 
-/** Plain-English one-liner for a move, built from its CONFIG numbers. */
-export function moveDesc(id) {
+// --- Trainer lessons (trainers brief, 20 Dec 2026; CONFIG.trainers) ----------
+// A lesson is kept in creature.skills as { id: <its element special>, rank: 1..3 }. The special is the same move
+// id from start to finish (button 4, replays), so a fight with no lessons is exactly what it always was; a rank
+// scales it (1-2) or swaps in the element's signature move (3). Rivals carry no lessons.
+
+/** Lessons a creature has taken on its element special: 0..CONFIG.trainers.lessons.length. Pure (reads c only). */
+export function lessonRank(c) {
+  const special = (B.elementMoves[c?.element] || [])[1];
+  if (!special || !Array.isArray(c.skills)) return 0;
+  const k = c.skills.find(x => x && x.id === special);
+  const r = k && Number.isInteger(k.rank) ? k.rank : 0;
+  return Math.max(0, Math.min(CONFIG.trainers.lessons.length, r));
+}
+
+/** True once a creature has taken every lesson (its card shows "Mastered"). */
+export function isMastered(c) { return lessonRank(c) >= CONFIG.trainers.lessons.length; }
+
+/** The move `id` as creature `c` uses it: its element special shaped by its lessons, anything else as in CONFIG. */
+export function moveOf(c, id) {
   const m = B.moves[id];
+  if (!m || m.builder || !c) return m;
+  const rank = lessonRank(c);
+  if (!rank || (B.elementMoves[c.element] || [])[1] !== id) return m;
+  const T = CONFIG.trainers;
+  const L = T.lessons[rank - 1];
+  if (L.signature && T.signature[c.element]) return { ...T.signature[c.element], lesson: rank };
+  return { ...m, power: Math.round(m.power * (L.powerMult ?? 1)), cost: Math.round(m.cost * (L.costMult ?? 1)), lesson: rank };
+}
+
+/** moveInfo() for creature `c` (its lessons applied). */
+export function moveInfoFor(c, id) {
+  const m = moveOf(c, id);
+  return m ? { id, ...m } : null;
+}
+
+/** Plain-English one-liner for a move, built from its CONFIG numbers. */
+export function moveDesc(id, c = null) {
+  const m = c ? moveOf(c, id) : B.moves[id];
   if (!m) return '';
   const bits = [];
   if (m.power) bits.push(`${m.power} power`);
@@ -147,7 +182,7 @@ export function tapEnergy(taps, mult) {
 
 /** Energy a special costs this creature (after Frugal / Hoarder). */
 export function moveCostOf(c, id) {
-  const m = B.moves[id];
+  const m = moveOf(c, id);
   return m?.cost ? Math.round(m.cost * battlePassives(c).costMult) : 0;
 }
 
@@ -377,7 +412,7 @@ export function stepBattle(b, tap = null, barTaps = 0) {
       signalled = id === f.signal;
       f.plan = f.signal = f.shown = null;
     }
-    const m = B.moves[id];
+    const m = moveOf(f.c, id); // trainer lessons shape the fighter's element special (rivals have none)
     events.push({ kind: 'move', side: f.side, move: id, text: `${displayName(f.c)}: ${m.icon} ${m.name}` });
     if (!m.builder) f.energy = clampEnergy(f.energy - moveCostOf(f.c, id));
     // Tender's cleanse answer: the signalled move leaves no effect (statuses, lifesteal, its own buffs).

@@ -5,6 +5,7 @@
 // mountShowcase() / mountListCard() / openCardView() in ui.js.
 // ============================================================================
 
+import { isMastered } from './battle.js';
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { displayName, grownStats, hybridFamily } from './creature.js';
 import { hybridPairOf, creatureHiUrl } from './art.js';
@@ -63,7 +64,7 @@ function showcaseCard(c, opts = {}) {
       <div class="sc-edge"></div>
       <div class="sc-face">
         <div class="sc-head"><span class="sc-name${list ? ' cname' : ''}">${name}</span>${locked ? '' : rarityPips(rarity)}${!mini && cls ? `<span class="sc-cls" title="${esc(cls.role)}">${cls.icon} ${cls.label}</span>` : ''}</div>
-        <div class="sc-window"><div class="sc-layer"><div class="sc-art ${opts.artClass ?? 'art-big'}"></div></div></div>
+        <div class="sc-window"><div class="sc-layer"><div class="sc-art ${opts.artClass ?? 'art-big'}"></div></div>${!locked && isMastered(c) ? `<span class="sc-mastered" title="Every trainer lesson taken">⭐ ${CONFIG.trainers.masteredLabel}</span>` : ''}</div>
         ${(mini && !list) || !meta ? '' : `<div class="sc-meta${list ? ' cmeta' : ''}">${meta}</div>`}
         ${list && opts.foot ? opts.foot : ''}
         ${!mini && stats ? `<div class="sc-bars">${STAT_ROWS.map(([k, label]) => `<div class="sc-bar" data-stat="${k}"><span>${label}</span>

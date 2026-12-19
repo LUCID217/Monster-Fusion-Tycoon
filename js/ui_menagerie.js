@@ -17,6 +17,8 @@ import {
   registerTab, creatureCard, fmt, fmtSigned, esc, toast, switchTab, openModal,
   showCreatureModal, closeModal, confirmModal, renderResources, renderActiveTab, COIN, ESS, REL } from './ui.js';
 import { saveGame } from './save.js';
+import { trainerPresent } from './trainers.js';
+import { openTrainer } from './ui_trainers.js';
 import { allowanceText, spanText } from './limits.js';
 import { chestBurst, tapShield } from './ui_burst.js';
 import { artImage } from './art.js';
@@ -198,6 +200,7 @@ function render(panel) {
   for (const hid of shown) wireHabitat(panel, S.habitats[hid]);
   panel.querySelector('#wld-island')?.addEventListener('click', () => { setMenagerieView('island'); renderActiveTab(); });
   panel.querySelector('#wld-build')?.addEventListener('click', e => buildIn(panel, e.currentTarget.dataset.biome));
+  panel.querySelector('#wld-trainer')?.addEventListener('click', e => openTrainer(e.currentTarget.dataset.trainer));
 
   // -- wire: expansion
   panel.querySelector('#biome-buttons')?.querySelectorAll('button').forEach(btn =>
@@ -229,6 +232,7 @@ function zonePanelHtml(zone) {
     return `<div class="section wld-zone-panel" id="wld-zone-panel" data-zone="${zone}" style="--biome:${el.color}">
       <h3 style="margin:0">${el.icon} ${el.label} zone <span class="dim">· ${hids.length} habitat${hids.length === 1 ? '' : 's'}</span></h3>
       <div class="dim" style="font-size:.78rem">${el.label} habitats stand here. Tap another zone on the island to see its habitats.</div>
+      ${trainerLine(zone)}
     </div>`;
   }
   const full = S.habitatOrder.length >= CONFIG.habitats.maxHabitats, cost = nextHabitatCost();
@@ -240,6 +244,14 @@ function zonePanelHtml(zone) {
     ${full ? '<div class="dim">Your menagerie is at its maximum number of habitats.</div>'
       : `<button id="wld-build" class="primary" data-biome="${zone}" ${S.resources.coins < cost ? 'disabled' : ''}>🏗️ Build ${an(el.label)} ${el.label} habitat · <b class="num">${fmt(cost)}</b> ${COIN}</button>`}
   </div>`;
+}
+
+/** Trainers brief: the zone's trainer button once it has arrived, or how to bring it (element zones only). */
+function trainerLine(zone) {
+  const T = CONFIG.trainers;
+  if (!T.elements.includes(zone)) return '';
+  if (trainerPresent(zone)) return `<button id="wld-trainer" class="primary trn-visit" data-trainer="${zone}">📜 Visit ${esc(T.names[zone])}, the ${esc(T.titles[zone])}</button>`;
+  return `<div class="dim trn-arrives" style="font-size:.78rem;margin-top:4px">Hire a Keeper on an ${esc(ELEMENTS[zone].label)} habitat and ${esc(T.names[zone])}, the ${esc(T.titles[zone])}, arrives to teach lessons.</div>`;
 }
 
 const biomeLabel = b => ELEMENTS[b]?.label || (b.charAt(0).toUpperCase() + b.slice(1));
@@ -331,7 +343,7 @@ function chestHtml(h) {
     <div class="dim hb-chest-line">${keeperLine}</div>
     <div class="hb-actions">
       <button class="hb-collect primary" data-h="${h.id}" ${pool < 1 ? 'disabled' : ''}>${COIN} Collect ${fmt(pool)}</button>
-      <button class="hb-tend" data-h="${h.id}" ${tendOk ? '' : 'disabled'} title="Once every 4 h: +${E.tend.happiness} happiness to every resident, +${E.tend.poolXp} XP to your pool">${canTend(h) ? `🤲 Tend +${E.tend.happiness}` : '🤲 Tended ✔'}</button>
+      <button class="hb-tend" data-h="${h.id}" ${tendOk ? '' : 'disabled'} title="Once every 4 h: +${E.tend.happiness} happiness to every resident, +${E.tend.poolXp} XP to the trainers' XP pool">${canTend(h) ? `🤲 Tend +${E.tend.happiness}` : '🤲 Tended ✔'}</button>
       ${keeperBtn}
     </div>
   </div>`;
@@ -354,13 +366,15 @@ function wireHabitat(panel, h) {
   root.querySelector('.hb-tend')?.addEventListener('click', () => {
     const res = tendHabitat(h);
     if (!res.ok) return toast(res.why, 'bad');
-    toast(`🤲 Tended ${esc(h.name)}: +${res.happiness} happiness until the next 4-hour window, +${res.xp} XP to your pool.`);
+    toast(`🤲 Tended ${esc(h.name)}: +${res.happiness} happiness until the next 4-hour window, +${res.xp} XP to the trainers' XP pool.`);
     saveGame(); render(panel);
   });
   root.querySelector('.hb-keeper[data-h]')?.addEventListener('click', () => {
+    const had = trainerPresent(h.biome);
     const res = buyKeeper(h);
     if (!res.ok) return toast(res.why, 'bad');
     toast(`🧑‍🌾 ${esc(h.name)}'s Keeper is now level ${res.level}: chest holds ${fmt(chestCap(h))}.`, 'gold');
+    if (!had && trainerPresent(h.biome)) { const T = CONFIG.trainers; toast(`📜 ${esc(T.names[h.biome])}, the ${esc(T.titles[h.biome])}, has arrived on your island! Tap them for lessons.`, 'gold'); }
     saveGame(); renderResources(); render(panel);
   });
   const slots = root.querySelector('.habitat-slots');

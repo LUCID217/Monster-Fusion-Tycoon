@@ -77,19 +77,21 @@ export const CONFIG = {
     // Tend: one free tap per island per 4-hour window (CONFIG.limits.windowSeconds).
     tend: {
       happiness: 20,            // + happiness to every resident of the island until the window ends
-      poolXp: 10,               // + XP to the keeper's XP pool (S.xpPool) per Tend
+      poolXp: 10,               // + XP to the trainers' XP pool (S.xpPool) per Tend; spent at a trainer (CONFIG.trainers)
     },
     // Chests and Keepers (per island). chestByKeeper[level] = the coins a chest holds; a chest fills at the island's
     // net rate and stops when full. The Keeper (level 1+) moves coins from the chest to the purse while the game is
     // open, up to one chest's worth per 4-hour window. Away time fills chests only. Manual taps are never capped.
     chestByKeeper: [500, 1500, 5000, 15000, 40000, 100000], // Keeper level 0 (none, tap only) .. 5
+    // Trainers brief (Eugene 20 Dec): Keeper 1 was 1,500 and the ship item 11 bot never had it spare in 2 hours;
+    // at 600 it is hired ~10 minutes in. The rest stays a curve (×5, ×4, ×3.75, ×2.7; was 1,500/6,000/20,000/60,000/150,000).
     keeperCost: [               // the price of reaching each Keeper level (index = level); [0] is unused
       null,
-      { coins: 1500 },
-      { coins: 6000 },
-      { coins: 20000 },
-      { coins: 60000, relics: 1 },
-      { coins: 150000, relics: 2 },
+      { coins: 600 },
+      { coins: 3000 },
+      { coins: 12000 },
+      { coins: 45000, relics: 1 },
+      { coins: 120000, relics: 2 },
     ],
     keeperUnlock: { counter: 'collects', at: 15 }, // the first Keeper is for hire after this many manual collects
     offlineCapSeconds: 14400,   // away time counted up to 4 hours (each chest's size is the real cap)
@@ -307,6 +309,7 @@ export const CONFIG = {
     eggMilestones: [3, 10, 25, 60],
     habitatMilestones: [2, 4, 7, 10],
     teenMilestones: [1, 5, 15, 40],            // brief 058: creatures raised to teen by levelling (migrated teens don't count)
+    lessonMilestones: [1, 5, 15],              // trainers brief: trainer lessons taken (counters.skillsLearned); step 1 points at the first lesson
     milestoneRelics: 1,
   },
 
@@ -434,6 +437,47 @@ export const CONFIG = {
   },
 
   // --------------------------------------------------------------------------
+  // TRAINERS (Eugene, 20 Dec 2026): one trainer per element island (no Meadow trainer). A trainer stands on its island
+  // once any habitat there has a Keeper (economy.keeper >= 1). It teaches a monster of its element three lessons on
+  // its element special (Ring button 4), each at a level: the special stays usable from the start as it always was
+  // (nobody loses a move); lessons make it stronger, and the third turns it into the element's signature move.
+  // A monster with all three is Mastered. The player's first lesson ever is free. The trainers' XP pool (S.xpPool:
+  // Tend, fusion and feeding refunds) is spent at any trainer on any monster, one level at a time.
+  // Names are placeholders for Eugene (report 2026-12-20-trainers E1).
+  // --------------------------------------------------------------------------
+  trainers: {
+    elements: ['ember', 'stone', 'frost', 'tide', 'grove'],
+    names: { ember: 'Rin', stone: 'Flint', frost: 'Mira', tide: 'Coral', grove: 'Moss' },
+    titles: { ember: 'Ember trainer', stone: 'Stone trainer', frost: 'Frost trainer', tide: 'Tide trainer', grove: 'Grove trainer' },
+    greetings: {
+      ember: 'Fire answers a steady heart. Show me what your monster can burn!',
+      stone: 'Slow and solid. Every great rockslide starts with one pebble.',
+      frost: 'Breathe out, stay calm, and let the cold do the work.',
+      tide: 'Go with the current, then pull it back twice as hard.',
+      grove: 'Roots first, thorns later. Let us grow something strong.',
+    },
+    // lessons[i] is lesson i+1: the monster level it needs, its price, and what it does to the element special.
+    // Ranks 1-2 scale the special's power (and cost); rank 3 swaps in the signature move below.
+    lessons: [
+      { level: 5,  coins: 400,  essence: 10, powerMult: 1.15, costMult: 1 },
+      { level: 10, coins: 1500, essence: 30, powerMult: 1.3,  costMult: 0.9 },
+      { level: 15, coins: 5000, essence: 80, signature: true },
+    ],
+    firstLessonFree: true,      // the player's first lesson ever costs nothing (S.trainers.taught === 0)
+    // Signature moves: the element special after lesson 3 (same Ring button, same move id in a fight's replay).
+    // Each is about ×1.45 the base power at ~×0.85 the cost, with a stronger after-effect.
+    signature: {
+      ember: { name: 'Inferno Burst', icon: '🔥', cost: 64, power: 38, burn: { dmg: 8, turns: 3 } },
+      stone: { name: 'Landslide',     icon: '⛰️', cost: 77, power: 58 },
+      frost: { name: 'Blizzard',      icon: '❄️', cost: 64, power: 35, chill: { mult: 0.4, turns: 4 } },
+      tide:  { name: 'Riptide',       icon: '🌀', cost: 64, power: 38, lifesteal: 0.7 },
+      grove: { name: 'Thorn Citadel', icon: '🌳', cost: 58, power: 26, thorns: { reflect: 0.55, turns: 4 } },
+    },
+    lessonLabels: ['Trained', 'Empowered', 'Signature'], // what each rank is called on the move line
+    masteredLabel: 'Mastered',
+  },
+
+  // --------------------------------------------------------------------------
   // GROWTH — creature levels (brief 058, design docs/design/ring-and-growth.md 2b). Levels come from XP,
   // mostly from sparring; the level sets the growth stage and multiplies stats where they are read
   // (revenue, happiness, the Ring). Fusion reads the stored stats, so growth never compounds.
@@ -493,7 +537,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 14,         // bump + add a migration in save.js when shape changes
+    schemaVersion: 15,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -512,6 +556,9 @@ export const CONFIG = {
                                 // v14: per-habitat chest { keeper, pool, kW, kBanked, tendW }; `collectPool` paid into
                                 //      the purse and gone; upgrades.autoCollector → Keeper 1 everywhere; `trainers`;
                                 //      creature.skills hold the class moves (economy brief A)
+                                // v15: `trainers` = { taught, hinted } (lessons taken, Cinder's trainer hint shown);
+                                //      xpPool carried as the trainers' pool; lessons live in creature.skills as
+                                //      { id: <element special>, rank: 1..3 } (trainers brief, 20 Dec 2026)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)

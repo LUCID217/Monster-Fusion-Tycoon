@@ -152,3 +152,14 @@ export const ISLAND_FX = {
     [1704, 480], [1698, 572], [1652, 652], [1602, 722], [1556, 822], [1462, 824], [1402, 874], [1328, 852], [1288, 782], [1236, 790], [1162, 902], [1152, 950],
     [618, 950], [600, 870], [560, 790], [545, 722], [505, 736], [455, 792], [405, 856], [385, 842], [335, 792], [230, 746], [150, 656], [98, 604]],
 };
+
+// The five element trainers (trainers brief, 20 Dec 2026): Eugene's Grok concepts cut by tools/art/cut_trainers.py.
+// sm stands on the island (128 px tall), lg is the lesson window's portrait (360 px). Loaded only when drawn.
+// `spot` is where each trainer stands on the painted island (feet, in ISLAND_PICTURE pixels), at its zone's edge.
+export const TRAINER_ART = {
+  ember: { sm: 'assets/world/trainers/ember-128.webp', lg: 'assets/world/trainers/ember-360.webp', spot: [745, 170] },
+  stone: { sm: 'assets/world/trainers/stone-128.webp', lg: 'assets/world/trainers/stone-360.webp', spot: [1385, 238] },
+  frost: { sm: 'assets/world/trainers/frost-128.webp', lg: 'assets/world/trainers/frost-360.webp', spot: [1640, 505] },
+  tide:  { sm: 'assets/world/trainers/tide-128.webp',  lg: 'assets/world/trainers/tide-360.webp',  spot: [650, 748] },
+  grove: { sm: 'assets/world/trainers/grove-128.webp', lg: 'assets/world/trainers/grove-360.webp', spot: [178, 522] },
+};

@@ -26,8 +26,8 @@ export const clockInit = {
 };
 
 /** Runs in the page. Returns { log, dailies, milestones, end }. */
-export async function playthrough(page, { minutes = 30, step = 15 } = {}) {
-  return page.evaluate(async ({ minutes, step }) => {
+export async function playthrough(page, { minutes = 30, step = 15, trainers = false } = {}) {
+  return page.evaluate(async ({ minutes, step, trainers }) => {
     const { S, reserveCreatures, creaturesInHabitat, habitatCapacity } = await import('/js/state.js');
     const { CONFIG } = await import('/js/config.js');
     const E = await import('/js/economy.js');
@@ -36,6 +36,7 @@ export async function playthrough(page, { minutes = 30, step = 15 } = {}) {
     const SP = await import('/js/sparring.js');
     const O = await import('/js/objectives.js');
     const W = await import('/js/wallet.js');
+    const TR = await import('/js/trainers.js');
     window.__mftStopLoops();
     const t0 = Date.now();
     const min = () => +((Date.now() - t0) / 60000).toFixed(1);
@@ -98,6 +99,7 @@ export async function playthrough(page, { minutes = 30, step = 15 } = {}) {
 
     // --- The loop: a keeper glancing at the game every `step` seconds ---
     let sinceCollect = 0, sinceSpar = 0;
+    let firstKeeper = null, firstTrainer = null, firstLesson = null, fav = null, favId = null;
     const end = t0 + minutes * 60000;
     while (Date.now() < end) {
       advance(step);
@@ -108,42 +110,71 @@ export async function playthrough(page, { minutes = 30, step = 15 } = {}) {
         if (E.canTend(h) && creaturesInHabitat(hid).length && E.tendHabitat(h).ok) note(`tend ${h.name}`);
       }
       if (E.keeperUnlocked()) {
-        const h = S.habitats[S.habitatOrder.find(hid => !S.habitats[hid].keeper)] || null;
+        // Trainers mode (trainers brief): a keeper who wants a trainer hires on an element island first.
+        const open = S.habitatOrder.filter(hid => !S.habitats[hid].keeper);
+        const elementKeeper = S.habitatOrder.some(id => S.habitats[id].biome !== 'meadow' && S.habitats[id].keeper);
+        const hid = trainers ? (open.find(id => S.habitats[id].biome !== 'meadow') || (elementKeeper ? open[0] : null)) : open[0];
+        const h = S.habitats[hid] || null;
         const cost = h && E.keeperNextCost(h);
-        if (cost && W.canAfford(cost) && E.buyKeeper(h).ok) note(`hired a Keeper on ${h.name}`);
+        if (cost && W.canAfford(cost) && E.buyKeeper(h).ok) { note(`hired a Keeper on ${h.name} (${h.biome})`); if (firstKeeper === null) firstKeeper = min(); }
+      }
+      if (trainers) {
+        // The favourite: the highest-level monster of an element with a trainer, else of any element. Lessons first,
+        // then the pool's XP on it.
+        const here = TR.presentTrainers();
+        if (here.length && firstTrainer === null) { firstTrainer = min(); note(`trainer arrived: ${here.join()}`); }
+        const byLv = Object.values(S.creatures).sort((a, b) => (b.level || 1) - (a.level || 1) || a.id.localeCompare(b.id));
+        fav = byLv.find(c => here.includes(c.element)) || byLv[0] || null;
+        if (fav) favId = fav.id;
+        for (const c of byLv) {
+          const r = TR.learnLesson(c);
+          if (r.ok) { note(`lesson ${r.rank}${r.free ? ' (free)' : ''} for ${c.element} Lv ${c.level}`); if (firstLesson === null) firstLesson = min(); }
+        }
+        if (fav && !TR.xpBlock(fav)) { const g = TR.giveTrainerXp(fav); if (g.ok && g.to > g.from) note(`pool XP: ${fav.element} Lv ${g.to}`); }
+      }
+      // Trainers mode: the favourite's element island, as soon as it can be paid for.
+      if (trainers && fav && fav.element && !S.habitatOrder.some(hid => S.habitats[hid].biome === fav.element) && coins() >= E.nextHabitatCost()) {
+        const b = E.buyHabitat(fav.element); if (b.ok) { note(`built island ${S.habitatOrder.length} (${fav.element})`); E.placeCreature(fav, b.habitat.id); }
       }
       placeAll();
+      // Trainers brief: a sensible keeper saves for the first Keeper once it is for hire (no eggs, upgrades or
+      // builds until it is paid for; fusions and the Ring go on).
+      const saving = E.keeperUnlocked() && !S.habitatOrder.some(hid => S.habitats[hid].keeper);
       // Hatch an egg when there is room for it and it leaves something for a fusion.
-      if (freeSlot() && !reserveCreatures().length && coins() >= SH.eggPrice() + CONFIG.fusion.baseCostCoins) {
+      if (!saving && freeSlot() && !reserveCreatures().length && coins() >= SH.eggPrice() + CONFIG.fusion.baseCostCoins) {
         const r = SH.buyEgg(); if (r.ok) { note(`egg ${r.creature.rarity} ${r.creature.element}${r.isNew ? ' (new)' : ''}`); placeAll(); }
       }
       // Fuse the two shallowest creatures once there are enough to keep two earning.
       if (!S.pendingFusion && Object.keys(S.creatures).length >= 4) {
-        const pair = Object.values(S.creatures).sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id)).slice(0, 2);
+        const pair = Object.values(S.creatures).filter(c => !trainers || c.id !== favId).sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id)).slice(0, 2);
         const cost = F.fusionCost(pair[0], pair[1]);
         if (W.canAfford(cost) && F.startFusion(pair[0].id, pair[1].id).ok) note(`fusion started (${cost.coins}c ${cost.essence}e)`);
       }
       // Room to grow: upgrade the smallest island once a fusion's worth is spare, or build one when every island is full.
       const low = S.habitatOrder.map(hid => S.habitats[hid]).sort((a, b) => a.level - b.level)[0];
-      if (low.level < CONFIG.habitats.maxLevel && coins() >= E.upgradeCost(low) + 2 * CONFIG.fusion.baseCostCoins + SH.eggPrice()) {
+      if (saving) { /* saving for the Keeper */ } else if (low.level < CONFIG.habitats.maxLevel && coins() >= E.upgradeCost(low) + 2 * CONFIG.fusion.baseCostCoins + SH.eggPrice()) {
         if (E.upgradeHabitat(low).ok) note(`upgrade ${low.name} -> ${low.level}`);
       } else if (!freeSlot()) {
         const h = S.habitatOrder.map(hid => S.habitats[hid]).sort((a, b) => a.level - b.level)[0];
         const up = E.upgradeCost(h);
         if (h.level < CONFIG.habitats.maxLevel && coins() >= up && up <= E.nextHabitatCost()) { if (E.upgradeHabitat(h).ok) note(`upgrade ${h.name} -> ${h.level}`); }
-        else if (coins() >= E.nextHabitatCost()) { const b = E.buyHabitat('meadow'); if (b.ok) note(`built island ${S.habitatOrder.length}`); }
+        else if (coins() >= E.nextHabitatCost()) {
+          // Trainers mode: an element island for the favourite's element (its trainer comes with a Keeper there).
+          const want = trainers && fav && !S.habitatOrder.some(hid => S.habitats[hid].biome === fav.element) ? fav.element : 'meadow';
+          const b = E.buyHabitat(want); if (b.ok) note(`built island ${S.habitatOrder.length} (${want})`);
+        }
       }
       // The Ring: a fight with the strongest creature every couple of minutes.
       if (sinceSpar >= 120) {
         sinceSpar = 0;
-        const best = Object.values(S.creatures).sort((a, b) => b.tier - a.tier)[0];
+        const best = (trainers && S.creatures[favId]) || Object.values(S.creatures).sort((a, b) => b.tier - a.tier)[0];
         const b = best && SP.beginSpar(best.id);
         if (b?.ok) { const r = SP.finishSpar(b.spar.id, {}); note(`spar ${r.winner}`); }
       }
       watch();
     }
     return {
-      log, dailies, milestones, claimed,
+      log, dailies, milestones, claimed, firstKeeper, firstTrainer, firstLesson,
       end: {
         minutes: min(), coins: Math.floor(coins()), essence: S.resources.essence, relics: S.resources.relics,
         counters: { ...S.counters }, creatures: Object.keys(S.creatures).length, islands: S.habitatOrder.length,
@@ -151,5 +182,5 @@ export async function playthrough(page, { minutes = 30, step = 15 } = {}) {
         today: S.objectives.daily.map(d => `${d.label} ${O.dailyProgress(d)}/${d.target}${d.claimed ? ' claimed' : ''}`),
       },
     };
-  }, { minutes, step });
+  }, { minutes, step, trainers });
 }

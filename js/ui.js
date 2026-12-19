@@ -18,7 +18,7 @@ import { generationOf, lineageRecord } from './lineage.js';
 let lineageOpener = null;
 export function setLineageOpener(fn) { lineageOpener = fn; }
 import { traitsOf, traitChips } from './traits.js';
-import { movesOf, moveInfo, moveDesc, moveCostOf, maxHpOf, energyGainOf, critChanceOf, battlePassives } from './battle.js';
+import { movesOf, moveInfoFor, moveDesc, moveCostOf, maxHpOf, energyGainOf, critChanceOf, battlePassives } from './battle.js';
 
 // --- Tab registry ------------------------------------------------------------
 
@@ -637,10 +637,11 @@ function growthHtml(c) {
 /** A creature's 4 moves with energy costs, built from CONFIG.battle. */
 export function movesHtml(c) {
   return `<div class="moves">${movesOf(c).map(id => {
-    const m = moveInfo(id);
+    const m = moveInfoFor(c, id); // trainer lessons shape the element special (CONFIG.trainers)
+    const tag = m.lesson ? ` <span class="htag gold mv-lesson">${CONFIG.trainers.lessonLabels[m.lesson - 1]}</span>` : '';
     return `<div class="move${m.builder ? ' builder' : ''}"><span class="mi">${m.icon}</span>
-      <span class="mn"><b>${m.name}</b> <span class="dim">${m.builder ? 'auto' : `${moveCostOf(c, id)}⚡`}</span><br>
-      <span class="dim md">${esc(moveDesc(id))}</span></span></div>`;
+      <span class="mn"><b>${m.name}</b>${tag} <span class="dim">${m.builder ? 'auto' : `${moveCostOf(c, id)}⚡`}</span><br>
+      <span class="dim md">${esc(moveDesc(id, c))}</span></span></div>`;
   }).join('')}</div>`;
 }
 

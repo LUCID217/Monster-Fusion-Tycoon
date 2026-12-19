@@ -177,6 +177,22 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   expanders, so the vertical layout never overflows at 390px. A creature's
   Gen number (1 + max parent gen) shows in its modal and the tree header.
   Lineage is local history — it does not travel in share strings.
+- **Trainers** (trainers brief, Eugene 20 Dec 2026; `CONFIG.trainers`) — one
+  trainer per element island (Ember, Stone, Frost, Tide, Grove; none in the
+  Meadow). A trainer stands on its island once any habitat of that element has
+  a Keeper; tap it (or "Visit" in the zone panel) for its lesson window. It
+  teaches a monster **of its element** three lessons on the element special
+  (Ring button 4), which every monster still has from the start as before:
+  lesson 1 at Lv 5 (×1.15 power), lesson 2 at Lv 10 (×1.3 power, ×0.9 cost),
+  lesson 3 at Lv 15 turns it into the element's **signature move** (Inferno
+  Burst, Landslide, Blizzard, Riptide, Thorn Citadel) with the same move id,
+  so replays hold. All three: the card shows **⭐ Mastered**. Prices in
+  coins + essence (400 + 10, 1,500 + 30, 5,000 + 80); the player's **first
+  lesson ever is free**. Rivals take no lessons. The **trainers' XP pool**
+  (`S.xpPool`: Tend +10, fusion and feeding refunds) is spent at any trainer
+  on any monster, up to its next level a tap. Not during that monster's
+  fight. A milestone track ("Trainer lessons taken": 1, 5, 15) and a one-time
+  Cinder hint point the way to the first lesson.
 - **Sparring Ring** (🥊 tab, brief 006) — 1v1 auto-battles against seeded AI
   rivals. Pick one of your creatures; a rival of the same rarity and tier
   (stats copied × `opponentStatMult` ± variance, random species) steps up.
@@ -304,6 +320,8 @@ monster-fusion-tycoon/
     limits.js        — the 4-hour clock: window numbers, allowances, the moved-clock guard (brief 076)
     feeding.js       — feeding duplicates: a same-species copy moves a creature one rarity step up (brief 067)
     growth.js        — creature levels 1-15 from XP, growth stage and stat boost (brief 058)
+    trainers.js      — the element trainers: presence (a Keeper on the island), lessons, the XP pool spend
+    ui_trainers.js   — the trainer's lesson window and Cinder's one-time trainer hint
     lineage.js       — the append-only ancestry ledger (S.lineage)
     objectives.js    — dailies + milestones logic
     battle.js        — Sparring Ring simulation: pure, seeded (moves, rivals, one action per step)
@@ -370,6 +388,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
 | `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, `windup` (brief 073: `chance` 0.75 the rival picks its big move when it can pay, `powerMult` 2.3, `exposed` ×2 for 3) and each class answer as `moves.*.answer`, UI pacing `stepMs`/`fireMs`/`signalSteps`, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards (paid wins: `CONFIG.limits.allowances.paidWins`), `rivalBuilderGain` 25 and `tap` (brief 067: `energy` 4 a tap, `perActionCap` 4 taps, `energyCapPerAction` 25 (brief 070; was 40), `multipliers` (one since brief 076: `tapX5` ×5); the fighter's builders give their `moves.*.gain` 10), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
 | `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool), `feedXpRefund` 0.25 (the same for a fed duplicate, brief 067) |
+| `CONFIG.trainers` | the five element trainers (trainers brief, 20 Dec 2026; `js/trainers.js`, `js/ui_trainers.js`): one per element island, present once a habitat there has a Keeper; names, titles and greetings (placeholders); `lessons` (Lv 5 / 10 / 15, coins + essence, power and cost multipliers; the third swaps in the element's `signature` move); `firstLessonFree`; the Mastered label. Pictures: `assets/world/trainers/` (`tools/art/cut_trainers.py`), named in `js/world_art.js` `TRAINER_ART` |
 | `CONFIG.rarityUp` | feeding duplicates (brief 067): `copiesPerStep` (common 2, uncommon 3, rare 4, epic 5) and `maxRarity` (legendary); a step adds `creatures.baseStatPerRarity` to each stored stat |
 | `CONFIG.tutorial` | Cinder's farewell gift, the free tutorial fusion's length, taps to hatch an egg |
 | `CONFIG.ui` | presentation: `faux3d` (true; brief 091: raised panels, windows, tab bar, currency bar, shop and Ring frame, press-down primary buttons; false puts the flat look back everywhere), `islands` (true; brief 092: the Habitats tab as floating islands; false brings the list back) with `islandViewDefault`, `islandBobMs`, `islandBobPx`, `islandTurnMs`, `islandSwipeFraction`, `islandTapSlopPx`, `islandEdgeDrag`, timings (fusion reveal pops, how often the empty-treasury warning may show) |
@@ -425,7 +444,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 14**.
+- Key: `mft_save`; current **schemaVersion: 15**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -455,6 +474,11 @@ source sheets are kept in `assets/_reference/`.
   creature's `skills` gains its class's two moves at rank 1, so existing
   creatures keep all four moves. It backs up first. Coin balances are otherwise
   untouched. This release is the new rollback floor.
+  v14→v15 (trainers brief, 20 Dec 2026) makes `trainers` `{ taught, hinted }`
+  (lessons taken, the first being free; Cinder's trainer hint shown) and
+  carries `xpPool` as the trainers' XP pool (a broken value becomes 0). Lessons
+  are kept in `creature.skills` as `{ id: <element special>, rank: 1..3 }`, so
+  no creature changes in the step. It backs up first.
 - **v9→v10: the Dex rebuild** (brief 046, ADR 0013). The Dex (`discovered`) is
   keyed by `speciesSignature()`: `element|type|cls` for a base species,
   `element|hybrid:<pair>|cls` for a hybrid species (the pair is the two body
