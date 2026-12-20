@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="edd02a4361">
+<meta name="mft-build" content="6f5741be69">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Fusion Tycoon</title>
 <!-- Inline favicon: the app icon (assets/app/icon-192.png at 32 px), inline so no fetch and no favicon.ico 404. -->
@@ -1272,8 +1272,7 @@ button.ghost .dim { color: var(--ink-dim); }
 .tab:active:not(:disabled) { box-shadow: none; }
 .tab .ti { filter: none; opacity: .95; line-height: 0; }
 .tab .ti svg { width: 26px; height: 26px; fill: currentColor; }
-.tab .tl { font-size: .68rem; font-weight: 700; letter-spacing: -.01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 370px) { .tab .tl { font-size: .62rem; } }
+.tab .tl { font-size: .74rem; font-weight: 700; letter-spacing: 0; max-width: 100%; overflow: hidden; white-space: nowrap; } /* ship item 16c: short labels fit whole at 360 px */
 .tab.active { color: var(--brass-hi); }
 .tab.active .ti svg { fill: var(--brass-hi); filter: drop-shadow(0 0 6px rgba(255, 210, 120, .55)); }
 .tab .badge { background: #e0475f; color: #fff; border: 1px solid #ffd6dc; }
@@ -1469,12 +1468,12 @@ a { color: var(--crystal); }
 
   <!-- ============ TAB NAVIGATION (bottom bar on phones) ============ -->
   <nav id="tabs">
-    <button class="tab active" data-tab="menagerie"><span class="ti"><svg aria-hidden="true"><use href="#i-paw"/></svg></span><span class="tl">Menagerie</span></button>
+    <button class="tab active" data-tab="menagerie"><span class="ti"><svg aria-hidden="true"><use href="#i-paw"/></svg></span><span class="tl">Island</span></button>
     <button class="tab" data-tab="den"><span class="ti"><svg aria-hidden="true"><use href="#i-flask"/></svg></span><span class="tl">Fusion</span></button>
     <button class="tab" data-tab="shop"><span class="ti"><svg aria-hidden="true"><use href="#i-satchel"/></svg></span><span class="tl">Shop</span></button>
     <button class="tab" data-tab="ring"><span class="ti"><svg aria-hidden="true"><use href="#i-shield"/></svg></span><span class="tl">Ring</span></button>
-    <button class="tab" data-tab="collection"><span class="ti"><svg aria-hidden="true"><use href="#i-journal"/></svg></span><span class="tl">Bestiary</span></button>
-    <button class="tab" data-tab="objectives"><span class="ti"><svg aria-hidden="true"><use href="#i-scroll"/></svg></span><span class="tl">Objectives</span></button>
+    <button class="tab" data-tab="collection"><span class="ti"><svg aria-hidden="true"><use href="#i-journal"/></svg></span><span class="tl">Book</span></button>
+    <button class="tab" data-tab="objectives"><span class="ti"><svg aria-hidden="true"><use href="#i-scroll"/></svg></span><span class="tl">Goals</span></button>
   </nav>
 
   <!-- ============ TAB PANELS (populated by ui.js) ============ -->

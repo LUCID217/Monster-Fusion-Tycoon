@@ -6911,7 +6911,7 @@ await test('brief 076: the clock guard: moving the clock back 1 hour, 1 day or 7
 await test('launch names and sharing: Fusion Chamber and Bestiary on screen, no Den or Dex; no share button, import box, Sharing help or #c= viewer', async () => {
   const { page, ctx, errors } = await openPage(BASE + '#c=MFT2.garbage.000');
   const tabs = await page.$$eval('#tabs .tab .tl', ts => ts.map(t => t.textContent));
-  assert(tabs.includes('Fusion') && tabs.includes('Bestiary'), `bottom tabs: ${tabs}`);
+  assert(tabs.includes('Fusion') && tabs.includes('Book'), `bottom tabs: ${tabs}`); // ship item 16c: short tab labels
   const seen = [];
   for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
     await page.click(`#tabs .tab[data-tab="${t}"]`);
@@ -11498,6 +11498,17 @@ await test('ship item 16b: Cinder never covers or darkens the egg hatch or its r
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
+
+for (const w of [360, 390]) {
+  await test(`ship item 16c (${w}px): the tab bar reads Island, Fusion, Shop, Ring, Book, Goals, every label whole (no truncation)`, async () => {
+    const { page, ctx, errors } = await openPage(BASE, { width: w });
+    const r = await page.$$eval('#tabs .tab .tl', ts => ts.map(t => ({ text: t.textContent, cut: t.scrollWidth > t.clientWidth + 0.5 || t.getBoundingClientRect().right > t.closest('.tab').getBoundingClientRect().right })));
+    assert(r.map(x => x.text).join(',') === 'Island,Fusion,Shop,Ring,Book,Goals', 'tab labels: ' + r.map(x => x.text));
+    assert(r.every(x => !x.cut), 'a tab label is cut: ' + JSON.stringify(r.filter(x => x.cut)));
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  });
+}
 
 await browser.close();
 server.close();

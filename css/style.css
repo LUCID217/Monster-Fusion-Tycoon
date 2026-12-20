@@ -1254,8 +1254,7 @@ button.ghost .dim { color: var(--ink-dim); }
 .tab:active:not(:disabled) { box-shadow: none; }
 .tab .ti { filter: none; opacity: .95; line-height: 0; }
 .tab .ti svg { width: 26px; height: 26px; fill: currentColor; }
-.tab .tl { font-size: .68rem; font-weight: 700; letter-spacing: -.01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 370px) { .tab .tl { font-size: .62rem; } }
+.tab .tl { font-size: .74rem; font-weight: 700; letter-spacing: 0; max-width: 100%; overflow: hidden; white-space: nowrap; } /* ship item 16c: short labels fit whole at 360 px */
 .tab.active { color: var(--brass-hi); }
 .tab.active .ti svg { fill: var(--brass-hi); filter: drop-shadow(0 0 6px rgba(255, 210, 120, .55)); }
 .tab .badge { background: #e0475f; color: #fff; border: 1px solid #ffd6dc; }
