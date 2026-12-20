@@ -1,5 +1,5 @@
 // ============================================================================
-// ui_shop.js — the Shop tab: the rotating monster shop (brief 087), eggs, resource exchange, staff.
+// ui_shop.js — the Shop tab, in this order (ship item 16d): eggs, the rotating monster shop (brief 087), staff, exchange.
 // ============================================================================
 
 import { CONFIG, ELEMENTS } from './config.js';
@@ -23,7 +23,6 @@ let askedSpecies = BASE_SPECIES[0].key;
 
 function render(panel) {
   if (tabHTML(panel, `
-    ${rotatingShopHtml()}
     <div class="section">
       <h2 style="margin-bottom:2px">🥚 Eggs</h2>
       <div class="dim" style="font-size:.8rem;margin-bottom:10px">Hatch instantly into a new creature in your reserve pen.</div>
@@ -48,7 +47,7 @@ function render(panel) {
         <div class="dim" style="font-size:.78rem;margin-top:6px" id="radiant-odds">Radiant odds: ${radiantOddsText()}. Rare and better creatures cost real upkeep.</div>
       </div>
     </div>
-
+    ${rotatingShopHtml()}
     <div class="section">
       <h2 style="margin-bottom:2px">🧑‍🤝‍🧑 Staff</h2>
       <div class="dim" style="font-size:.8rem;margin-bottom:10px">Hire once and they work for you forever.</div>

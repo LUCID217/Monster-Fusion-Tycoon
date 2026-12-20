@@ -11510,6 +11510,20 @@ for (const w of [360, 390]) {
   });
 }
 
+await test('ship item 16d: the Shop reads eggs first, then the rotating monsters, then staff, then the exchange', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  const order = await page.evaluate(() => {
+    const top = sel => { const el = document.querySelector('#tab-shop ' + sel); return el ? el.getBoundingClientRect().top : null; };
+    const h = t => { const el = [...document.querySelectorAll('#tab-shop h2, #tab-shop summary')].find(x => x.textContent.includes(t)); return el ? el.getBoundingClientRect().top : null; };
+    return { egg: top('#buy-egg'), monsters: h('Monster shop'), staff: h('Staff'), exchange: h('Exchange') };
+  });
+  assert(Object.values(order).every(v => v !== null), 'a Shop section is missing: ' + JSON.stringify(order));
+  assert(order.egg < order.monsters && order.monsters < order.staff && order.staff < order.exchange, 'Shop order: ' + JSON.stringify(order));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await browser.close();
 server.close();
 // Brief 072: a list entry that matches no test, or several, would silently skip or forgive the wrong test.
