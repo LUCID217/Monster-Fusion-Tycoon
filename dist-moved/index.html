@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="c8903076e6" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="2ddb21ed3c" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -1268,8 +1268,7 @@ button.ghost .dim { color: var(--ink-dim); }
 .tab:active:not(:disabled) { box-shadow: none; }
 .tab .ti { filter: none; opacity: .95; line-height: 0; }
 .tab .ti svg { width: 26px; height: 26px; fill: currentColor; }
-.tab .tl { font-size: .68rem; font-weight: 700; letter-spacing: -.01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 370px) { .tab .tl { font-size: .62rem; } }
+.tab .tl { font-size: .74rem; font-weight: 700; letter-spacing: 0; max-width: 100%; overflow: hidden; white-space: nowrap; } /* ship item 16c: short labels fit whole at 360 px */
 .tab.active { color: var(--brass-hi); }
 .tab.active .ti svg { fill: var(--brass-hi); filter: drop-shadow(0 0 6px rgba(255, 210, 120, .55)); }
 .tab .badge { background: #e0475f; color: #fff; border: 1px solid #ffd6dc; }
@@ -1420,6 +1419,17 @@ a { color: var(--crystal); }
    screen's rate, no main-thread work (lane 2 perf, 20 Dec 2026). Still under reduced motion. */
 @keyframes wld-isle-bob { from { transform: translateY(calc(var(--bob, 3px) * -1)); } to { transform: translateY(var(--bob, 3px)); } }
 @media (prefers-reduced-motion: reduce) { .wld-isle { animation: none !important; } }
+/* Ship item 16e: the fusion preview leads with the outcome; the full genetics sit behind one tap */
+.den-outcome { display: grid; gap: 4px; text-align: center; }
+.den-outcome .do-name { font-family: var(--font-display); font-size: 1.15rem; color: var(--brass-hi); }
+.den-outcome .do-sure, .den-outcome .do-els { font-size: .86rem; }
+.den-outcome .do-rare { font-size: .9rem; }
+.den-outcome .do-warn { font-size: .8rem; color: var(--bad); }
+.den-fuse { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 60%; }
+.den-fuse-cost { font-size: .74rem; font-weight: 600; opacity: .85; }
+.den-genetics { margin-top: 8px; text-align: left; }
+.den-genetics > summary { cursor: pointer; font-size: .8rem; text-align: center; min-height: 32px; line-height: 32px; }
+.den-fuse-label { display: inline-flex; align-items: center; gap: 6px; }
 
 </style>
 </head>
