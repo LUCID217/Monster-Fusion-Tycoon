@@ -10,7 +10,7 @@ const MODE = process.argv[3] || 'both';
 const ONLY = process.argv[4] || '';
 mkdirSync(OUT, { recursive: true });
 const VIEWS = { portrait: { viewport: { width: 412, height: 732 }, deviceScaleFactor: 1080 / 412 },
-  landscape: { viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 } };
+  landscape: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 } };
 const browser = await chromium.launch();
 const errs = [];
 
@@ -50,7 +50,7 @@ async function setup(page) {
     });
     D.unlockDex?.();
     // Leave the dex looking well-explored but not complete? unlockDex fills it; fine for a portal shot.
-    for (let n = 0; n < 6; n++) D.spawnCreature({ type: types[n % 5], cls: classes[(n + 2) % 5], element: ELEMENT_CYCLE[n % 5], tier: 3, rarity: 'uncommon', seed: 9300 + n });
+    S.xpPool = 1250;
     // Start the menagerie on the first element island.
     const U = await import('/js/ui.js'); U.renderResources(); U.renderActiveTab();
   });
@@ -75,9 +75,15 @@ for (const [vname, opts] of Object.entries(VIEWS)) {
     await tab(page, 'menagerie');
     await page.evaluate(async () => { const I = await import('/js/ui_islands.js'); const { S } = await import('/js/state.js'); I.setCurrentHabitat(S.habitatOrder[1]); (await import('/js/ui.js')).renderActiveTab(); });
     await page.waitForTimeout(1500);
+    if (await page.$('#guide-go')) { await page.click('#guide-go'); await page.waitForTimeout(700); }
+    await page.evaluate(() => document.querySelectorAll('.toast').forEach(n => n.remove()));
+    console.log('trainers on map', await page.locator('.wld-trainer').count(), 'keepers', await page.locator('[class*="wld-keeper"]').count());
     await shot('1-islands');
-    await page.evaluate(() => { const el = document.querySelector('#isl-host, .isl-strip, .islands'); el?.scrollIntoView({ block: 'center' }); });
-    await page.waitForTimeout(600); await shot('1-islands-b');
+    for (let z = 0; z < Number(process.env.ZOOM || 2); z++) { await page.click('#wld-zoom-in').catch(() => {}); await page.waitForTimeout(300); }
+    await page.evaluate(() => { const v = document.querySelector('#wld-zoom-in'); const top = v.getBoundingClientRect().top + scrollY - (innerWidth > innerHeight ? 60 : 70); scrollTo(0, top); });
+    await page.waitForTimeout(900); await shot('1-islands-b');
+    await page.locator('#wld-viewport').screenshot({ path: join(OUT, `${vname}-1-islands-view.png`) }).catch(() => {});
+    await page.evaluate(() => window.scrollTo(0, 0));
   }
   if (want('fusion')) {
     await tab(page, 'den');
@@ -85,9 +91,9 @@ for (const [vname, opts] of Object.entries(VIEWS)) {
       const D = await import('/js/devkit.js'); const R = await import('/js/ui_fusion_reveal.js');
       const c = D.spawnCreature({ type: 'avian', cls: 'seer', element: 'frost', tier: 9, rarity: 'legendary', seed: 4242, partner: 'beast' });
       R.openFusionHelix(['ember', 'frost']);
-      setTimeout(() => R.playFusionReveal(c, { isNew: true }), 900);
+      setTimeout(() => R.playFusionReveal(c, { isNew: true }), 1400);
     });
-    for (const [i, ms] of [400, 700, 500, 600, 1200].entries()) { await page.waitForTimeout(ms); await shot('2-fusion-' + i); }
+    for (const [i, ms] of [700, 600, 150, 150, 150, 300, 900].entries()) { await page.waitForTimeout(ms); await shot('2-fusion-' + i); }
     await page.keyboard.press('Escape'); await page.mouse.click(5, 5); await page.waitForTimeout(800);
     await page.evaluate(() => document.querySelectorAll('.fr-overlay, [class*="fr-"]').forEach(n => n.closest('body > *')?.classList?.contains('fr-ov') && n.remove()));
   }
@@ -114,8 +120,11 @@ for (const [vname, opts] of Object.entries(VIEWS)) {
       showHatch({ ...makeBaseCreature({ element: 'grove', rarity: 'uncommon', seed: 9021 }), type: 'wyrm', cls: 'trickster' }, { isNew: true });
     });
     await page.waitForTimeout(900);
-    for (let k = 0; k < 3; k++) { await page.click('#hatch-egg', { force: true }).catch(() => {}); await page.waitForTimeout(350); }
-    for (const [i, ms] of [150, 350, 500, 800, 1500].entries()) { await page.waitForTimeout(ms); await shot('6-hatch-' + i); }
+    await shot('6-hatch-egg');
+    for (let k = 0; k < 2; k++) { await page.click('#hatch-egg', { force: true }).catch(() => {}); await page.waitForTimeout(350); }
+    await shot('6-hatch-cracked');
+    await page.click('#hatch-egg', { force: true }).catch(() => {});
+    for (const [i, ms] of [60, 120, 200, 300, 1500].entries()) { await page.waitForTimeout(ms); await shot('6-hatch-' + i); }
   }
   await ctx.close();
 }
