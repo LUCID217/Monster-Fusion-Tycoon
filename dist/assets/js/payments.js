@@ -19,8 +19,8 @@ import { CONFIG } from 'config';
 import { S } from 'state';
 import { storeGet, storeSet, saveGame } from 'save';
 import { grant, CURRENCIES } from 'wallet';
-import { accountsOn, accessTokenForServer, onSignIn, cloudCheckDone, saveOnHold } from './accounts.js?v=125c6238';
-import { paymentsConfigured, fetchStore, claimGrants, createCheckout } from './net.js?v=9f9f7cd3';
+import { accountsOn, accessTokenForServer, onSignIn, cloudCheckDone, saveOnHold } from './accounts.js?v=5ea7ed7a';
+import { paymentsConfigured, fetchStore, claimGrants, createCheckout } from './net.js?v=496a8308';
 
 const STORE_KEY = 'mft_store';
 
@@ -145,12 +145,16 @@ async function refreshOnce() {
   return { done: 'ok', added };
 }
 
-/** Send the keeper to Stripe's hosted checkout for one item. Only the item id goes to the server. */
+/** Send the keeper to Stripe's hosted checkout for one item. Only the item id (and the attempt id) go to the studio store. */
 export async function buy(itemId) {
   if (!paymentsOn()) return { ok: false, why: 'off' };
   const tok = await accessTokenForServer();
   if (!tok) return { ok: false, why: 'signed-out' };
-  const r = await createCheckout(tok, String(itemId));
+  // One attempt id per purchase attempt; a request that got no answer goes once more with the same id, so the studio
+  // store hands back the same Checkout Session rather than opening a second one.
+  const attempt = newClaimId();
+  let r = await createCheckout(tok, String(itemId), attempt);
+  if (r.status === 0) r = await createCheckout(tok, String(itemId), attempt);
   if (r.ok && r.data && typeof r.data.url === 'string' && /^https:\/\//.test(r.data.url)) return { ok: true, url: r.data.url };
   return { ok: false, why: r.status === 0 ? 'offline' : (r.data && r.data.error) || 'error' };
 }

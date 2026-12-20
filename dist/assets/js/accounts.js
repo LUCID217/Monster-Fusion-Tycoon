@@ -27,7 +27,7 @@ import { importSaveText } from 'transfer';
 import {
   netConfigured, sendMagicLink, exchangeCode, fetchUser, refreshSession, signOutRemote, readAuthRedirect,
   addressWithoutAuth, readCloudSave, insertCloudSave, updateCloudSave,
-} from './net.js?v=9f9f7cd3';
+} from './net.js?v=496a8308';
 
 /**
  * Brief 094: keep a save that came from the cloud as a backup of this game's save (the brief 082 path: a new

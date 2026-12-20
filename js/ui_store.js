@@ -70,7 +70,7 @@ export async function showStoreModal() {
   body.querySelectorAll('.store-buy').forEach(b => b.addEventListener('click', () => {
     const it = st.items.find(i => i.id === b.dataset.item);
     if (!it) return;
-    confirmModal(`Buy <b>${esc(it.name)}</b> for <b>${esc(aud(it.cents))}</b> (GST included)?<br>
+    confirmModal(`Buy <b>${esc(it.name)}</b> for <b>${esc(aud(it.cents))}</b>?<br>
       <span class="dim">This month's total after it: ${esc(aud(st.spentCents + it.cents))} of ${esc(aud(st.capCents))}.
       You pay on Stripe's secure page.</span>`, async () => {
       const res = await buy(it.id);

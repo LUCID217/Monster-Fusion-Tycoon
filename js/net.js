@@ -136,13 +136,25 @@ export function addressWithoutAuth(loc) {
   return loc.pathname + (qs ? '?' + qs : '') + (hs ? '#' + hs : '');
 }
 
-// --- The site's own payment functions (brief 096, ADR 0018) ------------------------------------------------------
-// Netlify Functions on this site (netlify/functions/): never Stripe or Supabase directly from the page. Only the
-// keeper's Supabase access token and an item id or grant ids are sent: never a price. Off unless payments are on.
+// --- The studio store (brief 096, ADR 0018; moved to the studio site 21 Dec 2026, ets-site docs/store.md) -----------
+// Netlify Functions on the studio site, called cross-origin with ?game=<CONFIG.store.game>: never Stripe or Supabase
+// directly from the page. Only the keeper's Supabase access token and an item id or grant ids are sent: never a price.
+// Off unless payments are on and this host has a store address.
 
-/** True when payments are switched on (they need accounts too). */
+/** The studio store's address for this host: testBase on a deploy preview or localhost, liveBase on the live host,
+ *  '' anywhere else (a portal, an unknown host). */
+export function storeBase() {
+  const st = CONFIG.store;
+  if (!st) return '';
+  let host = '';
+  try { host = new URL(location.href).hostname; } catch { return ''; }
+  const b = testHost(host) ? st.testBase : host === st.liveHost ? st.liveBase : '';
+  return typeof b === 'string' && /^https?:\/\/[^/?#]+\/?$/.test(b) ? b.replace(/\/+$/, '') : '';
+}
+
+/** True when payments are switched on (they need accounts too) and this host has a store address. */
 export function paymentsConfigured() {
-  return netConfigured() && !!(CONFIG.payments && CONFIG.payments.enabled);
+  return netConfigured() && !!(CONFIG.payments && CONFIG.payments.enabled) && !!storeBase();
 }
 
 async function fnCall(name, { method = 'GET', token, body } = {}) {
@@ -154,7 +166,8 @@ async function fnCall(name, { method = 'GET', token, body } = {}) {
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), CONFIG.accounts.requestTimeoutMs) : null;
   try {
-    const res = await fetch(new URL(CONFIG.payments.functionsPath + name, location.href).href, {
+    const url = storeBase() + CONFIG.payments.functionsPath + name + '?game=' + encodeURIComponent(CONFIG.store.game);
+    const res = await fetch(url, {
       method, headers, body: text, signal: ctl ? ctl.signal : undefined, credentials: 'omit', cache: 'no-store',
     });
     const raw = await res.text();
@@ -172,33 +185,36 @@ async function fnCall(name, { method = 'GET', token, body } = {}) {
 export function fetchStore(token) { return fnCall('store', { token }); }
 /** Claim paid grants under `claim` (a retry sends the same claim id): data { grants }. */
 export function claimGrants(token, claim, grantIds) { return fnCall('store', { method: 'POST', token, body: { claim, grants: grantIds } }); }
-/** A Stripe Checkout page for one item: data { url }. Only the item id is sent. */
-export function createCheckout(token, itemId) { return fnCall('create-checkout', { method: 'POST', token, body: { item: itemId } }); }
+/** A Stripe Checkout page for one item: data { url }. Only the item id and this attempt's id are sent (a retry sends
+ *  the same attempt, so the store never opens a second Checkout Session for it). */
+export function createCheckout(token, itemId, attempt) { return fnCall('create-checkout', { method: 'POST', token, body: { item: itemId, attempt } }); }
 
 // --- The cloud save row (PostgREST, table CONFIG.accounts.table) --------------------------------------------------
-// One row per keeper: { user_id, save, version, rev, creatures, coins, last_played, device_id, stamp, updated_at }.
+// One row per keeper per game (the studio project, key (user_id, game); game = CONFIG.store.game):
+// { user_id, game, save, version, rev, creatures, coins, last_played, device_id, stamp, updated_at }.
 // `stamp` changes on every write; a write names the stamp it last saw, so a device never writes over a save another
 // device wrote since (it gets [] back and asks the keeper instead).
 
 const table = () => '/rest/v1/' + encodeURIComponent(CONFIG.accounts.table);
+const gameEq = () => '&game=eq.' + encodeURIComponent(CONFIG.store.game);
 const COLUMNS = 'save,version,rev,creatures,coins,last_played,device_id,stamp,updated_at';
 
 /** The keeper's cloud save row: data is [] (none yet) or [row]. */
 export function readCloudSave(accessToken, userId) {
-  return call(`${table()}?select=${COLUMNS}&user_id=eq.${encodeURIComponent(userId)}`, { token: accessToken });
+  return call(`${table()}?select=${COLUMNS}&user_id=eq.${encodeURIComponent(userId)}${gameEq()}`, { token: accessToken });
 }
 
 /** The first upload: inserts the row only if there is none. data [row] when written, [] when a row already exists. */
 export function insertCloudSave(accessToken, row, { keepalive = false } = {}) {
-  return call(`${table()}?on_conflict=user_id&select=stamp`, {
-    method: 'POST', token: accessToken, body: row, prefer: 'resolution=ignore-duplicates,return=representation', keepalive,
+  return call(`${table()}?on_conflict=user_id,game&select=stamp`, {
+    method: 'POST', token: accessToken, body: { ...row, game: CONFIG.store.game }, prefer: 'resolution=ignore-duplicates,return=representation', keepalive,
   });
 }
 
 /** Write over the row only while it still carries `expectStamp` and isn't from a newer version than `row.version`.
  *  data [row] when written, [] when another device wrote since (or the cloud save is newer). */
 export function updateCloudSave(accessToken, userId, expectStamp, row, { keepalive = false } = {}) {
-  return call(`${table()}?user_id=eq.${encodeURIComponent(userId)}&stamp=eq.${encodeURIComponent(expectStamp)}` +
+  return call(`${table()}?user_id=eq.${encodeURIComponent(userId)}${gameEq()}&stamp=eq.${encodeURIComponent(expectStamp)}` +
     `&version=lte.${encodeURIComponent(row.version)}&select=stamp`, {
     method: 'PATCH', token: accessToken, body: row, prefer: 'return=representation', keepalive,
   });

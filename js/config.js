@@ -578,6 +578,14 @@ export const CONFIG = {
     relicsPerFreeDay: 1,
     themeEarnedAtSpecies: 60,
   },
+  // The studio store (ets-site docs/store.md): one store on the studio site for every game. testBase on deploy previews
+  // and localhost, liveBase on liveHost only; anywhere else (portals) the store stays off.
+  store: {
+    game: 'mft',
+    testBase: '',
+    liveBase: 'https://ebontidestudios.com',
+    liveHost: 'monsterfusion.ebontidestudios.com',
+  },
 
   // --------------------------------------------------------------------------
   // UI — presentation timings (not balance)

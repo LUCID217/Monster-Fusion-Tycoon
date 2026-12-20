@@ -19,7 +19,7 @@
       "customer_details": { "email": "keeper@example.com", "name": null },
       "expires_at": 1765585800,
       "livemode": false,
-      "metadata": { "item": "satchel", "user_id": "00000000-0000-4000-8000-000000000001" },
+      "metadata": { "game": "mft", "item": "satchel", "user_id": "00000000-0000-4000-8000-000000000001" },
       "mode": "payment",
       "payment_intent": "pi_test_fixture",
       "payment_status": "paid",

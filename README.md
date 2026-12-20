@@ -358,7 +358,7 @@ monster-fusion-tycoon/
     devkit.js        — the dev kit panel: gallery, spawn, fusion tester, time, saves (see DEVKIT.md)
   tests/run.mjs      — Playwright regression suite (node tests/run.mjs)
   tests/fake_supabase.mjs — a local fake of the Supabase API the accounts tests run against (brief 094)
-  supabase/migrations/ — the cloud_saves table, row-level security and its guard trigger (brief 094; not run anywhere yet)
+  tests/studio_store/ — a copy of the studio store's server code (ets-site) that the page tests route to (the real one lives in ets-site)
   tests/dex_seed.mjs — the seeded Dex script (brief 046); tests/fixtures/dex_v9_save.json is the save it left on the v9 game (frozen)
   tools/build-single.mjs — builds dist/: the page, picture files and sw.js (from tools/sw.template.js); --offline for one file; --kill-sw for the kill switch (tools/sw.kill.js, ADR 0012); --moved for dist-moved/, the old address's hand-over build (brief 085)
   tools/measure_islands.cjs — brief 092: frame times while swiping the islands (3/4 and 5/5), sitting on the Habitats tab and switching to it, islands on vs off, on the phone profile (shipped build)
@@ -676,35 +676,36 @@ import or a restore **replaces** the save: it always asks first and always backs
   device's newer save or a newer game's save is never overwritten (the page asks again or says why). A database
   trigger refuses a lower version too.
 - **Offline:** nothing changes for play or saving; uploads wait and go when back online.
-- **Server:** `supabase/migrations/20261211000000_cloud_saves.sql` (table, RLS: own row only, no deletes; trigger). No
-  Netlify Function is needed for this; no server secret is in the client.
+- **Server:** the studio's Supabase project; the table is in the ets-site repo (`supabase/migrations/`, cloud_saves keyed
+  `(user_id, game)`, game `mft` = `CONFIG.store.game`; RLS: own rows only, no deletes; trigger). No Netlify Function is
+  needed for this; no server secret is in the client.
 
-## Cash store (brief 096, ADR 0018): built, switched off, Stripe test mode
+## Cash store (brief 096, ADR 0018; the studio store from 21 Dec 2026, ADR 0019): built, switched off
 
 `CONFIG.payments.enabled` is `false` (and needs accounts on); off, there is no Store button and no request. The server
-side is three Netlify Functions in `netlify/functions/` (logic in `netlify/lib/payments_core.mjs`), which refuse
-everything unless the site's environment variables say `PAYMENTS_ENABLED=true` with a Stripe **test** key (`sk_test_…`);
-a live key is refused in this build.
+side is the **studio store** on the studio site (repo `LUCID217/ets-site`, `docs/store.md`): Netlify Functions `store`,
+`create-checkout` and `stripe-webhook`, one per studio, used by every ETS game. This repo has no payment functions.
 
-- **Catalogue:** the seven items of `docs/design/store-and-ads.md` section 3, prices and contents in one server-side
-  file, `netlify/lib/catalogue.mjs` (proposals until the price re-model). The page shows what the `store` function sends
-  and only ever sends an item id: never a price.
-- **Buying:** ⚙️ → 💎 Store (signed in) → an item → one confirm (item, price in AUD, the month's total after it) →
-  `create-checkout` builds a Stripe Checkout Session from the catalogue → Stripe's hosted page → back to `?checkout=done`,
-  which only makes the game ask the server (it grants nothing).
-- **Granting:** `stripe-webhook` checks Stripe's signature (and test mode, the amount, currency, item and keeper of a
-  session it made) and on `checkout.session.completed` marks the purchase paid and makes one grant per session (a
-  replay grants nothing). The game asks `store` on load, after a sign-in and after a checkout return; it claims new grants
-  under a claim id kept in `mft_store` before asking (a lost answer is retried with the same id), adds them through
-  `wallet.js` and records their ids in the save's `grantsApplied` (schema 12 field) in the same save.
-- **Lasting items:** the starter pack (once per account; its founder banner) and Lantern Night are read from the
-  purchase record, never from the save. Lantern Night is also earned at `CONFIG.payments.themeEarnedAtSpecies` (60)
-  species. The banner and the theme's look are not drawn yet (placeholders, brief 096 report).
-- **Limits:** A$100 a month per account (Australia's month), counting paid purchases and checkouts still open, enforced
-  by `create-checkout`. A full refund marks the purchase refunded: an unclaimed grant is cancelled and a one-off item
-  goes; essence and relics already applied stay (design 6d). A dispute pauses purchases on the account.
-- **Server:** `supabase/migrations/20261213000000_payments.sql` (`purchases`, `grants`, `stripe_events`; RLS on with no
-  policy: only the functions' service-role key reads or writes them). Not run anywhere yet.
+- **Where the game calls:** `CONFIG.store`: `testBase` on deploy previews and localhost, `liveBase`
+  (`https://ebontidestudios.com`) on `liveHost` only, nothing anywhere else (portal builds also force accounts and the
+  store off). Every call carries `?game=mft`; the studio site allows only this game's origins (CORS) and sends the keeper
+  back to the calling origin after Stripe.
+- **Catalogue:** the seven items of `docs/design/store-and-ads.md` section 3 (five on sale), prices and contents in
+  ets-site `netlify/store/games/mft.mjs`. The page shows what `store` sends and only ever sends an item id. Prices show as
+  A$ only.
+- **Buying:** ⚙️ → 💎 Store (signed in) → an item → one confirm (item, price in A$, the month's total after it) →
+  `create-checkout` (item id + an attempt id; a retry sends the same attempt, so no second Checkout Session) → Stripe's
+  hosted page → back to `?checkout=done`, which only makes the game ask the server (it grants nothing).
+- **Granting:** the webhook marks the purchase paid and makes one grant per session. The game asks `store` on load,
+  after a sign-in and after a checkout return; it claims new grants under a claim id kept in `mft_store` before asking
+  (a lost answer is retried with the same id), adds them through `wallet.js` and records their ids in the save's
+  `grantsApplied` (schema 12 field) in the same save.
+- **Lasting items:** the starter pack and Lantern Night are read from the purchase record, never from the save; both are
+  held off sale until drawn (purchases review 2 H3).
+- **Limits:** A$100 a month per account across every studio game; once-only items are once per account per game. Refunds
+  and disputes as in ADR 0018.
+- **Tests:** the page tests route the studio address to `tests/studio_store/` (a copy of ets-site's `netlify/store/` for
+  the tests only); the server's own tests live in ets-site (`tests/store.test.mjs`).
 
 ## Tests
 

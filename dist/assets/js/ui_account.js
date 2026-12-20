@@ -4,7 +4,7 @@
 // shows and asks. Hidden entirely while CONFIG.accounts.enabled is false.
 // ============================================================================
 
-import { accountsOn, accountState, startAccounts, requestSignIn, signOut, uploadNow, keepThisDevice, keepCloud } from './accounts.js?v=125c6238';
+import { accountsOn, accountState, startAccounts, requestSignIn, signOut, uploadNow, keepThisDevice, keepCloud } from './accounts.js?v=5ea7ed7a';
 import { noteTransferDone } from 'save';
 import { openModal, closeModal, esc, fmt, toast } from 'ui';
 

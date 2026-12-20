@@ -2,7 +2,7 @@
 // tests/fake_supabase.mjs — a local fake of the parts of the Supabase API the game uses (brief 094): the email
 // magic link (GoTrue /auth/v1/otp, /user, /token, /logout) and the cloud_saves table through PostgREST, with the
 // row-level security (a token reads and writes only its own row) and the no-downgrade trigger of
-// supabase/migrations/20261211000000_cloud_saves.sql. Served to a page through Playwright routing, never the network.
+// the studio's migrations (ets-site supabase/migrations/: cloud saves keyed (user_id, game)). Served to a page through Playwright routing, never the network.
 // ============================================================================
 
 import { createHash } from 'node:crypto';
@@ -53,7 +53,7 @@ export function createFakeSupabase() {
     /** A code issued to `email` for a challenge made outside any page (an attacker's own link). */
     challengeFor(verifier) { return createHash('sha256').update(verifier).digest('base64url'); },
     /** Put a row straight into the table (another device's save). */
-    seed(email, row) { rows.set(fake.userId(email), { ...row, user_id: fake.userId(email), updated_at: new Date().toISOString() }); },
+    seed(email, row) { rows.set(fake.userId(email), { ...row, user_id: fake.userId(email), game: 'mft', updated_at: new Date().toISOString() }); },
     /** Brief 096: who an access token belongs to ({ id, email } or null), as GoTrue's /auth/v1/user answers. */
     userForToken(t) {
       const id = tokens.get(t);
@@ -115,6 +115,10 @@ export function createFakeSupabase() {
       const eq = k => { const v = q.get(k); return v && v.startsWith('eq.') ? v.slice(3) : null; };
       const pick = row => ({ stamp: row.stamp, ...(q.get('select') && q.get('select') !== 'stamp' ? row : {}) });
       if (!who) return json(route, 401, { message: 'JWT required' });
+      // The studio project (ets-site migration 20261221000000): one row per keeper per game, key (user_id, game). The
+      // game must name itself on every call; this fake holds MFT's rows only.
+      if (req.method() !== 'POST' && eq('game') !== 'mft') return json(route, 400, { message: 'fake: no game=eq.mft filter' });
+      if (req.method() === 'POST' && (q.get('on_conflict') !== 'user_id,game' || !body || body.game !== 'mft')) return json(route, 400, { message: 'fake: insert without game' });
       if (req.method() === 'GET') {
         const row = rows.get(eq('user_id'));
         return json(route, 200, row && row.user_id === who ? [pick(row)] : []); // RLS: only your own row
@@ -133,6 +137,7 @@ export function createFakeSupabase() {
         if (!row || row.user_id !== who || (eq('stamp') !== null && row.stamp !== eq('stamp')) || row.version > vmax) return json(route, 200, []);
         if (body.version < row.version) return json(route, 400, { code: 'P0001', message: 'cloud save is from a newer version' }); // the trigger
         if (body.user_id && body.user_id !== row.user_id) return json(route, 400, { code: 'P0001', message: 'can\'t move' });
+        if (body.game && body.game !== row.game) return json(route, 400, { code: 'P0001', message: 'can\'t move to another game' });
         const next = { ...row, ...body, user_id: row.user_id, updated_at: new Date().toISOString() };
         rows.set(id, next);
         if (fake.dropAnswers) return route.abort('connectionreset');

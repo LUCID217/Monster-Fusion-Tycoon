@@ -7,9 +7,9 @@
 // ============================================================================
 
 import { CONFIG } from 'config';
-import { paymentsOn, storeState, refreshStore, buy, daysOfPlay, startPayments } from './payments.js?v=ebe30975';
+import { paymentsOn, storeState, refreshStore, buy, daysOfPlay, startPayments } from './payments.js?v=2eac5b60';
 import { openModal, closeModal, confirmModal, esc, fmt, toast, currencyIcon, renderResources } from 'ui';
-import { showAccountModal, menuButton, startAccountsUi } from './ui_account.js?v=0958517f';
+import { showAccountModal, menuButton, startAccountsUi } from './ui_account.js?v=49452cb0';
 
 const aud = cents => 'A$' + (cents / 100).toFixed(2);
 
@@ -70,7 +70,7 @@ export async function showStoreModal() {
   body.querySelectorAll('.store-buy').forEach(b => b.addEventListener('click', () => {
     const it = st.items.find(i => i.id === b.dataset.item);
     if (!it) return;
-    confirmModal(`Buy <b>${esc(it.name)}</b> for <b>${esc(aud(it.cents))}</b> (GST included)?<br>
+    confirmModal(`Buy <b>${esc(it.name)}</b> for <b>${esc(aud(it.cents))}</b>?<br>
       <span class="dim">This month's total after it: ${esc(aud(st.spentCents + it.cents))} of ${esc(aud(st.capCents))}.
       You pay on Stripe's secure page.</span>`, async () => {
       const res = await buy(it.id);

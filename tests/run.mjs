@@ -9628,235 +9628,69 @@ await test('brief 101 (report 113 E3): a save with markup in every string field 
   await ctx.close();
 });
 
-// --- Brief 096: payments in Stripe test mode, against a local fake (tests/fake_payments.mjs) and Stripe-shaped webhook
-// fixtures (tests/fixtures/stripe/). The server code under test is netlify/lib/payments_core.mjs, as the functions run it.
-const PAY = await import('../netlify/lib/payments_core.mjs');
-const { ITEMS: PAY_ITEMS, LIMITS: PAY_LIMITS } = await import('../netlify/lib/catalogue.mjs');
-const { createFakePayments, TEST_ENV, webhookRequest, fixture: stripeFixture } = await import('./fake_payments.mjs');
+// --- Brief 096: payments, game side. The server is the studio store (ets-site, ADR 0019); the page tests route the
+// studio address to tests/studio_store/ (a copy of its server code) over a local fake of Supabase and Stripe. The
+// server's own tests (forged webhooks, replays, prices, refunds, the cap, once-only, the switch, CORS, games) live in
+// ets-site tests/store.test.mjs.
+const PAY = await import('./studio_store/core.mjs');
+const { GAMES: PAY_GAMES } = await import('./studio_store/catalogues.mjs');
+const PAY_ITEMS = PAY_GAMES.mft.items;
+const { createFakePayments, TEST_ENV, PREVIEW_CTX, webhookRequest } = await import('./studio_store/fake_payments.mjs');
+const STORE_BASE = 'https://store.example.test'; // CONFIG.store.testBase in these tests (a different origin, as on a preview)
 const KEEPER = '00000000-0000-4000-8000-0000000000a1';
-const fnReq = (name, { method = 'GET', token = null, body } = {}) => new Request(`https://game.example.test/.netlify/functions/${name}`, {
+let attemptSeq = 0;
+/** A request to a studio store function as the game page sends it (cross-origin from the dev server, ?game=mft). */
+const fnReq = (name, { method = 'GET', token = null, body } = {}) => new Request(`${STORE_BASE}/.netlify/functions/${name}?game=mft`, {
   method, body: body === undefined ? undefined : JSON.stringify(body),
-  headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+  headers: { origin: 'http://localhost:8000', ...(token ? { authorization: 'Bearer ' + token } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
 });
 const resJson = async p => { const r = await p; return { status: r.status, data: await r.json() }; };
-/** Open a checkout for `item` and return its session id (asserting it opened). */
-async function payOpen(fake, tok, item, extraBody = {}) {
-  const r = await resJson(await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item, ...extraBody } }), TEST_ENV, fake.deps()));
-  assert(r.status === 200 && /^https:\/\/checkout\.stripe\.test\//.test(r.data.url), `checkout for ${item}: ${JSON.stringify(r)}`);
-  return fake.sessions[fake.sessions.length - 1].id;
-}
+/** Open a checkout for `item` through the copied server (as the store would for this keeper). */
+const checkoutFor = (fpay, tok, item, deps = fpay.deps()) => resJson(PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item, attempt: 'test-attempt-' + String(++attemptSeq).padStart(8, '0') } }), TEST_ENV, deps, PREVIEW_CTX));
 // Signed at the fake's "now" (the webhook checks the timestamp against the same clock).
-const hook = async (fake, ev, opts = {}) => resJson(await PAY.handleWebhook(webhookRequest(ev, { tSec: Math.floor(fake.now().getTime() / 1000), ...opts }), TEST_ENV, fake.deps()));
-const storeOf = async (fake, tok) => resJson(await PAY.handleStore(fnReq('store', { token: tok }), TEST_ENV, fake.deps()));
+const hook = async (fake, ev, opts = {}) => resJson(await PAY.handleWebhook(webhookRequest(ev, { tSec: Math.floor(fake.now().getTime() / 1000), ...opts }), TEST_ENV, fake.deps(), PREVIEW_CTX));
 
-await test('brief 096: a forged webhook (bad signature, wrong secret, old timestamp, changed body, live mode) grants nothing; a real-shaped signed one grants once', async () => {
-  const fake = createFakePayments();
-  const tok = fake.token(KEEPER);
-  const sid = await payOpen(fake, tok, 'satchel');
-  const ev = fake.completedEvent(sid);
-  const raw = JSON.stringify(ev);
-  for (const [what, opts] of [
-    ['wrong secret', { secret: 'whsec_attacker' }],
-    ['old timestamp', { tSec: Math.floor(Date.now() / 1000) - 3600 }],
-    ['future timestamp', { tSec: Math.floor(Date.now() / 1000) + 3600 }],
-  ]) {
-    const r = await hook(fake, ev, opts);
-    assert(r.status === 400, `${what}: answered ${r.status}`);
-  }
-  // A signature for one body on another body (an attacker changes the item or amount).
-  const good = webhookRequest(ev).headers.get('stripe-signature');
-  const changed = raw.replace('"satchel"', '"chest"');
-  const r1 = await PAY.handleWebhook(new Request('https://x.test/', { method: 'POST', body: changed, headers: { 'stripe-signature': good } }), TEST_ENV, fake.deps());
-  assert(r1.status === 400, `a changed body answered ${r1.status}`);
-  const r2 = await PAY.handleWebhook(new Request('https://x.test/', { method: 'POST', body: raw, headers: { 'stripe-signature': 'v1=' + 'a'.repeat(64) } }), TEST_ENV, fake.deps());
-  assert(r2.status === 400, `no timestamp answered ${r2.status}`);
-  const r3 = await PAY.handleWebhook(new Request('https://x.test/', { method: 'POST', body: raw }), TEST_ENV, fake.deps());
-  assert(r3.status === 400, `no signature answered ${r3.status}`);
-  const live = JSON.parse(raw); live.livemode = true;
-  const r4 = await hook(fake, live);
-  assert(r4.status === 200 && r4.data.ignored === 'livemode', `a live-mode event: ${JSON.stringify(r4)}`);
-  const noSecret = await PAY.handleWebhook(webhookRequest(ev), { ...TEST_ENV, STRIPE_WEBHOOK_SECRET: '' }, fake.deps());
-  assert(noSecret.status === 503, 'no webhook secret must refuse every event');
-  assert(fake.grants.size === 0 && fake.purchases.get(sid).status === 'open', 'a forged event changed the record');
-  const ok = await hook(fake, ev);
-  assert(ok.status === 200 && ok.data.done === 'granted', `the signed event: ${JSON.stringify(ok)}`);
-  assert(fake.grants.size === 1 && fake.purchases.get(sid).status === 'paid', 'the signed event did not grant');
-  // Stripe's own fixture as written (a session this server never made) grants nothing.
-  const stranger = await hook(fake, stripeFixture('checkout.session.completed'));
-  assert(stranger.status === 200 && stranger.data.ignored === 'unknown-session' && fake.grants.size === 1, `an unknown session: ${JSON.stringify(stranger)}`);
-});
-
-await test('brief 096: a replayed event, or a second event for the same paid session, grants once; the game claims a grant once and a retried claim (same id) gets the same grant, never a second', async () => {
-  const fake = createFakePayments();
-  const tok = fake.token(KEEPER);
-  const sid = await payOpen(fake, tok, 'pouch');
-  const ev = fake.completedEvent(sid);
-  const a = await hook(fake, ev), b = await hook(fake, ev);
-  const again = { ...ev, id: ev.id + '_x', type: 'checkout.session.async_payment_succeeded' };
-  const c = await hook(fake, again);
-  assert(a.data.done === 'granted' && b.data.done === 'already' && c.data.done === 'already', `replays: ${a.data.done} ${b.data.done} ${c.data.done}`);
-  assert(fake.grants.size === 1, `${fake.grants.size} grants`);
-  const st = await storeOf(fake, tok);
-  assert(st.status === 200 && st.data.grants.length === 1 && st.data.grants[0].contents.essence === 100, `store: ${JSON.stringify(st.data.grants)}`);
-  const gid = st.data.grants[0].id;
-  const claim = (id, ids) => resJson(PAY.handleStore(fnReq('store', { method: 'POST', token: tok, body: { claim: id, grants: ids } }), TEST_ENV, fake.deps()));
-  const c1 = await claim('claim-aaaaaaaaaaaaaaaa', [gid]);
-  const c2 = await claim('claim-aaaaaaaaaaaaaaaa', [gid]);
-  const c3 = await claim('claim-bbbbbbbbbbbbbbbb', [gid]);
-  assert(c1.data.grants.length === 1 && c2.data.grants.length === 1 && c2.data.grants[0].id === gid, 'the same claim id must return the same grant');
-  assert(c3.data.grants.length === 0, 'another claim id got an already-claimed grant');
-  assert((await storeOf(fake, tok)).data.grants.length === 0, 'a claimed grant is still offered');
-  // Another keeper can't claim it, nor see it.
-  const other = fake.token('00000000-0000-4000-8000-0000000000b2');
-  const steal = await resJson(PAY.handleStore(fnReq('store', { method: 'POST', token: other, body: { claim: 'claim-cccccccccccccccc', grants: [gid] } }), TEST_ENV, fake.deps()));
-  assert(steal.data.grants.length === 0, 'another keeper claimed the grant');
-});
-
-await test('brief 096: the client never sets a price: a price, amount or currency in the body is ignored, an unknown item is refused, and a paid event whose amount isn\'t the catalogue\'s grants nothing', async () => {
-  const fake = createFakePayments();
-  const tok = fake.token(KEEPER);
-  const sid = await payOpen(fake, tok, 'chest', { price: 1, cents: 1, amount: 1, unit_amount: 1, currency: 'usd', contents: { essence: 999999 } });
-  const s = fake.sessions[fake.sessions.length - 1];
-  const chest = PAY_ITEMS.find(i => i.id === 'chest');
-  assert(s.cents === chest.cents && fake.purchases.get(sid).cents === chest.cents && fake.purchases.get(sid).currency === 'aud', `session: ${JSON.stringify(s)}`);
-  const bad = await resJson(await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item: 'free-chest', price: 0 } }), TEST_ENV, fake.deps()));
-  assert(bad.status === 400 && fake.sessions.length === 1, `an unknown item: ${JSON.stringify(bad)}`);
-  const anon = await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', body: { item: 'pouch' } }), TEST_ENV, fake.deps());
-  assert(anon.status === 401, `no sign-in answered ${anon.status}`);
-  const cheap = await hook(fake, fake.completedEvent(sid, { amount_total: 1 }));
-  assert(cheap.data.done === 'mismatch' && fake.grants.size === 0, `a wrong amount: ${JSON.stringify(cheap)}`);
-  const sid2 = await payOpen(fake, tok, 'pouch');
-  const usd = await hook(fake, fake.completedEvent(sid2, { currency: 'usd' }));
-  const sid3 = await payOpen(fake, tok, 'pouch');
-  const swapped = await hook(fake, fake.completedEvent(sid3, { metadata: { item: 'chest', user_id: KEEPER } }));
-  assert(usd.data.done === 'mismatch' && swapped.data.done === 'mismatch' && fake.grants.size === 0, 'a wrong currency or item granted');
-  const pending = await hook(fake, fake.completedEvent(await payOpen(fake, tok, 'pouch'), { payment_status: 'unpaid' }));
-  assert(pending.data.ignored === 'unpaid' && fake.grants.size === 0, 'an unpaid session granted');
-});
-
-await test('brief 096: a full refund takes the item back: an unclaimed grant is cancelled, the starter pack\'s founder banner goes; claimed essence is not clawed back (design 6d); a dispute pauses purchases', async () => {
-  const fake = createFakePayments(); fake.sellHeld = true; // H3: held off sale; the rule is still tested
-  const tok = fake.token(KEEPER);
-  const starter = await payOpen(fake, tok, 'starter');
-  await hook(fake, fake.completedEvent(starter));
-  let st = await storeOf(fake, tok);
-  assert(st.data.entitlements.founderBanner === true, 'the starter pack did not give the banner');
-  const gid = st.data.grants[0].id;
-  await PAY.handleStore(fnReq('store', { method: 'POST', token: tok, body: { claim: 'claim-dddddddddddddddd', grants: [gid] } }), TEST_ENV, fake.deps());
-  const satchel = await payOpen(fake, tok, 'satchel');
-  await hook(fake, fake.completedEvent(satchel));
-  const r1 = await hook(fake, fake.refundEvent(starter));
-  const r2 = await hook(fake, fake.refundEvent(satchel));
-  assert(r1.data.done === 'refunded' && r2.data.done === 'refunded', `refunds: ${r1.data.done} ${r2.data.done}`);
-  st = await storeOf(fake, tok);
-  assert(!st.data.entitlements.founderBanner, 'the banner stayed after a refund');
-  assert(st.data.grants.length === 0 && fake.grants.get(satchel).status === 'cancelled', 'the unclaimed satchel grant was not cancelled');
-  assert(fake.grants.get(starter).status === 'granted' && fake.grants.get(starter).claim_id, 'a claimed grant was changed');
-  assert(st.data.items.find(i => i.id === 'starter').owned === false, 'a refunded starter pack still shows owned');
-  // A partial refund is left for a person.
-  const pouch = await payOpen(fake, tok, 'pouch');
-  await hook(fake, fake.completedEvent(pouch));
-  const part = fake.refundEvent(pouch); part.data.object.refunded = false; part.data.object.amount_refunded = 100;
-  assert((await hook(fake, part)).data.done === 'partial' && fake.purchases.get(pouch).status === 'paid', 'a partial refund took the item');
-  // A dispute: purchases stop on the account.
-  const disp = fixture096Dispute(fake.purchases.get(pouch).payment_intent);
-  assert((await hook(fake, disp)).data.done === 'disputed', 'the dispute was not recorded');
-  const blocked = await resJson(await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item: 'pouch' } }), TEST_ENV, fake.deps()));
-  assert(blocked.status === 403 && blocked.data.error === 'disputed' && (await storeOf(fake, tok)).data.blocked, `after a dispute: ${JSON.stringify(blocked)}`);
-});
-function fixture096Dispute(pi) {
-  return { id: 'evt_test_dispute_' + pi, object: 'event', livemode: false, type: 'charge.dispute.created',
-    data: { object: { id: 'dp_test_1', object: 'dispute', payment_intent: pi, amount: 299, currency: 'aud', livemode: false, status: 'needs_response' } } };
-}
-
-await test('brief 096: the monthly cap (A$100, Australia\'s month) holds on the server, counting paid purchases and open checkouts; a new month starts again', async () => {
-  const fake = createFakePayments();
-  fake.clock = new Date('2026-12-14T02:00:00Z');
-  const tok = fake.token(KEEPER);
-  const chest = PAY_ITEMS.find(i => i.id === 'chest').cents;
-  const n = Math.floor(PAY_LIMITS.monthlyCapCents / chest); // 5 chests = A$99.95
-  for (let i = 0; i < n - 1; i++) assert((await hook(fake, fake.completedEvent(await payOpen(fake, tok, 'chest')))).data.done === 'granted', `chest ${i} not paid`);
-  await payOpen(fake, tok, 'chest'); // the 5th is still open: it counts
-  const over = await resJson(await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item: 'pouch' } }), TEST_ENV, fake.deps()));
-  assert(over.status === 403 && over.data.error === 'cap' && over.data.spentCents === n * chest, `over the cap: ${JSON.stringify(over)}`);
-  const st = await storeOf(fake, tok);
-  assert(st.data.spentCents === n * chest && st.data.capCents === PAY_LIMITS.monthlyCapCents, `store: ${st.data.spentCents}/${st.data.capCents}`);
-  // The open checkout expires (Stripe's 30 minutes): its room comes back.
-  fake.clock = new Date(fake.clock.getTime() + 40 * 60000);
-  await payOpen(fake, tok, 'pouch');
-  // 1 Jan in Sydney is still 31 Dec in UTC: the cap counts Australia's month.
-  fake.clock = new Date('2026-12-31T14:30:00Z');
-  const sameMonthUtc = await resJson(await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item: 'chest' } }), TEST_ENV, fake.deps()));
-  assert(sameMonthUtc.status === 200, `a new Sydney month was still capped: ${JSON.stringify(sameMonthUtc)}`);
-  assert(PAY.monthStartIso(new Date('2026-12-31T14:30:00Z')) === '2026-12-31T13:00:00.000Z', `Sydney month start: ${PAY.monthStartIso(new Date('2026-12-31T14:30:00Z'))}`);
-  assert(PAY.monthStartIso(new Date('2026-07-15T00:00:00Z')) === '2026-06-30T14:00:00.000Z', 'Sydney winter month start');
-});
-
-await test('brief 096: the starter pack can\'t be bought twice: a second checkout is refused while one is open or paid, and a second paid session (two tabs) is kept for refund without a second grant', async () => {
-  const fake = createFakePayments(); fake.sellHeld = true; // H3: held off sale; the rule is still tested
-  fake.clock = new Date('2026-12-14T02:00:00Z');
-  const tok = fake.token(KEEPER);
-  const a = await payOpen(fake, tok, 'starter');
-  const twice = await resJson(await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item: 'starter' } }), TEST_ENV, fake.deps()));
-  assert(twice.status === 409 && twice.data.error === 'once', `while open: ${JSON.stringify(twice)}`);
-  fake.clock = new Date(fake.clock.getTime() + 40 * 60000); // the first checkout's page is left open past its expiry
-  const b = await payOpen(fake, tok, 'starter');
-  await hook(fake, fake.completedEvent(b));
-  const late = await hook(fake, fake.completedEvent(a)); // Stripe still completes the first (paid at the last second)
-  assert(late.data.done === 'duplicate' && fake.purchases.get(a).status === 'duplicate', `the second paid starter: ${JSON.stringify(late)}`);
-  assert([...fake.grants.values()].filter(g => g.item === 'starter').length === 1, 'two starter grants');
-  const third = await resJson(await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item: 'starter' } }), TEST_ENV, fake.deps()));
-  assert(third.status === 409, `after paying: ${third.status}`);
-  const st = await storeOf(fake, tok);
-  assert(st.data.items.find(i => i.id === 'starter').owned && !st.data.items.find(i => i.id === 'pouch').owned, 'owned flags');
-});
-
-await test('brief 096: switched off (or without a Stripe TEST key) every payment function refuses; the shipped config has payments off, in test mode, with no price in the page', async () => {
-  const fake = createFakePayments();
-  const tok = fake.token(KEEPER);
-  for (const [what, env] of [['off', { ...TEST_ENV, PAYMENTS_ENABLED: 'false' }], ['unset', {}], ['live key', { ...TEST_ENV, STRIPE_SECRET_KEY: 'sk_live_x' }], ['no key', { ...TEST_ENV, STRIPE_SECRET_KEY: '' }], ['no return address (review 097 F2: Netlify\'s URL is production\'s)', { ...TEST_ENV, STORE_RETURN_URL: '' }]]) {
-    const c = await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item: 'pouch' } }), env, fake.deps());
-    const s = await PAY.handleStore(fnReq('store', { token: tok }), env, fake.deps());
-    assert(c.status === 503 && s.status === 503, `${what}: create-checkout ${c.status}, store ${s.status}`);
-  }
-  assert(fake.sessions.length === 0, 'a session was made while off');
+await test('studio store (ADR 0019): the shipped config has payments off in test mode, names the game and the store addresses; the page carries no catalogue; this repo has no payment functions or server keys', async () => {
   const cfg = await readFile(join(ROOT, 'js', 'config.js'), 'utf8');
   assert(/payments: \{\n    enabled: false,\n    mode: 'test',/.test(cfg), 'CONFIG.payments must ship enabled: false, mode: test');
+  assert(/store: \{\n    game: 'mft',\n    testBase: '[^']*',\n    liveBase: 'https:\/\/ebontidestudios\.com',\n    liveHost: 'monsterfusion\.ebontidestudios\.com',/.test(cfg), 'CONFIG.store');
   const page = readFileSync(join(ROOT, 'dist', 'monster-fusion-tycoon.html'), 'utf8');
   for (const it of PAY_ITEMS) assert(!page.includes(`cents: ${it.cents}`) && !page.includes(`'${it.name}'`), `the page carries the catalogue (${it.id})`);
-  for (const f of ['create-checkout', 'stripe-webhook', 'store']) {
-    const src = await readFile(join(ROOT, 'netlify', 'functions', f + '.mjs'), 'utf8');
-    assert(/process\.env/.test(src) && !/sk_(test|live)_|whsec_|service_role/i.test(src), `${f}: a secret in the source`);
-  }
-  for (const f of await readdir(join(ROOT, 'netlify', 'lib'))) {
-    const src = await readFile(join(ROOT, 'netlify', 'lib', f), 'utf8');
-    assert(!/(sk|rk)_(test|live)_[A-Za-z0-9]{6,}|whsec_[A-Za-z0-9]{6,}|eyJ[A-Za-z0-9_-]{20,}/.test(src), `netlify/lib/${f}: a key in the source`);
+  assert(!existsSync(join(ROOT, 'netlify')), 'payment functions are back in this repo (they live on the studio site)');
+  assert(!/GST/.test(await readFile(join(ROOT, 'js', 'ui_store.js'), 'utf8')), 'the store says GST (not registered: prices are A$ only)');
+  assert(!/\[functions\]/.test(await readFile(join(ROOT, 'netlify.toml'), 'utf8')), 'netlify.toml still configures functions');
+  const files = [join(ROOT, 'dist', 'monster-fusion-tycoon.html'), ...(await readdir(join(ROOT, 'dist', 'assets', 'js'))).map(f => join(ROOT, 'dist', 'assets', 'js', f)), ...(await readdir(join(ROOT, 'js'))).filter(f => f.endsWith('.js')).map(f => join(ROOT, 'js', f))];
+  for (const f of files) {
+    const src = await readFile(f, 'utf8');
+    assert(!/(sk|rk)_(test|live)_[A-Za-z0-9]{6,}|whsec_[A-Za-z0-9]{6,}|sb_secret_|service_role/.test(src), `${f}: a server secret`);
   }
 });
 
-// The game side, end to end: the page with accounts and payments switched on, the fake Supabase for sign-in, and the
-// payment functions routed to the real handlers over the local fake.
+// The game side, end to end: the page with accounts and payments switched on (testBase = STORE_BASE, another origin, as
+// on a deploy preview), the fake Supabase for sign-in, and the studio store's functions routed to the copied handlers.
 function paymentsOnSetup(fsb, fpay, { dropClaimAnswer = null, seen = [] } = {}) {
   return async ctx => {
     await fsb.attach(ctx);
     const src = await readFile(join(ROOT, 'js', 'config.js'), 'utf8');
     const on = src.replace("    enabled: false,\n    supabaseUrl: '',", `    enabled: true,\n    supabaseUrl: '${FAKE_URL}',`)
       .replace("    anonKey: '',", `    anonKey: '${FAKE_ANON}',`)
-      .replace("  payments: {\n    enabled: false,", '  payments: {\n    enabled: true,');
-    if (!on.includes('payments: {\n    enabled: true,')) throw new Error('payments block in config.js not found');
+      .replace("  payments: {\n    enabled: false,", '  payments: {\n    enabled: true,')
+      .replace("    testBase: '',", `    testBase: '${STORE_BASE}',`);
+    if (!on.includes('payments: {\n    enabled: true,') || !on.includes(`testBase: '${STORE_BASE}'`)) throw new Error('payments or store block in config.js not found');
     await ctx.route(/\/js\/config\.js(\?.*)?$/, route => route.fulfill({ contentType: 'text/javascript', body: on }));
     const deps = fpay.deps();
     deps.auth = { async userFor(t) { return fsb.userForToken(t); } };
-    await ctx.route(/\/\.netlify\/functions\/([a-z-]+)$/, async route => {
+    await ctx.route(new RegExp('^' + STORE_BASE.replace(/\./g, '\\.') + '/'), async route => {
       const rq = route.request();
-      const name = /functions\/([a-z-]+)$/.exec(rq.url())[1];
-      seen.push({ name, method: rq.method(), body: rq.postData() });
-      const req = new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: rq.method() === 'GET' ? undefined : rq.postData() || '' });
+      const m = /\/\.netlify\/functions\/([a-z-]+)\?game=([a-z0-9-]+)$/.exec(rq.url());
+      const name = m && m[1];
+      if (rq.method() !== 'OPTIONS') seen.push({ name, method: rq.method(), body: rq.postData(), url: rq.url(), origin: rq.headers().origin });
+      const req = new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'OPTIONS'].includes(rq.method()) ? undefined : rq.postData() || '' });
       const h = name === 'store' ? PAY.handleStore : name === 'create-checkout' ? PAY.handleCreateCheckout : null;
       if (!h) return route.fulfill({ status: 404, body: '' });
-      const res = await h(req, TEST_ENV, deps);
+      const res = await h(req, TEST_ENV, deps, PREVIEW_CTX);
       if (dropClaimAnswer && name === 'store' && rq.method() === 'POST' && dropClaimAnswer.n-- > 0) return route.abort('connectionreset'); // handled, answer lost
-      return route.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() });
+      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() });
     });
     await ctx.route('https://checkout.stripe.test/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Stripe test checkout</title><p>fake checkout' }));
   };
@@ -9864,45 +9698,7 @@ function paymentsOnSetup(fsb, fpay, { dropClaimAnswer = null, seen = [] } = {}) 
 const essenceOf = page => page.evaluate(() => import('/js/state.js').then(({ S }) => S.resources.essence));
 const savedEssence = page => page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')).resources.essence);
 
-await test('purchases review 2 H3: the starter pack (founder banner) and Lantern Night are held off sale: not listed, a checkout is refused, the ids stay reserved', async () => {
-  const fake = createFakePayments();
-  const tok = fake.token(KEEPER);
-  const st = await storeOf(fake, tok);
-  assert(st.status === 200 && st.data.items.length === 5 && !st.data.items.some(i => i.id === 'starter' || i.id === 'lantern-night'), `listed: ${JSON.stringify(st.data.items && st.data.items.map(i => i.id))}`);
-  for (const item of ['starter', 'lantern-night']) {
-    const r = await resJson(PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item } }), TEST_ENV, fake.deps()));
-    assert(r.status === 400 && r.data.error === 'item', `${item}: ${JSON.stringify(r)}`);
-  }
-  assert(fake.sessions.length === 0, 'a session was made for a held item');
-  assert(PAY_ITEMS.find(i => i.id === 'starter').entitlement === 'founderBanner' && PAY_ITEMS.find(i => i.id === 'lantern-night').entitlement === 'lanternNight', 'the held ids must stay reserved');
-});
-
-await test('purchases review 2 M1: a new-format sb_secret_ service key goes on apikey only; the legacy service_role JWT keeps both headers', async () => {
-  const { serviceHeaders } = await import(pathToFileURL(join(ROOT, 'netlify', 'lib', 'live_deps.mjs')).href);
-  const n = serviceHeaders('sb_secret_abc'), l = serviceHeaders('eyJhbGciOiJIUzI1NiJ9.x.y');
-  assert(JSON.stringify(n) === JSON.stringify({ apikey: 'sb_secret_abc' }), `new key: ${JSON.stringify(n)}`);
-  assert(l.apikey === 'eyJhbGciOiJIUzI1NiJ9.x.y' && l.Authorization === 'Bearer eyJhbGciOiJIUzI1NiJ9.x.y', `legacy key: ${JSON.stringify(l)}`);
-});
-
-await test('purchases review 2 H1: a test-mode store runs only on a deploy preview or localhost: the functions refuse production (context, return address or request host) and the page keeps accounts and the store off elsewhere', async () => {
-  const fake = createFakePayments();
-  const tok = fake.token(KEEPER);
-  const PREV = 'https://deploy-preview-32--mft.netlify.app/';
-  const at = (host, name, opts) => { const r = fnReq(name, opts); return new Request(r.url.replace('https://game.example.test/', host), { method: r.method, headers: r.headers, body: opts && opts.body !== undefined ? JSON.stringify(opts.body) : undefined }); };
-  for (const [what, env, host, want] of [
-    ['production context', { ...TEST_ENV, CONTEXT: 'production' }, 'https://game.example.test/', 'test-on-production'],
-    ['production return address', { ...TEST_ENV, STORE_RETURN_URL: 'https://monsterfusion.ebontidestudios.com/' }, 'https://game.example.test/', 'test-off-preview'],
-    ['request on the live host', TEST_ENV, 'https://monsterfusion.ebontidestudios.com/', 'test-off-preview'],
-    ['branch deploy', { ...TEST_ENV, STORE_RETURN_URL: 'https://main--mft.netlify.app/' }, 'https://main--mft.netlify.app/', 'test-off-preview'],
-  ]) {
-    const c = await resJson(PAY.handleCreateCheckout(at(host, 'create-checkout', { method: 'POST', token: tok, body: { item: 'pouch' } }), env, fake.deps()));
-    const s = await resJson(PAY.handleStore(at(host, 'store', { token: tok }), env, fake.deps()));
-    const w = await resJson(PAY.handleWebhook(new Request(host + '.netlify/functions/stripe-webhook', { method: 'POST', body: '{}' }), env, fake.deps()));
-    assert(c.status === 503 && c.data.error === want && s.status === 503 && s.data.error === want && w.status === 503, `${what}: ${JSON.stringify([c, s, w])}`);
-  }
-  assert(fake.sessions.length === 0, 'a session was made off a preview');
-  const ok = await resJson(PAY.handleStore(at(PREV, 'store', { token: tok }), { ...TEST_ENV, CONTEXT: 'deploy-preview', STORE_RETURN_URL: PREV }, fake.deps()));
-  assert(ok.status === 200, `a deploy preview should run the test store: ${JSON.stringify(ok)}`);
+await test('purchases review 2 H1 + studio store: a test-mode store runs only on a deploy preview or localhost; the store address is picked by host (testBase on previews and localhost, liveBase on the live host, none elsewhere); off a test host nothing is requested', async () => {
   // The page: accounts + payments on (test mode) served as 127.0.0.2 (a "live" host): no Store button, no request.
   const fsb = createFakeSupabase(), fpay = createFakePayments(), seen = [];
   const { page, ctx, errors } = await openPage(BASE.replace('localhost', '127.0.0.2'), { setup: paymentsOnSetup(fsb, fpay, { seen }) });
@@ -9914,6 +9710,13 @@ await test('purchases review 2 H1: a test-mode store runs only on a deploy previ
   assert(seen.length === 0, `payment requests off a test host: ${JSON.stringify(seen)}`);
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
+  // storeBase() by host, with the shipped config's addresses (testBase filled in for the test).
+  const net = await readFile(join(ROOT, 'js', 'net.js'), 'utf8');
+  assert(/export function storeBase\(\)/.test(net) && /testHost\(host\) \? st\.testBase : host === st\.liveHost \? st\.liveBase : ''/.test(net), 'storeBase picks by host');
+  const P = await openPage(BASE, { setup: paymentsOnSetup(createFakeSupabase(), createFakePayments()) });
+  const base = await P.page.evaluate(() => import('/js/net.js').then(n => n.storeBase()));
+  assert(base === STORE_BASE, `localhost store base: ${base}`);
+  await P.ctx.close();
 });
 
 await test('brief 096: switched off = no Store button and no request to a payment function (dev page and shipped bundle)', async () => {
@@ -9961,7 +9764,11 @@ await test('brief 096: the store screen shows the five items on sale with conten
   assert(/A\$9\.99/.test(cfm) && /total after it: A\$9\.99 of A\$100\.00/.test(cfm), 'the confirm dialog lacks the price or the month\'s total');
   await Promise.all([page.waitForURL(/checkout\.stripe\.test/), page.click('#cfm-yes')]);
   const co = seen.find(s => s.name === 'create-checkout');
-  assert(co && JSON.stringify(JSON.parse(co.body)) === JSON.stringify({ item: 'satchel' }), `create-checkout body: ${co && co.body}`);
+  const coBody = co && JSON.parse(co.body);
+  assert(coBody && JSON.stringify(Object.keys(coBody)) === '["item","attempt"]' && coBody.item === 'satchel' && /^[0-9a-f]{32}$/.test(coBody.attempt), `create-checkout body: ${co && co.body}`);
+  assert(co.url === `${STORE_BASE}/.netlify/functions/create-checkout?game=mft` && /^http:\/\/localhost:\d+$/.test(co.origin), `create-checkout went to ${co.url} from ${co.origin}`);
+  assert(fpay.sessions[0].successUrl === new URL(BASE).origin + '/?checkout=done', `return address: ${fpay.sessions[0].successUrl}`);
+  assert(seen.filter(x => x.name === 'store').every(x => /\?game=mft$/.test(x.url)), 'a store call without ?game=mft');
   const sid = fpay.sessions[0].id;
   // Back from Stripe before the webhook landed: the address grants nothing.
   await page.goto(BASE + '?checkout=done');
@@ -9993,8 +9800,7 @@ await test('brief 096: a claim whose answer is lost is retried with the same cla
   const e0 = await essenceOf(page);
   // Pay through the server as the store would (a session for this keeper), then the webhook.
   const tok = await page.evaluate(() => JSON.parse(localStorage.getItem('mft_account')).accessToken);
-  const r = await resJson(await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item: 'relic-trio' } }), TEST_ENV,
-    { ...fpay.deps(), auth: { async userFor(t) { return fsb.userForToken(t); } } }));
+  const r = await checkoutFor(fpay, tok, 'relic-trio', { ...fpay.deps(), auth: { async userFor(t) { return fsb.userForToken(t); } } });
   assert(r.status === 200, 'checkout');
   await hook(fpay, fpay.completedEvent(fpay.sessions[0].id));
   const relics0 = await page.evaluate(() => import('/js/state.js').then(({ S }) => S.resources.relics));
@@ -10026,7 +9832,7 @@ await test('brief 096: a claim whose answer is lost is retried with the same cla
 /** Pay for `item` as `email`'s keeper through the real handlers (checkout, then the signed webhook). Returns the grant id. */
 async function paidGrant(fsb, fpay, item, email = EMAIL) {
   const tok = fpay.token(fsb.userId(email), email);
-  const r = await resJson(await PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item } }), TEST_ENV, fpay.deps()));
+  const r = await checkoutFor(fpay, tok, item);
   assert(r.status === 200, `checkout ${item}: ${r.status}`);
   const sid = fpay.sessions[fpay.sessions.length - 1].id;
   assert((await hook(fpay, fpay.completedEvent(sid))).data.done === 'granted', 'webhook');
