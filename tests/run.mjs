@@ -4533,8 +4533,10 @@ async function shippedBoot(page, timeout = 15000) {
   await page.waitForTimeout(300);
   for (const sel of ['#help-close', '#tut-skip']) { const el = await page.$(sel); if (el) { await el.click().catch(() => {}); await page.waitForTimeout(100); } }
 }
-async function shippedOpen(base) {
+async function shippedOpen(base, { world = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+  // Ship item 17: the art-delivery tests watch the World map's creature cards; the rest open as a player does (home).
+  if (world) await ctx.addInitScript(() => { try { if (!localStorage.getItem('mft_ui.menagerieView')) localStorage.setItem('mft_ui.menagerieView', 'island'); } catch { /* no storage */ } });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -4847,7 +4849,7 @@ await test('shipped build over http (039): offline with the worker, a never-show
 /** Open the shipped build, wait for its worker to control the page, and seed report 049's save (4 habitats, 16
  *  creatures this browser has never shown, 12 placed). The caller sets st.pic and reloads. */
 async function shippedSeeded(base, seedBase) {
-  const o = await shippedOpen(base);
+  const o = await shippedOpen(base, { world: true });
   assert(await swControlled(o.page), `the service worker never controlled the page: ${swWhy}`);
   await o.page.evaluate(async seedBase => {
     const { S } = await import('state'); const { makeBaseCreature } = await import('creature');
@@ -5125,7 +5127,7 @@ await test('shipped build over http (9): manifest hashes match the picture bytes
     const wrong = [];
     for (const u of assets) {
       const url = new URL(u, base), v = url.searchParams.get('v'), p = decodeURIComponent(url.pathname);
-      const m = /^\/assets\/creatures\/(?:256|128)\/(.+)\.webp$/.exec(p);
+      const m = /^\/assets\/creatures\/(?:256|128|1024)\/(.+)\.webp$/.exec(p); // 1024 (ship item 5) carries the manifest version too; the home screen (17) asks for it
       const want = m ? CREATURE_ART[m[1]]?.[1] : existsSync(join(DIST, p)) ? sha1(readFileSync(join(DIST, p))) : null;
       if (!v || v !== want) wrong.push(`${u} (want v=${want})`);
     }
