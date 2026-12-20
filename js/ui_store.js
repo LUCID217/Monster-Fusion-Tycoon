@@ -1,5 +1,5 @@
 // ============================================================================
-// ui_store.js — ⚙️ → Store (brief 096, design sections 3 and 7): the seven cash items with what's in them, the price
+// ui_store.js — ⚙️ → Store (brief 096, design sections 3 and 7): the cash items the server lists (five on sale; H3 holds two) with what's in them, the price
 // and what they're worth in days of play; the month's spending against the cap; one confirm dialog per purchase with
 // the item, the price and the month's total after it. No countdowns, no "best value" badges, no scarcity.
 // Logic lives in payments.js; this module only shows and asks. Hidden entirely while payments are off.

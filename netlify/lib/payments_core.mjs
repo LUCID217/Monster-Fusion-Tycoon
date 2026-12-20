@@ -143,8 +143,8 @@ function entitlementsOf(purchases) {
 }
 
 /** What the store screen shows, built only from the catalogue (prices go to the page; nothing comes back). */
-function itemsFor(purchases, now) {
-  return ITEMS.map(i => {
+function itemsFor(purchases, now, all = false) {
+  return ITEMS.filter(i => all || i.onSale !== false).map(i => {
     const owned = i.once && purchases.some(p => p.item === i.id && (p.status === 'paid' || p.status === 'disputed'
       || (p.status === 'open' && Date.parse(p.expires_at) > now.getTime())));
     return { id: i.id, name: i.name, cents: i.cents, currency: CURRENCY, contents: { ...i.contents }, once: !!i.once, owned: !!owned };
@@ -164,11 +164,12 @@ export async function handleCreateCheckout(req, env, deps) {
   let body;
   try { body = JSON.parse(await req.text()); } catch { return json(400, { error: 'body' }); }
   const item = itemById(body && body.item);
-  if (!item) return json(400, { error: 'item' });
+  // H3: an item held off sale is refused (deps.sellHeld is a test seam for the once/refund rules; live deps never set it).
+  if (!item || (item.onSale === false && deps.sellHeld !== true)) return json(400, { error: 'item' });
   const now = deps.now ? deps.now() : new Date();
   const purchases = await deps.store.purchasesFor(who.id);
   if (purchases.some(p => p.status === 'disputed')) return json(403, { error: 'disputed' });
-  if (item.once && itemsFor(purchases, now).find(i => i.id === item.id).owned) return json(409, { error: 'once' });
+  if (item.once && itemsFor(purchases, now, true).find(i => i.id === item.id).owned) return json(409, { error: 'once' });
   const spent = spentCents(purchases, now);
   if (spent + item.cents > LIMITS.monthlyCapCents) return json(403, { error: 'cap', spentCents: spent, capCents: LIMITS.monthlyCapCents });
   const expiresAt = new Date(now.getTime() + LIMITS.checkoutExpiresMinutes * 60000 + 60000); // Stripe's floor + a minute
@@ -289,7 +290,7 @@ export async function handleStore(req, env, deps) {
     const claimed = (await deps.store.claimedGrants(who.id, since))
       .filter(g => g.status === 'granted' && paidSessions.has(g.session_id));
     return json(200, {
-      items: itemsFor(purchases, now), spentCents: spentCents(purchases, now), capCents: LIMITS.monthlyCapCents,
+      items: itemsFor(purchases, now, deps.sellHeld === true), spentCents: spentCents(purchases, now), capCents: LIMITS.monthlyCapCents,
       entitlements: entitlementsOf(purchases), blocked: purchases.some(p => p.status === 'disputed'),
       grants: grants.map(g => ({ id: g.id, item: g.item, contents: g.contents })),
       claimed: claimed.map(g => ({ id: g.id, item: g.item, contents: g.contents })),

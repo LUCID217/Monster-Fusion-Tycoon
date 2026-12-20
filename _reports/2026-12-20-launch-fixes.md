@@ -72,8 +72,8 @@ patch their numbers in place). Fusion and Ring were already unchanged at idle; d
 | L8 stale test comment | **Fixed** |
 | Report 109 E4 shop clock-guard test window | Already fixed (review verified) |
 
-Purchases review 2: H1 **fixed**; H2 portal guard is the portal lane; H3 (Lantern Night + founder banner off sale)
-waiting on Eugene; M1 **fixed**; M2 (cards only) via the Stripe dashboard (checklist B4) or a one-line
+Purchases review 2: H1 **fixed**; H2 portal guard done in the portal lane (merged); H3 **fixed** (Eugene yes: starter pack
+and Lantern Night held off sale, ids reserved); M1 **fixed**; M2 (cards only) via the Stripe dashboard (checklist B4) or a one-line
 `payment_method_types` change, not done; **M3 rate limit not done** (a real per-account limit needs a small Supabase
 table or Netlify's rate-limit config; over the 30 min box; live-only, not needed for the test run); M4 live-only.
 

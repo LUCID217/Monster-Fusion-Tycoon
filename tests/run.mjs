@@ -9735,7 +9735,7 @@ await test('brief 096: the client never sets a price: a price, amount or currenc
 });
 
 await test('brief 096: a full refund takes the item back: an unclaimed grant is cancelled, the starter pack\'s founder banner goes; claimed essence is not clawed back (design 6d); a dispute pauses purchases', async () => {
-  const fake = createFakePayments();
+  const fake = createFakePayments(); fake.sellHeld = true; // H3: held off sale; the rule is still tested
   const tok = fake.token(KEEPER);
   const starter = await payOpen(fake, tok, 'starter');
   await hook(fake, fake.completedEvent(starter));
@@ -9793,7 +9793,7 @@ await test('brief 096: the monthly cap (A$100, Australia\'s month) holds on the 
 });
 
 await test('brief 096: the starter pack can\'t be bought twice: a second checkout is refused while one is open or paid, and a second paid session (two tabs) is kept for refund without a second grant', async () => {
-  const fake = createFakePayments();
+  const fake = createFakePayments(); fake.sellHeld = true; // H3: held off sale; the rule is still tested
   fake.clock = new Date('2026-12-14T02:00:00Z');
   const tok = fake.token(KEEPER);
   const a = await payOpen(fake, tok, 'starter');
@@ -9864,6 +9864,19 @@ function paymentsOnSetup(fsb, fpay, { dropClaimAnswer = null, seen = [] } = {}) 
 const essenceOf = page => page.evaluate(() => import('/js/state.js').then(({ S }) => S.resources.essence));
 const savedEssence = page => page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')).resources.essence);
 
+await test('purchases review 2 H3: the starter pack (founder banner) and Lantern Night are held off sale: not listed, a checkout is refused, the ids stay reserved', async () => {
+  const fake = createFakePayments();
+  const tok = fake.token(KEEPER);
+  const st = await storeOf(fake, tok);
+  assert(st.status === 200 && st.data.items.length === 5 && !st.data.items.some(i => i.id === 'starter' || i.id === 'lantern-night'), `listed: ${JSON.stringify(st.data.items && st.data.items.map(i => i.id))}`);
+  for (const item of ['starter', 'lantern-night']) {
+    const r = await resJson(PAY.handleCreateCheckout(fnReq('create-checkout', { method: 'POST', token: tok, body: { item } }), TEST_ENV, fake.deps()));
+    assert(r.status === 400 && r.data.error === 'item', `${item}: ${JSON.stringify(r)}`);
+  }
+  assert(fake.sessions.length === 0, 'a session was made for a held item');
+  assert(PAY_ITEMS.find(i => i.id === 'starter').entitlement === 'founderBanner' && PAY_ITEMS.find(i => i.id === 'lantern-night').entitlement === 'lanternNight', 'the held ids must stay reserved');
+});
+
 await test('purchases review 2 M1: a new-format sb_secret_ service key goes on apikey only; the legacy service_role JWT keeps both headers', async () => {
   const { serviceHeaders } = await import(pathToFileURL(join(ROOT, 'netlify', 'lib', 'live_deps.mjs')).href);
   const n = serviceHeaders('sb_secret_abc'), l = serviceHeaders('eyJhbGciOiJIUzI1NiJ9.x.y');
@@ -9921,7 +9934,7 @@ await test('brief 096: switched off = no Store button and no request to a paymen
   ship.stop();
 });
 
-await test('brief 096: the store screen shows the seven items with contents, price and days of play, the month\'s spending, no countdown or badge; buying sends only the item id and goes to Stripe; the return address alone grants nothing; the signed webhook does, once, also across reloads', async () => {
+await test('brief 096: the store screen shows the five items on sale with contents, price and days of play, the month\'s spending, no countdown or badge; buying sends only the item id and goes to Stripe; the return address alone grants nothing; the signed webhook does, once, also across reloads', async () => {
   const fsb = createFakeSupabase(), fpay = createFakePayments();
   const seen = [];
   const { page, ctx, errors } = await openPage(BASE, { setup: paymentsOnSetup(fsb, fpay, { seen }) });
@@ -9937,8 +9950,9 @@ await test('brief 096: the store screen shows the seven items with contents, pri
   await page.click('#btn-menu'); await page.click('#btn-store');
   await page.waitForSelector('.store-item');
   const text = await page.textContent('#store-body');
-  assert((await page.$$('.store-item')).length === 7, 'not seven items');
-  for (const s of ['A$2.99', 'A$9.99', 'A$19.99', 'A$7.99', 'A$4.99', 'A$3.99', '400 essence', '8 relics', 'about 3.5 days', 'Spent this month: A$0.00 of your A$100.00 limit']) assert(text.includes(s), `store text lacks "${s}"`);
+  assert((await page.$$('.store-item')).length === 5, 'not five items (starter pack and Lantern Night held off sale, H3)');
+  assert(!(await page.$('.store-buy[data-item="starter"], .store-buy[data-item="lantern-night"]')), 'a held item is offered');
+  for (const s of ['A$2.99', 'A$9.99', 'A$19.99', 'A$7.99', '400 essence', '8 relics', 'about 3.5 days', 'Spent this month: A$0.00 of your A$100.00 limit']) assert(text.includes(s), `store text lacks "${s}"`);
   assert(!/best value|limited|left!|hurry|ends in|countdown|\d+:\d\d/i.test(text), `pressure wording in the store: ${text}`);
   assert(await page.isVisible('#store-test'), 'test mode is not said');
   const e0 = await essenceOf(page);
@@ -9962,13 +9976,7 @@ await test('brief 096: the store screen shows the seven items with contents, pri
   await acctUntil(async () => (await savedEssence(page)) === e0 + 400, 4000, 'the grant saved');
   await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(1500);
   assert(await essenceOf(page) === e0 + 400, `applied twice: ${await essenceOf(page)}`);
-  // Lantern Night's earned route: 60 species in the Dex own it without paying.
-  await page.click('#btn-menu'); await page.click('#btn-store'); await page.waitForSelector('.store-item');
-  assert(!(await page.$eval('.store-buy[data-item="lantern-night"]', b => b.disabled)), 'Lantern Night owned before 60 species');
-  await page.keyboard.press('Escape');
-  await page.evaluate(() => import('/js/state.js').then(({ S }) => { for (let i = Object.keys(S.discovered).length; i < 60; i++) S.discovered['test|earned|' + i] = { name: 'x' }; }));
-  await page.click('#btn-menu'); await page.click('#btn-store'); await page.waitForSelector('.store-item');
-  assert(await page.$eval('.store-buy[data-item="lantern-night"]', b => b.disabled && /Owned/.test(b.textContent)), 'Lantern Night not owned at 60 species');
+  // Lantern Night's earned route (60 species) comes back with the item once its art exists (H3: held off sale).
   assert(errors.length === 0, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });

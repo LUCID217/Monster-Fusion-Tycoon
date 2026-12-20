@@ -37,6 +37,7 @@ export function createFakePayments() {
     token(id, email = `${id}@example.com`) { const t = `tok-${++n}`; users.set(t, { id, email }); return t; },
     deps() {
       return {
+        sellHeld: fake.sellHeld === true, // H3: the once/refund tests sell the held starter pack through this seam
         now: () => fake.now(),
         auth: { async userFor(t) { return users.get(t) || null; } },
         stripe: {

@@ -10,7 +10,7 @@
 
 export const CURRENCY = 'aud';
 
-/** The seven items (design section 3). `once`: one per account. `contents`: what a paid purchase grants.
+/** The seven items (design section 3; five on sale, see onSale). `once`: one per account. `contents`: what a paid purchase grants.
  *  `entitlement`: a lasting flag read from the purchase record (not from the save). */
 export const ITEMS = Object.freeze([
   { id: 'pouch', name: 'Pouch of Essence', cents: 299, contents: { essence: 100 } },
@@ -18,8 +18,11 @@ export const ITEMS = Object.freeze([
   { id: 'chest', name: 'Chest of Essence', cents: 1999, contents: { essence: 1000 } },
   { id: 'relic-trio', name: 'Relic trio', cents: 799, contents: { relics: 3 } },
   { id: 'relic-hoard', name: 'Relic hoard', cents: 1999, contents: { relics: 8 } },
-  { id: 'starter', name: 'Keeper\'s starter pack', cents: 499, once: true, contents: { essence: 200, relics: 2 }, entitlement: 'founderBanner' },
-  { id: 'lantern-night', name: 'Habitat theme: Lantern Night', cents: 399, once: true, contents: {}, entitlement: 'lanternNight' },
+  // Purchases review 2 H3 (Eugene yes, 20 Dec 2026): held off sale until their art exists (the founder banner and the
+  // Lantern Night theme aren't drawn anywhere yet). The ids stay reserved: past purchases, refunds and entitlements
+  // still find them; only the store list and new checkouts leave them out.
+  { id: 'starter', name: 'Keeper\'s starter pack', cents: 499, once: true, contents: { essence: 200, relics: 2 }, entitlement: 'founderBanner', onSale: false },
+  { id: 'lantern-night', name: 'Habitat theme: Lantern Night', cents: 399, once: true, contents: {}, entitlement: 'lanternNight', onSale: false },
 ].map(Object.freeze));
 
 /** Design section 7: a monthly cap per account (A$100), counted in Australia's month (prices are AUD). */
