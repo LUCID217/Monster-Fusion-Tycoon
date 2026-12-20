@@ -490,7 +490,10 @@ await test('hard rules: static source scan (CLAUDE.md rules 1, 6, 7)', async () 
     // Brief 096 (ADR 0018): payments.js too (the site's own payment functions), never game logic.
     if (f !== 'accounts.js' && f !== 'payments.js' && /from\s+['"]\.\/net\.js['"]|import\(\s*['"]\.\/net\.js/.test(src)) fails.push(`${f}: imports net.js (only accounts.js and payments.js may)`);
     if (f === 'net.js' && /XMLHttpRequest|WebSocket|sendBeacon/.test(src)) fails.push(`${f}: network call other than fetch`);
-    for (const u of raw.match(/https?:\/\/[^\s'"`)]+/g) || []) if (!u.startsWith('http://www.w3.org/')) fails.push(`${f}: external URL ${u}`);
+    // Studio store (ADR 0019, Eugene 21 Dec 2026): config.js names the studio store's live address (CONFIG.store.liveBase);
+    // only net.js fetches it, only with payments switched on and only on the live host. No other address is allowed.
+    const okUrl = u => u.startsWith('http://www.w3.org/') || (f === 'config.js' && u === 'https://ebontidestudios.com');
+    for (const u of raw.match(/https?:\/\/[^\s'"`)]+/g) || []) if (!okUrl(u)) fails.push(`${f}: external URL ${u}`);
     if (f !== 'save.js' && /localStorage|sessionStorage/.test(src)) fails.push(`${f}: storage outside save.js (guard with storageOk())`);
     if (/(api[_-]?key|secret|bearer)\s*[:=]/i.test(src)) fails.push(`${f}: looks like a secret`);
   }
