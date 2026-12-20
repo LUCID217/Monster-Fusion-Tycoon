@@ -11029,6 +11029,43 @@ const hatchState = page => page.evaluate(() => { const h = document.getElementBy
   resultClass: h.querySelector('#hatch-result')?.className || '', skipShown: !h.querySelector('#hatch-skip')?.classList.contains('hidden'),
   isNewBadge: !!h.querySelector('.hatch-new') }; });
 
+// --- Marketing-shot fixes (20 Dec): trainer rows keep their names with an empty pool; NEW! clear of "It hatched!" ---
+for (const w of [360, 390, 412]) {
+  await test(`layout (${w}px): with an empty XP pool every trainer-window row keeps its name readable (no one-letter column), and the hatch NEW! badge covers neither "It hatched!" nor the name`, async () => {
+    const { page, ctx, errors } = await openPage(BASE, { width: w });
+    await page.evaluate(async () => {
+      const { S } = await import('/js/state.js'); const E = await import('/js/economy.js'); const W = await import('/js/wallet.js');
+      const { makeBaseCreature } = await import('/js/creature.js');
+      if (S.battle?.tour) S.battle.tour.done = true; S.trainers.hinted = true; W.grant('coins', 50000, 'test');
+      const hab = E.buyHabitat('ember').habitat; hab.keeper = 1;
+      let n = 0;
+      for (const el of ['ember', 'ember', 'tide', 'grove', 'stone']) { const c = makeBaseCreature({ element: el, rarity: 'rare', seed: 52000 + n++ }); c.level = 6; S.creatures[c.id] = c; E.placeCreature(c, hab.id); }
+      S.xpPool = 0;
+      (await import('/js/ui_trainers.js')).openTrainer('ember');
+    });
+    await page.waitForSelector('#modal .trn');
+    await page.evaluate(() => { const d = document.querySelector('#modal .trn-others'); if (d) d.open = true; });
+    await page.waitForTimeout(500);
+    const rows = await page.$$eval('#modal .trn-row', rs => rs.map(r => { const b = r.querySelector('.trn-info b'); const rb = b.getBoundingClientRect();
+      return { name: b.textContent, w: Math.round(r.querySelector('.trn-info').getBoundingClientRect().width), lines: Math.round(rb.height / parseFloat(getComputedStyle(b).lineHeight || 16)) || 1, bh: Math.round(rb.height) }; }));
+    assert(rows.length >= 5 && rows.every(r => r.w >= 110 && r.bh <= 48), 'trainer rows squeeze their names: ' + JSON.stringify(rows));
+    const over = await page.evaluate(() => document.querySelector('#modal').scrollWidth - document.querySelector('#modal').clientWidth);
+    assert(over <= 1, 'trainer window overflow ' + over);
+    await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
+    await openHatchTest(page);
+    for (let i = 0; i < 6 && (await page.$eval('#hatch', h => h.dataset.phase)) === 'crack'; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(80); }
+    await page.waitForFunction(() => document.getElementById('hatch').dataset.phase === 'result', null, { timeout: 5000 });
+    await page.waitForTimeout(600);
+    const h = await page.evaluate(() => { const r = e => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const n = r(document.querySelector('.hatch-new')), t = r(document.getElementById('hatch-title')), nm = r(document.querySelector('#hatch-result h2'));
+      return { title: document.getElementById('hatch-title').textContent, overTitle: hit(n, t), overName: hit(n, nm), inView: n.left >= 0 && n.right <= innerWidth };
+    });
+    assert(h.title === 'It hatched!' && !h.overTitle && !h.overName && h.inView, 'NEW! badge placement: ' + JSON.stringify(h));
+    assert(!errors.length, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  });
+}
+
 await test('egg hatch juice: each tap cracks further and throws chips, the last splits the shell with a flash and sparkles, the card pops once (390x844 DPR 3 shots)', async () => {
   const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
   await openHatchTest(page);
