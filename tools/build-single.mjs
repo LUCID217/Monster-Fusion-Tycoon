@@ -236,18 +236,20 @@ if (OFFLINE) {
     bldKeep.add(f); bldPath[f] = `buildings/${f}?v=${sha(bytes)}`; gameFiles.push(`assets/world/${bldPath[f]}`);
   }
   if (existsSync(join(outDir, 'assets', 'world', 'buildings'))) prune(join(outDir, 'assets', 'world', 'buildings'), bldKeep);
-  // The trainers (assets/world/trainers/, tools/art/cut_trainers.py, trainers brief 20 Dec 2026): named in
-  // js/world_art.js TRAINER_ART, loaded only when a trainer is drawn (lazy), precached after the page loads.
-  const trnDir = join(worldDir, 'trainers'), trnKeep = new Set();
-  if (existsSync(trnDir)) for (const f of readdirSync(trnDir)) {
-    if (!/\.webp$/.test(f)) continue;
-    const bytes = readFileSync(join(trnDir, f));
-    put(join(outDir, 'assets', 'world', 'trainers', f), bytes);
-    trnKeep.add(f);
-    const from = `'assets/world/trainers/${f}'`, path = `assets/world/trainers/${f}?v=${sha(bytes)}`;
-    if (sources.world_art.includes(from)) { sources.world_art = sources.world_art.split(from).join(`'${path}'`); gameFiles.push(path); }
+  // The trainers and the Keepers (assets/world/trainers/ and keepers/, tools/art/cut_trainers.py, 20 Dec 2026): named
+  // in js/world_art.js TRAINER_ART and KEEPER_ART, loaded only when drawn (lazy), precached after the page loads.
+  for (const sub of ['trainers', 'keepers']) {
+    const trnDir = join(worldDir, sub), trnKeep = new Set();
+    if (existsSync(trnDir)) for (const f of readdirSync(trnDir)) {
+      if (!/\.webp$/.test(f)) continue;
+      const bytes = readFileSync(join(trnDir, f));
+      put(join(outDir, 'assets', 'world', sub, f), bytes);
+      trnKeep.add(f);
+      const from = `'assets/world/${sub}/${f}'`, path = `assets/world/${sub}/${f}?v=${sha(bytes)}`;
+      if (sources.world_art.includes(from)) { sources.world_art = sources.world_art.split(from).join(`'${path}'`); gameFiles.push(path); }
+    }
+    if (existsSync(join(outDir, 'assets', 'world', sub))) prune(join(outDir, 'assets', 'world', sub), trnKeep);
   }
-  if (existsSync(join(outDir, 'assets', 'world', 'trainers'))) prune(join(outDir, 'assets', 'world', 'trainers'), trnKeep);
   if (existsSync(worldDir)) for (const f of readdirSync(worldDir)) {
     if (!/\.(webp|png|js)$/.test(f)) continue; // js: the island animation (assets/world/island-fx.js), loaded later
     let bytes = readFileSync(join(worldDir, f));

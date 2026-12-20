@@ -15,7 +15,7 @@ contact shadow; (2) pieces kept: the largest (the trainer) plus any floating pie
 under KEEP_MIN and also inside the corner box, so it goes; (3) a soft 2 px edge takes alpha from the colour distance and
 colour from the nearest solid pixel (no pale fringe). The corner box is asserted fully transparent.
 
-Run from the repo root: python3 tools/art/cut_trainers.py [--check /tmp/shots]
+Run from the repo root: python3 tools/art/cut_trainers.py [--kind keeper] [--check /tmp/shots]
 """
 import os
 import sys
@@ -23,12 +23,18 @@ import numpy as np
 from PIL import Image
 import scipy.ndimage as nd
 
-SRC = 'assets/_reference/trainers/{}-trainer.jpg'
-OUT = 'assets/world/trainers/{}-{}.webp'
+# --kind keeper cuts the five Keeper characters (Keepers on the islands, 20 Dec 2026) the same way:
+# assets/_reference/keepers/<element>-keeper.jpg -> assets/world/keepers/<element>-<h>.webp
+KIND = sys.argv[sys.argv.index('--kind') + 1] if '--kind' in sys.argv else 'trainer'
+assert KIND in ('trainer', 'keeper'), KIND
+SRC = 'assets/_reference/' + KIND + 's/{}-' + KIND + '.jpg'
+OUT = 'assets/world/' + KIND + 's/{}-{}.webp'
 ORDER = ['ember', 'stone', 'frost', 'tide', 'grove']
 TIERS = [128, 360]
 BG, SOFT, KEEP_MIN = 10, 42, 0.0015
 P = {'frost': dict(bg=7, soft=30)}  # pale blue on white: a tighter flood
+if KIND == 'keeper':
+    P = {'frost': dict(bg=7, soft=30, rows=True, hull_below=0.72), 'tide': dict(bg=7, soft=30, rows=True), 'grove': dict(holes=1000)}  # pale ice and glassy water on white
 QUALITY = 80
 
 
@@ -39,6 +45,10 @@ def cut(name):
     H, W = rgb.shape[:2]
     border = np.concatenate([rgb[:6].reshape(-1, 3), rgb[-6:].reshape(-1, 3), rgb[:, :6].reshape(-1, 3), rgb[:, -6:].reshape(-1, 3)])
     bgc = np.median(border, 0)
+    if p.get('rows'):
+        # A background that shades top to bottom (Frost): each row's own background, from its left and right edges.
+        side = np.concatenate([rgb[:, :6], rgb[:, -6:]], 1)
+        bgc = nd.median_filter(np.median(side, 1), size=(41, 1), mode='nearest')[:, None, :]
     d = np.abs(rgb - bgc).max(2)
     # The floor shadow: the background colour, only darker (every channel scaled about the same), in the lower part.
     ratio = rgb / np.maximum(bgc, 1)
@@ -48,6 +58,11 @@ def cut(name):
     lab, _ = nd.label(cand)
     edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     bg = np.isin(lab, edge[edge > 0])
+    if p.get('holes'):
+        # Background seen through a gap inside the figure (Grove: under the cap brim): large enclosed background areas.
+        hl, hn = nd.label(cand & ~bg & (d <= bgt))
+        hs = nd.sum(np.ones_like(d), hl, range(1, hn + 1))
+        bg |= np.isin(hl, [i + 1 for i, z in enumerate(hs) if z >= p['holes']])
     fg = ~bg
     lab, n = nd.label(fg, structure=np.ones((3, 3)))
     sizes = nd.sum(fg, lab, range(1, n + 1))
@@ -61,7 +76,24 @@ def cut(name):
         if ys.min() >= cy and xs.min() >= cx:
             continue  # the Grok mark
         keep |= lab == i
-    keep = nd.binary_fill_holes(keep)
+    if p.get('hull_below'):
+        # A snow plinth nearly the background's colour (Frost): the plinth is the convex hull of the main piece below
+        # this height, so its pale top is not torn into flakes.
+        from scipy.spatial import ConvexHull
+        from PIL import ImageDraw
+        y0 = int(H * p['hull_below'])
+        main = lab == (int(np.argmax(sizes)) + 1)
+        ys, xs = np.nonzero(main[y0:] & (d[y0:] >= soft * 1.5))  # strong colour only: not the floor shadow
+        pts = np.stack([xs, ys + y0], 1)
+        hull = pts[ConvexHull(pts).vertices]
+        m = Image.new('L', (W, H), 0)
+        ImageDraw.Draw(m).polygon([tuple(map(int, q)) for q in hull], fill=255)
+        hm = np.asarray(m) > 0
+        weak = np.zeros_like(keep); weak[y0:] = d[y0:] < soft
+        keep = (keep & ~(weak & ~hm)) | hm  # the floor shadow beside the plinth goes
+        d = np.where(hm, np.maximum(d, soft), d)
+    if not p.get('holes'):
+        keep = nd.binary_fill_holes(keep)
     inner = nd.binary_erosion(keep, iterations=2)
     band = keep & ~inner
     a = np.where(inner, 1.0, 0.0)
@@ -107,5 +139,5 @@ if __name__ == '__main__':
     if '--check' in sys.argv:
         d = sys.argv[sys.argv.index('--check') + 1]
         os.makedirs(d, exist_ok=True)
-        sheet(big, os.path.join(d, 'trainers-cutout.png'))
-        print('wrote', os.path.join(d, 'trainers-cutout.png'))
+        sheet(big, os.path.join(d, KIND + 's-cutout.png'))
+        print('wrote', os.path.join(d, KIND + 's-cutout.png'))

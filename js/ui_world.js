@@ -21,7 +21,7 @@ import { S, creaturesInHabitat } from './state.js';
 import { mountArt, esc } from './ui.js';
 import { storeGet, storeSet } from './save.js';
 import { displayName } from './creature.js';
-import { WORLD, WORLD_ART, ISLAND, ISLAND_PICTURE, ISLAND_PICTURE_WORLD, ISLAND_FX, TRAINER_ART } from './world_art.js';
+import { WORLD, WORLD_ART, ISLAND, ISLAND_PICTURE, ISLAND_PICTURE_WORLD, ISLAND_FX, TRAINER_ART, KEEPER_ART } from './world_art.js';
 import { trainerPresent, presentTrainers } from './trainers.js';
 import { frame as etsaoFrame, effectDpr, frameBudgetMs } from './etsao.js';
 
@@ -360,7 +360,8 @@ function zoneHtml(zone, hids, locked) {
   const info = ZONE_INFO[zone], [lx, ly] = labelPoint(zone, locked);
   if (locked) return { under: '', over: `<div class="wld-label locked" data-zone="${zone}" style="left:${lx}px;top:${ly}px">🔒 ${info.label} · build a habitat</div>` };
   const anchors = zoneAnchors(zone);
-  const blds = hids.map((hid, i) => buildingHtml(S.habitats[hid], anchors[Math.min(i, anchors.length - 1)].map((v, k) => v + (i >= anchors.length ? (k ? 4 : 10) * (i - anchors.length + 1) : 0)))).join('');
+  const at = hids.map((hid, i) => anchors[Math.min(i, anchors.length - 1)].map((v, k) => v + (i >= anchors.length ? (k ? 4 : 10) * (i - anchors.length + 1) : 0)));
+  const blds = hids.map((hid, i) => buildingHtml(S.habitats[hid], at[i])).join('');
   const residents = hids.flatMap(hid => creaturesInHabitat(hid));
   const slots = zoneSlots(zone);
   const cap = Math.max(0, Math.min(U().worldMaxIconsPerZone, slots.length));
@@ -375,22 +376,58 @@ function zoneHtml(zone, hids, locked) {
   const more = residents.length - shown.length;
   return {
     under: blds,
-    over: mons + trainerHtml(zone, slots) + `<div class="wld-label" data-zone="${zone}" style="left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px">${info.icon} ${info.label}<span class="num"> ${residents.length}</span>${more > 0 ? `<b class="wld-more num">+${more}</b>` : ''}</div>`,
+    over: mons + trainerHtml(zone, slots) + keeperHtml(zone, hids, at, slots) + `<div class="wld-label" data-zone="${zone}" style="left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px">${info.icon} ${info.label}<span class="num"> ${residents.length}</span>${more > 0 ? `<b class="wld-more num">+${more}</b>` : ''}</div>`,
   };
 }
 
 /** Trainers brief: the zone's trainer, standing at its spot once a habitat there has a Keeper (trainers.js). A tap
  *  opens the lesson window. Its picture loads only now (lazy); if it can't load, a round element badge stands in. */
+const trainerSpot = (zone, slots) => (pictureOn() ? picToWorld(TRAINER_ART[zone].spot) : (slots[slots.length - 1] || [WORLD.w / 2, WORLD.h / 2]).map((v, k) => v + (k ? 0 : 34)));
 export const TRAINER_H = 50; // world units tall (creatures are 40-50): about 44 px with its tap box on a 390 px phone
 function trainerHtml(zone, slots) {
   const art = TRAINER_ART[zone];
   if (!art || !trainerPresent(zone)) return '';
   const T = CONFIG.trainers;
-  const [fx, fy] = pictureOn() ? picToWorld(art.spot) : (slots[slots.length - 1] || [WORLD.w / 2, WORLD.h / 2]).map((v, k) => v + (k ? 0 : 34));
+  const [fx, fy] = trainerSpot(zone, slots);
   const w = TRAINER_H * 0.8;
   const style = `left:${(fx - w / 2).toFixed(1)}px;top:${(fy - TRAINER_H).toFixed(1)}px;width:${w.toFixed(1)}px;height:${TRAINER_H}px` + (pictureOn() ? `;z-index:${Math.round(fy)}` : '');
   const label = `${T.names[zone]}, the ${T.titles[zone]}`;
   return `<div class="wld-trainer" data-trainer="${zone}" role="button" tabindex="0" aria-label="${esc(label)}" title="${esc(label)}" style="${style}">
+    <span class="wld-foot"></span><img src="${esc(art.sm)}" alt="" draggable="false" decoding="async">
+</div>`;
+}
+
+/** Keepers on the islands (Eugene 20 Dec 2026): once a habitat of an element has a Keeper, that element's Keeper
+ *  character stands at its post beside the zone's first hut (KEEPER_ART spot), clear of the huts' pictures, the
+ *  labels and the trainer. Its 80 x 80 unit tap box (about 44 px at fit, like the trainer's) is drawn under the hut
+ *  wherever they meet, so the hut keeps its whole tap area. It bobs by its own compositor CSS animation (own period and phase; still under
+ *  reduced motion). A tap opens that island's zone panel (the Keeper line is there). Built only on a rebuild (the
+ *  stage's signature holds each zone's Keeper hut), never on a tick. If its picture can't load it is removed. */
+export const KEEPER_H = 48, KEEPER_GAP = 54; // world units: its height; hut anchor to its centre, sideways (clear of the hut's 58-wide box)
+export function keeperHut(zone) {
+  if (!KEEPER_ART[zone]) return null;
+  return S.habitatOrder.find(hid => { const h = S.habitats[hid]; return h && zoneOfBiome(h.biome) === zone && (h.keeper | 0) >= 1; }) || null;
+}
+function keeperSpot(zone, hids, at, slots) {
+  const hid = keeperHut(zone), i = hids.indexOf(hid);
+  if (i < 0) return null;
+  const [ax, ay] = at[0]; // the zone's first hut: the post stands beside it
+  if (pictureOn()) return [...picToWorld(KEEPER_ART[zone].spot), ax, ay];
+  // The code-drawn cog (the picture failed): beside the first hut, on the side away from the trainer.
+  const [tx] = trainerSpot(zone, slots), side = trainerPresent(zone) && tx > ax ? -1 : 1;
+  return [Math.min(worldSize().w - 24, Math.max(24, ax + side * KEEPER_GAP)), ay, ax, ay];
+}
+function keeperHtml(zone, hids, at, slots) {
+  const art = KEEPER_ART[zone], spot = art && keeperSpot(zone, hids, at, slots);
+  if (!spot) return '';
+  const [fx, fy, ax, ay] = spot, w = KEEPER_H * 0.85, r = seq(hash('keeper-' + zone)), per = 3.6 + r() * 1.4;
+  // Drawn by depth like the creatures, but under its hut wherever its tap box (80 x 80) meets the hut's (58 x 56 + the
+  // islet's lift): the hut keeps its whole tap area.
+  const meets = Math.abs(fx - ax) < 40 + 29 && fy + 20 > ay - 62 && fy - KEEPER_H - 12 < ay;
+  const style = `left:${(fx - w / 2).toFixed(1)}px;top:${(fy - KEEPER_H).toFixed(1)}px;width:${w.toFixed(1)}px;height:${KEEPER_H}px` + (pictureOn() ? `;z-index:${meets ? Math.min(Math.round(fy), Math.round(ay)) : Math.round(fy)}` : '') +
+    `;animation-duration:${(per / 2).toFixed(2)}s;animation-delay:-${(r() * per).toFixed(2)}s`;
+  const label = `${ZONE_INFO[zone].label} Keeper: open the ${ZONE_INFO[zone].label} habitats`;
+  return `<div class="wld-keeper" data-keeper="${zone}" data-hid="${esc(keeperHut(zone))}" role="button" tabindex="0" aria-label="${esc(label)}" title="${esc(label)}" style="${style}">
     <span class="wld-foot"></span><img src="${esc(art.sm)}" alt="" draggable="false" decoding="async">
 </div>`;
 }
@@ -407,7 +444,7 @@ let cb = { onZone: () => {}, onCreature: () => {}, onList: () => {} };
 
 function signature() {
   return [S.habitatOrder.map(hid => { const h = S.habitats[hid]; return h ? `${hid}:${h.biome}:${h.level}:${creaturesInHabitat(hid).map(c => `${c.id}.${c.speciesId || ''}.${c.level || ''}`).join(',')}` : ''; }).join('|'),
-    U().worldMaxIconsPerZone, pictureOn(), presentTrainers().join()].join('#');
+    U().worldMaxIconsPerZone, pictureOn(), presentTrainers().join(), ZONES.map(keeperHut).join()].join('#');
 }
 
 function viewportSize() {
@@ -475,6 +512,7 @@ function rebuild() {
   for (const im of stage.querySelectorAll('.wld-trainer img')) im.addEventListener('error', () => {
     const b = document.createElement('b'); b.className = 'wld-tbadge'; b.textContent = ZONE_INFO[im.closest('.wld-trainer').dataset.trainer].icon; im.replaceWith(b);
   }, { once: true });
+  for (const im of stage.querySelectorAll('.wld-keeper img')) im.addEventListener('error', () => im.closest('.wld-keeper').remove(), { once: true });
   for (const el of stage.querySelectorAll('.wld-mon')) {
     const c = S.creatures[el.dataset.cid];
     if (c) mountArt(el.querySelector('.art'), c, { thumb: true });
@@ -490,6 +528,8 @@ function activate(t) {
   if (!t || !t.closest) return false;
   const trn = t.closest('.wld-trainer');
   if (trn) { trainerOpener(trn.dataset.trainer); return true; }
+  const kpr = t.closest('.wld-keeper');
+  if (kpr) { setCurrentZone(kpr.dataset.keeper); cb.onZone(kpr.dataset.keeper, kpr.dataset.hid); return true; }
   const mon = t.closest('.wld-mon');
   if (mon && S.creatures[mon.dataset.cid]) { cb.onCreature(S.creatures[mon.dataset.cid]); return true; }
   const bld = t.closest('.wld-bld');
