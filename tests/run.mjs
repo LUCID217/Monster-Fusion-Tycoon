@@ -11442,6 +11442,32 @@ await test('ETSAO core: steps down under slow frames, back up when smooth, caps 
   await ctx.close();
 });
 
+// --- Ship item 16 (UX batch, 21 Dec 2026) ------------------------------------------------------------------------
+await test('ship item 16a: each tab keeps its own scroll; a first visit opens at the top; a tap on the open tab goes to its top', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => { // enough content on two tabs to scroll
+    const { S } = await import('/js/state.js'); S.resources.coins = 1e6;
+    document.getElementById('main').style.minHeight = '4000px';
+  });
+  const tab = async t => { await page.click(`#tabs .tab[data-tab="${t}"]`); await page.waitForTimeout(250); };
+  const y = () => page.evaluate(() => Math.round(window.scrollY));
+  await tab('menagerie');
+  await page.evaluate(() => window.scrollTo(0, 900)); await page.waitForTimeout(100);
+  await tab('shop');
+  assert(await y() === 0, 'a first visit to the Shop did not open at its top: ' + await y());
+  await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(100);
+  await tab('menagerie');
+  assert(Math.abs(await y() - 900) <= 2, 'the island lost its scroll: ' + await y());
+  await tab('shop');
+  assert(Math.abs(await y() - 400) <= 2, 'the Shop lost its scroll: ' + await y());
+  await tab('shop'); await page.waitForTimeout(900); // smooth scroll to the top
+  assert(await y() === 0, 'a tap on the open tab did not go to its top: ' + await y());
+  await tab('menagerie'); await tab('shop');
+  assert(await y() === 0, 'the Shop forgot it was sent to its top: ' + await y());
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await browser.close();
 server.close();
 // Brief 072: a list entry that matches no test, or several, would silently skip or forgive the wrong test.

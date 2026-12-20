@@ -35,14 +35,21 @@ export let lastShownCreature = null;
 
 export function registerTab(name, renderFn) { tabRenderers[name] = renderFn; }
 
+// Ship item 16a: each tab keeps its own scroll. Leaving a tab remembers where it was; coming back puts it there again
+// (a first visit opens at the top); tapping the tab you are already on goes back to its top. Not saved.
+const tabScroll = {};
+
 export function switchTab(name) {
+  if (name !== activeTab) tabScroll[activeTab] = window.scrollY;
   activeTab = name;
   document.querySelectorAll('#tabs .tab').forEach(b =>
     b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('#main .panel').forEach(p =>
     p.classList.toggle('active', p.id === `tab-${name}`));
   renderActiveTab();
+  window.scrollTo(0, tabScroll[name] || 0); // no 'instant' behaviour: Chrome 89 refuses that value
 }
+
 
 // Brief 072 (report 093 F1): a press that is still down when the tick rebuilds the tab used to land its release on a
 // new button, so no click fired (13% of 100 ms presses were lost). While a pointer is down inside the visible panel
@@ -241,9 +248,13 @@ export function applyLook() {
   document.documentElement.classList.toggle('faux3d', CONFIG.ui.faux3d === true);
 }
 
+/** The tab bar: a tap on another tab switches to it (its scroll kept); a tap on the tab you are on scrolls it to its top. */
 export function wireTabs() {
   document.querySelectorAll('#tabs .tab').forEach(btn =>
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    btn.addEventListener('click', () => {
+      if (btn.dataset.tab === activeTab) { tabScroll[activeTab] = 0; window.scrollTo({ top: 0, left: 0, behavior: 'smooth' }); return; }
+      switchTab(btn.dataset.tab);
+    }));
 }
 
 // --- Formatting --------------------------------------------------------------
