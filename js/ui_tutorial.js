@@ -1,7 +1,7 @@
 // ============================================================================
 // ui_tutorial.js — Cinder's guided first run.
-// A fire beast in a speech bubble walks a new keeper through every core
-// action. Each action step spotlights the real button and WAITS for the
+// A fire beast in a speech bubble walks a new keeper through the six core
+// actions (ship item 16f). Each action step spotlights the real button and WAITS for the
 // player to press it (learning by doing). Progress lives in S.tutorial so a
 // reload resumes mid-tour.
 //
@@ -14,21 +14,19 @@ import { CONFIG, ELEMENTS, ELEMENT_CYCLE, overcomesTarget } from './config.js';
 import { S, reserveCreatures, creaturesInHabitat, habitatCapacity, tutorialFreeEgg, tutorialFreeFusion } from './state.js';
 import { payFarewellGift } from './wallet.js';
 import { allowanceRefillText } from './limits.js';
-import { nextHabitatCost } from './economy.js';
 import { saveGame } from './save.js';
 import { switchTab, renderResources, renderActiveTab, toast, fmt, mountArt, COIN, ESS, REL } from './ui.js';
 import { isHatchOpen } from './ui_hatch.js';
 import { setRingVisitHook, setFightHold } from './ui_battle.js';
 import { activeSpar } from './sparring.js';
-import { DEX_TOTAL } from './dex.js';
 import { frame as paced } from './etsao.js';
+import { DEX_TOTAL } from './dex.js';
 
 const T = () => S.tutorial;
 const $ = sel => document.querySelector(sel);
 const tabBtn = t => $(`#tabs .tab[data-tab="${t}"]`);
 const onTab = t => $('#tabs .tab.active')?.dataset.tab === t;
 const hasOpenSlot = () => S.habitatOrder.some(hid => creaturesInHabitat(hid).length < habitatCapacity(S.habitats[hid]));
-const SPECIES = DEX_TOTAL; // every species in the Dex, hybrids included (brief 046)
 
 // --- The script ----------------------------------------------------------------
 // say:    Cinder's line (string or fn).
@@ -39,78 +37,46 @@ const SPECIES = DEX_TOTAL; // every species in the Dex, hybrids included (brief 
 // go:     a tab Cinder walks the keeper to ("Follow me →"); tapping the tab works too.
 // tour:   false = skip this step in a replay (needs first-run state).
 
+// Ship item 16 f (Eugene, 20 Dec 2026): six actions, nothing else. Collect coins, the free egg, hatch it, pick two
+// parents, fuse, place. Everything else (rarity and upkeep, building habitats, the gear menu, the Ring) is taught the
+// first time the keeper meets it (currency hints, the Keeper's Advisor, How to play, Cinder's Ring tour).
 const STEPS = [
   {
     id: 'hello', tab: 'menagerie',
-    say: () => `Hi there, keeper! I'm <b>Cinder</b>. 🔥 Welcome to your very own monster menagerie!
-      I've put <b>${fmt(CONFIG.economy.startingCoins)} coins</b> in your purse to get you started.`,
-    next: 'Hi Cinder!',
-  },
-  {
-    id: 'expect',
-    say: `Here's how it works: your monsters <b>earn coins</b>, you spend coins on <b>eggs</b>,
-      then <b>fuse</b> two monsters into a brand-new one. There are <b>${SPECIES}</b> to discover!
-      Let me show you around. It only takes a minute.`,
+    say: () => `Hi, keeper! I'm <b>Cinder</b>. 🔥 Let's hatch and fuse your first monster.
+      There are <b>${DEX_TOTAL}</b> to discover!`,
     next: "Let's go!",
   },
   {
     id: 'collect', tab: 'menagerie', target: '#btn-collect',
-    say: `This is your <b>Menagerie</b>. Monsters living in a pen earn coins, and they pile up right here.
-      Tap <b>Collect</b> to bank them!`,
+    say: 'Your monsters earn coins. Tap <b>Collect</b> to bank them!',
     base: () => S.counters.collects, done: b => S.counters.collects > b,
   },
   {
-    id: 'den-tab', target: () => tabBtn('den'), go: 'den',
-    say: 'Next stop: the <b>Fusion Chamber</b>. Follow me!',
-    done: () => onTab('den'),
-  },
-  {
-    id: 'den', tab: 'den', target: '#tab-den .den-stage',
-    say: `The Fusion Chamber is where the magic happens. You pick <b>two monsters</b> and <b>fuse</b> them into a new one.
-      We'll do that in a moment. First, let's get you another monster.`,
-    next: 'OK!',
-  },
-  {
     id: 'shop-tab', target: () => tabBtn('shop'), go: 'shop',
-    say: 'This way to the <b>Shop</b>!',
+    say: () => tutorialFreeEgg() ? 'Your first egg is on me. To the <b>Shop</b>!' : 'To the <b>Shop</b> for an egg!',
     done: () => onTab('shop'),
   },
   {
     id: 'buy-egg', tab: 'shop', target: '#buy-egg',
-    say: () => tutorialFreeEgg()
-      ? `Eggs hatch into new monsters. Your first one's on me! Tap the <b>Mystery egg</b>.`
-      : 'Eggs hatch into new monsters. Tap the <b>Mystery egg</b> to buy one.',
+    say: () => tutorialFreeEgg() ? 'Tap the <b>Mystery egg</b>. It\u2019s free!' : 'Tap the <b>Mystery egg</b>.',
     base: () => S.counters.eggsBought, done: b => S.counters.eggsBought > b,
   },
   {
-    id: 'hatch', skip: () => !isHatchOpen(), // shown whenever an egg is waiting (first run or replay)
-    target: () => $('#hatch-result:not(.hidden) #hatch-done') || $('#hatch-egg'),
-    say: () => $('#hatch-result:not(.hidden)')
-      ? 'Look who it is! Tap <b>Yay!</b> to welcome them.'
-      : `Ooh, it's wobbling! <b>Tap the egg ${CONFIG.tutorial.hatchTaps} times</b> to crack it open.`,
+    // Cinder steps aside for the whole hatch (16b): the hatch screen says "Tap the egg" itself.
+    id: 'hatch', skip: () => !isHatchOpen(),
+    say: `Tap the egg ${CONFIG.tutorial.hatchTaps} times to crack it open!`,
     done: () => !isHatchOpen(),
   },
   {
-    id: 'menagerie-tab', target: () => tabBtn('menagerie'), go: 'menagerie',
-    say: `New monsters wait in the <b>Reserve pen</b>, where they earn nothing.
-      Let's go give yours a home in the <b>Menagerie</b>.`,
-    done: () => onTab('menagerie'),
-  },
-  {
-    id: 'place', tab: 'menagerie', target: '#btn-autoplace', tour: false,
-    skip: () => !reserveCreatures().length || !hasOpenSlot(),
-    say: 'Tap <b>Auto-place</b> to move monsters from the Reserve pen into a pen with room.',
-    base: () => reserveCreatures().length, done: b => reserveCreatures().length < b,
-  },
-  {
-    id: 'den-tab-2', target: () => tabBtn('den'), go: 'den',
-    say: 'Now for the fun part. Back to the <b>Fusion Chamber</b> we go!',
+    id: 'den-tab', target: () => tabBtn('den'), go: 'den',
+    say: 'Now the fun part: <b>Fusion</b>!',
     done: () => onTab('den'),
   },
   {
     id: 'pick', tab: 'den', target: '#den-roster', tour: false,
     also: ['#den-a', '#den-b'],
-    say: 'Tap <b>two monsters</b> under <i>Your creatures</i> to pick them as parents.',
+    say: 'Tap <b>two monsters</b> to pick the parents.',
     done: () => !!$('#btn-fuse') || !!S.pendingFusion,
   },
   {
@@ -118,83 +84,56 @@ const STEPS = [
     also: ['#den-roster', '#den-a', '#den-b'],
     rewind: () => !$('#btn-fuse') && !S.pendingFusion ? 'pick' : null,
     say: () => tutorialFreeFusion()
-      ? `Below the parents you can see the odds of what you'll get. Now tap <b>Fuse!</b>
-         This first one's free, and quick.`
-      : 'Below the parents you can see the odds. Now tap <b>Fuse!</b>',
+      ? 'That\u2019s what you\u2019ll get. Tap <b>Fuse!</b> This one\u2019s free and quick.'
+      : 'That\u2019s what you\u2019ll get. Tap <b>Fuse!</b>',
     base: () => S.counters.fusions, done: b => S.counters.fusions > b,
   },
   {
     id: 'fusing', tab: 'den', target: '#tab-den .fusion-progress', tour: false,
-    say: 'The Fusion Chamber is glowing… your two monsters are fusing into something new! ✨',
+    say: 'Fusing… ✨',
     done: () => !S.pendingFusion,
   },
   {
-    id: 'reveal', tab: 'den', target: '#tab-den .section', tour: false,
-    say: `A brand-new monster! A fusion mixes the parents' <b>element</b>, <b>body</b> and <b>class</b>,
-      so keep experimenting to fill your <b>Bestiary</b>. Real fusions cost coins and take longer.`,
-    next: 'Awesome!',
-  },
-  {
-    id: 'rarity', tab: 'den',
-    say: () => {
-      const R = CONFIG.economy.earnPerMinByRarity, pct = Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100);
-      return `Here's a big tip! <b>Rarer monsters earn way more</b> (a Rare makes about
-        ${Math.round(R.rare / R.common)}× a Common). But from <b>Uncommon</b> up they also <b>cost upkeep</b>,
-        eaten out of their island's chest. 🌾 Meadows charge no upkeep, but Rare and better only earn ${pct}% there.`;
-    },
-    next: 'Good to know!',
-  },
-  {
-    id: 'menagerie-tab-2', target: () => tabBtn('menagerie'), go: 'menagerie',
-    say: 'Back to the <b>Menagerie</b> we go!',
+    id: 'island-tab', target: () => tabBtn('menagerie'), go: 'menagerie',
+    say: 'New monsters wait in the <b>Reserve pen</b>, earning nothing. Let\u2019s give them a home!',
     done: () => onTab('menagerie'),
   },
   {
-    id: 'place-2', tab: 'menagerie', target: '#btn-autoplace', tour: false,
+    id: 'place', tab: 'menagerie', target: '#btn-autoplace', tour: false,
     skip: () => !reserveCreatures().length || !hasOpenSlot(),
-    say: `Your new monster is waiting in the Reserve pen, earning nothing. Tap <b>Auto-place</b>
-      to put it to work. The rarest go in first, since they cost upkeep.`,
+    say: 'Tap <b>Auto-place</b> to put them to work.',
     base: () => reserveCreatures().length, done: b => reserveCreatures().length < b,
   },
   {
-    id: 'build', tab: 'menagerie', target: '#expand-box',
-    say: `When your pens fill up, build a <b>new habitat</b>. Meadows are free to run.
-      Element habitats (like my 🔥 Ember Ridge!) pay more for matching monsters, but charge upkeep.
-      If you ever start losing coins, the <b>Keeper's Advisor</b> will tell you who and why.
-      Tap <b>Build a new habitat</b>.`,
-    done: () => !!$('#expand-box')?.open,
-  },
-  {
-    id: 'build-pick', tab: 'menagerie', target: '#biome-buttons', tour: false,
-    also: ['#expand-box > summary'],
-    skip: () => !$('#biome-buttons'),
-    rewind: () => $('#expand-box') && !$('#expand-box').open ? 'build' : null,
-    say: () => S.resources.coins >= nextHabitatCost()
-      ? 'Pick a biome to build it. A 🌾 <b>Meadow</b> is the safe choice, or pick your favourite element!'
-      : `A new habitat costs <b>${fmt(nextHabitatCost())} coins</b>. Come back when you've saved up!`,
-    next: () => S.resources.coins >= nextHabitatCost() ? 'Maybe later' : 'Got it',
-    base: () => S.habitatOrder.length, done: b => S.habitatOrder.length > b,
-  },
-  {
-    id: 'gear', target: '#btn-menu',
-    say: `If you ever get stuck, tap the <b>⚙️ gear</b> up top. It has <b>How to play</b>, saving,
-      and you can take this tour with me again any time.`,
-    next: 'Got it',
-  },
-  {
-    id: 'bye',
-    say: "That's everything! You're a natural. Go fuse something amazing. See you around, keeper! 🔥",
-    next: 'Bye Cinder!',
-  },
-  {
-    id: 'gift', tour: false,
-    skip: () => T().giftGiven,
+    id: 'gift',
     enter: payGift,
-    say: () => `Oh wait! I almost forgot… here, take <b>${fmt(CONFIG.tutorial.farewellGiftCoins)} coins</b>
-      for the road. Happy hatching! 🎁`,
+    say: () => `You're a natural! I'll pop up when there's something new to show you, and ⚙️ has <b>How to play</b>.`
+      + (T().giftGiven && !giftPaidNow ? '' : ` Here's <b>${fmt(CONFIG.tutorial.farewellGiftCoins)} coins</b> for the road. 🎁`),
     next: 'Thanks Cinder!',
   },
 ];
+
+// Ship item 16f: S.tutorial.step keeps no save change. This tour stores its step as STEP_BASE + index; a save from the
+// old 23-step tour (or a fresh save, step 0) holds an old index below STEP_BASE, mapped here to the step that carries on
+// from the same place. Its base (a counter snapshot) is kept only when the old step was the same step.
+const STEP_BASE = 100;
+const OLD_STEPS = ['hello', 'expect', 'collect', 'den-tab', 'den', 'shop-tab', 'buy-egg', 'hatch', 'menagerie-tab', 'place',
+  'den-tab-2', 'pick', 'fuse', 'fusing', 'reveal', 'rarity', 'menagerie-tab-2', 'place-2', 'build', 'build-pick', 'gear', 'bye', 'gift'];
+const OLD_TO_NEW = { expect: 'collect', 'den-tab': 'shop-tab', den: 'shop-tab', 'menagerie-tab': 'den-tab', place: 'den-tab', 'den-tab-2': 'den-tab',
+  reveal: 'island-tab', rarity: 'island-tab', 'menagerie-tab-2': 'island-tab', 'place-2': 'place',
+  build: 'gift', 'build-pick': 'gift', gear: 'gift', bye: 'gift' };
+/** The main tour's step index for a stored S.tutorial.step (old tour or new); exported for the save test. */
+export function mainStepOf(stored) {
+  const n = Number.isInteger(stored) && stored >= 0 ? stored : 0;
+  if (n >= STEP_BASE) return Math.min(n - STEP_BASE, STEPS.length - 1);
+  const old = OLD_STEPS[Math.min(n, OLD_STEPS.length - 1)];
+  const id = OLD_TO_NEW[old] || old;
+  return Math.max(0, STEPS.findIndex(st => st.id === id));
+}
+/** The id of the main tour step a stored S.tutorial.step resumes at (tests, the dev kit). */
+export function mainStepId(stored) { return STEPS[mainStepOf(stored)].id; }
+export const MAIN_STEP_BASE = STEP_BASE;
+let giftPaidNow = false; // the gift step pays on entering it; its line says so even though giftGiven is now true
 
 const stepIndex = id => tour.steps.findIndex(s => s.id === id);
 const val = v => (typeof v === 'function' ? v() : v);
@@ -290,6 +229,8 @@ const RING_STEPS = [
 const MAIN_TOUR = {
   steps: STEPS,
   state: () => S.tutorial,
+  getStep: () => mainStepOf(S.tutorial.step),
+  setStep: i => { S.tutorial.step = STEP_BASE + i; },
   // A skipping first-timer still gets the farewell gift.
   onSkip: () => {
     if (S.tutorial.giftGiven) return;
@@ -297,7 +238,7 @@ const MAIN_TOUR = {
     toast(`🔥 Cinder: "Off you go then! Take <b>${fmt(CONFIG.tutorial.farewellGiftCoins)} coins</b> for the road."`, 'gold');
   },
 };
-const RING_TOUR = { steps: RING_STEPS, state: () => S.battle.tour };
+const RING_TOUR = { steps: RING_STEPS, state: () => S.battle.tour, getStep: () => S.battle.tour.step || 0, setStep: i => { S.battle.tour.step = i; } };
 let tour = MAIN_TOUR;
 
 // First Ring visit: Cinder shows up (once the first-run tour is over).
@@ -350,7 +291,11 @@ function begin(isInteractive, { resume }) {
   interactive = isInteractive;
   ensureLayer();
   loadCinder();
-  enterStep(resume ? Math.min(tour.state().step || 0, tour.steps.length - 1) : 0, { resume });
+  if (resume && tour === MAIN_TOUR && S.tutorial.step < STEP_BASE) { // an old tour's save: carry on from the mapped step
+    const old = OLD_STEPS[Math.min(S.tutorial.step || 0, OLD_STEPS.length - 1)];
+    if ((OLD_TO_NEW[old] || old) !== old) S.tutorial.base = null;
+  }
+  enterStep(resume ? Math.min(tour.getStep(), tour.steps.length - 1) : 0, { resume });
   pollId = setInterval(poll, 200);
   // ETSAO idle capping: the spotlight follows its target at full rate while the keeper is touching things, 30 fps when calm.
   const gen = ++rafId;
@@ -363,7 +308,7 @@ function enterStep(i, { resume = false } = {}) {
   while (i < tour.steps.length && ((!interactive && tour.steps[i].tour === false) || tour.steps[i].skip?.())) i++;
   if (i >= tour.steps.length) return finish();
   const st = tour.steps[i];
-  tour.state().step = i;
+  tour.setStep(i);
   if (!resume || tour.state().base == null) tour.state().base = st.base ? st.base() : null;
   if (st.tab && !onTab(st.tab) && (resume || st.next)) switchTab(st.tab);
   st.enter?.();
@@ -371,11 +316,11 @@ function enterStep(i, { resume = false } = {}) {
   renderBubble(i);
 }
 
-function advance() { enterStep(tour.state().step + 1); }
+function advance() { enterStep(tour.getStep() + 1); }
 
 function poll() {
   if (!running) return;
-  const st = tour.steps[tour.state().step];
+  const st = tour.steps[tour.getStep()];
   if (!st) return finish();
   if (st.done && st.done(tour.state().base)) return advance(); // progress wins over a rewind
   // Follow Cinder: if the keeper ends up on another screen, bring them back to him.
@@ -409,6 +354,7 @@ function finish({ skipped = false } = {}) {
 
 function payGift() {
   if (!payFarewellGift()) return;
+  giftPaidNow = true;
   renderResources();
   saveGame();
 }
@@ -434,7 +380,7 @@ function ensureLayer() {
   el.querySelector('#tut-skip').addEventListener('click', () => finish({ skipped: true }));
   el.querySelector('#tut-next-slot').addEventListener('click', e => {
     if (e.target.id === 'tut-next') advance();
-    if (e.target.id === 'tut-go') { const st = tour.steps[tour.state().step]; if (st?.go) { window.scrollTo(0, 0); switchTab(st.go); } }
+    if (e.target.id === 'tut-go') { const st = tour.steps[tour.getStep()]; if (st?.go) { window.scrollTo(0, 0); switchTab(st.go); } }
   });
   // First run: taps outside the spotlight (and Cinder) do nothing.
   document.addEventListener('click', guardClick, true);
@@ -477,7 +423,7 @@ function targetsOf(st) {
 
 function placeSpotlight() {
   if (!running) return;
-  const st = tour.steps[tour.state().step];
+  const st = tour.steps[tour.getStep()];
   const spot = document.getElementById('tut-spot');
   const dim = document.getElementById('tut-dim');
   const bubble = document.getElementById('tut-bubble');
@@ -498,8 +444,8 @@ function placeSpotlight() {
     bubble.classList.remove('top');
     return;
   }
-  if (scrolledFor !== tour.state().step) {
-    scrolledFor = tour.state().step;
+  if (scrolledFor !== tour.getStep()) {
+    scrolledFor = tour.getStep();
     const tabsTop = document.getElementById('tabs').getBoundingClientRect().top;
     if (r.top < 60 || r.bottom > tabsTop - 4) main.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
@@ -519,7 +465,7 @@ function guardClick(e) {
   const t = e.target;
   if (isHatchOpen() && t.closest('#hatch')) return; // hatching is never blocked
   if (t.closest('#tut-bubble') || t.closest('#toasts') || t.closest('#btn-mute')) return; // mute works anywhere
-  const st = tour.steps[tour.state().step];
+  const st = tour.steps[tour.getStep()];
   if (st && !st.next || (st && st.id === 'build-pick')) {
     const { all } = targetsOf(st);
     if (all.some(el => el.contains(t))) return;
