@@ -38,13 +38,16 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
 export function worldOn() { return CONFIG.ui.world === true; }
 
 let viewPref = null;
+// Ship item 17: 'home' (one habitat full screen, ui_home.js) is the first screen while CONFIG.ui.home is on; the
+// keeper's World or List choice is kept like the List toggle always was.
 export function menagerieView() {
   if (viewPref) return viewPref;
-  viewPref = storeGet(MENAGERIE_VIEW_KEY) === 'list' ? 'list' : 'island';
+  const v = storeGet(MENAGERIE_VIEW_KEY);
+  viewPref = v === 'list' ? 'list' : v === 'island' ? 'island' : CONFIG.ui.home.enabled === true ? 'home' : 'island';
   return viewPref;
 }
 export function setMenagerieView(v) {
-  viewPref = v === 'list' ? 'list' : 'island';
+  viewPref = v === 'list' ? 'list' : v === 'home' && CONFIG.ui.home.enabled === true ? 'home' : 'island';
   storeSet(MENAGERIE_VIEW_KEY, viewPref);
 }
 

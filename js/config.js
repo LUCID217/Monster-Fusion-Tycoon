@@ -607,6 +607,21 @@ export const CONFIG = {
     // (js/ui_world.js, art map js/world_art.js, ISLAND_ART.md). Presentation, not balance. A small "List" toggle
     // keeps the old list of habitats; `false` brings back the brief 092 island strip.
     world: true,
+    // Habitat home screen (ship item 17, Eugene 20 Dec 2026: "bring the monsters to the foreground"; js/ui_home.js):
+    // the Island tab opens on one habitat full screen, its residents big and wandering on their zone's piece of the
+    // painted island; the multi-zone island above is the World map, one button away. Presentation, not balance.
+    // `enabled: false` (one line) opens the Island tab on the World map again.
+    home: {
+      enabled: true,
+      maxCreatures: 5,          // residents drawn on the home screen (the rarest first)
+      creatureWidth: { 1: 0.66, 2: 0.58, 3: 0.5, 4: 0.46, 5: 0.42 }, // a creature's picture, as a share of the screen width, by how many stand there
+      wander: 0.16,             // how far a creature strolls, as a share of the screen width
+      wanderSec: [7, 12],       // one stroll takes this many seconds (each creature its own)
+      sparkles: 18,             // ambient sparkles at ETSAO's full density
+      swipePx: 48,              // a sideways drag this long moves to the next habitat
+      spread: 0.78,             // how much of the screen width the creatures stand across
+      ground: { width: 1.04, bottom: 0.03, centre: 0.62, padX: 0.08, padTop: 0.12, padBottom: 0.6 }, // the zone's cut of the painted island: width (share of the screen), least gap below, where its middle sits (share of the screen height), and how far the cut reaches past the zone's outline
+    },
     worldMaxIconsPerZone: 6,    // creatures drawn per zone; the rest show as "+N" (60 fps with 50 creatures)
     worldMaxZoom: 3,            // pinch / wheel zoom limit (1 = the whole island fits)
     worldTapSlopPx: 8,          // a press that moves less than this is a tap, not a pan

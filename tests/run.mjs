@@ -97,7 +97,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const browser = await chromium.launch();
 
 /** Fresh page with error capture. `init` runs before any page script. */
-async function openPage(url = BASE, { init = null, routes = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1, timezoneId = null, setup = null } = {}) {
+async function openPage(url = BASE, { init = null, routes = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1, timezoneId = null, setup = null, home = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale, ...(timezoneId ? { timezoneId } : {}) });
   if (setup) await setup(ctx); // brief 094: routes (the fake Supabase, accounts switched on) before the page loads
   // devBuild: serve js/config.js with DEV_KIT_BUILD on, as a test build would ship it (the release config has it off).
@@ -109,6 +109,9 @@ async function openPage(url = BASE, { init = null, routes = null, width = 390, k
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   if (init) await ctx.addInitScript(init.fn, init.arg);
+  // Ship item 17: the Island tab opens on the habitat home screen. Most tests were written for the World map and
+  // open on it (the keeper's World choice, kept outside the save); `home: true` opens on the home screen.
+  if (!home) await ctx.addInitScript(() => { try { if (!localStorage.getItem('mft_ui.menagerieView')) localStorage.setItem('mft_ui.menagerieView', 'island'); } catch { /* no storage */ } });
   await page.goto(url);
   await page.waitForSelector('#tabs .tab');
   await page.waitForTimeout(300);
@@ -538,8 +541,8 @@ await test('sealed fusion: outcome fixed at Fuse, identical after a reload', asy
   await ctx.close();
 });
 
-await test('tutorial: a new keeper is walked through the six core actions by doing them (ship item 16f: collect, free egg, hatch, pick two, fuse, place)', async () => {
-  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
+await test('tutorial: a new keeper is walked through the six core actions by doing them (ship item 16f: collect, free egg, hatch, pick two, fuse, place), on the home screen (17)', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true, home: true });
   const st = () => page.evaluate(async () => { const { S } = await import('/js/state.js'); return { ...S.tutorial, coins: S.resources.coins }; });
   const C = await page.evaluate(async () => { const m = await import('/js/config.js'); return { start: m.CONFIG.economy.startingCoins, gift: m.CONFIG.tutorial.farewellGiftCoins, taps: m.CONFIG.tutorial.hatchTaps }; });
   assert(await page.$('#tut-bubble'), 'Cinder did not greet a new keeper');
@@ -10854,6 +10857,7 @@ const trnShots = process.env.SHOT_TRAINERS || null;
 for (const [w, h] of [[412, 915], [360, 740]]) {
   await test(`trainers UI (${w}px): the trainer stands on its island, a tap opens the lesson window (44 px buttons, no overflow), a lesson from it, the Mastered card; Cinder's hint once`, async () => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
+    await ctx.addInitScript(() => localStorage.setItem('mft_ui.menagerieView', 'island')); // ship item 17: the World map
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -11464,7 +11468,7 @@ await test('ship item 16a: each tab keeps its own scroll; a first visit opens at
 });
 
 await test('ship item 16b: Cinder never covers or darkens the egg hatch or its reveal card during his first-run tour', async () => {
-  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true, home: true });
   await page.evaluate(async () => { (await import('/js/state.js')).S.resources.coins = 1e6; });
   const clear = () => page.evaluate(() => {
     const tut = document.getElementById('tut');
@@ -11595,6 +11599,94 @@ await test('ship item 16f: saves from the old 23-step tour (mid-way and finished
   assert(!fin.tut && fin.t.done && fin.t.giftGiven, 'a finished tour came back: ' + JSON.stringify(fin));
   const again = await reloadWith({ done: true, step: 22, base: null, giftGiven: true });
   assert(!again.tut && again.coins === fin.coins, 'a save that finished the old tour shows Cinder or pays again: ' + JSON.stringify(again));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// --- Ship item 17 (UX batch, 21 Dec 2026): the habitat home screen ------------------------------------------------
+const homeSetup = async (page, n = 2, habitats = 2) => page.evaluate(async ({ n, habitats }) => {
+  const { S, creaturesInHabitat } = await import('/js/state.js'); const Cr = await import('/js/creature.js'); const E = await import('/js/economy.js');
+  S.resources.coins = 1e6;
+  while (S.habitatOrder.length < habitats) E.buyHabitat(['ember', 'frost', 'tide'][S.habitatOrder.length - 1]);
+  const hid = S.habitatOrder[0];
+  for (const c of creaturesInHabitat(hid)) c.habitatId = null;
+  for (let i = 0; i < n; i++) { const c = Cr.makeBaseCreature({ element: ['ember', 'grove', 'tide', 'frost', 'stone'][i], rarity: 'common', seed: 700 + i }); c.habitatId = hid; S.creatures[c.id] = c; }
+  const U = await import('/js/ui.js'); U.renderResources(); U.renderActiveTab();
+}, { n, habitats });
+
+for (const w of [360, 390]) {
+  await test(`ship item 17 (${w}px): the Island tab opens on one habitat full screen: big wandering creatures (about half the screen), one floating Collect, World one tap away; transform-only motion; no overflow`, async () => {
+    const { page, ctx, errors } = await openPage(BASE, { width: w, home: true });
+    await homeSetup(page, 2, 2);
+    await page.waitForTimeout(400);
+    const r = await page.evaluate(() => {
+      const st = document.querySelector('#home-host.hm-stage'); if (!st) return null;
+      const sr = st.getBoundingClientRect();
+      const mons = [...st.querySelectorAll('.hm-mon')].map(m => m.getBoundingClientRect());
+      const area = mons.reduce((t, m) => t + m.width * m.height, 0) / (sr.width * sr.height);
+      const anim = [...st.querySelectorAll('.hm-mon, .hm-mon-in, .hm-spark, .hm-cloud, .hm-ground')].map(e => getComputedStyle(e).animationName).filter(a => a && a !== 'none');
+      const kf = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } }).filter(x => x.type === 7 && /^hm-/.test(x.name));
+      const props = new Set(kf.flatMap(k => [...k.cssRules].flatMap(fr => [...fr.style]))); // every property the home keyframes animate
+      return { h: sr.height, vh: innerHeight, mons: mons.length, area, wide: mons[0] && mons[0].width / sr.width, collect: !!st.querySelector('#btn-collect'), world: !!st.querySelector('#hm-world'),
+        anim: anim.length, props: [...props], overflow: document.documentElement.scrollWidth - innerWidth, paras: st.querySelectorAll('p, .dim').length };
+    });
+    assert(r, 'no home stage on the Island tab');
+    assert(r.h >= r.vh * 0.7, 'the home stage is not full screen: ' + JSON.stringify(r));
+    assert(r.mons === 2 && r.wide >= 0.45 && r.area >= 0.2, 'the creatures are not big: ' + JSON.stringify(r));
+    assert(r.collect && r.world, 'Collect or World missing: ' + JSON.stringify(r));
+    assert(r.anim >= 4 && r.props.every(p => p === 'transform' || p === 'opacity'), 'home motion must be transform/opacity animations: ' + JSON.stringify(r.props));
+    assert(r.overflow <= 1 && r.paras === 0, 'overflow or instruction text on home: ' + JSON.stringify(r));
+    // Tap a creature: its window. Tap the ground: the habitat's manage window.
+    await page.locator('#home-host .hm-mon').first().click({ force: true }); await page.waitForTimeout(300);
+    assert(await page.evaluate(() => !document.getElementById('modal-backdrop').classList.contains('hidden')), 'a creature tap opened no window');
+    await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
+    const g = await page.$eval('#hm-ground', b => { const r = b.getBoundingClientRect(); return [r.left + 8, r.top + r.height * 0.8]; });
+    await page.mouse.click(Math.max(2, g[0]), g[1]); await page.waitForTimeout(300);
+    assert(await page.evaluate(() => !!document.querySelector('#modal #mg-close')), 'a ground tap did not open Manage');
+    await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
+    // Collect pays from the floating button.
+    await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.habitats[S.habitatOrder[0]].pool = 40; });
+    await page.waitForTimeout(1200);
+    const c0 = await page.evaluate(async () => (await import('/js/state.js')).S.resources.coins);
+    await page.click('#home-host #btn-collect'); await page.waitForTimeout(300);
+    assert(await page.evaluate(async () => (await import('/js/state.js')).S.resources.coins) > c0, 'the floating Collect paid nothing');
+    // Swipe to the next habitat, the arrow back; World, then Home.
+    const first = await page.$eval('.hm-name b', b => b.textContent);
+    const box = await page.$eval('#home-host', b => { const r = b.getBoundingClientRect(); return [r.left + r.width * 0.8, r.top + r.height * 0.3]; });
+    await page.mouse.move(box[0], box[1]); await page.mouse.down(); await page.mouse.move(box[0] - 150, box[1] + 5, { steps: 5 }); await page.mouse.up();
+    await page.waitForTimeout(300);
+    const second = await page.$eval('.hm-name b', b => b.textContent);
+    assert(second !== first, 'a swipe did not move to the next habitat: ' + first);
+    assert(await page.evaluate(() => document.getElementById('modal-backdrop').classList.contains('hidden')), 'the swipe opened a window');
+    await page.click('#hm-prev'); await page.waitForTimeout(300);
+    assert(await page.$eval('.hm-name b', b => b.textContent) === first, 'the arrow did not go back');
+    await page.click('#hm-world'); await page.waitForTimeout(400);
+    assert(await page.$('#wld-host') && !(await page.$('#home-host')), 'World did not open the World map');
+    await page.click('#home-back'); await page.waitForTimeout(400);
+    assert(await page.$('#home-host .hm-mon'), 'Home did not come back');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  });
+}
+
+await test('ship item 17: the home stage is kept across ticks (no rebuild), stops its animations off screen, and CONFIG.ui.home.enabled false opens the World map; nothing is saved', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true });
+  await homeSetup(page, 3, 1);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__hm = document.querySelector('#home-host .hm-mon'); });
+  await page.waitForTimeout(2300); // two ticks
+  assert(await page.evaluate(() => document.querySelector('#home-host .hm-mon') === window.__hm), 'the tick rebuilt the home stage');
+  await page.evaluate(() => { document.getElementById('main').style.minHeight = '5000px'; window.scrollTo(0, 3000); });
+  await page.waitForTimeout(300);
+  assert(await page.evaluate(() => document.getElementById('home-host').classList.contains('off')), 'animations run while the stage is off screen');
+  const inSave = await page.evaluate(async () => { (await import('/js/save.js')).saveGame(); return /hm-|homeHabitat|"home"/.test(localStorage.getItem('mft_save') || ''); });
+  assert(!inSave, 'the home screen wrote to the save');
+  await page.evaluate(async () => {
+    (await import('/js/config.js')).CONFIG.ui.home.enabled = false;
+    const W = await import('/js/ui_world.js'); W.setMenagerieView('home'); (await import('/js/ui.js')).renderActiveTab();
+  });
+  await page.waitForTimeout(300);
+  assert(!(await page.$('#home-host')) && await page.$('#wld-host'), 'with the switch off the Island tab should be the World map');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

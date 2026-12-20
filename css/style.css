@@ -1416,3 +1416,66 @@ a { color: var(--crystal); }
 .den-genetics { margin-top: 8px; text-align: left; }
 .den-genetics > summary { cursor: pointer; font-size: .8rem; text-align: center; min-height: 32px; line-height: 32px; }
 .den-fuse-label { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- Ship item 17: the habitat home screen (ui_home.js; concept "Twilight seed 2") ----------
+   One habitat full screen: about 70% art, 20% UI, 10% info. Motion is transform and opacity only (compositor);
+   .off (stage scrolled away) and .still (reduced motion) stop it. */
+.hm-stage { position: relative; isolation: isolate; z-index: 0; overflow: hidden; outline: none; touch-action: pan-y;
+  height: calc(100vh - 62px - 76px - env(safe-area-inset-bottom)); height: calc(100dvh - 62px - 76px - env(safe-area-inset-bottom));
+  min-height: 460px; margin: -14px -14px 14px; border-radius: 0 0 26px 26px;
+  background: radial-gradient(ellipse 90% 55% at 50% 30%, rgba(117, 96, 220, .35), transparent 70%), radial-gradient(ellipse 120% 50% at 50% 100%, rgba(255, 128, 122, .14), transparent 70%); }
+@media (max-width: 640px) { .hm-stage { margin: -10px -10px 12px; } }
+.hm-sky { position: absolute; inset: 0; pointer-events: none; }
+.hm-moon { position: absolute; left: 12%; top: 17%; width: 34px; height: 34px; border-radius: 50%; box-shadow: 9px -5px 0 0 #fff4db; transform: rotate(-20deg); opacity: .9; filter: drop-shadow(0 0 10px rgba(255, 212, 119, .6)); }
+.hm-spark { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px 1px var(--c);
+  animation: hm-twinkle var(--d) ease-in-out var(--delay) infinite; will-change: opacity, transform; }
+.hm-spark.big { width: 6px; height: 6px; animation-name: hm-drift; }
+@keyframes hm-twinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes hm-drift { 0% { opacity: 0; transform: translate3d(0, 20px, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate3d(8px, -60px, 0); } }
+.hm-cloud { position: absolute; pointer-events: none; width: 75%; height: 120px; bottom: -40px; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 60%, rgba(200, 190, 255, .55), rgba(140, 120, 220, .25) 55%, transparent 72%);
+  animation: hm-cloud 26s ease-in-out infinite alternate; will-change: transform; }
+.hm-cloud.a { left: -20%; } .hm-cloud.b { right: -25%; bottom: -55px; animation-duration: 34s; animation-direction: alternate-reverse; }
+@keyframes hm-cloud { from { transform: translate3d(-18px, 0, 0); } to { transform: translate3d(22px, -6px, 0); } }
+.hm-ground { position: absolute; padding: 0; border: 0; border-radius: 0; background-color: transparent; background-repeat: no-repeat; cursor: pointer; box-shadow: none; min-height: 0;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 48%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 48%, #000 62%, transparent 100%);
+  animation: hm-float 7s ease-in-out infinite alternate; will-change: transform; }
+.hm-ground:active { transform: none; }
+@keyframes hm-float { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -6px, 0); } }
+.hm-mon { position: absolute; padding: 0; border: 0; background: transparent; box-shadow: none; min-height: 0; cursor: pointer; border-radius: 0;
+  animation: hm-wander var(--wd) ease-in-out var(--wdelay) infinite alternate; will-change: transform; }
+.hm-mon:active { transform: none; }
+@keyframes hm-wander { from { transform: translate3d(calc(var(--roam) * -.5), 0, 0); } to { transform: translate3d(calc(var(--roam) * .5), 0, 0); } }
+.hm-mon-in { position: relative; display: block; width: 100%; height: 100%; animation: hm-bob 2.4s ease-in-out infinite; will-change: transform; }
+@keyframes hm-bob { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -5px, 0); } }
+.hm-shadow { position: absolute; left: 18%; right: 18%; bottom: 2%; height: 12%; border-radius: 50%; background: radial-gradient(closest-side, rgba(6, 4, 30, .55), transparent); }
+.hm-art { position: absolute; inset: 0; display: block; background: none !important; border: 0; }
+.hm-art > img, .hm-art > svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(6, 4, 30, .45)); }
+.hm-hi-box { position: absolute; inset: 0; display: block; }
+.hm-hi-box > img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(6, 4, 30, .45)); }
+.hm-mon-in.hi > .hm-art { visibility: hidden; }
+.hm-empty { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(16, 19, 46, .6); color: #fff4db; font-size: .9rem; pointer-events: none; }
+.hm-top { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; align-items: center; gap: 10px; z-index: 300; pointer-events: none; }
+.hm-top > * { pointer-events: auto; }
+.hm-chip { min-height: 44px; padding: 6px 12px; border-radius: 999px; font-size: .85rem; color: #fff4db; background: rgba(64, 61, 112, .72); border: 0; box-shadow: 0 2px 10px rgba(6, 4, 30, .35); }
+.hm-name { display: flex; flex-direction: column; line-height: 1.15; color: #fff4db; text-shadow: 0 1px 3px rgba(6, 4, 30, .8); font-size: .9rem; min-width: 0; }
+.hm-name b { font-family: var(--font-display); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-rate { color: #75e6ab; font-size: .8rem; font-weight: 700; }
+.hm-rate.bad { color: #ff807a; }
+/* The one dominant action. It holds still (a moving button is hard to hit); a soft glow breathes behind it instead. */
+.hm-collect { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 300; min-width: 56%; min-height: 54px; font-size: 1.25rem; border-radius: 999px; }
+.hm-collect::after { content: ''; position: absolute; inset: -8px; border-radius: inherit; pointer-events: none; z-index: -1;
+  box-shadow: 0 0 22px 6px rgba(255, 212, 119, .45); animation: hm-glow 3.2s ease-in-out infinite; will-change: opacity; }
+.hm-collect:disabled { opacity: .7; }
+.hm-collect:disabled::after { animation: none; opacity: 0; }
+@keyframes hm-glow { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.hm-nav { position: absolute; top: 50%; width: 44px; height: 64px; min-height: 0; padding: 0; margin-top: -32px; border-radius: 22px; z-index: 300; font-size: 1.8rem; line-height: 1;
+  color: #fff4db; background: rgba(64, 61, 112, .45); border: 0; box-shadow: none; }
+.hm-nav.prev { left: 6px; } .hm-nav.next { right: 6px; }
+.hm-dots { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 6px; z-index: 300; pointer-events: none; }
+.hm-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 244, 219, .35); }
+.hm-dots i.on { background: #ffd477; box-shadow: 0 0 6px #ffd477; }
+.hm-stage.off *, .hm-stage.off, .hm-stage.still *, .hm-stage.still { animation-play-state: paused !important; }
+.hm-stage.still .hm-spark { display: none; }
+@media (prefers-reduced-motion: reduce) { .hm-stage *, .hm-stage *::after, .hm-stage { animation: none !important; } }
+.home-bar { display: flex; justify-content: flex-start; margin-bottom: 8px; }

@@ -26,6 +26,7 @@ import { artImage } from './art.js';
 import { showShareModal } from './ui_share.js';
 import { displayName } from './creature.js';
 import { feedCandidates, feedDuplicate, feedProgress, cantFeed, canStillClimb, nextRarity } from './feeding.js';
+import { homeShown, homeOn, mountHome, homeHabitatId } from './ui_home.js';
 import { islandsOn, mountIslands, currentHabitatId, setCurrentHabitat, showIslandDetail } from './ui_islands.js';
 import {
   worldOn, menagerieView, setMenagerieView, mountWorld, habitatsByZone, zoneOfBiome, currentZone, setCurrentZone, ZONE_INFO,
@@ -68,9 +69,12 @@ function render(panel) {
   const canExpand = S.habitatOrder.length < H.maxHabitats;
   const reserve = reserveCreatures();
 
+  // Ship item 17: the home screen is one habitat full screen with its own floating Collect; the away report, the
+  // guide and the Advisor wait below it.
+  const home = homeShown();
   // 1. Earnings first: the one button a player taps most (collects every island's chest).
   const inChests = Math.floor(chestsTotal());
-  let html = awayHtml() + `
+  let html = home ? '' : awayHtml() + `
     <div class="section earn-hero">
       <div class="earn-rate">
         <div class="dim">Earning</div>
@@ -84,14 +88,14 @@ function render(panel) {
     </div>`;
 
   // 2. Next step coaching: teaches the loop in context instead of a rulebook.
-  html += guideHtml(reserve);
+  let lead = guideHtml(reserve);
 
   // 3. Keeper's Advisor: name every creature that's costing money, and why.
   const issues = Object.values(S.creatures)
     .map(c => ({ c, why: moneyIssueOf(c) }))
     .filter(x => x.why);
   if (issues.length) {
-    html += `
+    lead += `
     <div class="section warn-box">
       <h3 style="margin-bottom:4px">🩺 Keeper's Advisor: you're losing coins</h3>
       ${issues.slice(0, 3).map(({ c, why }) =>
@@ -105,12 +109,13 @@ function render(panel) {
   // (a stage that persists across ticks) and only the middle island's habitat is shown, as its detail.
   // World island (17 Dec 2026): the whole menagerie as one island with five element zones; the open zone's
   // habitats are shown below it. The keeper's List toggle (kept outside the save) gives the old list.
-  const world = worldOn() && menagerieView() === 'island';
-  const islands = !worldOn() && islandsOn();
-  const top = html;
-  html = '';
+  const world = !home && worldOn() && menagerieView() !== 'list';
+  const islands = !home && !worldOn() && islandsOn();
+  const backHome = !home && homeOn() && S.habitatOrder.length ? `<div class="home-bar"><button id="home-back" class="primary">🏡 Home</button></div>` : '';
+  const top = home ? '' : backHome + html + lead;
+  html = home ? awayHtml() + lead : '';
   const zone = world ? currentZone() : null;
-  const shown = world ? habitatsByZone()[zone] : islands ? [currentHabitatId()].filter(Boolean) : S.habitatOrder;
+  const shown = home ? [homeHabitatId()] : world ? habitatsByZone()[zone] : islands ? [currentHabitatId()].filter(Boolean) : S.habitatOrder;
   if (world) html += zonePanelHtml(zone);
   else if (worldOn()) html += `<div class="row spread wld-listbar"><h3 style="margin:0">🏠 Habitats</h3><button id="wld-island" class="ghost">🏝️ Island</button></div>`;
   for (const hid of shown) html += habitatHtml(S.habitats[hid], islands);
@@ -140,9 +145,9 @@ function render(panel) {
     </div>`;
   }
 
-  if (islands || world) {
+  if (islands || world || home) {
     // The stage is kept, never rebuilt by the tick: only the parts above and below it are.
-    const hostId = world ? 'wld-host' : 'isl-host';
+    const hostId = home ? 'home-host' : world ? 'wld-host' : 'isl-host';
     let topEl = panel.querySelector(':scope > #hab-top'), botEl = panel.querySelector(':scope > #hab-bottom');
     if (!topEl || !botEl || !panel.querySelector(`:scope > #${hostId}`)) {
       panel.innerHTML = `<div id="hab-top"></div><div id="${hostId}"></div><div id="hab-bottom"></div>`;
@@ -155,7 +160,15 @@ function render(panel) {
     const same = cardKey === lastCardKey && tabUnchanged([[topEl, top], [botEl, html]]);
     lastCardKey = cardKey;
     if (!same) tabHTML(topEl, top, false);
-    if (world) {
+    if (home) {
+      mountHome(panel.querySelector('#home-host'), {
+        onCreature: openCreature,
+        onManage: openManage,
+        onCollect: e => collectTap(e, panel),
+        onWorld: () => { setMenagerieView('island'); renderActiveTab(); window.scrollTo(0, 0); },
+        onChange: renderActiveTab,
+      });
+    } else if (world) {
       mountWorld(panel.querySelector('#wld-host'), {
         onZone: () => { renderActiveTab(); showZonePanel(panel.querySelector('#wld-zone-panel')); },
         onCreature: openCreature,
@@ -186,17 +199,9 @@ function render(panel) {
     awayReport = null; renderResources(); render(panel);
   });
 
-  // -- wire: collect
-  panel.querySelector('#btn-collect')?.addEventListener('click', e => {
-    if (e.currentTarget.disabled) return;
-    e.currentTarget.disabled = true; tapShield(e); // pays once
-    const ess0 = S.resources.essence;
-    const got = collectRevenue();
-    if (got > 0) chestBurst(panel.querySelector('#btn-collect'), got, { big: true });
-    const ess = S.resources.essence - ess0; // 0 once the 4-hour collectEssence allowance is used (brief 076)
-    if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}${ess > 0 ? ` (+${ess} ${ESS})` : ''}`, 'gold');
-    renderResources(); render(panel);
-  });
+  // -- wire: collect (the home screen's own Collect is wired by ui_home.js through onCollect)
+  panel.querySelector('.earn-hero #btn-collect')?.addEventListener('click', e => collectTap(e, panel));
+  panel.querySelector('#home-back')?.addEventListener('click', () => { setMenagerieView('home'); renderActiveTab(); window.scrollTo(0, 0); });
 
   // -- wire: guide strip
   panel.querySelector('#guide-go')?.addEventListener('click', e => {
@@ -221,6 +226,19 @@ function render(panel) {
   // -- wire: reserve creatures
   const grid = panel.querySelector('#reserve-grid');
   if (grid) for (const c of reserve) grid.appendChild(creatureCard(c, { showNet: true, list: true, onClick: openCreature }));
+}
+
+/** Collect every island's chest (the hero's Collect and the home screen's floating one). */
+function collectTap(e, panel) {
+  const btn = e.currentTarget;
+  if (btn.disabled) return;
+  btn.disabled = true; tapShield(e); // pays once
+  const ess0 = S.resources.essence;
+  const got = collectRevenue();
+  if (got > 0) chestBurst(btn, got, { big: true });
+  const ess = S.resources.essence - ess0; // 0 once the 4-hour collectEssence allowance is used (brief 076)
+  if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}${ess > 0 ? ` (+${ess} ${ESS})` : ''}`, 'gold');
+  renderResources(); render(panel);
 }
 
 // Launch fixes M3: what the creature cards on this screen show (each creature's data and its net per minute). A tick
