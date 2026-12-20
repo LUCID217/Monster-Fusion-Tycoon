@@ -54,3 +54,16 @@ STATUS: done
 - Supabase (test project dyfybxlumnlcqupbbwqv): run `supabase/migrations/20261221000000_studio_store.sql` from ets-site PR #23, then the check query in its header. Authentication → URL Configuration: Site URL `https://deploy-preview-35--monsterfusion-ets.netlify.app/`; Redirect URLs `https://deploy-preview-35--monsterfusion-ets.netlify.app/**`.
 - Expected after setup: `GET <store backend>/.netlify/functions/store?game=mft` with Origin = the game preview and no token → 401 `{"error":"sign-in"}`. Production `https://ebontidestudios.com/.netlify/functions/store?game=mft` → 503 `{"error":"off"}` (only once PR #23 is merged; until then 404).
 - Live later: fill `live.supabaseUrl`/`live.anonKey` in ets-site `netlify/store/config.mjs`; webhook `https://ebontidestudios.com/.netlify/functions/stripe-webhook`; the same three variables in the Production context; see docs/store.md "Before live money".
+
+## Review fixes 21 Dec
+- M1: the third migration (edited in place, not yet applied) now has `cloud_saves_game_id check (game in ('mft'))`, with a comment that each new game adds its id in its own migration. The migration-shape test checks this, and `docs/store.md` step 4 says so.
+- L1: `_redirects` starts with `/netlify/*`, `/supabase/*`, `/tests/*`, `/docs/*`, `/_briefs/*` → `/404.html 404!`. A new test checks these lines, checks that no rule touches `/.netlify/`, and that the existing rules (`/games/*`, `/play/orbit-rush`, `/tt`) are still there. The redirects themselves are only read from the file; no deploy has served them yet.
+- L5: the `access-control-allow-credentials: false` header is gone. A refused origin still gets 403 with no CORS headers.
+- L3: the MFT `tests/studio_store/` copy was re-copied from ets-site `a6f2b9a`, and its README records that commit.
+- Checks:
+  - ets-site `node --test tests/*.test.mjs`: 29/29 pass.
+  - MFT store, accounts, review and static-scan tests: 19/19 green. Full check not run, as you asked.
+- Final commits:
+  - ets-site `store/studio-store`: `a6f2b9a`, pushed (PR #23).
+  - MFT `mft/studio-store`: `d900806`, pushed.
+  - MFT `mft/studio-store-test`: `4455179` = `d900806` + the one switch-on commit, force-pushed (PR #35). Its dist is unchanged; only test files changed under it.
