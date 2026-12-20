@@ -22,13 +22,20 @@ async function call(url, init) {
   } finally { clearTimeout(t); }
 }
 
+/** Purchases review 2 M1: the headers for the service key. A new-format secret key (sb_secret_…) is not a JWT and goes
+ *  on `apikey` only; the legacy service_role JWT keeps working on both headers. */
+export function serviceHeaders(service) {
+  const key = String(service || '');
+  return /^sb_secret_/.test(key) ? { apikey: key } : { apikey: key, Authorization: 'Bearer ' + key };
+}
+
 export function liveDeps(env) {
   const sbUrl = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
   const anon = String(env.SUPABASE_ANON_KEY || '');
   const service = String(env.SUPABASE_SERVICE_ROLE_KEY || '');
   const stripeKey = String(env.STRIPE_SECRET_KEY || '');
   const rest = (path, { method = 'GET', body, prefer } = {}) => {
-    const headers = { apikey: service, Authorization: 'Bearer ' + service };
+    const headers = serviceHeaders(service);
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (prefer) headers.Prefer = prefer;
     return call(sbUrl + '/rest/v1/' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
