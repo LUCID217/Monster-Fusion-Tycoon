@@ -11468,6 +11468,37 @@ await test('ship item 16a: each tab keeps its own scroll; a first visit opens at
   await ctx.close();
 });
 
+await test('ship item 16b: Cinder never covers or darkens the egg hatch or its reveal card during his first-run tour', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true });
+  await page.evaluate(async () => { (await import('/js/state.js')).S.resources.coins = 1e6; });
+  const clear = () => page.evaluate(() => {
+    const tut = document.getElementById('tut');
+    const hidden = !tut || getComputedStyle(tut).display === 'none';
+    const at = id => { const el = document.getElementById(id); if (!el || !el.offsetParent) return null; const r = el.getBoundingClientRect();
+      return document.getElementById('hatch').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
+    return { hidden, egg: at('hatch-egg'), done: at('hatch-done') };
+  });
+  // Walk the tour to the egg with its own buttons and the real taps it asks for.
+  for (let i = 0; i < 30 && !(await page.$('#hatch:not(.hidden)')); i++) {
+    if (await page.$('#btn-collect:not([disabled])') && /Collect/.test(await page.evaluate(() => document.getElementById('tut-text')?.innerText || ''))) { await page.click('#btn-collect'); await page.waitForTimeout(250); continue; }
+    if (await page.$('#tab-shop.active') && await page.$('#buy-egg')) { await page.click('#buy-egg'); await page.waitForTimeout(300); continue; }
+    const b = await page.$('#tut-go') || await page.$('#tut-next'); if (b) { await b.click(); } await page.waitForTimeout(300);
+  }
+  assert(await page.$('#hatch:not(.hidden)'), 'the tour never opened the hatch');
+  await page.waitForTimeout(300);
+  let c = await clear();
+  assert(c.hidden && c.egg === true, 'Cinder covers the unhatched egg: ' + JSON.stringify(c));
+  const taps = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.tutorial.hatchTaps);
+  for (let i = 0; i < taps; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(150); }
+  await page.waitForSelector('#hatch-done', { state: 'visible', timeout: 4000 }); await page.waitForTimeout(300);
+  c = await clear();
+  assert(c.hidden && c.done === true, 'Cinder covers or darkens the reveal card: ' + JSON.stringify(c));
+  await page.click('#hatch-done'); await page.waitForTimeout(500);
+  assert(await page.evaluate(() => getComputedStyle(document.getElementById('tut')).display !== 'none'), 'Cinder did not come back after the hatch');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await browser.close();
 server.close();
 // Brief 072: a list entry that matches no test, or several, would silently skip or forgive the wrong test.

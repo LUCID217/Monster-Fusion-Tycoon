@@ -482,9 +482,11 @@ function placeSpotlight() {
   const dim = document.getElementById('tut-dim');
   const bubble = document.getElementById('tut-bubble');
   if (!st || !spot) return;
-  // An egg waiting to hatch always comes first: Cinder steps aside until it's open.
+  // An egg waiting to hatch always comes first: Cinder steps aside until it's open. Ship item 16b: that includes his own
+  // hatch step, so neither his dim, his spotlight nor his bubble ever covers or darkens the hatch or its reveal card
+  // (the hatch screen says "Tap the egg" itself).
   const layer = document.getElementById('tut');
-  const aside = isHatchOpen() && st.id !== 'hatch';
+  const aside = isHatchOpen();
   layer.classList.toggle('aside', aside);
   if (aside) return;
   const { main } = targetsOf(st);
