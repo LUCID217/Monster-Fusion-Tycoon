@@ -64,6 +64,7 @@ const QUARANTINED = [
   ['brief 039 B:', 'flaky, cause never established (named in 13 reports; report 093)'],
   ['(043 F1a)', 'about 1 run in 3 alone: the browser\'s new loopback connections sometimes get answers 10 s late on this PC (report 082)'],
   ['(043 F3, F4)', 'about 1 run in 20, the same loopback cause as 043 F1a (report 082)'],
+  ['ship item 11: a fresh save completes', 'fails about 3 runs in 4 on 981a450 too, before the UX batch (fusion_5 at 5.6-5.8 min against a 5 min bound; seen 21 Dec 2026, ux-batch report)'],
 ];
 const RELEASE = process.env.MFT_RELEASE === '1';
 const listed = new Map([...RELEASE_ONLY, ...QUARANTINED.map(q => q[0])].map(m => [m, 0]));
@@ -11454,7 +11455,7 @@ await test('ship item 16a: each tab keeps its own scroll; a first visit opens at
   assert(Math.abs(await y() - 900) <= 2, 'the island lost its scroll: ' + await y());
   await tab('shop');
   assert(Math.abs(await y() - 400) <= 2, 'the Shop lost its scroll: ' + await y());
-  await tab('shop'); await page.waitForTimeout(900); // smooth scroll to the top
+  await tab('shop');
   assert(await y() === 0, 'a tap on the open tab did not go to its top: ' + await y());
   await tab('menagerie'); await tab('shop');
   assert(await y() === 0, 'the Shop forgot it was sent to its top: ' + await y());

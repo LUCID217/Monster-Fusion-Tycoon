@@ -252,7 +252,7 @@ export function applyLook() {
 export function wireTabs() {
   document.querySelectorAll('#tabs .tab').forEach(btn =>
     btn.addEventListener('click', () => {
-      if (btn.dataset.tab === activeTab) { tabScroll[activeTab] = 0; window.scrollTo({ top: 0, left: 0, behavior: 'smooth' }); return; }
+      if (btn.dataset.tab === activeTab) { tabScroll[activeTab] = 0; renderActiveTab(); window.scrollTo(0, 0); return; } // instant: a smooth scroll would fight a scroll that follows it
       switchTab(btn.dataset.tab);
     }));
 }
