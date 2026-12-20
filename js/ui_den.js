@@ -9,7 +9,7 @@ import { fusionCost, fusionTimeSec, canFuse, startFusion, fusionOdds } from './f
 import { classRecipeTableHtml, elementCycleHtml } from './ui_help.js';
 import {
   registerTab, tabHTML, cardsKey, creatureCard, showCreatureModal, fmt, esc, toast, renderResources, warmSoon, currentTab, COIN, ESS, REL } from './ui.js';
-import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf } from './creature.js';
+import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf, speciesName } from './creature.js';
 import { saveGame } from './save.js';
 import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix } from './ui_fusion_reveal.js';
 
@@ -56,11 +56,10 @@ function render(panel) {
     const check = canFuse(a, b);
     if (check.ok) {
       const cost = fusionCost(a, b);
-      costHtml = `<div class="cost">Cost <b class="gold num">${fmt(cost.coins)}</b> ${COIN} +
-        <b class="num" style="color:var(--essence)">${fmt(cost.essence)}</b> ${ESS} · ⏱️ ${Math.round(fusionTimeSec(a, b))}s</div>
-        ${previewHtml(a, b)}
-        <div class="bad" style="margin-top:6px;font-size:.8rem">⚠️ Both parents are used up.</div>`;
-      fuseBtn = `<button id="btn-fuse" class="primary">🧬 Fuse!</button>`;
+      // Ship item 16e: the outcome first, then Fuse (with its cost); the full genetics wait behind one tap.
+      costHtml = `${outcomeHtml(a, b)}`;
+      fuseBtn = `<button id="btn-fuse" class="primary den-fuse"><span class="den-fuse-label">🧬 Fuse!</span><span class="den-fuse-cost num">${fmt(cost.coins)} ${COIN}${cost.essence ? ` + ${fmt(cost.essence)} ${ESS}` : ''} · ${Math.round(fusionTimeSec(a, b))}s</span></button>
+        <details class="den-genetics"><summary class="dim">🧬 Full genetics</summary>${previewHtml(a, b)}${elementCycleHtml()}${classRecipeTableHtml()}</details>`;
     } else {
       costHtml = `<span class="bad">${check.why}</span>`;
     }
@@ -75,11 +74,11 @@ function render(panel) {
         <div class="den-slot ${b ? 'filled' : ''}" id="den-b">${b ? '' : '<span style="font-size:1.6rem">🥚</span>Parent 2'}</div>
       </div>
       <div class="den-result">${costHtml}${fuseBtn ? `<div style="margin-top:10px">${fuseBtn}</div>` : ''}</div>
-      <details class="den-rules" style="margin-top:10px">
+      ${a && b ? '' : `<details class="den-rules" style="margin-top:10px">
         <summary class="dim" style="cursor:pointer">📜 How fusion decides element, body and class</summary>
         ${elementCycleHtml()}
         ${classRecipeTableHtml()}
-      </details>
+      </details>`}
     </div>
     <div class="section">
       <div class="row spread">
@@ -134,6 +133,37 @@ function render(panel) {
     saveGame(); renderResources(); render(panel);
     openFusionHelix([a?.element, b?.element].filter(Boolean)); // full-screen helix; a tap after 2.5 s returns here
   });
+}
+
+/**
+ * Ship item 16e: what the fusion will make, in the order a keeper decides by: the species name (certain for a cross-body
+ * hybrid, the most likely one otherwise), what is guaranteed (hybrid family or body, and class), each element's chance
+ * with the mutation chance, the chance of rare or better, and that both parents are consumed. Every number is read from
+ * fusionOdds(), the one odds source the roll uses; element chances are after mutation, so the line adds up to 100%.
+ */
+export function outcomeHtml(a, b) {
+  const R = CONFIG.rarity;
+  const o = fusionOdds(a, b);
+  const pct = p => `${Math.round(p * 100)}%`;
+  const top = odds => Object.entries(odds).sort((x, y) => y[1] - x[1])[0][0];
+  const k = CLASSES[o.cls];
+  const family = Object.keys(o.typeOdds).length > 1 ? hybridFamily(pairOfTypes(a.type, b.type)) : null;
+  const sureType = Object.keys(o.typeOdds).length === 1 ? Object.keys(o.typeOdds)[0] : null;
+  const likelyEl = top(o.elementOdds);
+  const certainEl = Object.keys(o.elementOdds).length === 1 && o.mutationChance === 0;
+  const name = family ? `${family} ${k.label}` : speciesName({ element: likelyEl, type: sureType || top(o.typeOdds), cls: o.cls });
+  const named = family || certainEl;
+  const sure = family ? `${esc(family)} family` : sureType ? `${TYPES[sureType].icon} ${TYPES[sureType].label} body` : '';
+  const els = Object.entries(o.elementOdds).map(([el, p]) => `${ELEMENTS[el].icon} ${ELEMENTS[el].label} <b class="num">${pct(p * (1 - o.mutationChance))}</b>`).join(' · ');
+  const rareAt = R.order.indexOf('rare');
+  const rarePlus = R.order.reduce((t, r, i) => t + (i >= rareAt ? (o.rarityOdds[r] || 0) : 0), 0);
+  return `<div class="den-outcome">
+    <div class="do-name">${named ? '' : '<span class="dim">Likely</span> '}<b>${esc(name)}</b></div>
+    <div class="do-sure">Guaranteed: ${sure ? `${sure} · ` : ''}${k.icon} ${k.label}</div>
+    <div class="do-els">${els}${o.mutationChance > 0 ? ` · ✨ mutation <b class="num">${pct(o.mutationChance)}</b>` : ''}</div>
+    <div class="do-rare">Rare or better: <b class="num" style="color:${R.colors.rare}">${pct(rarePlus)}</b></div>
+    <div class="do-warn">⚠️ Both parents are consumed.</div>
+  </div>`;
 }
 
 /**

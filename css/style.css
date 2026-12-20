@@ -1405,3 +1405,14 @@ a { color: var(--crystal); }
    screen's rate, no main-thread work (lane 2 perf, 20 Dec 2026). Still under reduced motion. */
 @keyframes wld-isle-bob { from { transform: translateY(calc(var(--bob, 3px) * -1)); } to { transform: translateY(var(--bob, 3px)); } }
 @media (prefers-reduced-motion: reduce) { .wld-isle { animation: none !important; } }
+/* Ship item 16e: the fusion preview leads with the outcome; the full genetics sit behind one tap */
+.den-outcome { display: grid; gap: 4px; text-align: center; }
+.den-outcome .do-name { font-family: var(--font-display); font-size: 1.15rem; color: var(--brass-hi); }
+.den-outcome .do-sure, .den-outcome .do-els { font-size: .86rem; }
+.den-outcome .do-rare { font-size: .9rem; }
+.den-outcome .do-warn { font-size: .8rem; color: var(--bad); }
+.den-fuse { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 60%; }
+.den-fuse-cost { font-size: .74rem; font-weight: 600; opacity: .85; }
+.den-genetics { margin-top: 8px; text-align: left; }
+.den-genetics > summary { cursor: pointer; font-size: .8rem; text-align: center; min-height: 32px; line-height: 32px; }
+.den-fuse-label { display: inline-flex; align-items: center; gap: 6px; }

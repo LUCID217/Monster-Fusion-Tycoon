@@ -11524,6 +11524,51 @@ await test('ship item 16d: the Shop reads eggs first, then the rotating monsters
   await ctx.close();
 });
 
+await test('ship item 16e: the fusion preview leads with the outcome (name, guaranteed family and class, element % with mutation, rare+ chance, both parents consumed, then Fuse), every number from fusionOdds(); full genetics behind a tap', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const C = await import('/js/config.js'); const Cr = await import('/js/creature.js');
+    const { fusionOdds } = await import('/js/fusion.js'); const { outcomeHtml } = await import('/js/ui_den.js');
+    const fails = [];
+    const mk = (element, type, cls, rarity, seed) => ({ ...Cr.makeBaseCreature({ element, rarity, seed, type, cls }), traits: [] });
+    const pairs = [[mk('ember', 'beast', 'tender', 'common', 1), mk('tide', 'crawler', 'brute', 'rare', 2)],
+      [mk('ember', 'beast', 'brute', 'common', 3), mk('ember', 'beast', 'brute', 'common', 4)],
+      [mk('frost', 'avian', 'seer', 'epic', 5), mk('grove', 'avian', 'trickster', 'uncommon', 6)]];
+    for (const [a, b] of pairs) {
+      const o = fusionOdds(a, b), txt = outcomeHtml(a, b).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      const cls = C.CLASSES[o.cls].label;
+      const fam = Object.keys(o.typeOdds).length > 1 ? Cr.hybridFamily(Cr.pairOfTypes(a.type, b.type)) : null;
+      if (fam && !txt.includes(`${fam} ${cls}`)) fails.push('hybrid name missing: ' + txt);
+      if (!txt.includes('Guaranteed:') || !txt.includes(cls)) fails.push('guaranteed line: ' + txt);
+      for (const [el, p] of Object.entries(o.elementOdds)) if (!txt.includes(`${C.ELEMENTS[el].label} ${Math.round(p * (1 - o.mutationChance) * 100)}%`)) fails.push(`element ${el}: ` + txt);
+      if (o.mutationChance > 0 && !txt.includes(`mutation ${Math.round(o.mutationChance * 100)}%`)) fails.push('mutation: ' + txt);
+      const at = C.CONFIG.rarity.order.indexOf('rare');
+      const rp = C.CONFIG.rarity.order.reduce((t, r, i) => t + (i >= at ? (o.rarityOdds[r] || 0) : 0), 0);
+      if (!txt.includes(`Rare or better: ${Math.round(rp * 100)}%`)) fails.push('rare+: ' + txt);
+      if (!/Both parents are consumed/.test(txt)) fails.push('consumed: ' + txt);
+    }
+    return fails;
+  });
+  assert(out.length === 0, out.join('\n'));
+  // In the den: the outcome, then Fuse with its cost, then a closed Full genetics.
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.resources.coins = 1e6; S.resources.essence = 999; });
+  await page.click('#tabs .tab[data-tab="den"]'); await page.waitForTimeout(250);
+  for (const i of [0, 1]) { await page.locator('#den-roster .creature-card').nth(i).click(); await page.waitForTimeout(200); }
+  const ui = await page.evaluate(() => {
+    const y = sel => document.querySelector('#tab-den ' + sel)?.getBoundingClientRect().top ?? null;
+    const g = document.querySelector('#tab-den .den-genetics');
+    return { name: y('.do-name'), warn: y('.do-warn'), fuse: y('#btn-fuse'), gen: y('.den-genetics'), open: g?.open, genVisible: !!g && g.querySelector('.den-preview').checkVisibility(),
+      cost: document.querySelector('#btn-fuse .den-fuse-cost')?.textContent || '' };
+  });
+  assert(ui.name !== null && ui.name < ui.warn && ui.warn < ui.fuse && ui.fuse < ui.gen, 'preview order: ' + JSON.stringify(ui));
+  assert(ui.open === false && !ui.genVisible, 'the full genetics should wait behind a tap: ' + JSON.stringify(ui));
+  assert(/\d+s/.test(ui.cost), 'Fuse shows no cost or time: ' + ui.cost);
+  await page.click('#tab-den .den-genetics > summary'); await page.waitForTimeout(150);
+  assert(await page.evaluate(() => document.querySelector('#tab-den .den-genetics').open && document.querySelector('#tab-den .den-genetics .den-preview').checkVisibility()), 'a tap did not open the full genetics');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await browser.close();
 server.close();
 // Brief 072: a list entry that matches no test, or several, would silently skip or forgive the wrong test.
