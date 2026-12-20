@@ -19,8 +19,8 @@ import { CONFIG } from 'config';
 import { S } from 'state';
 import { storeGet, storeSet, saveGame } from 'save';
 import { grant, CURRENCIES } from 'wallet';
-import { accountsOn, accessTokenForServer, onSignIn, cloudCheckDone, saveOnHold } from './accounts.js?v=0b3986e9';
-import { paymentsConfigured, fetchStore, claimGrants, createCheckout } from './net.js?v=6273e594';
+import { accountsOn, accessTokenForServer, onSignIn, cloudCheckDone, saveOnHold } from './accounts.js?v=125c6238';
+import { paymentsConfigured, fetchStore, claimGrants, createCheckout } from './net.js?v=9f9f7cd3';
 
 const STORE_KEY = 'mft_store';
 

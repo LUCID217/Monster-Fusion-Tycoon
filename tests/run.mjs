@@ -9804,6 +9804,38 @@ function paymentsOnSetup(fsb, fpay, { dropClaimAnswer = null, seen = [] } = {}) 
 const essenceOf = page => page.evaluate(() => import('/js/state.js').then(({ S }) => S.resources.essence));
 const savedEssence = page => page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')).resources.essence);
 
+await test('purchases review 2 H1: a test-mode store runs only on a deploy preview or localhost: the functions refuse production (context, return address or request host) and the page keeps accounts and the store off elsewhere', async () => {
+  const fake = createFakePayments();
+  const tok = fake.token(KEEPER);
+  const PREV = 'https://deploy-preview-32--mft.netlify.app/';
+  const at = (host, name, opts) => { const r = fnReq(name, opts); return new Request(r.url.replace('https://game.example.test/', host), { method: r.method, headers: r.headers, body: opts && opts.body !== undefined ? JSON.stringify(opts.body) : undefined }); };
+  for (const [what, env, host, want] of [
+    ['production context', { ...TEST_ENV, CONTEXT: 'production' }, 'https://game.example.test/', 'test-on-production'],
+    ['production return address', { ...TEST_ENV, STORE_RETURN_URL: 'https://monsterfusion.ebontidestudios.com/' }, 'https://game.example.test/', 'test-off-preview'],
+    ['request on the live host', TEST_ENV, 'https://monsterfusion.ebontidestudios.com/', 'test-off-preview'],
+    ['branch deploy', { ...TEST_ENV, STORE_RETURN_URL: 'https://main--mft.netlify.app/' }, 'https://main--mft.netlify.app/', 'test-off-preview'],
+  ]) {
+    const c = await resJson(PAY.handleCreateCheckout(at(host, 'create-checkout', { method: 'POST', token: tok, body: { item: 'pouch' } }), env, fake.deps()));
+    const s = await resJson(PAY.handleStore(at(host, 'store', { token: tok }), env, fake.deps()));
+    const w = await resJson(PAY.handleWebhook(new Request(host + '.netlify/functions/stripe-webhook', { method: 'POST', body: '{}' }), env, fake.deps()));
+    assert(c.status === 503 && c.data.error === want && s.status === 503 && s.data.error === want && w.status === 503, `${what}: ${JSON.stringify([c, s, w])}`);
+  }
+  assert(fake.sessions.length === 0, 'a session was made off a preview');
+  const ok = await resJson(PAY.handleStore(at(PREV, 'store', { token: tok }), { ...TEST_ENV, CONTEXT: 'deploy-preview', STORE_RETURN_URL: PREV }, fake.deps()));
+  assert(ok.status === 200, `a deploy preview should run the test store: ${JSON.stringify(ok)}`);
+  // The page: accounts + payments on (test mode) served as 127.0.0.2 (a "live" host): no Store button, no request.
+  const fsb = createFakeSupabase(), fpay = createFakePayments(), seen = [];
+  const { page, ctx, errors } = await openPage(BASE.replace('localhost', '127.0.0.2'), { setup: paymentsOnSetup(fsb, fpay, { seen }) });
+  await page.waitForTimeout(1200);
+  const r = await page.evaluate(async () => { const n = await import('/js/net.js'); const a = await import('/js/accounts.js');
+    return { on: a.accountsOn(), hosts: ['deploy-preview-7--x.netlify.app', 'localhost', 'monsterfusion.ebontidestudios.com', 'x.netlify.app'].map(h => n.testHost(h)) }; });
+  assert(r.on === false && JSON.stringify(r.hosts) === '[true,true,false,false]', `page guard: ${JSON.stringify(r)}`);
+  assert(await page.$$eval('#btn-store', ns => ns.every(n => n.classList.contains('hidden'))), 'the Store button shows off a test host');
+  assert(seen.length === 0, `payment requests off a test host: ${JSON.stringify(seen)}`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('brief 096: switched off = no Store button and no request to a payment function (dev page and shipped bundle)', async () => {
   const ship = await shippedServer();
   for (const url of [BASE, ship.base]) {

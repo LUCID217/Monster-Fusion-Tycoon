@@ -35,14 +35,26 @@ export function settingsFrom(env) {
     webhookSecret: String(e.STRIPE_WEBHOOK_SECRET || ''),
     // Review 097 F2: only an explicit return address (set per deploy context); Netlify's runtime URL is production's.
     returnUrl: String(e.STORE_RETURN_URL || ''),
+    context: String(e.CONTEXT || ''), // Netlify's deploy context (production, deploy-preview, branch-deploy, dev)
   };
 }
 
+/** Purchases review 2 H1: hosts a test-mode store may run on: a Netlify deploy preview, localhost, or a .test name. */
+export function testHost(host) {
+  const h = String(host || '').toLowerCase();
+  return /^deploy-preview-\d+--[a-z0-9-]+\.netlify\.app$/.test(h) || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(h) || /\.(localhost|test)$/.test(h);
+}
+const hostOf = url => { try { return new URL(url).hostname; } catch { return ''; } };
+
 /** Why the store can't take a purchase right now, or null. */
-function closedReason(s) {
+function closedReason(s, req) {
   if (!s.enabled) return 'off';
   if (!s.testKey) return 'not-test-mode'; // brief 096: test mode only; a live (or missing) key never runs
   if (!s.returnUrl) return 'no-return-url';
+  // Purchases review 2 H1: a test-mode store never runs on the live site: not in Netlify's production context, and
+  // only when both the request and the return address are on a deploy preview (or localhost / a .test name).
+  if (s.context === 'production') return 'test-on-production';
+  if (!testHost(hostOf(s.returnUrl)) || (req && !testHost(hostOf(req.url)))) return 'test-off-preview';
   return null;
 }
 
@@ -145,7 +157,7 @@ function itemsFor(purchases, now) {
 export async function handleCreateCheckout(req, env, deps) {
   const s = settingsFrom(env);
   if (req.method !== 'POST') return json(405, { error: 'method' });
-  const closed = closedReason(s);
+  const closed = closedReason(s, req);
   if (closed) return json(503, { error: closed });
   const who = await keeper(req, deps);
   if (!who) return json(401, { error: 'sign-in' });
@@ -183,6 +195,8 @@ export async function handleWebhook(req, env, deps) {
   const s = settingsFrom(env);
   if (req.method !== 'POST') return json(405, { error: 'method' });
   if (!s.enabled || !s.webhookSecret) return json(503, { error: 'off' }); // review 097 F4: the switch gates events too
+  const wclosed = closedReason(s, req); // purchases review 2 H1: no test-mode events on the live site either
+  if (wclosed) return json(503, { error: wclosed });
   const raw = await req.text();
   const nowSec = Math.floor((deps.now ? deps.now() : new Date()).getTime() / 1000);
   if (!verifyStripeSignature(raw, req.headers.get('stripe-signature') || '', s.webhookSecret, nowSec)) return json(400, { error: 'signature' });
@@ -260,7 +274,7 @@ async function refunded(o, deps) {
  *  grants (a lost answer is retried with the same id, so nothing is lost and nothing is applied twice). */
 export async function handleStore(req, env, deps) {
   const s = settingsFrom(env);
-  const closed = closedReason(s);
+  const closed = closedReason(s, req);
   if (closed) return json(503, { error: closed });
   const who = await keeper(req, deps);
   if (!who) return json(401, { error: 'sign-in' });

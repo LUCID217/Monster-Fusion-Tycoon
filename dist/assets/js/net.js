@@ -28,8 +28,19 @@ for (const [g, d] of Object.entries(DEFAULTS)) {
 /** True when accounts are switched on and a project is named. */
 export function netConfigured() {
   const a = CONFIG.accounts;
-  return !!(a && a.enabled && typeof a.supabaseUrl === 'string' && a.supabaseUrl && typeof a.anonKey === 'string' && a.anonKey);
+  if (!(a && a.enabled && typeof a.supabaseUrl === 'string' && a.supabaseUrl && typeof a.anonKey === 'string' && a.anonKey)) return false;
+  // Purchases review 2 H1: a build with the store in test mode (its Supabase project is a throwaway) runs accounts and
+  // the store only on a deploy preview or localhost, so a stray merge can't put a test store on the live site.
+  if (CONFIG.payments && CONFIG.payments.enabled && CONFIG.payments.mode !== 'live' && !testHostHere()) return false;
+  return true;
 }
+
+/** True on a Netlify deploy preview, localhost or a .test name (where a test-mode store may run). */
+export function testHost(host) {
+  const h = String(host || '').toLowerCase();
+  return /^deploy-preview-\d+--[a-z0-9-]+\.netlify\.app$/.test(h) || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(h) || /\.(localhost|test)$/.test(h);
+}
+function testHostHere() { try { return testHost(new URL(location.href).hostname); } catch { return false; } }
 
 const base = () => CONFIG.accounts.supabaseUrl.replace(/\/+$/, '');
 // A keepalive request (sent as the page hides) may carry at most 64 KB; a bigger body goes as a normal request.

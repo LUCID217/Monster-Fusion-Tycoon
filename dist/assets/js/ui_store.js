@@ -7,9 +7,9 @@
 // ============================================================================
 
 import { CONFIG } from 'config';
-import { paymentsOn, storeState, refreshStore, buy, daysOfPlay, startPayments } from './payments.js?v=29d7e5dd';
+import { paymentsOn, storeState, refreshStore, buy, daysOfPlay, startPayments } from './payments.js?v=ebe30975';
 import { openModal, closeModal, confirmModal, esc, fmt, toast, currencyIcon, renderResources } from 'ui';
-import { showAccountModal, menuButton, startAccountsUi } from './ui_account.js?v=b7d03be5';
+import { showAccountModal, menuButton, startAccountsUi } from './ui_account.js?v=0958517f';
 
 const aud = cents => 'A$' + (cents / 100).toFixed(2);
 
