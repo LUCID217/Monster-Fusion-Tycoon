@@ -53,7 +53,8 @@ function rowHtml(c, el) {
       <button class="primary trn-learn" data-cid="${esc(c.id)}" ${block ? 'disabled' : ''} title="${esc(block || 'Take the lesson')}">📜 ${gate || label}</button>`;
   }
   const offer = xpOffer(c), xb = xpBlock(c);
-  const xpBtn = xpToNext(lv) === null ? '' : `<button class="trn-xp" data-cid="${esc(c.id)}" ${xb ? 'disabled' : ''} title="${esc(xb || 'Spend pool XP up to its next level')}">✨ +${fmt(offer)} XP</button>`;
+  // Launch L4: a disabled button's reason is shown as text too (a phone has no hover for the title).
+  const xpBtn = xpToNext(lv) === null ? '' : `<button class="trn-xp" data-cid="${esc(c.id)}" ${xb ? 'disabled' : ''} title="${esc(xb || 'Spend pool XP up to its next level')}">✨ +${fmt(offer)} XP</button>${xb ? `<div class="dim trn-why" style="font-size:.74rem">${esc(xb)}</div>` : ''}`;
   return `<div class="trn-row" data-cid="${esc(c.id)}">
     <div class="art trn-thumb"></div>
     <div class="trn-info"><b>${esc(displayName(c))}</b> <span class="dim num">${levelText(c)}</span> ${mine ? lessonPips(c) : ''}

@@ -93,7 +93,7 @@ export function moveDesc(id, c = null) {
   if (m.power) bits.push(`${m.power} power`);
   if (m.builder) bits.push(`+${m.gain} energy`);
   if (m.burn) bits.push(`burns ${m.burn.dmg}/turn for ${m.burn.turns}`);
-  if (m.chill) bits.push(`halves rival energy gain for ${m.chill.turns}`);
+  if (m.chill) bits.push(m.chill.mult === 0.5 ? `halves rival energy gain for ${m.chill.turns}` : `cuts rival energy gain to ${Math.round(m.chill.mult * 100)}% for ${m.chill.turns}`); // launch L3: from the move's own number
   if (m.lifesteal) bits.push(`heals ${Math.round(m.lifesteal * 100)}% of damage dealt`);
   if (m.thorns) bits.push(`reflects ${Math.round(m.thorns.reflect * 100)}% of hits for ${m.thorns.turns}`);
   if (m.vulnerable) bits.push(`rival takes +${Math.round((m.vulnerable.mult - 1) * 100)}% damage for ${m.vulnerable.turns}`);
