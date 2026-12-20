@@ -4545,7 +4545,9 @@ async function shippedInstalled(base) {
   const o = await shippedOpen(base);
   assert(await swControlled(o.page), `the service worker never controlled the page: ${swWhy}`);
   await shippedReload(o.page);
-  o.shown = await until(async () => { const hs = await shownPictures(o.page); return hs.length && await picturesCached(o.page, hs) ? hs : null; });
+  // Launch fixes (039 flaky under load): the worker writes mft-art after the pictures are drawn; on a busy machine that
+  // took longer than the old 10 s. Poll up to 30 s (it ends as soon as they are held); the condition is unchanged.
+  o.shown = await until(async () => { const hs = await shownPictures(o.page).catch(() => []); return hs.length && await picturesCached(o.page, hs).catch(() => false) ? hs : null; }, 30000);
   assert(o.shown, 'the shown creature pictures never reached mft-art');
   return o;
 }
