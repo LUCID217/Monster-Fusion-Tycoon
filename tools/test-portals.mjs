@@ -1,0 +1,154 @@
+// ============================================================================
+// test-portals.mjs: plays the two portal packages (out/crazygames, out/itch from tools/build-portals.sh) the way the
+// portals show them: the game in a sandboxed iframe on another site's page. Run by build-portals.sh (or alone after it).
+// At 412x915 (phone) and 1366x768 (laptop), for each package: it loads, the first hatch works through Cinder's
+// tour, the save is still there after a reload, mute works (and CrazyGames' own muteAudio wins while it is on), a
+// hidden tab pauses (no coins counted, gameplayStop sent on CrazyGames), zero console errors, and no request leaves
+// the package (the CrazyGames copy may also ask for its SDK, which is stubbed here: no network in the test).
+// Needs the `playwright` package and Chromium, like tests/run.mjs.
+// ============================================================================
+import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, extname, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.bin': 'application/octet-stream', '.css': 'text/css', '.json': 'application/json' };
+
+// The SDK stand-in: records calls in the game frame, and lets the test flip CrazyGames' muteAudio setting.
+const SDK_STUB = `window.__cg = [];
+(function () {
+  const listeners = [];
+  const settings = { muteAudio: false, disableChat: false };
+  window.__cgSetMute = on => { settings.muteAudio = on; listeners.forEach(f => f({ ...settings })); };
+  window.CrazyGames = { SDK: { init: async () => { window.__cg.push('init'); }, game: {
+    settings, addSettingsChangeListener: f => listeners.push(f), removeSettingsChangeListener: () => {},
+    gameplayStart: () => window.__cg.push('start'), gameplayStop: () => window.__cg.push('stop'),
+    loadingStart: () => {}, loadingStop: () => {}, happytime: () => {} } } };
+})();`;
+
+let failures = 0;
+const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+async function run(browser, name, dir, size) {
+  // The portal's page lives on another site than the game's files, with the iframe sandbox both portals allow. Both
+  // sites are served from the package by Playwright (Chrome blocks a loopback page inside another loopback origin).
+  const GAME = 'https://game.portal.test/';
+  const game = `${GAME}index.html`;
+  const host = 'https://www.portal.test/game';
+  const ctx = await browser.newContext({ viewport: size });
+  await ctx.route(`${GAME}**`, async r => {
+    const path = decodeURIComponent(new URL(r.request().url()).pathname);
+    const file = normalize(join(dir, path === '/' ? 'index.html' : path));
+    if (!file.startsWith(dir) || !existsSync(file)) return r.fulfill({ status: 403, body: '' }); // itch.io answers a missing file with 403
+    r.fulfill({ status: 200, contentType: TYPES[extname(file)] || 'application/octet-stream', body: await readFile(file) });
+  });
+  const errors = [], outside = [];
+  await ctx.route(SDK_URL, r => (name === 'crazygames' ? r.fulfill({ contentType: 'text/javascript', body: SDK_STUB }) : r.abort()));
+  await ctx.route(host, r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><html><body style="margin:0;background:#222">
+    <iframe id="game" src="${game}" style="border:0;width:100vw;height:100vh" allow="autoplay; fullscreen; gamepad"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-downloads"></iframe></body></html>` }));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('request', r => {
+    const u = r.url();
+    if (/^(data|blob):/.test(u) || u.startsWith(GAME) || u === host) return;
+    if (name === 'crazygames' && u === SDK_URL) return;
+    outside.push(u);
+  });
+  const boot = async () => {
+    await page.goto(host);
+    const f = await (await page.waitForSelector('#game')).contentFrame();
+    await f.waitForSelector('#tabs .tab', { timeout: 20000 });
+    await f.waitForTimeout(400);
+    return f;
+  };
+  let f = await boot();
+  // Nothing a portal must not show: no Store, no sign-in, no install prompt, no link off the site.
+  const offsite = await f.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => a.href).filter(h => !h.startsWith(location.href.replace(/[^/]*$/, '')) && !h.startsWith('blob:') && !h.startsWith('data:')));
+  ok(offsite.length === 0, 'links off the site: ' + offsite.join(' '));
+  ok(!(await f.$('#btn-store, #menu-store, [data-store]')), 'a Store entry is showing');
+  ok(!(await f.$('link[rel="manifest"]')), 'Add to Home Screen manifest still linked');
+  // Accounts, the Store and the dev kit are forced off in a portal copy whatever js/config.js says.
+  const sw = await f.evaluate(async () => { const m = await import('config'); return [m.CONFIG.accounts.enabled, m.CONFIG.payments.enabled, m.DEV_KIT_BUILD]; });
+  ok(sw.every(v => v === false), 'accounts, payments or the dev kit on in a portal copy: ' + sw);
+  // First hatch, through Cinder's tour (the same taps a new keeper makes).
+  const taps = 3;
+  await f.click('#tut-next'); await f.click('#tut-next');
+  await f.waitForFunction(() => !document.querySelector('#btn-collect')?.disabled, null, { timeout: 8000 });
+  await f.click('#btn-collect'); await f.waitForTimeout(300);
+  await f.click('#tut-go'); await f.waitForTimeout(300);
+  await f.click('#tut-next');
+  await f.click('#tabs .tab[data-tab="shop"]'); await f.waitForTimeout(300);
+  await f.click('#buy-egg'); await f.waitForSelector('#hatch:not(.hidden)');
+  for (let i = 0; i < taps; i++) { await f.click('#hatch-egg', { force: true }); await f.waitForTimeout(150); }
+  await f.waitForSelector('#hatch-done', { state: 'visible', timeout: 8000 }); await f.click('#hatch-done'); await f.waitForTimeout(300);
+  // The full card's 1024 px picture comes out of its pack (portal copies only): open the new creature's card.
+  const hatched = await f.evaluate(async () => Object.keys((await import('state')).S.creatures).length);
+  ok(hatched >= 1, 'no creature after the hatch: ' + hatched);
+  const hi = await f.evaluate(async () => {
+    const { S } = await import('state');
+    const { creatureHiSrc, PORTAL_ART } = await import('art');
+    const url = await creatureHiSrc(Object.values(S.creatures).at(-1));
+    if (!url) return { packs: !!PORTAL_ART?.hi, w: 0 };
+    const img = new Image(); img.src = url; await img.decode(); URL.revokeObjectURL(url);
+    return { packs: !!PORTAL_ART?.hi, w: img.naturalWidth };
+  });
+  ok(hi.packs && hi.w === 1024, 'the 1024 px picture did not come out of its pack: ' + JSON.stringify(hi));
+  // Save persists across a reload (localStorage inside the portal's iframe).
+  await f.evaluate(async () => (await import('save')).saveGame());
+  const before = await f.evaluate(async () => { const { S } = await import('state'); return { n: Object.keys(S.creatures).length, eggs: S.counters.eggsBought, tut: S.tutorial.done }; });
+  f = await boot();
+  const after = await f.evaluate(async () => { const { S } = await import('state'); return { n: Object.keys(S.creatures).length, eggs: S.counters.eggsBought, tut: S.tutorial.done }; });
+  ok(after.n === before.n && after.eggs === before.eggs && after.eggs >= 1, `save lost on reload: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+  // Mute: the game's switch survives a reload; CrazyGames' muteAudio wins while on and gives the keeper's choice back.
+  const muteState = () => f.evaluate(async () => (await import('sound')).muted());
+  await f.click('#btn-mute');
+  ok(await muteState() === true, 'mute switch did not mute');
+  await f.click('#btn-mute');
+  ok(await muteState() === false, 'mute switch did not unmute');
+  if (name === 'crazygames') {
+    await f.evaluate(() => window.__cgSetMute(true));
+    ok(await muteState() === true, 'CrazyGames muteAudio did not mute');
+    await f.evaluate(() => window.__cgSetMute(false));
+    ok(await muteState() === false, 'the keeper\'s sound did not come back after CrazyGames unmuted');
+    ok(await f.evaluate(() => localStorage.getItem('mft_muted')) === null, 'CrazyGames\' mute was stored as the keeper\'s choice');
+  }
+  // A hidden tab pauses: no coins counted while hidden, and CrazyGames hears gameplayStop then gameplayStart.
+  await f.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  const ticks0 = await f.evaluate(async () => (await import('state')).S.resources.coins);
+  await f.waitForTimeout(2500);
+  const ticks1 = await f.evaluate(async () => (await import('state')).S.resources.coins);
+  await f.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await f.waitForTimeout(300);
+  ok(ticks1 === ticks0, `coins moved while hidden: ${ticks0} -> ${ticks1}`);
+  if (name === 'crazygames') {
+    const calls = await f.evaluate(() => window.__cg.join(','));
+    ok(calls === 'init,start,stop,start', 'CrazyGames calls: ' + calls);
+  }
+  const overflow = await f.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(overflow <= 1, 'sideways overflow: ' + overflow);
+  ok(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  ok(outside.length === 0, 'requests outside the package: ' + [...new Set(outside)].join(' '));
+  await ctx.close();
+}
+
+const browser = await chromium.launch();
+for (const name of ['crazygames', 'itch']) {
+  const dir = join(ROOT, 'out', name);
+  if (!existsSync(join(dir, 'index.html'))) { console.error(`✗ ${name}: out/${name}/index.html missing (run bash tools/build-portals.sh)`); failures++; continue; }
+  for (const size of [{ width: 412, height: 915 }, { width: 1366, height: 768 }]) {
+    const label = `${name} ${size.width}x${size.height}`;
+    const t0 = Date.now();
+    try { await run(browser, name, dir, size); console.log(`✓ ${label} (${((Date.now() - t0) / 1000).toFixed(1)} s)`); }
+    catch (e) { failures++; console.log(`✗ ${label}: ${e.message.split('\n')[0]}`); }
+  }
+}
+await browser.close();
+if (failures) { console.error(`${failures} portal test(s) failed`); process.exit(1); }
+console.log('portal packages: every test passed');

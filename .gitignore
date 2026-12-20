@@ -31,3 +31,6 @@ dist-portal/
 # Supabase CLI and local secrets (brief 101, report 115 F6): never committed
 .env*
 supabase/.temp/
+
+# Portal packages (20 Dec 2026): bash tools/build-portals.sh, upload zips, never committed
+/out/

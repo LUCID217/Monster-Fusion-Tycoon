@@ -13,9 +13,10 @@ const listeners = [];
 
 export function muted() { return isMuted; }
 export function onMuteChange(fn) { listeners.push(fn); }
-export function setMuted(on) {
+/** device: false (a portal's own mute, portal.js) changes the sound now without touching the keeper's stored choice. */
+export function setMuted(on, { device = true } = {}) {
   isMuted = !!on;
-  storeSet(CONFIG.portal.muteKey, isMuted ? '1' : null);
+  if (device) storeSet(CONFIG.portal.muteKey, isMuted ? '1' : null);
   paint();
   for (const fn of listeners) fn(isMuted);
 }
