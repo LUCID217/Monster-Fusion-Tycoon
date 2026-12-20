@@ -5,12 +5,22 @@
 // game saves to the dev slot (CONFIG.devkit.saveKey) unless the keeper switched
 // to the real save, so dev tools never touch a real save by accident.
 // Nothing here is saved in the game state; no game rule reads it.
+// Launch fixes H2 (2026-12-20): the kit also needs a dev host (localhost, or a Netlify
+// deploy preview). On those preview hosts it is offered even in the release build, so
+// Eugene can test a preview with ?dev=1; on the live site or a portal ?dev=1 does nothing.
 // ============================================================================
 
 import { CONFIG, DEV_KIT_BUILD } from './config.js';
 import { storeGet as readStore, storeSet as writeStore } from './save.js';
 
 const D = CONFIG.devkit;
+
+/** A Netlify deploy preview (deploy-preview-<n>--<site>.netlify.app): the dev kit's opt-in host. */
+export function previewHost(host) { return /^deploy-preview-\d+--[a-z0-9-]+\.netlify\.app$/i.test(host || ''); }
+/** Where the dev kit may run at all: localhost (the tests, a dev server) or a deploy preview. */
+export function devHost(host) {
+  return previewHost(host) || /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(host || '') || /\.localhost$/i.test(host || '');
+}
 let cached = null;
 let slot = null; // decided once per page load: a switch takes effect after the reload, so the save
                  // written while the page unloads still goes to the slot this page was using
@@ -18,7 +28,9 @@ let slot = null; // decided once per page load: a switch takes effect after the 
 /** True when the dev kit is available on this page (decided once per page load). */
 export function devKitOn() {
   if (cached !== null) return cached;
-  if (!DEV_KIT_BUILD) return (cached = false);
+  let host = '';
+  try { host = new URL(location.href).hostname; } catch { /* no URL: off */ }
+  if (!devHost(host) || !(DEV_KIT_BUILD || previewHost(host))) return (cached = false);
   let param = null;
   try { param = new URL(location.href).searchParams.get('dev'); } catch { /* no URL: off */ }
   if (param === '1') writeStore(D.flagKey, '1');

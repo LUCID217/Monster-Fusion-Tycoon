@@ -52,22 +52,50 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   economy: {
     tickSeconds: 1,             // simulation granularity
-    // Revenue: coins/sec = rarityBase * (power/100) * happinessMult * habitatQualityMult * traits
-    rarityRevenuePerSec: {      // base coins/sec by rarity (before all multipliers)
-      common: 1.0, uncommon: 2.5, rare: 6.5, epic: 16, legendary: 42, mythic: 110,
+    // ---- Economy v14 (brief A, economy one-pager sections 2, 4, 5; Eugene 17 Dec "on a trial basis"). ----
+    // Every number below is a tuning knob: change it here and nothing else needs touching.
+    // Earnings per monster per MINUTE = earnPerMinByRarity × happiness band × (1 + earnPerLevel × (level − 1))
+    //   × class × traits (× themed exhibit, × the Meadow's exotic cut). Power and habitat quality no longer count.
+    earnPerMinByRarity: {       // base coins per minute by rarity (common to mythic is ×10, was ×110)
+      common: 10, uncommon: 16, rare: 25, epic: 40, legendary: 65, mythic: 100,
     },
-    // Maintenance: coins/sec drained per creature. Scales super-linearly with
-    // rarity so top creatures are only worth keeping if well-managed.
-    // ON-RAMP: commons are FREE to keep — a new player's roster can never
-    // bleed them dry. Upkeep is a mechanic you grow into as you fuse upward.
-    // NOTE: creatures housed in a SANCTUARY biome (see habitats.sanctuaryBiomes)
-    // bill NO upkeep at all — the meadow is the safe sandbox.
-    rarityMaintenancePerSec: {
-      common: 0, uncommon: 0.25, rare: 1.2, epic: 4, legendary: 14, mythic: 45,
+    earnPerLevel: 0.04,         // +4% earnings for each level above 1
+    // Upkeep per monster per MINUTE: the island's food bill, taken from that island's chest, NEVER from the purse.
+    // Meadow (sanctuary) residents and monsters in the reserve pen eat nothing. Vitality, class and traits still scale it.
+    upkeepPerMinByRarity: {
+      common: 0, uncommon: 2, rare: 5, epic: 10, legendary: 20, mythic: 35,
     },
+    // Happiness bands: three readable steps replace the old curve and the "earns nothing below 25" rule.
+    bands: {
+      grumpyBelow: 40,          // happiness under this is Grumpy...
+      grumpyMult: 0.5,          // ...and earns ×0.5
+      contentMult: 1.0,         // 40..74 is Content: ×1
+      joyfulAt: 75,             // happiness at or above this is Joyful...
+      joyfulMult: 1.5,          // ...and earns ×1.5
+      joyfulChestBonus: 0.25,   // a Joyful island's chest holds +25% (island happiness = its residents' average)
+    },
+    // Tend: one free tap per island per 4-hour window (CONFIG.limits.windowSeconds).
+    tend: {
+      happiness: 20,            // + happiness to every resident of the island until the window ends
+      poolXp: 10,               // + XP to the trainers' XP pool (S.xpPool) per Tend; spent at a trainer (CONFIG.trainers)
+    },
+    // Chests and Keepers (per island). chestByKeeper[level] = the coins a chest holds; a chest fills at the island's
+    // net rate and stops when full. The Keeper (level 1+) moves coins from the chest to the purse while the game is
+    // open, up to one chest's worth per 4-hour window. Away time fills chests only. Manual taps are never capped.
+    chestByKeeper: [500, 1500, 5000, 15000, 40000, 100000], // Keeper level 0 (none, tap only) .. 5
+    // Trainers brief (Eugene 20 Dec): Keeper 1 was 1,500 and the ship item 11 bot never had it spare in 2 hours;
+    // at 600 it is hired ~10 minutes in. The rest stays a curve (×5, ×4, ×3.75, ×2.7; was 1,500/6,000/20,000/60,000/150,000).
+    keeperCost: [               // the price of reaching each Keeper level (index = level); [0] is unused
+      null,
+      { coins: 600 },
+      { coins: 3000 },
+      { coins: 12000 },
+      { coins: 45000, relics: 1 },
+      { coins: 120000, relics: 2 },
+    ],
+    keeperUnlock: { counter: 'collects', at: 15 }, // the first Keeper is for hire after this many manual collects
+    offlineCapSeconds: 14400,   // away time counted up to 4 hours (each chest's size is the real cap)
     vitalityMaintDiscount: 0.5, // at vitality 100, maintenance is reduced by up to 50%
-    happinessRevenueCurve: 1.3, // revenueMult = (happiness/100)^this — unhappy creatures crater fast
-    unhappyThreshold: 25,       // below this happiness, a creature earns NOTHING (still costs maintenance!)
 
     // Happiness drivers (recomputed continuously, 0..100):
     happinessBase: 55,
@@ -77,8 +105,6 @@ export const CONFIG = {
     happinessCharmFactor: 0.2,  // + charm * this
     happinessDecorPer: 4,       // + per decoration in the habitat (see habitats.maxDecorations)
 
-    collectCapSeconds: 3600,    // uncollected revenue pool caps at 1 hour of income
-    offlineCapSeconds: 7200,    // offline progress simulated up to 2 hours
     offlineMinSeconds: 5,       // shorter absences than this aren't reported as offline progress
     maxTickGapSeconds: 5,       // one live tick simulates at most this much time (a slept tab catches up via offline progress, not here)
     startingCoins: 500,         // Cinder greets new keepers with this (was 250)
@@ -207,7 +233,8 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   shop: {
     eggCostCoins: 100,          // a base (tier-1, random element) creature egg
-    eggCostGrowth: 1.15,        // egg price ×1.15 per egg ever bought (soft cap on egg spam)
+    eggCostStep: 50,            // economy v14: +50 coins per egg ever bought...
+    eggCostCap: 1000,           // ...up to this price (10× the first egg); the element pick adds its surcharge on top
     elementEggSurcharge: 0.5,   // choosing the egg's element costs +50% on top of the egg price
     // Mercy rule: below this many creatures (a pending fusion's child counts
     // as one) eggs are free so the game can't softlock. Selling is refused
@@ -236,14 +263,12 @@ export const CONFIG = {
     radiantEggUnlockFusions: 15,
     radiantEggWeights: { common: 0, uncommon: 0, rare: 70, epic: 25, legendary: 5, mythic: 0 },
     // Staff / automation (one-time purchases):
-    autoCollectorCost: 1500,    // coins: collects revenue automatically every tick
     groundskeeperCost: 3,       // relics: +10 happiness to ALL creatures, forever
     groundskeeperHappiness: 10,
     fusionRitualistCost: 5,     // relics: fusion timers run 2x faster
     fusionRitualistSpeed: 2,
     // Staff unlock gates: hire becomes available once the lifetime counter reaches `at`.
     staffUnlocks: {
-      autoCollector:   { counter: 'collects', at: 15 },
       groundskeeper:   { counter: 'discoveries', at: 8 },
       fusionRitualist: { counter: 'fusions', at: 10 },
     },
@@ -272,9 +297,10 @@ export const CONFIG = {
     dailyRewardCoins: 200,
     // Possible targets per daily kind (one is picked per day, date-seeded).
     // Keep each list's length: the daily roll indexes into it.
+    // earn was 500/2000/8000: 8000 took a new keeper ~90 minutes of play (ship item 11 playthrough, 2026-12-20).
     dailyTargets: {
       fuse: [1, 2, 3], collect: [3, 5, 10], egg: [1, 2, 3],
-      earn: [500, 2000, 8000], discover: [1, 2, 3], upgrade: [1, 2, 3],
+      earn: [500, 1500, 4000], discover: [1, 2, 3], upgrade: [1, 2, 3],
     },
     // Milestone thresholds → each step pays milestoneRelics
     fusionMilestones: [1, 5, 15, 40, 100, 250],
@@ -283,6 +309,7 @@ export const CONFIG = {
     eggMilestones: [3, 10, 25, 60],
     habitatMilestones: [2, 4, 7, 10],
     teenMilestones: [1, 5, 15, 40],            // brief 058: creatures raised to teen by levelling (migrated teens don't count)
+    lessonMilestones: [1, 5, 15],              // trainers brief: trainer lessons taken (counters.skillsLearned); step 1 points at the first lesson
     milestoneRelics: 1,
   },
 
@@ -410,6 +437,47 @@ export const CONFIG = {
   },
 
   // --------------------------------------------------------------------------
+  // TRAINERS (Eugene, 20 Dec 2026): one trainer per element island (no Meadow trainer). A trainer stands on its island
+  // once any habitat there has a Keeper (economy.keeper >= 1). It teaches a monster of its element three lessons on
+  // its element special (Ring button 4), each at a level: the special stays usable from the start as it always was
+  // (nobody loses a move); lessons make it stronger, and the third turns it into the element's signature move.
+  // A monster with all three is Mastered. The player's first lesson ever is free. The trainers' XP pool (S.xpPool:
+  // Tend, fusion and feeding refunds) is spent at any trainer on any monster, one level at a time.
+  // Names are placeholders for Eugene (report 2026-12-20-trainers E1).
+  // --------------------------------------------------------------------------
+  trainers: {
+    elements: ['ember', 'stone', 'frost', 'tide', 'grove'],
+    names: { ember: 'Rin', stone: 'Flint', frost: 'Mira', tide: 'Coral', grove: 'Moss' },
+    titles: { ember: 'Ember trainer', stone: 'Stone trainer', frost: 'Frost trainer', tide: 'Tide trainer', grove: 'Grove trainer' },
+    greetings: {
+      ember: 'Fire answers a steady heart. Show me what your monster can burn!',
+      stone: 'Slow and solid. Every great rockslide starts with one pebble.',
+      frost: 'Breathe out, stay calm, and let the cold do the work.',
+      tide: 'Go with the current, then pull it back twice as hard.',
+      grove: 'Roots first, thorns later. Let us grow something strong.',
+    },
+    // lessons[i] is lesson i+1: the monster level it needs, its price, and what it does to the element special.
+    // Ranks 1-2 scale the special's power (and cost); rank 3 swaps in the signature move below.
+    lessons: [
+      { level: 5,  coins: 400,  essence: 10, powerMult: 1.15, costMult: 1 },
+      { level: 10, coins: 1500, essence: 30, powerMult: 1.3,  costMult: 0.9 },
+      { level: 15, coins: 5000, essence: 80, signature: true },
+    ],
+    firstLessonFree: true,      // the player's first lesson ever costs nothing (S.trainers.taught === 0)
+    // Signature moves: the element special after lesson 3 (same Ring button, same move id in a fight's replay).
+    // Each is about ×1.45 the base power at ~×0.85 the cost, with a stronger after-effect.
+    signature: {
+      ember: { name: 'Inferno Burst', icon: '🔥', cost: 64, power: 38, burn: { dmg: 8, turns: 3 } },
+      stone: { name: 'Landslide',     icon: '⛰️', cost: 77, power: 58 },
+      frost: { name: 'Blizzard',      icon: '❄️', cost: 64, power: 35, chill: { mult: 0.4, turns: 4 } },
+      tide:  { name: 'Riptide',       icon: '🌀', cost: 64, power: 38, lifesteal: 0.7 },
+      grove: { name: 'Thorn Citadel', icon: '🌳', cost: 58, power: 26, thorns: { reflect: 0.55, turns: 4 } },
+    },
+    lessonLabels: ['Trained', 'Empowered', 'Signature'], // what each rank is called on the move line
+    masteredLabel: 'Mastered',
+  },
+
+  // --------------------------------------------------------------------------
   // GROWTH — creature levels (brief 058, design docs/design/ring-and-growth.md 2b). Levels come from XP,
   // mostly from sparring; the level sets the growth stage and multiplies stats where they are read
   // (revenue, happiness, the Ring). Fusion reads the stored stats, so growth never compounds.
@@ -469,7 +537,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 13,         // bump + add a migration in save.js when shape changes
+    schemaVersion: 15,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -485,9 +553,38 @@ export const CONFIG = {
                                 // v12: `limits` (4-hour allowances), items as one ×5 charge, `rev`, `deviceId`,
                                 //      `grantsApplied`; battle.dailyWins gone (brief 076)
                                 // v13: `shop` (the rotating shop's rotation number and copies bought per slot, brief 087)
+                                // v14: per-habitat chest { keeper, pool, kW, kBanked, tendW }; `collectPool` paid into
+                                //      the purse and gone; upgrades.autoCollector → Keeper 1 everywhere; `trainers`;
+                                //      creature.skills hold the class moves (economy brief A)
+                                // v15: `trainers` = { taught, hinted } (lessons taken, Cinder's trainer hint shown);
+                                //      xpPool carried as the trainers' pool; lessons live in creature.skills as
+                                //      { id: <element special>, rank: 1..3 } (trainers brief, 20 Dec 2026)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
+  },
+
+  // Accounts and store (ADR 0017, 0018); more knobs in net.js.
+  accounts: {
+    enabled: true,
+    supabaseUrl: 'https://dyfybxlumnlcqupbbwqv.supabase.co',
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5ZnlieGx1bW5sY3F1cGJid3F2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3ODIyOTIsImV4cCI6MjExMzM1ODI5Mn0.r6FZERzXlypF3z1T1lAZttbNWFUqGkZhMvvP1J2kA04',                // the PUBLIC anon key only
+    uploadEverySeconds: 120,
+  },
+  payments: {
+    enabled: true,
+    mode: 'test',
+    essencePerFreeDay: 115,
+    relicsPerFreeDay: 1,
+    themeEarnedAtSpecies: 60,
+  },
+  // The studio store (ets-site docs/store.md): one store on the studio site for every game. testBase on deploy previews
+  // and localhost, liveBase on liveHost only; anywhere else (portals) the store stays off.
+  store: {
+    game: 'mft',
+    testBase: 'https://deploy-preview-23--ets-games.netlify.app',
+    liveBase: 'https://ebontidestudios.com',
+    liveHost: 'monsterfusion.ebontidestudios.com',
   },
 
   // --------------------------------------------------------------------------
@@ -503,21 +600,71 @@ export const CONFIG = {
   },
 
   ui: {
+    // Launch (Eugene 17 Dec 2026): the creature share string is hidden for launch: no Share button, no "Import a
+    // friend's creature" box, no Sharing help section, and a #c=… share link is ignored. The code stays (share.js,
+    // ui_share.js). Presentation, not balance. `true` brings every entry point back.
+    sharing: false,
     // Faux 3D menus (brief 091, docs/design/faux-3d.md): raised panels, windows, tab bar, currency bar, shop and Ring
     // frame, and primary buttons that press down. Presentation, not balance. `false` puts the flat look back everywhere.
     faux3d: true,
     // Habitat islands (brief 092): the Habitats tab shows each habitat as a faux 3D floating island (swipe between
     // them, tap one for its detail). Presentation, not balance. `false` brings back the old list of habitats.
     islands: true,
-    islandViewDefault: '34',    // '34' (3/4, from above at an angle) or '55' (straight on); the keeper's toggle wins
+    // World island (Eugene's playtest, 17 Dec 2026): the Menagerie is one floating island shaped like a cog: the Meadow
+    // zone is the hub in the centre, the five element zones are ring segments around it
+    // (js/ui_world.js, art map js/world_art.js, ISLAND_ART.md). Presentation, not balance. A small "List" toggle
+    // keeps the old list of habitats; `false` brings back the brief 092 island strip.
+    world: true,
+    worldMaxIconsPerZone: 6,    // creatures drawn per zone; the rest show as "+N" (60 fps with 50 creatures)
+    worldMaxZoom: 3,            // pinch / wheel zoom limit (1 = the whole island fits)
+    worldTapSlopPx: 8,          // a press that moves less than this is a tap, not a pan
+    worldWanderMs: 5200,        // one wander loop of a creature on the island (none under prefers-reduced-motion)
+    islandViewDefault: '34',   // '34' (3/4, from above at an angle) or '55' (straight on); the keeper's toggle wins
     islandBobMs: 3600,          // one idle bob up or down (none under prefers-reduced-motion)
     islandBobPx: 5,             // how far an island bobs
     islandTurnMs: 280,          // the slide to the next island
     islandSwipeFraction: 0.18,  // a swipe past this share of an island's width moves to the next; less springs back
     islandTapSlopPx: 8,         // a press that moves less than this is a tap, not a swipe
     islandEdgeDrag: 0.3,        // how far the first and last island follow a swipe that has nowhere to go
-    revealPops: 3,             // times the newborn reveal card pops in, then it sits still
-    revealPopMs: 500,           // length of one pop
+    // Fusion reveal (Eugene's playtest, 17 Dec 2026; js/ui_fusion_reveal.js): a glowing double helix in the parents'
+    // colours, then the newborn's card with a ding and sparkles. Presentation only: the child is already made and
+    // saved before it plays. `enabled: false` brings back the plain reveal card.
+    fusionReveal: {
+      enabled: true,
+      // Tap Fuse: a full-screen helix opens at once; the fusion's timer, odds, result and cost are untouched.
+      tapCloseAfterMs: 2500,    // taps are ignored this long, then a tap closes the helix (the fusion keeps running)
+      maxOpenMs: 10000,         // left alone it closes itself after this long, or turns into the card if the fusion finishes first
+      // On completion. false: straight to the card (ding, sparkles, NEW!). true: a short full-screen helix burst, then the card.
+      // To compare: set finishBurst: true here, then `node tools/build-single.mjs && node tools/build-single.mjs --moved`.
+      finishBurst: false,
+      burstMs: 1500,            // length of that burst
+      reducedMs: 1500,          // prefers-reduced-motion: the Fuse helix closes itself after this (still, no flash, no burst)
+      cardMinMs: 800,           // the card stays at least this long before a tap closes it
+      sparkles: [24, 36, 56, 80, 110, 150], // burst size by rarity, common .. mythic
+      sound: true,              // synthesised ding + glitter (WebAudio, no asset); the 🔊 switch (js/sound.js) mutes it all
+      volume: 0.08,             // gentle
+    },
+    // Chest burst (report 126 E2): tapping Collect pops the island's chest open and coins fly to the purse.
+    // Presentation only. Coins = min + perDecade × log10(amount), capped (maxBig for Collect all); none under reduced motion.
+    // Sparkles = coins × sparkleRatio. Sound: a chest pop and a shower of coin chinks (more chinks for more coins), at
+    // volume × (1 + volumePerDecade × log10(amount)), capped at volumeMax; follows fusionReveal.sound.
+    coinBurst: { min: 5, perDecade: 3, max: 16, maxBig: 28, spreadPx: 64, durationMs: 750, staggerMs: 22, sparkleRatio: 0.8, tapShieldMs: 350, tapShieldPx: 40,
+      volume: 0.05, volumePerDecade: 0.12, volumeMax: 0.08, chinksMin: 5, chinksMax: 16 },
+    // Egg hatch juice (Eugene, 17 Dec 2026: "more juice for the egg cracks"; js/ui_hatch.js). Each tap wobbles the egg,
+    // grows its cracks and throws shell chips with a crack sound rising in pitch; the last tap splits the shell along
+    // its crack with a soft flash, element sparkles and the card popping out with a ding (NEW! for a first species).
+    // Presentation only: the creature is bought and saved before the egg shows. Reduced motion: no chips, sparkles,
+    // flash or split, a plain fade. `enabled: false` brings back the plain crack-and-reveal.
+    hatchJuice: {
+      enabled: true,
+      chipsPerTap: [5, 8, 11],  // shell chips thrown by tap 1, 2, 3 (later taps reuse the last)
+      burstMs: 420,             // shell split + flash before the card shows (a tap skips it)
+      flashMs: 320,             // the soft white flash
+      sparkles: [34, 46, 64, 86, 110, 140], // burst size by rarity, common .. mythic
+      doneLockMs: 300,          // the card's button ignores taps this long, so a rapid tap cannot close it unseen
+      crackHz: [520, 640, 790, 960], // pitch of the crack sound for tap 1, 2, 3 … (rises)
+      volume: 0.06,             // gentle; follows fusionReveal.sound
+    },
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
     moneyHintMs: 15000,         // brief 053: Cinder's one-time currency hint stays this long unless tapped away
     // Storybook Dex (brief 046): turning a page by swipe or drag.
@@ -538,13 +685,10 @@ export const CONFIG = {
     shadowPx: 12,               // how far the shadow slides at full tilt
     perspectivePx: 700,         // the viewing distance of the tilt (smaller: a stronger 3D look)
     glareTravelPct: 25,         // how far the glare sweeps across the card at full tilt (share of the card)
-    glareMax: 0.55,             // the glare's opacity at full tilt (none when flat)
-    foilTravelPct: 30,          // how far the foil sheen slides at full tilt (share of the card)
-    foilRest: 0.18,             // the foil sheen's opacity when the card lies flat …
-    foilMax: 0.68,              // … and at full tilt
+    glareMax: 0.4,              // the glare's opacity at full tilt (none when flat)
     spring: 0.16,               // pull towards the target per 1/60 s step (springs back on release)
     damping: 0.72,              // velocity kept per 1/60 s step (below 1: settles; lower settles sooner)
-    foilFrom: 'rare',           // this rarity and above get the moving foil sheen in their element colour
+    glintFrom: 'legendary',     // this rarity and above get a slow warm glint across the open card (no rainbow foil, 18 Dec 2026)
     // Blurbs from data (brief 047 part A 4): "A <element word> <body or family> <class phrase>."
     blurb: {
       element: { ember: 'ember-hearted', stone: 'stone-shelled', frost: 'frost-tipped', tide: 'tide-born', grove: 'moss-wrapped' },
@@ -552,7 +696,7 @@ export const CONFIG = {
         beast: 'beast',
         wyrm: 'pouncer',
         avian: 'flier',
-        crawler: 'crawler',
+        crawler: 'galloper',
         construct: 'construct',
       },
       cls: {
@@ -566,6 +710,28 @@ export const CONFIG = {
     },
   },
 
+  // ETSAO core (performance standard, 17 Dec 2026; js/etsao.js). Frame times are measured on start (probeMs) and while
+  // effects play (from probeDelayMs after boot); every windowFrames frames the 90th-percentile frame time steps the tier
+  // down (stepDownWindows windows in a row slower than stepDownAt x budget) or, after stepUpWindows calm windows
+  // (under stepUpAt x budget), back up. A tier sets the effect canvases' render scale (upscaled to full size; UI
+  // stays native), the particle density and the paced frame rate.
+  // Idle capping: loops paced by ETSAO run at idleFps once nothing was touched for idleAfterMs. highRefresh lets a
+  // 90/120 Hz screen run effects above 60 at the top tier. Presentation only: no save, no network.
+  etsao: {
+    enabled: true,
+    probeDelayMs: 1500, probeMs: 1200, windowFrames: 30, stepDownAt: 1.5, stepDownWindows: 2, stepUpAt: 1.15, stepUpWindows: 4,
+    idleAfterMs: 3000, idleFps: 30, highRefresh: true,
+    tiers: [
+      { scale: 1, density: 1, fps: 120 },
+      { scale: 0.8, density: 0.75, fps: 60 },
+      { scale: 0.6, density: 0.5, fps: 60 },
+      { scale: 0.5, density: 0.35, fps: 30 },
+    ],
+  },
+  // Portal basics (ship item 8). The CrazyGames SDK is never part of our own site: only the portal copy built with
+  // `node tools/build-single.mjs --portal crazygames` (into dist-portal/, not committed) loads it. js/portal.js
+  // does nothing when the SDK is absent. muteKey: the mute switch is a device setting kept beside the save, not in it.
+  portal: { muteKey: 'mft_muted' },
   // ART DELIVERY (brief 028): creature pictures are files loaded when their box nears the screen. Not balance.
   artDelivery: {
     thumbMaxDevicePx: 128,      // boxes up to this many device pixels wide get the 128px thumbnail, else 256px
@@ -609,7 +775,7 @@ export const ART_ALLOW_PROVISIONAL = false;
 
 // TEST BUILD ONLY (brief 027): the dev kit can be opened with ?dev=1. Turn off before a real release:
 // then the kit never loads, even with the flag. tools/release_guard.sh fails on main while it is true.
-export const DEV_KIT_BUILD = false;
+export const DEV_KIT_BUILD = false; // OFF: build-single.mjs refuses a build while true unless --dev. Deploy previews offer the kit with ?dev=1 anyway (devflags.js); the live site never does
 
 // ----------------------------------------------------------------------------
 // ELEMENTS — the 5-element cycle (identity data, not balance).
@@ -648,7 +814,7 @@ export const TYPES = {
   beast:     { icon: '🐾', label: 'Beast' },
   wyrm:      { icon: '🐈', label: 'Pouncer' },  // key stays 'wyrm' (saved data); shown as Pouncer, ADR 0010
   avian:     { icon: '🪶', label: 'Avian' },
-  crawler:   { icon: '🦂', label: 'Crawler' },
+  crawler:   { icon: '🐎', label: 'Galloper' },  // key stays 'crawler' (saved data); shown as Galloper (18 Dec 2026)
   construct: { icon: '🗿', label: 'Construct' },
 };
 export const TYPE_KEYS = Object.keys(TYPES);
@@ -693,38 +859,47 @@ export const CLASS_RECIPES = {
 
 // ----------------------------------------------------------------------------
 // SPECIES NAMES — 25 body names (element × type); the class is the title.
-// 25 × 5 classes = the 125 base species, e.g. "Cinderhound Brute".
+// 25 × 5 classes = the 125 base species, e.g. "Cindermira Brute".
 // ----------------------------------------------------------------------------
-export const BODY_NAMES = {
-  ember: { beast: 'Cinderhound', wyrm: 'Emberclaw',  avian: 'Flarewing', crawler: 'Ashmite',    construct: 'Kilnheart' },
-  stone: { beast: 'Cragmaw',     wyrm: 'Pebblepaw',  avian: 'Slatebeak', crawler: 'Gravelback', construct: 'Pillarborn' },
-  frost: { beast: 'Rimefang',    wyrm: 'Frostwhisker', avian: 'Sleetwing', crawler: 'Icetick',    construct: 'Shardsentry' },
-  tide:  { beast: 'Surfmane',    wyrm: 'Tidepounce', avian: 'Spraywing', crawler: 'Reefcrab',   construct: 'Coralforge' },
-  grove: { beast: 'Mossback',    wyrm: 'Fernprowl',  avian: 'Leafwing',  crawler: 'Thornmite',  construct: 'Barkwarden' },
+export const BODY_NAMES = {   // renamed 18 Dec 2026 (Eugene): the old names live on in RETIRED_BODY_NAMES
+  ember: { beast: 'Cindermira', wyrm: 'Emberpurr', avian: 'Flarelark', crawler: 'Cinderwyn', construct: 'Sparkwick' },
+  stone: { beast: 'Cragmira', wyrm: 'Pebblepurr', avian: 'Crystlark', crawler: 'Quartzwyn', construct: 'Gravelwick' },
+  frost: { beast: 'Rimemira', wyrm: 'Snowpurr', avian: 'Frostlark', crawler: 'Flurrywyn', construct: 'Icewick' },
+  tide:  { beast: 'Reefmira', wyrm: 'Tidepurr', avian: 'Reeflark', crawler: 'Surfwyn', construct: 'Bubblewick' },
+  grove: { beast: 'Mossmira', wyrm: 'Bloompurr', avian: 'Leaflark', crawler: 'Thistlewyn', construct: 'Twigwick' },
 };
 
 // HYBRID FAMILY NAMES (brief 029). A creature fused from two different bodies draws the pair's
 // hybrid image (art.js hybridPairOf, read from the lineage ledger); for these pairs its name
 // follows that art: "<family> <class>", e.g. "Griffkit Seer". Keys are the sorted game body keys
 // ('wyrm' = Pouncer, ADR 0010). Every one of the 10 pairs has a family; no element in the name.
-export const HYBRID_FAMILY_NAMES = {
-  avian_wyrm: 'Griffkit',      // winged cat
-  beast_wyrm: 'Chimurr',       // cat with a Beast partner's feature (horns, hump, fringe)
-  crawler_wyrm: 'Carapurr',    // shell-backed / bug-feature cat
-  construct_wyrm: 'Cogwhisker', // clockwork cat
-  avian_beast: 'Skyhoof',
-  avian_construct: 'Cogwing',
-  avian_crawler: 'Chitterwing',
-  beast_construct: 'Ironhide',
-  beast_crawler: 'Manticor',
-  construct_crawler: 'Boltbug',
+export const HYBRID_FAMILY_NAMES = {   // renamed 18 Dec 2026 (Eugene); key ORDER is the Dex page order (dex.js HYBRID_PAIRS): keep it
+  avian_wyrm: 'Griffkit',
+  beast_wyrm: 'Chimurr',
+  crawler_wyrm: 'Purrtrot',
+  construct_wyrm: 'Ticklepaw',
+  avian_beast: 'Cloudhorn',
+  avian_construct: 'Clocklark',
+  avian_crawler: 'Skyfoal',
+  beast_construct: 'Brasshorn',
+  beast_crawler: 'Bramblehoof',
+  construct_crawler: 'Cogcolt',
 };
 
-// Pouncer names before brief 024 (the Wyrm era). Creatures and lineage records keep the name
-// they were made with (saved data, append-only ledger), so the UI swaps these at render time.
+// Old body and family names (the Wyrm era before brief 024, and everything before the 18 Dec 2026
+// rename). Creatures and lineage records keep the name they were made with (saved data, append-only ledger), so the UI swaps these at render time.
 // Lookup keys only: never shown.
 export const RETIRED_BODY_NAMES = {
-  Scorchcoil: 'Emberclaw', Bouldrake: 'Pebblepaw', Glaciwyrm: 'Frostwhisker', Brinecoil: 'Tidepounce', Vinecoil: 'Fernprowl',
+  // Wyrm era (before brief 024), pointed at today's names:
+  Scorchcoil: 'Emberpurr', Bouldrake: 'Pebblepurr', Glaciwyrm: 'Snowpurr', Brinecoil: 'Tidepurr', Vinecoil: 'Bloompurr',
+  // Before the 18 Dec 2026 rename (body and hybrid family names):
+  Cinderhound: 'Cindermira', Emberclaw: 'Emberpurr', Flarewing: 'Flarelark', Ashmite: 'Cinderwyn', Kilnheart: 'Sparkwick',
+  Cragmaw: 'Cragmira', Pebblepaw: 'Pebblepurr', Slatebeak: 'Crystlark', Gravelback: 'Quartzwyn', Pillarborn: 'Gravelwick',
+  Rimefang: 'Rimemira', Frostwhisker: 'Snowpurr', Sleetwing: 'Frostlark', Icetick: 'Flurrywyn', Shardsentry: 'Icewick',
+  Surfmane: 'Reefmira', Tidepounce: 'Tidepurr', Spraywing: 'Reeflark', Reefcrab: 'Surfwyn', Coralforge: 'Bubblewick',
+  Mossback: 'Mossmira', Fernprowl: 'Bloompurr', Leafwing: 'Leaflark', Thornmite: 'Thistlewyn', Barkwarden: 'Twigwick',
+  Carapurr: 'Purrtrot', Cogwhisker: 'Ticklepaw', Skyhoof: 'Cloudhorn', Cogwing: 'Clocklark', Chitterwing: 'Skyfoal',
+  Ironhide: 'Brasshorn', Manticor: 'Bramblehoof', Boltbug: 'Cogcolt',
 };
 
 // ----------------------------------------------------------------------------

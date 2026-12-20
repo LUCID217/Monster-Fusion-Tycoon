@@ -9,7 +9,8 @@ The 1024px PNG masters stay in _final_art/ and are never shipped. A file over th
 lower quality (down to 60) and listed. tools/build-single.mjs copies assets/creatures/ into dist/.
 
 Sources, best first (the first one that has a key wins):
-  1. approved   _final_art/creatures/<body>/<code>.png  and  _final_art/swaps/<body>/<name>.png (if any)
+  1. approved   _final_art/creatures/<body>/<code>.png  and  _final_art/swaps/<body>/<name>.png (if any);
+                 _final_art/creatures/hybrid_grok/ (Grok hybrids, tools/art/grok_hybrid_cut.py) is read first
   2. provisional _final_art/_provisional/creatures/<body>/<code>.png  and  _final_art/_provisional/swaps/<body>/
 The outlined PNG is used (never *_raw.png), cropped to the figure, fitted into a square and saved as WebP.
 
@@ -63,7 +64,9 @@ def sources():
             d = os.path.join(base, kind)
             if not os.path.isdir(d):
                 continue
-            for body in sorted(os.listdir(d)):
+            # hybrid_grok (tools/art/grok_hybrid_cut.py, approved 2026-12-19) goes before the older hybrid folder,
+            # so a Grok hybrid wins and a key with no Grok picture yet keeps the older art
+            for body in sorted(os.listdir(d), key=lambda b: (b != 'hybrid_grok', b)):
                 if os.path.isdir(os.path.join(d, body)) and body != 'wyrm':
                     yield tag, os.path.join(d, body)
 

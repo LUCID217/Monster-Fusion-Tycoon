@@ -7,18 +7,20 @@
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
 import {
-  generateCreatureArt, peekCreatureArt, artKey, artImage as artImageFn, intendedArtKey, shownCode, stageOf,
+  generateCreatureArt, peekCreatureArt, artKey, intendedArtKey, shownCode, stageOf,
 } from './art.js';
 import { rarityColor, displayName, freshName, bodyLabel, levelOf, xpToNext, grown, grownStats, growthMult } from './creature.js';
-import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
+import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic, perMin, bandOf, BAND_LABEL } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
+import { iconize, stripEmoji } from './ui_icons.js'; // launch fixes M3: a patched text gets its icons at once
+const HAS_EMOJI = /\p{Extended_Pictographic}/u;
 
 // ui_lineage.js registers its modal here on import (mirrors the tab
 // registry pattern — keeps ui.js from importing a ui_* module).
 let lineageOpener = null;
 export function setLineageOpener(fn) { lineageOpener = fn; }
 import { traitsOf, traitChips } from './traits.js';
-import { movesOf, moveInfo, moveDesc, moveCostOf, maxHpOf, energyGainOf, critChanceOf, battlePassives } from './battle.js';
+import { movesOf, moveInfoFor, moveDesc, moveCostOf, maxHpOf, energyGainOf, critChanceOf, battlePassives } from './battle.js';
 
 // --- Tab registry ------------------------------------------------------------
 
@@ -64,10 +66,154 @@ document.documentElement.addEventListener('pointerleave', () => releasePress(nul
 window.addEventListener('blur', () => releasePress(null));
 document.addEventListener('visibilitychange', () => releasePress(null));
 
-/** Re-render only the visible tab (called every UI frame — keep renderers cheap). */
-export function renderActiveTab() {
+// --- Render on change (launch fixes M3, 20 Dec 2026) --------------------------------------------------------------
+// The 1 s tick used to rebuild the whole visible tab (one long task about every 3 s at CPU x4 on the island). Now a
+// renderer sets its markup through tabHTML(): on a tick, markup that is the same as what the element shows is left
+// alone, and markup that differs only in text or attribute values (coins, timers, chest bars) is patched in place on
+// the nodes the last full set made. Anything else (a tag added, removed or renamed) is a full rebuild, as before.
+// Every patch first checks that the node still holds the old value, so a node the page changed since falls back to a
+// full rebuild. Actions (renderActiveTab() without { tick: true }) always rebuild.
+let ticking = false;
+const tabShown = new WeakMap(); // element -> { html, tok, own, els } from its last full set
+const VOID = /^<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)\b/i;
+const split = html => html.split(/(<[^>]*>)/);
+let decoder = null;
+const decode = t => { if (!/&/.test(t)) return t; if (!decoder) decoder = document.createElement('textarea'); decoder.innerHTML = t; return decoder.value; };
+const attrsOf = tag => { const m = /^<([^\s/>]+)([^]*?)\/?>$/.exec(tag); if (!m) return null;
+  const out = new Map(); for (const a of m[2].matchAll(/([^\s="'/>]+)(?:="([^"]*)")?/g)) out.set(a[1], a[2] === undefined ? '' : decode(a[2])); return { name: m[1], attrs: out }; };
+
+/** Map each tag token of `tok` to its element's index in document order (text tokens map to null). */
+function ownersOf(tok) {
+  const own = new Array(tok.length).fill(null); let n = 0;
+  for (let i = 1; i < tok.length; i += 2) {
+    const t = tok[i];
+    if (t.startsWith('</') || t.startsWith('<!')) continue;
+    own[i] = n++;
+  }
+  return { own, n };
+}
+const ATTR_ICON = new Set(['title', 'aria-label', 'placeholder', 'alt']); // ui_icons.js strips emoji from these
+/** Swap the emoji of one text node for icons now (as the ui_icons observer would) and return the nodes it became. */
+function iconGroup(t) {
+  if (!HAS_EMOJI.test(t.data)) return [t];
+  const p = t.parentNode, before = t.previousSibling, after = t.nextSibling;
+  iconize(t);
+  const out = [];
+  for (let x = before ? before.nextSibling : p.firstChild; x && x !== after; x = x.nextSibling) out.push(x);
+  return out;
+}
+
+/** Patch `el` from its last full set to `html` (text and attribute values only). True when `el` now shows `html`. */
+function tryPatch(el, html, key = '') {
+  const rec = tabShown.get(el);
+  if (!rec || !el.isConnected || rec.key !== key) return false;
+  // The element still holds the nodes of its last full set (nothing else set its markup since, e.g. the den's brewing screen).
+  const kids = el.childNodes;
+  if (kids.length !== rec.kids.length || rec.kids.some((k, i) => kids[i] !== k)) return false;
+  if (rec.html === html) return true;
+  if (!rec.els) return false;
+  const tok = split(html);
+  if (tok.length !== rec.tok.length) return false;
+  const jobs = [];
+  for (let i = 0; i < tok.length; i++) {
+    const a = rec.tok[i], b = tok[i];
+    if (a === b) continue;
+    if (i % 2 === 0) { // text: the nodes this token became (icons included) are swapped for the new text's
+      const g = rec.groups && rec.groups[i];
+      if (!a || !b || !g || !g.length) return false;
+      const p = g[0].parentNode;
+      if (!p || g.some(x => x.parentNode !== p) || g.map(x => x.textContent).join('') !== rec.gtext[i]) return false;
+      jobs.push(() => {
+        const t = document.createTextNode(decode(b));
+        p.insertBefore(t, g[0]);
+        for (const x of g) x.remove();
+        const ng = iconGroup(t);
+        rec.groups[i] = ng; rec.gtext[i] = ng.map(x => x.textContent).join('');
+      });
+    } else { // a tag: same element and attribute names, new values
+      const A = attrsOf(a), B = attrsOf(b), e = rec.els[rec.own[i]];
+      if (!A || !B || A.name !== B.name || !e || !e.isConnected) return false;
+      // `disabled` may come or go (a button affordable again); any other attribute added or dropped is a rebuild.
+      const dA = A.attrs.has('disabled'), dB = B.attrs.has('disabled');
+      if (dA !== dB) {
+        if (e.hasAttribute('disabled') !== dA) return false;
+        jobs.push(() => e.toggleAttribute('disabled', dB));
+        A.attrs.delete('disabled'); B.attrs.delete('disabled');
+      }
+      if (A.attrs.size !== B.attrs.size) return false;
+      for (const [k, v] of B.attrs) {
+        if (!A.attrs.has(k)) return false;
+        const old = A.attrs.get(k);
+        if (old === v) continue;
+        if (k === 'id') return false; // a new id is a different element: rebuild
+        const cur = e.getAttribute(k);
+        if (cur !== old && !(ATTR_ICON.has(k) && cur === stripEmoji(old))) return false;
+        jobs.push(() => e.setAttribute(k, v));
+      }
+    }
+  }
+  for (const j of jobs) j();
+  rec.html = html; rec.tok = tok; rec.kids = [...el.childNodes];
+  return true;
+}
+
+/**
+ * Set a tab element's markup. Returns true when, on a tick, the element already shows it (or was patched to it): the
+ * caller then skips its wiring, because the nodes and their listeners are the ones from the last full set. Returns
+ * false after a full set (the caller wires as usual). `mayPatch` false forces a full set. `key` names what the caller
+ * adds after the markup (creature cards: cardsKey()); a different key is a full set.
+ */
+export function tabHTML(el, html, mayPatch = true, key = '') {
+  if (ticking && mayPatch && tryPatch(el, html, key)) return true;
+  el.innerHTML = html;
+  const tok = split(html), { own, n } = ownersOf(tok);
+  const els = [...el.querySelectorAll('*')];
+  const rec = { html, key, tok, own, els: els.length === n ? els : null, groups: null, gtext: null }; // parser fix-up: never patched
+  if (rec.els) {
+    // The text nodes in order, one per non-empty text token (else no text is patched), with their icons swapped now.
+    const texts = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let x = w.nextNode(); x; x = w.nextNode()) texts.push(x);
+    const idx = []; for (let i = 0; i < tok.length; i += 2) if (tok[i]) idx.push(i);
+    if (texts.length === idx.length) {
+      rec.groups = new Array(tok.length); rec.gtext = new Array(tok.length);
+      idx.forEach((ti, j) => { const g = iconGroup(texts[j]); rec.groups[ti] = g; rec.gtext[ti] = g.map(x => x.textContent).join(''); });
+    }
+  }
+  rec.kids = [...el.childNodes];
+  tabShown.set(el, rec);
+  return false;
+}
+/** What a list of creature cards shows, as a tabHTML() key: what a card draws (not values that drift every tick and no
+ *  card shows, like happiness or XP inside a level). */
+export function cardsKey(list) {
+  return list.filter(Boolean).map(c => JSON.stringify([c.id, displayName(c), c.element, c.type, c.cls, c.rarity, c.tier,
+    levelText(c), intendedArtKey(c), grownStats(c), c.traits, c.skills, perMin(incomeBreakdown(c).net)])).join('|');
+}
+
+/** True when, on a tick, every [el, html] pair already shows (or was patched to) its markup; nothing is set otherwise
+ *  needed beyond the patches. Use before tabHTML() when one renderer fills several elements and wires them together. */
+export function tabUnchanged(pairs) {
+  if (!ticking) return false;
+  for (const [el, html] of pairs) if (!el || !tryPatch(el, html)) return false;
+  return true;
+}
+
+// Safety net: a picture box released while off screen that is back in view without its picture (the observer
+// should have drawn it; the old every-second rebuild always healed it) makes this tick a full rebuild.
+function releasedInView(panel) {
+  for (const a of panel.querySelectorAll('.art[data-art-state="released"]')) {
+    const r = a.getBoundingClientRect();
+    if (r.width > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) return true;
+  }
+  return false;
+}
+
+/** Re-render only the visible tab. The 1 s tick passes { tick: true }: then unchanged markup is kept (see tabHTML). */
+export function renderActiveTab(opts) {
+  let tick = !!(opts && opts.tick === true);
   const panel = document.getElementById(`tab-${activeTab}`);
   if (!panel) return;
+  if (tick && releasedInView(panel)) tick = false; // see releasedInView
   if (pressesInPanel.size) { renderWaiting = true; return; } // brief 072: never rebuild under a finger
   // Don't clobber a text field the player is typing in (import box, etc.) —
   // the periodic tick re-render would wipe their input mid-keystroke.
@@ -83,7 +229,8 @@ export function renderActiveTab() {
     if (!imgs.has(k)) imgs.set(k, []);
     imgs.get(k).push(img);
   }
-  fn(panel);
+  ticking = tick;
+  try { fn(panel); } finally { ticking = false; }
   keepImages(panel, imgs);
   const after = panel.querySelectorAll('details');
   for (const i of openIdx) if (after[i]) after[i].open = true;
@@ -133,22 +280,30 @@ export function esc(s) {
 
 // --- Resource bar ------------------------------------------------------------
 
-/** Swap the top-bar emoji for currency art once at boot (emoji stays if art is missing). */
+/** The twilight look (UI direction C, 20 Dec 2026; was the journal look of 17 Dec). The baked star tiles and the
+ * display font are separate files that load after the first paint, never in the first download: html.tex turns the
+ * star layers on and html.ff swaps the display font in once it has arrived (until then a matching serif fallback shows,
+ * so text is never invisible). Body text is the system sans, so it costs nothing. The one-file offline build has no
+ * files beside it, so it keeps the painted sky gradient and the fallback font. Called once at boot. */
 export function mountCurrencyIcons() {
-  for (const [id, key] of [['res-coins', 'coin'], ['res-essence', 'essence'], ['res-relics', 'relic']]) {
-    const el = document.getElementById(id), src = artImageFn?.('icon', key);
-    if (!el || !src || el.querySelector('img')) continue;
-    const first = el.firstChild;
-    if (first && first.nodeType === 3) first.textContent = ' ';
-    el.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" class="res-ico">`);
-  }
+  if (document.querySelector('meta[data-offline-file]')) return;
+  const root = document.documentElement;
+  const go = () => {
+    root.classList.add('tex');
+    const f = document.fonts;
+    if (!f || !f.load) return;
+    f.load('800 1em "MFT Display"').then(faces => { if (faces.length) root.classList.add('ff'); }, () => {});
+  };
+  requestAnimationFrame(() => setTimeout(go, 0));
 }
 
-/** A currency's art icon as inline HTML (the emoji if the art is missing). Brief 053. */
-export function currencyIcon(key, emoji) {
-  const src = artImageFn?.('icon', key);
-  return src ? `<img src="${src}" alt="${emoji}" class="res-ico">` : emoji;
+/** A currency icon (coin, essence, relic) as inline HTML: one component for every place a currency is shown. The picture
+ * is a CSS background (assets/ui/*-48/96.webp), so it is crisp at any device pixel ratio. Brief 053's PNG art retired. */
+const CUR_TEXT = { coin: '🪙', essence: '💠', relic: '🏺' }; // kept as hidden text: copy, find-in-page and the tests read it
+export function currencyIcon(key) {
+  return `<i class="cic cic-${key}" aria-hidden="true">${CUR_TEXT[key] || ''}</i>`;
 }
+export const COIN = currencyIcon('coin'), ESS = currencyIcon('essence'), REL = currencyIcon('relic');
 
 export function renderResources() {
   document.querySelector('#res-coins b').textContent = fmt(S.resources.coins);
@@ -515,11 +670,8 @@ function keepImages(panel, before) {
 let showcaseBuilder = null;
 export function setShowcaseBuilder(fn) { showcaseBuilder = fn; }
 
-/**
- * Show a creature in `host` (an empty box): a showcase card while CONFIG.cards.enabled is on, else the plain
- * picture (the box becomes the old `.art-big`). Returns the card element, or null for the plain picture.
- * opts go to the card (see ui_card.js): mini, locked, title, hint, meta, artClass, className.
- */
+/** A creature in the empty box `host`: a showcase card (opts: see ui_card.js), or with cards off the plain picture
+ *  (.art-big). Returns the card, or null. */
 export function mountShowcase(host, c, opts = {}) {
   if (CONFIG.cards.enabled && showcaseBuilder) {
     const { card, art } = showcaseBuilder(c, opts);
@@ -534,15 +686,20 @@ export function mountShowcase(host, c, opts = {}) {
   return null;
 }
 
-/** Brief 102: whether the menagerie grid and the Dex pages show list cards (CONFIG.cards.lists, under cards.enabled). */
+/** Ship item 5: the one full card alone in a window (Bestiary stages); back() runs on its Back button. */
+export function openCardView(c, meta, back) {
+  const m = openModal(`<div class="showcase-host" id="card-view-host"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="card-view-close">Back</button></div>`);
+  mountShowcase(m.querySelector('#card-view-host'), c, { full: true, meta });
+  m.querySelector('#card-view-close').onclick = back;
+}
+
+/** Brief 102: list cards in the menagerie and Dex (CONFIG.cards.lists under cards.enabled). */
 export function listCardsOn() {
   return !!(CONFIG.cards.enabled && CONFIG.cards.lists === true && showcaseBuilder);
 }
 
-/**
- * Brief 102: put a list card (ui_card.js, opts.list) for `c` into `host` and mount its picture through the art node
- * pool (thumb: the Dex's 128px picture). Still: no tilt, no listeners of its own. Returns the card element.
- */
+/** Brief 102: a still list card for `c` in `host`, picture through the art pool (thumb: 128 px). */
 export function mountListCard(host, c, { thumb = false, ...opts } = {}) {
   const { card, art } = showcaseBuilder(c, { ...opts, list: true });
   host.replaceChildren(card);
@@ -552,19 +709,20 @@ export function mountListCard(host, c, { thumb = false, ...opts } = {}) {
 
 // --- Creature card widget ----------------------------------------------------
 
-/**
- * Build a creature card element. opts: { onClick(c), selected, showNet, list }.
- * Used by menagerie, den parent picker, and reserve lists. Brief 102: with `list` (the menagerie) and list cards on,
- * the tile is a small showcase card; it keeps the .creature-card hooks (.art, .cname, .cmeta, .net).
- */
+/** A creature tile. opts: onClick(c), selected, showNet, list (brief 102: a list card, same hooks), onInfo(c) (ship
+ *  item 5: an "i" button opening the card, where a tap on the tile picks: the fusion list). */
+// Rarity pips (UI finishing pass): the same count as the card's plaque (ui_card.js rarityPips), 1 common .. 6 mythic.
+const pipsHtml = r => `<div class="sc-pips cc-pips" aria-hidden="true">${'<i></i>'.repeat(Math.max(1, CONFIG.rarity.order.indexOf(r) + 1))}</div>`;
+
 export function creatureCard(c, opts = {}) {
   const card = document.createElement('div');
   card.className = 'creature-card' + (opts.selected ? ' selected' : '');
   card.style.setProperty('--rarity', rarityColor(c));
+  card.dataset.rarity = CONFIG.rarity.colors[c.rarity] ? c.rarity : 'common'; // the journal tile's rim metal (style.css)
   card.dataset.code = shownCode(intendedArtKey(c)); // shown under the card only with the dev kit's "show codes" switch
   const { net } = incomeBreakdown(c);
   const netHtml = opts.showNet
-    ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</div>` : '';
+    ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}/min</div>` : '';
   if (opts.list && listCardsOn()) {
     card.classList.add('list-card');
     mountListCard(card, c, { artClass: 'art', foot: netHtml });
@@ -574,10 +732,17 @@ export function creatureCard(c, opts = {}) {
   card.innerHTML = `
     <div class="art"></div>
     <div class="cname">${esc(displayName(c))}</div>
-    <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> ${traitChips(c)}</div>
+    ${pipsHtml(card.dataset.rarity)}
+    <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> ${traitChips(c)}</div>
     ${netHtml}`;
   mountArt(card.querySelector('.art'), c);
   if (opts.onClick) card.addEventListener('click', () => opts.onClick(c));
+  if (opts.onInfo) {
+    const b = card.appendChild(document.createElement('button'));
+    b.className = 'cc-info';
+    b.textContent = 'i';
+    b.onclick = e => { e.stopPropagation(); opts.onInfo(c); };
+  }
   return card;
 }
 
@@ -619,10 +784,11 @@ function growthHtml(c) {
 /** A creature's 4 moves with energy costs, built from CONFIG.battle. */
 export function movesHtml(c) {
   return `<div class="moves">${movesOf(c).map(id => {
-    const m = moveInfo(id);
+    const m = moveInfoFor(c, id); // trainer lessons shape the element special (CONFIG.trainers)
+    const tag = m.lesson ? ` <span class="htag gold mv-lesson">${CONFIG.trainers.lessonLabels[m.lesson - 1]}</span>` : '';
     return `<div class="move${m.builder ? ' builder' : ''}"><span class="mi">${m.icon}</span>
-      <span class="mn"><b>${m.name}</b> <span class="dim">${m.builder ? 'auto' : `${moveCostOf(c, id)}⚡`}</span><br>
-      <span class="dim md">${esc(moveDesc(id))}</span></span></div>`;
+      <span class="mn"><b>${m.name}</b>${tag} <span class="dim">${m.builder ? 'auto' : `${moveCostOf(c, id)}⚡`}</span><br>
+      <span class="dim md">${esc(moveDesc(id, c))}</span></span></div>`;
   }).join('')}</div>`;
 }
 
@@ -646,6 +812,7 @@ const modalEl = () => document.getElementById('modal');
 export function openModal(html) {
   modalEl().innerHTML = html;
   backdrop().classList.remove('hidden');
+  modalEl().scrollTop = 0; // a new window opens at its top, with its card in view
   return modalEl();
 }
 export function closeModal() { backdrop().classList.add('hidden'); }
@@ -717,7 +884,7 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
       <div class="showcase-host" id="creature-showcase"></div>
       <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
       <div class="cmeta dim">${elementIcons(c)} ${levelText(c)} ·
-        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> · ${depthText(c)}
+        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> · ${depthText(c)}
         ${c.mutated ? ' · <span class="gold">⚡ mutant</span>' : ''}</div>
       <div class="dim" style="font-size:.8rem;margin-top:3px">${speciesLine(c)}</div>
       ${CLASSES[c.cls] ? `<div class="dim" style="font-size:.76rem">${CLASSES[c.cls].icon} ${CLASSES[c.cls].label}: ${CLASSES[c.cls].role}</div>` : ''}
@@ -734,9 +901,9 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
       ${lineageOpener ? `<div style="margin-top:6px"><button id="btn-lineage" class="ghost">🌳 Lineage</button></div>` : ''}
     </div>
     ${growthHtml(c)}
-    <div style="margin:12px 0">
+    ${CONFIG.cards.enabled ? '' : `<div style="margin:12px 0">
       ${(gs => `${stat('Power', gs.power)}${stat('Charm', gs.charm)}${stat('Vitality', gs.vitality)}`)(grownStats(c))}
-    </div>
+    </div>`}
     ${traitsOf(c).length ? `<div class="section" style="margin-bottom:10px">
       ${traitsOf(c).map(t => `<div class="row spread" style="margin:2px 0">
         <span>${t.icon} <b>${t.name}</b> <span class="dim" style="font-size:.72rem">${t.boon ? '' : 'burden'}</span></span>
@@ -744,33 +911,32 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
     </div>` : ''}
     ${sparringSection(c)}
     <div class="section" style="margin-bottom:10px">
-      <div class="row spread"><span>😊 Happiness</span><b class="num">${hp}/100</b></div>
+      <div class="row spread"><span>😊 Happiness</span><b class="num">${c.habitatId !== null ? BAND_LABEL[bandOf(hp)] + ' · ' : ''}${hp}/100</b></div>
       <details style="margin:2px 0 8px">
         <summary class="dim" style="cursor:pointer;font-size:.8rem">Why? (happiness breakdown)</summary>
         <div style="font-size:.8rem;margin-top:4px">
           ${hb.parts.map(([label, v]) => `<div class="row spread">
             <span class="dim">${esc(label)}</span>
             <span class="num ${v > 0 ? 'good' : v < 0 ? 'bad' : 'dim'}">${v > 0 ? '+' : ''}${v}</span></div>`).join('')}
-          ${hp < CONFIG.economy.unhappyThreshold && c.habitatId !== null
-            ? `<div class="bad" style="margin-top:4px">Below ${CONFIG.economy.unhappyThreshold}: earns NOTHING until happier.</div>` : ''}
+          ${c.habitatId !== null ? `<div class="dim" style="margin-top:4px">Grumpy under ${CONFIG.economy.bands.grumpyBelow} earns ×${CONFIG.economy.bands.grumpyMult}, Content ×${CONFIG.economy.bands.contentMult}, Joyful at ${CONFIG.economy.bands.joyfulAt}+ earns ×${CONFIG.economy.bands.joyfulMult}.</div>` : ''}
         </div>
       </details>
-      <div class="row spread"><span class="good">Revenue</span><b class="num good">+${fmt(revenue)}/s</b></div>
-      <div class="row spread"><span class="bad">Upkeep</span><b class="num bad">−${fmt(maintenance)}/s</b></div>
+      <div class="row spread"><span class="good">Revenue</span><b class="num good">+${perMin(revenue)}/min</b></div>
+      <div class="row spread"><span class="bad">Upkeep</span><b class="num bad">−${perMin(maintenance)}/min</b></div>
       <div class="dim" style="font-size:.76rem;margin:2px 0 4px">
         ${inSanctuary(c)
-          ? `🕊️ Housed in a sanctuary — no upkeep while it stays here.${isExotic(c) ? ` The trade-off: ${c.rarity} creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary; an elemental habitat pays more but bills ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s base upkeep.` : ''}`
+          ? `🕊️ Housed in a sanctuary — no upkeep while it stays here.${isExotic(c) ? ` The trade-off: ${esc(c.rarity)} creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary; an elemental habitat pays more but eats ${fmt(CONFIG.economy.upkeepPerMinByRarity[c.rarity])}/min base upkeep from its island's chest.` : ''}`
           : maintenance === 0
-            ? `${c.rarity} creatures are free to keep — upkeep starts at uncommon and grows steeply with rarity.`
-            : `Upkeep bills in elemental habitats, while sulking, and in the reserve pen — but NOT in meadow sanctuaries. Base ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s for ${c.rarity}, reduced by vitality${c.cls === 'brute' ? ', ×' + CONFIG.classes.brute.maintMult + ' for a Brute' : ''}${(c.traits || []).length ? ', modified by traits' : ''}.`}
+            ? `${esc(c.rarity)} creatures are free to keep — upkeep starts at uncommon and grows steeply with rarity.`
+            : `Upkeep comes out of its island's chest (never your purse) in elemental habitats, but NOT in meadow sanctuaries. Base ${fmt(CONFIG.economy.upkeepPerMinByRarity[c.rarity])}/min for ${esc(c.rarity)}, reduced by vitality${c.cls === 'brute' ? ', ×' + CONFIG.classes.brute.maintMult + ' for a Brute' : ''}${(c.traits || []).length ? ', modified by traits' : ''}.`}
       </div>
-      <div class="row spread"><span>Net</span><b class="num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</b></div>
+      <div class="row spread"><span>Net</span><b class="num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}/min</b></div>
     </div>
     ${extraActionsHtml}
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button id="modal-close">Close</button>
     </div>`);
-  mountShowcase(m.querySelector('#creature-showcase'), c);
+  mountShowcase(m.querySelector('#creature-showcase'), c, { full: true });
   m.querySelector('#modal-close').addEventListener('click', closeModal);
   m.querySelector('#btn-lineage')?.addEventListener('click', () => lineageOpener(c));
   if (wireExtra) wireExtra(m);

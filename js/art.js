@@ -74,7 +74,44 @@ export const artOptions = { allowProvisional: ART_ALLOW_PROVISIONAL, creatureIma
 export function creatureArtUrl(key, size = 256) {
   const e = CREATURE_ART[key];
   if (!e) return null;
-  return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${size === 128 ? 128 : 256}/${key}.webp?v=${e[1]}`;
+  if (size === 1024) return CREATURE_ART_INLINE ? null : `${CREATURE_ART_DIR}/1024/${key}.webp?v=${e[1]}`;
+  const thumb = size === 128 && PORTAL_ART?.thumbs !== false;
+  return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${thumb ? 128 : 256}/${key}.webp?v=${e[1]}`;
+}
+
+/** Ship item 5: the full card's 1024 px picture (build_creature_art_hi.py), or null. */
+export function creatureHiUrl(c) {
+  const r = resolveCreatureArt(c);
+  return r ? creatureArtUrl(r.key, 1024) : null;
+}
+
+// Portal packages (20 Dec 2026, tools/build-portals.sh): the portals cap the file count (itch.io 1,000, CrazyGames
+// 1,500), so a portal copy (`build-single.mjs --portal`) ships the 1024 px tier as a few pack files (pictures end to
+// end, with this index) and itch.io's copy draws thumbnails from the 256 px tier. The build fills this in for a
+// portal copy only; on our own site it stays null and nothing below runs.
+export const PORTAL_ART = null;
+const hiPacks = new Map(); // pack index -> Promise<ArrayBuffer>, newest last (a few kept, oldest let go)
+const HI_PACKS_KEPT = 4;   // not tuning: memory guard for the packs a keeper is browsing (each about 0.5 MB)
+
+/** The full card's 1024 px picture as an address to show, or null. A portal copy reads it out of its pack (the
+ *  address is a blob: URL the caller lets go with URL.revokeObjectURL once the picture is decoded or dropped). */
+export async function creatureHiSrc(c) {
+  if (!PORTAL_ART?.hi) return creatureHiUrl(c);
+  const r = resolveCreatureArt(c);
+  const at = r && PORTAL_ART.hi.at[r.key];
+  if (!at) return null;
+  const [p, off, len] = at;
+  let buf = hiPacks.get(p);
+  if (buf) hiPacks.delete(p);
+  else buf = fetch(`${CREATURE_ART_DIR}/${PORTAL_ART.hi.packs[p]}`).then(res => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('pack ' + res.status))));
+  hiPacks.set(p, buf);
+  while (hiPacks.size > HI_PACKS_KEPT) hiPacks.delete(hiPacks.keys().next().value);
+  try {
+    return URL.createObjectURL(new Blob([(await buf).slice(off, off + len)], { type: 'image/webp' }));
+  } catch {
+    hiPacks.delete(p); // a failed pack is asked for again next time
+    return null;
+  }
 }
 
 function artEntry(key) {

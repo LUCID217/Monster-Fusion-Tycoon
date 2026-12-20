@@ -97,7 +97,7 @@ Nothing in the catalogue is cash-only. **Flagged:** the cosmetic only keeps the 
 
 ## 3. Cash catalogue
 
-**Prices in AUD, GST included, all proposals.** Seven items. No discounts that last minutes, no countdowns, no "last chance", no "best value!" badges; each item shows what's in it and what it is worth in days of play.
+**Prices in AUD (shown as A$ only; no "GST included": the company is not registered for GST, Eugene 21 Dec 2026), all proposals.** Seven items. No discounts that last minutes, no countdowns, no "last chance", no "best value!" badges; each item shows what's in it and what it is worth in days of play.
 
 | # | Item | Contents | AUD | Essence per $ | Days of free play it saves (≈115 essence/day, 1 relic/day) |
 |---|---|---|---|---|---|
@@ -241,7 +241,7 @@ All in `CONFIG.ads` (section 9), so tuning is one file.
 ### 6d. Restoring, refunds, GST, privacy
 - **Restore:** a signed-in keeper's save is copied to the server (cloud save). A new phone signs in and gets the save back, with everything bought already in it. One-off items (starter pack, theme) are re-granted from `purchases` even without a cloud save.
 - **Refunds:** on request through a support email (a written policy that follows Australian Consumer Law). A refund marks the purchase refunded; an unapplied grant is cancelled; a one-off item is removed; spent consumables are not clawed back from the save. A chargeback stops purchases on that account until it's resolved.
-- **GST:** prices shown GST-included. The ATO's threshold for registering is A$75,000 turnover; below it registering is optional. Eugene's business decides (with the accountant), not the game.
+- **GST:** (21 Dec 2026) not registered, so prices show as A$ only, with no GST wording. The ATO's threshold for registering is A$75,000 turnover; below it registering is optional. Eugene's business decides (with the accountant), not the game.
 - **Privacy page:** what is collected (email, cloud save, purchase records, ad identifiers if ads run), who processes it (Stripe, Supabase, Netlify, Google), how to delete an account, and ad consent. Needed before ads or accounts go live.
 
 ### 6e. Why an edited save can't create paid items

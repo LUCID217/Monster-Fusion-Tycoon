@@ -16,11 +16,12 @@ import { payFarewellGift } from './wallet.js';
 import { allowanceRefillText } from './limits.js';
 import { nextHabitatCost } from './economy.js';
 import { saveGame } from './save.js';
-import { switchTab, renderResources, renderActiveTab, toast, fmt, mountArt } from './ui.js';
+import { switchTab, renderResources, renderActiveTab, toast, fmt, mountArt, COIN, ESS, REL } from './ui.js';
 import { isHatchOpen } from './ui_hatch.js';
 import { setRingVisitHook, setFightHold } from './ui_battle.js';
 import { activeSpar } from './sparring.js';
 import { DEX_TOTAL } from './dex.js';
+import { frame as paced } from './etsao.js';
 
 const T = () => S.tutorial;
 const $ = sel => document.querySelector(sel);
@@ -60,12 +61,12 @@ const STEPS = [
   },
   {
     id: 'den-tab', target: () => tabBtn('den'), go: 'den',
-    say: 'Next stop: the <b>Den</b>. Follow me!',
+    say: 'Next stop: the <b>Fusion Chamber</b>. Follow me!',
     done: () => onTab('den'),
   },
   {
     id: 'den', tab: 'den', target: '#tab-den .den-stage',
-    say: `The Den is where the magic happens. You pick <b>two monsters</b> and <b>fuse</b> them into a new one.
+    say: `The Fusion Chamber is where the magic happens. You pick <b>two monsters</b> and <b>fuse</b> them into a new one.
       We'll do that in a moment. First, let's get you another monster.`,
     next: 'OK!',
   },
@@ -103,7 +104,7 @@ const STEPS = [
   },
   {
     id: 'den-tab-2', target: () => tabBtn('den'), go: 'den',
-    say: 'Now for the fun part. Back to the <b>Den</b> we go!',
+    say: 'Now for the fun part. Back to the <b>Fusion Chamber</b> we go!',
     done: () => onTab('den'),
   },
   {
@@ -124,22 +125,22 @@ const STEPS = [
   },
   {
     id: 'fusing', tab: 'den', target: '#tab-den .fusion-progress', tour: false,
-    say: 'The Den is glowing… your two monsters are fusing into something new! ✨',
+    say: 'The Fusion Chamber is glowing… your two monsters are fusing into something new! ✨',
     done: () => !S.pendingFusion,
   },
   {
     id: 'reveal', tab: 'den', target: '#tab-den .section', tour: false,
     say: `A brand-new monster! A fusion mixes the parents' <b>element</b>, <b>body</b> and <b>class</b>,
-      so keep experimenting to fill your <b>Dex</b>. Real fusions cost coins and take longer.`,
+      so keep experimenting to fill your <b>Bestiary</b>. Real fusions cost coins and take longer.`,
     next: 'Awesome!',
   },
   {
     id: 'rarity', tab: 'den',
     say: () => {
-      const R = CONFIG.economy.rarityRevenuePerSec, pct = Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100);
+      const R = CONFIG.economy.earnPerMinByRarity, pct = Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100);
       return `Here's a big tip! <b>Rarer monsters earn way more</b> (a Rare makes about
         ${Math.round(R.rare / R.common)}× a Common). But from <b>Uncommon</b> up they also <b>cost upkeep</b>,
-        even waiting in the Reserve pen. 🌾 Meadows charge no upkeep, but Rare and better only earn ${pct}% there.`;
+        eaten out of their island's chest. 🌾 Meadows charge no upkeep, but Rare and better only earn ${pct}% there.`;
     },
     next: 'Good to know!',
   },
@@ -274,7 +275,7 @@ const RING_STEPS = [
   },
   {
     id: 'ring-rewards', rewind: backToStart,
-    say: () => `<b>Win</b> and you earn 🪙 coins and 💠 essence (${allowanceRefillText('paidWins')}). <b>Don't win?</b> No problem at all:
+    say: () => `<b>Win</b> and you earn ${COIN} coins and ${ESS} essence (${allowanceRefillText('paidWins')}). <b>Don't win?</b> No problem at all:
       it costs nothing, so just tap <b>Rematch</b> and try again!`,
     next: 'Good to know!',
   },
@@ -313,7 +314,7 @@ let running = false;
 let interactive = true;   // first run: block taps outside the spotlight
 let shownStep = -1;       // step whose bubble is on screen
 let scrolledFor = -1;     // step we already scrolled the target into view for
-let pollId = null, rafId = null;
+let pollId = null, rafId = 0; // rafId: the spotlight loop's generation (a stale loop stops itself)
 
 /** Is the guided tour on screen right now? */
 export function tutorialRunning() { return running; }
@@ -351,8 +352,10 @@ function begin(isInteractive, { resume }) {
   loadCinder();
   enterStep(resume ? Math.min(tour.state().step || 0, tour.steps.length - 1) : 0, { resume });
   pollId = setInterval(poll, 200);
-  const frame = () => { placeSpotlight(); rafId = requestAnimationFrame(frame); };
-  rafId = requestAnimationFrame(frame);
+  // ETSAO idle capping: the spotlight follows its target at full rate while the keeper is touching things, 30 fps when calm.
+  const gen = ++rafId;
+  const frame = () => { if (!running || gen !== rafId) return; placeSpotlight(); paced(frame); };
+  paced(frame);
 }
 
 function enterStep(i, { resume = false } = {}) {
@@ -398,7 +401,7 @@ function finish({ skipped = false } = {}) {
   if (!skipped && tour === MAIN_TOUR && S.moneyHints) S.moneyHints.coins = true;
   Object.assign(tour.state(), { done: true, base: null });
   running = false;
-  clearInterval(pollId); cancelAnimationFrame(rafId);
+  clearInterval(pollId); rafId++;
   document.getElementById('tut')?.remove();
   saveGame();
   renderActiveTab();
@@ -437,7 +440,7 @@ function ensureLayer() {
   document.addEventListener('click', guardClick, true);
 }
 
-// Brief 104 (Eugene, 13 Dec): Cinder is the baby Cinderhound Tender's approved picture (beast_tender_baby_ember),
+// Brief 104 (Eugene, 13 Dec): Cinder is the baby Cindermira Tender's approved picture (was Cinderhound) (beast_tender_baby_ember),
 // loaded through the normal creature art path, so it's cached like any creature. While it loads, or if it can't,
 // the box shows 🔥 (css .tut-cinder.art-loading).
 const CINDER = { id: 'cinder', name: 'Cinder', element: 'ember', type: 'beast', cls: 'tender', rarity: 'rare', tier: 1, seed: 7, stats: {} };
@@ -513,7 +516,7 @@ function guardClick(e) {
   if (!running || !interactive) return;
   const t = e.target;
   if (isHatchOpen() && t.closest('#hatch')) return; // hatching is never blocked
-  if (t.closest('#tut-bubble') || t.closest('#toasts')) return;
+  if (t.closest('#tut-bubble') || t.closest('#toasts') || t.closest('#btn-mute')) return; // mute works anywhere
   const st = tour.steps[tour.state().step];
   if (st && !st.next || (st && st.id === 'build-pick')) {
     const { all } = targetsOf(st);

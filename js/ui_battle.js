@@ -18,8 +18,8 @@
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
-import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText } from './ui.js';
-import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf, tapEnergy, isAnswer } from './battle.js';
+import { registerTab, tabHTML, cardsKey, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText, COIN, ESS, REL } from './ui.js';
+import { startBattle, stepBattle, cantUse, moveInfo, moveInfoFor, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf, tapEnergy, isAnswer } from './battle.js';
 import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, tapChargeKeys, tapChargesOwned, buyTapCharge } from './sparring.js';
 import { allowanceText, refillsInMs, spanText, clockBehind, CLOCK_MOVED_BACK } from './limits.js';
 
@@ -48,7 +48,7 @@ function render(panel) {
   if (pickedId && !S.creatures[pickedId]) pickedId = null;
   const picked = pickedId ? S.creatures[pickedId] : null;
   const left = paidWinsLeft();
-  panel.innerHTML = `
+  if (tabHTML(panel, `
     <div class="section">
       <h2 style="margin-bottom:2px">🥊 Sparring Ring</h2>
       <div class="dim" style="font-size:.8rem">Pick a creature and fight a wild rival. Basic moves fire on their own:
@@ -70,14 +70,14 @@ function render(panel) {
       <div class="row spread"><b>${esc(displayName(picked))}</b><span class="dim">${elementIcons(picked)} ${levelText(picked)}</span></div>
       ${movesHtml(picked)}
       <div class="dim" style="font-size:.78rem;margin:6px 0">⏸️ While it spars, ${esc(displayName(picked))} earns nothing in its habitat.
-        ${left > 0 ? `A win pays <b>${fmt(winReward(picked).coins)} 🪙 + ${winReward(picked).essence} 💠</b>.` : ''}</div>
+        ${left > 0 ? `A win pays <b>${fmt(winReward(picked).coins)} ${COIN} + ${winReward(picked).essence} ${ESS}</b>.` : ''}</div>
       ${chargesHtml()}
       <button id="btn-spar" class="primary" style="width:100%;padding:12px;font-size:1rem">🥊 Spar!${pickedCharge ? ` (⚡×${CONFIG.battle.tap.multipliers[pickedCharge]})` : ''}</button>
     </div>` : ''}
     <div class="section">
       <h3 style="margin:0 0 6px">Choose your fighter</h3>
       ${creatures.length ? '<div class="card-grid" id="ring-roster"></div>' : '<div class="dim">No creatures yet. Hatch an egg in the Shop.</div>'}
-    </div>`;
+    </div>`, true, `${cardsKey(creatures)}|${pickedId}`)) return; // launch fixes M3: a tick keeps unchanged markup and cards
   const grid = panel.querySelector('#ring-roster');
   if (grid) for (const c of creatures) {
     grid.appendChild(creatureCard(c, { selected: c.id === pickedId, onClick: () => { pickedId = c.id; render(panel); } }));
@@ -107,7 +107,7 @@ function chargesHtml() {
     const cost = CONFIG.shop.tapCharges[k].essence;
     return `<div class="charge-row${pickedCharge === k ? ' on' : ''}">
       <button class="charge-use" data-use="${k}" ${own ? '' : 'disabled'}>⚡×${T.multipliers[k]} <span class="dim">(${own})</span></button>
-      <button class="ghost charge-buy" data-buy="${k}" ${S.resources.essence >= cost ? '' : 'disabled'}>Buy ${cost} 💠</button></div>`;
+      <button class="ghost charge-buy" data-buy="${k}" ${S.resources.essence >= cost ? '' : 'disabled'}>Buy ${cost} ${ESS}</button></div>`;
   }).join('');
   return `<div class="charges" id="ring-charges">
     <div class="row spread"><b style="font-size:.85rem">⚡ Tap charges</b>
@@ -148,7 +148,7 @@ function startFight(fighter) {
       <div class="fight-log" id="fight-log"><div class="dim">${matchupLine(b)}</div></div>
       <div class="fighter you">${sideHtml(b.you, 'You', mult)}</div>
       <div class="specials" id="specials">
-        ${buttonOrder(b.you.moves).map((id, i) => { const mv = moveInfo(id); const basic = i === 0; return `<button data-move="${id}"${basic ? ' data-basic="1"' : ''} title="${esc(moveDesc(id))}">
+        ${buttonOrder(b.you.moves).map((id, i) => { const mv = moveInfoFor(b.you.c, id); const basic = i === 0; return `<button data-move="${id}"${basic ? ' data-basic="1"' : ''} title="${esc(moveDesc(id, b.you.c))}">
           <span class="mk">${i + 1}</span><span class="mi">${mv.icon}</span><span class="mn">${mv.name}</span><span class="dim">${basic ? 'Basic · auto' : `${moveCostOf(b.you.c, id)}⚡`}</span></button>`; }).join('')}
       </div>
       <div class="row spread" style="margin-top:8px">
@@ -167,12 +167,12 @@ function startFight(fighter) {
     for (const f of [b.you, b.foe]) {
       const el = root.querySelector(`.fighter.${f.side}`);
       el.querySelector('.hp > div').style.width = `${100 * f.hp / f.maxHp}%`;
-      el.querySelector('.hp-num').textContent = `${f.hp}/${f.maxHp}${f.shield ? ` +${f.shield}🛡️` : ''}`;
+      setText(el.querySelector('.hp-num'), `${f.hp}/${f.maxHp}${f.shield ? ` +${f.shield}🛡️` : ''}`);
       el.querySelector('.en > div').style.width = `${100 * f.energy / B.maxEnergy}%`;
       const pend = f === b.you ? pending : 0;
       el.querySelector('.en > .pend')?.style.setProperty('width', `${100 * pend / B.maxEnergy}%`);
-      el.querySelector('.en-num').textContent = `${f.energy + pend}⚡`;
-      el.querySelector('.fx').textContent = statusIcons(f);
+      el.querySelector('.en-num').textContent = String(f.energy + pend); // the bolt icon sits after it in the markup
+      setText(el.querySelector('.fx'), statusIcons(f));
     }
     // The rival's signalled big move (or, after Seer foresight, its next move) on its card.
     const wind = root.querySelector('#windup');
@@ -340,7 +340,7 @@ function winBanner(b, res) {
     <div class="fb-icon">🏆</div>
     <div class="fb-title">VICTORY!</div>
     <div class="fb-sub">${esc(displayName(b.you.c))} wins!</div>
-    ${r ? `<div class="fb-reward"><span>+${fmt(r.coins)} 🪙</span><span>+${r.essence} 💠</span></div>`
+    ${r ? `<div class="fb-reward"><span>+${fmt(r.coins)} ${COIN}</span><span>+${r.essence} ${ESS}</span></div>`
       : `<div class="fb-sub">Bragging rights! Next paid win: ${refillText()}.</div>`}
     ${S.battle.streak > 1 ? `<div class="fb-streak">🔥 ${S.battle.streak} wins in a row!</div>` : ''}
     ${xpLine(res.xp)}
@@ -384,16 +384,20 @@ export function buttonOrder(moves) {
   return [builder, class0, class1, special];
 }
 
+// Text that may carry emoji (drawn as icons by ui_icons.js) is only rewritten when it changes, so a fight's paint
+// doesn't rebuild the same icons every beat.
+function setText(el, v) { if (el.dataset.v !== v) { el.dataset.v = v; el.textContent = v; } }
+
 const HINT = 'Tap the ⚡ bar on basic turns. Rival winding up? Answer with your glowing move. Tap 1 Basic to cancel.';
 
 /** One side of the fight. The keeper's side (`mult` given) has its energy bar as a big tap target (brief 067). */
 function sideHtml(f, label, mult = null) {
   const el = ELEMENTS[f.c.element];
   const energy = mult === null
-    ? '<div class="bar en"><div></div></div><div class="num tiny en-num"></div><div id="windup" class="windup hidden"></div>'
+    ? '<div class="bar en"><div></div></div><div class="num tiny"><span class="en-num"></span>⚡</div><div id="windup" class="windup hidden"></div>'
     : `<button id="tap-energy" class="en-tap" aria-label="Tap to fill energy">
         <div class="bar en"><div></div><div class="pend"></div></div>
-        <span class="tap-label"><span class="num en-num"></span> · Tap to fill${mult > 1 ? ` <b>×${mult}</b>` : ''}</span>
+        <span class="tap-label"><span class="num en-num"></span>⚡ · Tap to fill${mult > 1 ? ` <b>×${mult}</b>` : ''}</span>
       </button>`;
   return `<div class="fart"></div>
     <div class="finfo">

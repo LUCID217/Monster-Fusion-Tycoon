@@ -9,7 +9,7 @@ import { allowanceLeft, allowanceText, spanText, CLOCK_MOVED_BACK } from './limi
 import { BASE_SPECIES, shopRotation, slotOffer, cantBuy, buyShopCopy, copyPrice, msUntilRotation, shopSchedule, whenNext } from './rotating_shop.js';
 import { speciesName } from './creature.js';
 import { radiantOddsText } from './ui_help.js';
-import { registerTab, fmt, toast, renderResources, renderActiveTab, mountArt, mountShowcase, esc, elementIcons, openModal, closeModal } from './ui.js';
+import { registerTab, tabHTML, fmt, toast, renderResources, renderActiveTab, mountArt, mountShowcase, esc, elementIcons, openModal, closeModal, COIN, ESS, REL } from './ui.js';
 import { saveGame } from './save.js';
 import { artImage } from './art.js';
 import { showHatch } from './ui_hatch.js';
@@ -22,14 +22,14 @@ const SH = CONFIG.shop;
 let askedSpecies = BASE_SPECIES[0].key;
 
 function render(panel) {
-  panel.innerHTML = `
+  if (tabHTML(panel, `
     ${rotatingShopHtml()}
     <div class="section">
       <h2 style="margin-bottom:2px">🥚 Eggs</h2>
       <div class="dim" style="font-size:.8rem;margin-bottom:10px">Hatch instantly into a new creature in your reserve pen.</div>
       <button id="buy-egg" class="primary" style="width:100%;padding:12px;font-size:1rem;border-radius:12px">
-        ${eggIcon('mystery', 34)} Mystery egg · ${eggPrice() === 0 ? 'FREE' : fmt(eggPrice()) + ' 🪙'}</button>
-      <div class="dim" style="font-size:.78rem;margin:8px 0 4px">Or pick its element: ${eggPrice('ember') === 0 ? 'FREE' : fmt(eggPrice('ember')) + ' 🪙'} (+${Math.round(SH.elementEggSurcharge * 100)}%)</div>
+        ${eggIcon('mystery', 34)} Mystery egg · ${eggPrice() === 0 ? 'FREE' : fmt(eggPrice()) + ` ${COIN}`}</button>
+      <div class="dim" style="font-size:.78rem;margin:8px 0 4px">Or pick its element: ${eggPrice('ember') === 0 ? 'FREE' : fmt(eggPrice('ember')) + ` ${COIN}`} (+${Math.round(SH.elementEggSurcharge * 100)}%)</div>
       <div class="biome-pick" style="grid-template-columns:repeat(5,1fr);margin-top:0" id="element-eggs">
         ${Object.entries(ELEMENTS).map(([k, e]) =>
           `<button data-el="${k}" title="Guaranteed ${e.label} egg: ${fmt(eggPrice(k))} coins">${eggIcon(k, 30) || e.icon}</button>`).join('')}
@@ -43,7 +43,7 @@ function render(panel) {
       })()}</div>
       <div style="margin-top:10px">
         ${radiantEggUnlocked()
-          ? `<button id="buy-radiant" style="width:100%" title="Guaranteed rare or better. Rare+ creatures cost real upkeep!">${eggIcon('radiant', 26) || '✨'} Radiant egg (rare or better) · ${CONFIG.shop.radiantEggRelics} 🏺</button>`
+          ? `<button id="buy-radiant" style="width:100%" title="Guaranteed rare or better. Rare+ creatures cost real upkeep!">${eggIcon('radiant', 26) || '✨'} Radiant egg (rare or better) · ${CONFIG.shop.radiantEggRelics} ${REL}</button>`
           : `<button disabled style="width:100%">🔒 ${eggIcon('radiant', 22)} Radiant egg unlocks after ${CONFIG.shop.radiantEggUnlockFusions} fusions (${S.counters.fusions}/${CONFIG.shop.radiantEggUnlockFusions})</button>`}
         <div class="dim" style="font-size:.78rem;margin-top:6px" id="radiant-odds">Radiant odds: ${radiantOddsText()}. Rare and better creatures cost real upkeep.</div>
       </div>
@@ -71,15 +71,15 @@ function render(panel) {
     <details class="section">
       <summary style="cursor:pointer;font-weight:600">♻️ Exchange currencies <span class="dim">(you lose some value)</span></summary>
       <div class="shop-grid" style="margin-top:10px">
-        ${xchg('sell-essence', '💠 → 🪙', `Sell 1 essence for ${fmt(SH.coinsPerEssence)} coins`, S.resources.essence >= 1)}
-        ${xchg('buy-essence', '🪙 → 💠', `Buy 1 essence for ${fmt(SH.essenceCostCoins)} coins`,
+        ${xchg('sell-essence', `${ESS} → ${COIN}`, `Sell 1 essence for ${fmt(SH.coinsPerEssence)} coins`, S.resources.essence >= 1)}
+        ${xchg('buy-essence', `${COIN} → ${ESS}`, `Buy 1 essence for ${fmt(SH.essenceCostCoins)} coins`,
           S.resources.coins >= SH.essenceCostCoins && allowanceLeft('buyEssence') >= 1, 'buyEssence')}
-        ${xchg('break-relic', '🏺 → 💠', `Break 1 relic into ${fmt(SH.essencePerRelic)} essence`, S.resources.relics >= 1)}
-        ${xchg('forge-relic', '💠 → 🏺', `Forge 1 relic from ${fmt(SH.relicCostEssence)} essence`, S.resources.essence >= SH.relicCostEssence)}
-        ${xchg('buy-relic', '🪙 → 🏺', `Buy 1 relic for ${SH.relicCostCoins.toLocaleString('en-US')} coins`,
+        ${xchg('break-relic', `${REL} → ${ESS}`, `Break 1 relic into ${fmt(SH.essencePerRelic)} essence`, S.resources.relics >= 1)}
+        ${xchg('forge-relic', `${ESS} → ${REL}`, `Forge 1 relic from ${fmt(SH.relicCostEssence)} essence`, S.resources.essence >= SH.relicCostEssence)}
+        ${xchg('buy-relic', `${COIN} → ${REL}`, `Buy 1 relic for ${SH.relicCostCoins.toLocaleString('en-US')} coins`,
           S.resources.coins >= SH.relicCostCoins && allowanceLeft('buyRelic') >= 1, 'buyRelic')}
       </div>
-    </details>`;
+    </details>`, true, JSON.stringify(S.shop))) return; // launch fixes M3: a tick keeps unchanged markup
 
   wireRotatingShop(panel);
   panel.querySelector('#buy-egg').addEventListener('click', () => doEgg(null));
@@ -128,7 +128,7 @@ function rotatingShopHtml() {
   return `
     <div class="section" id="rot-shop">
       <h2 style="margin-bottom:2px">🛒 Monster shop</h2>
-      <div class="dim" style="font-size:.8rem;margin-bottom:10px">Copies of a ${CONFIG.shop.rotating.rarity} base species to feed up your breed.
+      <div class="dim" style="font-size:.8rem;margin-bottom:10px">Copies of a ${CONFIG.shop.rotating.rarity} base species to feed up that species.
         ${CONFIG.shop.rotating.copiesPerRotation} of each a rotation. New stock every ${CONFIG.limits.windowSeconds / 3600} hours:
         <b class="rot-next">${behind ? CLOCK_MOVED_BACK : `in ${spanText(Math.max(0, until))}`}</b>.</div>
       <div class="shop-grid rot-slots">
@@ -142,15 +142,15 @@ function rotatingShopHtml() {
             ? `Power ${o.copy.stats.power} · Charm ${o.copy.stats.charm} · Vitality ${o.copy.stats.vitality}`
             : 'Sold out this rotation.'}</div>
           <div class="dim rot-left" style="font-size:.75rem;text-align:center">${o.left} of ${CONFIG.shop.rotating.copiesPerRotation} left</div>
-          <button data-buy="${slot}" data-cur="coins" ${cantBuy(slot, 'coins') ? 'disabled' : ''}>${copyPrice('coins').toLocaleString('en-US')} 🪙</button>
-          <button data-buy="${slot}" data-cur="essence" ${cantBuy(slot, 'essence') ? 'disabled' : ''}>${copyPrice('essence').toLocaleString('en-US')} 💠</button>
+          <button data-buy="${slot}" data-cur="coins" ${cantBuy(slot, 'coins') ? 'disabled' : ''}>${copyPrice('coins').toLocaleString('en-US')} ${COIN}</button>
+          <button data-buy="${slot}" data-cur="essence" ${cantBuy(slot, 'essence') ? 'disabled' : ''}>${copyPrice('essence').toLocaleString('en-US')} ${ESS}</button>
         </div>`).join('')}
       </div>
       ${behind ? `<div class="dim" style="font-size:.78rem;margin-top:8px">Your clock moved back: the shop shows the last stock it saw and sells again when the clock catches up.</div>` : ''}
       <details style="margin-top:10px" id="rot-schedule">
         <summary style="cursor:pointer;font-weight:600">📅 Coming up</summary>
         <div style="font-size:.8rem;margin-top:6px">
-          ${shopSchedule().map(x => `<div class="rot-row" style="padding:3px 0;border-bottom:1px solid var(--border)">
+          ${shopSchedule().map(x => `<div class="rot-row" style="padding:3px 0;border-bottom:1px solid var(--rule)">
             <b>${whenText(x.startsAt)}</b> · ${x.stock.map(sp => `${elementIcons(sp)} ${esc(speciesName(sp))}`).join(' · ')}</div>`).join('')}
         </div>
         <label style="display:block;font-size:.8rem;margin-top:10px">When is my species next?
@@ -182,7 +182,7 @@ function wireRotatingShop(panel) {
     const res = buyShopCopy(Number(b.dataset.buy), b.dataset.cur);
     if (!res.ok) return toast(res.why, 'bad');
     saveGame(); renderResources(); renderActiveTab();
-    toast(`${res.creature.name} joins your reserve pen${res.isNew ? ' (new in the Dex)' : ''}.`, 'gold');
+    toast(`${res.creature.name} joins your reserve pen${res.isNew ? ' (new in the Bestiary)' : ''}.`, 'gold');
   }));
   panel.querySelectorAll('button[data-look]').forEach(b => b.addEventListener('click', () => showCopyCard(Number(b.dataset.look))));
   panel.querySelector('#rot-ask')?.addEventListener('change', e => {
@@ -224,9 +224,9 @@ function xchg(id, arrow, desc, enabled, limit = null) {
 
 function costLabel(cost) {
   const parts = [];
-  if (cost.coins) parts.push(`${fmt(cost.coins)} 🪙`);
-  if (cost.essence) parts.push(`${fmt(cost.essence)} 💠`);
-  if (cost.relics) parts.push(`${fmt(cost.relics)} 🏺`);
+  if (cost.coins) parts.push(`${fmt(cost.coins)} ${COIN}`);
+  if (cost.essence) parts.push(`${fmt(cost.essence)} ${ESS}`);
+  if (cost.relics) parts.push(`${fmt(cost.relics)} ${REL}`);
   return parts.join(' + ');
 }
 
