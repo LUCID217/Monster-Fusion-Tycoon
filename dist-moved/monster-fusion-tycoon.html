@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="69594d2eac" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="c850abd803" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -23,31 +23,33 @@
 
 :root {
   color-scheme: dark;
-  --sky-0: #0f0a2e;    /* the top of the sky */
-  --sky-1: #22185a;
-  --sky-2: #3b2474;    /* violet dusk */
-  --sky-3: #5a3a8c;    /* the lilac haze at the horizon */
+  /* Ship item 17 palette (Eugene, 20 Dec 2026): navy #10132E, indigo #242451, glass #403D70, gold #FFD477, ivory
+     #FFF4DB, cyan #68E5FF (magic, fusion), mint #75E6AB (income), coral #FF807A (warnings). */
+  --sky-0: #10132e;    /* the top of the sky: navy */
+  --sky-1: #161a40;
+  --sky-2: #242451;    /* indigo */
+  --sky-3: #403d70;    /* the glass haze at the horizon */
   --vellum: rgba(8, 4, 30, .42);   /* sunken wells and tracks */
-  --paper: #33296a;    /* a glass panel, as an opaque colour (its lightest point over the sky) */
-  --paper-2: #3d3279;  /* a glass slip or card on a panel */
-  --paper-3: #4a3e8c;  /* a slip under the finger */
-  --glass: linear-gradient(168deg, rgba(150, 130, 230, .26) 0%, rgba(86, 66, 170, .22) 38%, rgba(30, 20, 78, .62) 100%), rgba(28, 20, 72, .58);
-  --glass-2: linear-gradient(168deg, rgba(170, 150, 240, .20), rgba(60, 44, 130, .30)), rgba(40, 30, 96, .55);
-  --glass-3: linear-gradient(168deg, rgba(190, 170, 255, .28), rgba(80, 60, 160, .34)), rgba(52, 40, 116, .6);
-  --rule: rgba(196, 178, 255, .28); /* hairlines and quiet borders on glass */
-  --rim: rgba(240, 204, 120, .62);   /* the thin warm-gold rim */
-  --rim-soft: rgba(240, 204, 120, .32);
+  --paper: #2c2b5e;    /* a glass panel, as an opaque colour (its lightest point over the sky) */
+  --paper-2: #34336a;  /* a glass slip or card on a panel */
+  --paper-3: #403d70;  /* a slip under the finger */
+  --glass: linear-gradient(168deg, rgba(64, 61, 112, .62) 0%, rgba(36, 36, 81, .7) 100%), rgba(36, 36, 81, .5);
+  --glass-2: linear-gradient(168deg, rgba(64, 61, 112, .55), rgba(36, 36, 81, .55)), rgba(16, 19, 46, .35);
+  --glass-3: linear-gradient(168deg, rgba(84, 80, 140, .7), rgba(64, 61, 112, .7)), rgba(36, 36, 81, .6);
+  --rule: rgba(255, 244, 219, .14); /* hairlines and quiet borders on glass */
+  --rim: rgba(255, 212, 119, .55);   /* the thin warm-gold rim */
+  --rim-soft: rgba(255, 212, 119, .14);
   --glow: 0 0 14px rgba(170, 140, 255, .22);
-  --ink: #fbf6ff;       /* cream-white body text */
-  --ink-dim: #cfc4ec;   /* quiet text: still AA on the lightest glass */
-  --brass: #f0c66a;     /* the gold accent: text, rims, active marks */
-  --brass-hi: #ffe39a;
-  --good: #8ff0b0;
-  --bad: #ff9a9a;
-  --gold: #ffd56b;
-  --essence: #8fe0ff;
+  --ink: #fff4db;       /* cream-white body text */
+  --ink-dim: #d4cfe6;   /* quiet text: still AA on the lightest glass */
+  --brass: #ffd477;     /* the gold accent: text, rims, active marks */
+  --brass-hi: #ffe2a0;
+  --good: #75e6ab;
+  --bad: #ff807a;
+  --gold: #ffd477;
+  --essence: #68e5ff;
   --relic: #d9b8ff;
-  --crystal: #9fe8ff; --crystal-2: #c9a8ff;
+  --crystal: #68e5ff; --crystal-2: #c9a8ff;
   --gold-hi: #fff0b8; --gold-md: #f2c760; --gold-lo: #c48b2a; --gold-edge: #7a4e12; --on-gold: #2a1640;
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
   --font-display: Georgia, 'Times New Roman', serif;
@@ -61,11 +63,11 @@
   --depth-edge: 4px;
   --depth-edge-sm: 3px;
   --depth-edge-x: 1px;
-  --depth-edge-color: #150e3a;   /* a panel's lip */
+  --depth-edge-color: #0c0f26;   /* a panel's lip */
   --depth-edge-accent: #8a5a14;               /* the edge under a gold button */
   --depth-edge-tab: #b98a34;    /* the open tab's and the Ring rope's edge (gold) */
-  --surface-lo: #2a2160;
-  --card-lo: #2e2468;
+  --surface-lo: #242451;
+  --card-lo: #2a2a5c;
   --depth-shadow-rgb: 6, 2, 24;
   --depth-shadow: 0 6px 18px rgba(6, 2, 24, .42);
   --depth-shadow-lg: 0 16px 40px rgba(6, 2, 24, .6);
@@ -1493,6 +1495,14 @@ a { color: var(--crystal); }
 .hm-stage.still .hm-spark { display: none; }
 @media (prefers-reduced-motion: reduce) { .hm-stage *, .hm-stage *::after, .hm-stage { animation: none !important; } }
 .home-bar { display: flex; justify-content: flex-start; margin-bottom: 8px; }
+
+/* Ship item 17 palette pass: fewer panel borders (spacing and brightness separate them); rarity colours stay on the
+   creatures; magic and fusion read cyan. */
+.section, .faux3d .section { border-color: transparent; }
+.money-card, .manage-row, .move, .den-result, .charges, .stage-card, .fighter, .shop-item, .objective, .lin-node { border-color: transparent; }
+.htag, .stage-chip, .hb-band { border-color: transparent; }
+.den-outcome .do-rare b { color: var(--essence) !important; }
+.den-preview [data-r] { color: inherit; }
 
 </style>
 </head>

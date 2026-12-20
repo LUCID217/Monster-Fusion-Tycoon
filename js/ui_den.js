@@ -161,7 +161,7 @@ export function outcomeHtml(a, b) {
     <div class="do-name">${named ? '' : '<span class="dim">Likely</span> '}<b>${esc(name)}</b></div>
     <div class="do-sure">Guaranteed: ${sure ? `${sure} · ` : ''}${k.icon} ${k.label}</div>
     <div class="do-els">${els}${o.mutationChance > 0 ? ` · ✨ mutation <b class="num">${pct(o.mutationChance)}</b>` : ''}</div>
-    <div class="do-rare">Rare or better: <b class="num" style="color:${R.colors.rare}">${pct(rarePlus)}</b></div>
+    <div class="do-rare">Rare or better: <b class="num">${pct(rarePlus)}</b></div>
     <div class="do-warn">⚠️ Both parents are consumed.</div>
   </div>`;
 }
@@ -196,7 +196,7 @@ export function previewHtml(a, b) {
     ${family ? `<div><b>Hybrid</b> · a ${family}, whatever body it takes</div>` : ''}
     <div><b>Class</b> · ${k.icon} ${k.label} <span class="dim">(${k.role})</span></div>
     <div><b>Fusion depth</b> ${tier} · <b>Rarity</b> ${R.order.filter(r => o.rarityOdds[r] > 0.0005)
-      .map(r => `<span style="color:${R.colors[r]}">${r} ${pct(o.rarityOdds[r])}</span>`).join(' / ')}</div>
+      .map(r => `<span>${r} ${pct(o.rarityOdds[r])}</span>`).join(' / ')}</div>
   </div>`;
 }
 
