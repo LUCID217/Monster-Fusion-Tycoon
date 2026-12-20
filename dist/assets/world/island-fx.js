@@ -9,10 +9,16 @@
 // It also swaps each zone's code-drawn hut for Eugene's building islet (assets/world/buildings/, cut by
 // tools/art/cut_buildings.py): each picture loads here, after the island is on screen; the hut stays until it loads (or
 // if it fails). The islet hovers over its anchor with a contact shadow and bobs gently in this loop (none under
-// prefers-reduced-motion). The .wld-bld box keeps its tap: ui_world.js opens the zone's habitats as before.
+// prefers-reduced-motion; a CSS animation). The .wld-bld box keeps its tap: ui_world.js opens the zone's habitats as before.
 
 const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const dprOf = () => Math.min(3, globalThis.devicePixelRatio || 1);
+// Pacing and resolution come from ETSAO (js/etsao.js), handed in by fxInit: the loop runs through its frame() (full
+// rate while the keeper is touching the game, CONFIG.etsao.idleFps when idle, lower on a struggling phone) and the
+// canvas draws at its effectDpr(), capped at ISLAND_FX.dprMax (soft ambient effects: the browser upscales the backing
+// store, the island picture and every UI element stay at device pixels). Lane 2 perf, 20 Dec 2026: before this the
+// loop ran every frame at DPR 3 and the canvas upload ("Commit") took ~600 ms a second on a 4x-throttled phone.
+let H = { frame: cb => requestAnimationFrame(cb), dpr: () => Math.min(3, globalThis.devicePixelRatio || 1), budget: () => 1000 / 60 };
+const dprOf = () => Math.min(FX?.dprMax ?? 3, H.dpr());
 let cv = null, vp = null, ctx = null, raf = 0, onScreen = true, io = null, atlas = null, view = null, last = 0, ema = 16.7, slowN = 0, fastN = 0;
 /** For the tests: frames drawn, the effect density (1 = full, the guard lowers it), and `slow` ms of busy work a frame. */
 export const fxStat = { frames: 0, density: 1, slow: 0, running: false, isles: 0 };
@@ -39,8 +45,9 @@ const R = (() => { let x = 0x9e3779b9; return Array.from({ length: 256 }, () => 
 const r = i => R[((i % 256) + 256) % 256];
 let FX, PW, PWd, PHt, FAR, MUSH;
 /** The data (js/world_art.js): ISLAND_FX, ISLAND_PICTURE, ISLAND_PICTURE_WORLD. */
-export function fxInit(fx, pic, pw) {
+export function fxInit(fx, pic, pw, hooks = null) {
   FX = fx; PW = pw; [PWd, PHt] = pic.size;
+  if (hooks) H = { ...H, ...hooks };
   FAR = Array.from({ length: 44 }, (_, i) => { // stars past the picture's edges (the CSS sky around it)
     const x = -900 + r(i * 3) * (PWd + 1800), y = -500 + r(i * 3 + 1) * (PHt * 0.75 + 500);
     return x > -20 && x < PWd + 20 && y > -20 ? [x < PWd / 2 ? -40 - r(i) * 860 : PWd + 40 + r(i) * 860, y] : [x, y];
@@ -88,24 +95,18 @@ function islesSwap() {
     im.style.cssText = `position:absolute;left:0;top:0;width:100%;height:${H}px;background:url("${pic.src}") center/100% 100% no-repeat`;
     const hut = el.querySelector('svg'); if (hut) hut.style.display = 'none';
     el.prepend(sh, im);
-    im.bobPh = r(i * 17 + 5) * 6.283; im.bobW = 6.283 / (4.2 + r(i * 17 + 9) * 1.6); i++; // its own phase, a 4.2-5.8 s period
+    // The bob (lane 2 perf, 20 Dec 2026: Eugene, "the keeper huts are laggy"): a CSS transform animation run by the
+    // compositor at the screen's own rate, its own phase and a 4.2-5.8 s period. It replaced a main-thread loop that
+    // moved the islets 20 times a second in whole device pixels (visibly steppy, and each step repainted the island).
+    // Off under prefers-reduced-motion (style.css).
+    const per = 4.2 + r(i * 17 + 9) * 1.6;
+    im.style.setProperty('--bob', `${BOB}px`);
+    im.style.animation = `wld-isle-bob ${(per / 2).toFixed(2)}s ease-in-out ${(-r(i * 17 + 5) * per).toFixed(2)}s infinite alternate`;
+    i++;
   }
   islesFind();
 }
 function islesFind() { isles = isleStage ? [...isleStage.querySelectorAll('.wld-isle')] : []; fxStat.isles = isles.length; }
-let bobAt = 0;
-function islesBob(t) {
-  if (isles.some(im => !im.isConnected) || (isleStage && isles.length !== isleStage.getElementsByClassName('wld-isle').length)) islesFind();
-  // Cheap on purpose (measured): a plain 2D translate (no extra layers), moved in whole device pixels, all islets on
-  // the same frame and at most 20 times a second. At this speed (a few device px a second) it still reads smooth.
-  if (t - bobAt < 0.05) return;
-  bobAt = t;
-  const step = 1 / (dprOf() * (view?.s || 1));
-  for (const im of isles) {
-    const y = Math.round(Math.sin(t * im.bobW + im.bobPh) * BOB / step) * step;
-    if (y !== im.bobY) { im.bobY = y; im.style.transform = `translateY(${y.toFixed(3)}px)`; }
-  }
-}
 
 /** Put the canvas in the stage (called after each rebuild of a painted island). */
 export function fxMount(stageEl) {
@@ -123,27 +124,33 @@ export function fxLayout(x, y, s, vw, vh) {
   view = { x, y, s, vw, vh };
   if (!cv) return;
   Object.assign(cv.style, { left: `${(-x / s).toFixed(2)}px`, top: `${(-y / s).toFixed(2)}px`, width: `${(vw / s).toFixed(2)}px`, height: `${(vh / s).toFixed(2)}px` });
-  const d = dprOf(), w = Math.round(vw * d), h = Math.round(vh * d);
+  fit();
+}
+/** The canvas's backing store at the current effect DPR (ETSAO may step it while the island runs). */
+function fit() {
+  if (!cv || !view) return;
+  const d = dprOf(), w = Math.round(view.vw * d), h = Math.round(view.vh * d);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
 }
 const live = () => !!(cv && cv.isConnected && vp && vp.offsetWidth > 0 && onScreen && !document.hidden && !still());
 /** Start the loop if the island can be seen; it stops itself when it can't. */
 export function fxWake() {
   if (raf || !live()) { if (cv && still()) ctx?.clearRect(0, 0, cv.width, cv.height); return; }
-  last = 0; fxStat.running = true; raf = requestAnimationFrame(frame);
+  last = 0; fxStat.running = true; raf = 1; H.frame(frame);
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', fxWake);
   if (typeof matchMedia === 'function') matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', fxWake);
 }
 
-function guard(now) { // the frame guard: long frames thin the effects, a long smooth run brings them back
+function guard(now) { // the frame guard: frames long for the pace they run at thin the effects, a long smooth run brings them back
+  const b = H.budget(); // the frame time this loop is paced to (ETSAO: 1000 / the fps it runs at now)
   if (last) {
     const dt = now - last;
     if (dt < 250) ema += (dt - ema) * 0.1;
-    if (ema > 22) { fastN = 0; if (++slowN > 20) { fxStat.density = Math.max(0.25, fxStat.density * 0.75); slowN = 0; ema = 18; } }
-    else if (ema < 18.5) { slowN = 0; if (++fastN > 240 && fxStat.density < 1) { fxStat.density = Math.min(1, fxStat.density + 0.125); fastN = 0; } }
-  }
+    if (ema > b * 1.32) { fastN = 0; if (++slowN > 20) { fxStat.density = Math.max(0.25, fxStat.density * 0.75); slowN = 0; ema = b * 1.08; } }
+    else if (ema < b * 1.11) { slowN = 0; if (++fastN > 240 && fxStat.density < 1) { fxStat.density = Math.min(1, fxStat.density + 0.125); fastN = 0; } }
+  } else ema = b;
   last = now;
 }
 
@@ -152,10 +159,9 @@ function frame(now) {
   if (!live()) { fxStat.running = false; ctx?.clearRect(0, 0, cv?.width || 0, cv?.height || 0); return; }
   if (fxStat.slow) { const end = performance.now() + fxStat.slow; while (performance.now() < end); }
   guard(now);
-  if (view && ctx) draw(now / 1000);
-  islesBob(now / 1000);
+  if (view && ctx) { fit(); draw(now / 1000); }
   fxStat.frames++;
-  raf = requestAnimationFrame(frame);
+  raf = 1; H.frame(frame);
 }
 
 const n = k => Math.max(1, Math.round(k * fxStat.density));

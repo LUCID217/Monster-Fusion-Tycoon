@@ -8812,7 +8812,9 @@ await test('world island animation: the canvas runs while the island is on scree
   assert(b.running && b.frames > a.frames + 5, `the island animates while on screen: ${JSON.stringify([a, b])}`);
   const cv = await page.$eval('#wld-stage canvas.wld-fx', c => { const r = c.getBoundingClientRect(), v = document.getElementById('wld-viewport').getBoundingClientRect();
     return { pe: getComputedStyle(c).pointerEvents, w: c.width, h: c.height, dx: Math.abs(r.left - v.left) + Math.abs(r.top - v.top) + Math.abs(r.width - v.width) + Math.abs(r.height - v.height), vw: v.width, vh: v.height }; });
-  assert(cv.pe === 'none' && cv.dx < 3 && Math.abs(cv.w - Math.round(cv.vw * 3)) <= 1, `one canvas over the viewport at DPR 3, pointer-events none: ${JSON.stringify(cv)}`);
+  // Lane 2 perf (20 Dec 2026): the canvas draws at ETSAO's effect DPR, capped at ISLAND_FX.dprMax (2), upscaled by the browser.
+  const wantD = await page.evaluate(async () => Math.min((await import('/js/world_art.js')).ISLAND_FX.dprMax, (await import('/js/etsao.js')).effectDpr()));
+  assert(cv.pe === 'none' && cv.dx < 3 && Math.abs(cv.w - Math.round(cv.vw * wantD)) <= 1 && wantD <= 2, `one canvas over the viewport at the capped effect DPR (${wantD}), pointer-events none: ${JSON.stringify(cv)}`);
   if (shots) {
     mkdirSync(shots, { recursive: true });
     const vpEl = await page.$('#wld-viewport');
@@ -8895,12 +8897,22 @@ await test('world island buildings: each hut becomes its zone\'s building islet 
   const look = () => page.evaluate(() => [...document.querySelectorAll('#wld-stage .wld-bld')].map(b => {
     const im = b.querySelector('.wld-isle'), hut = b.querySelector('svg');
     return { zone: b.dataset.zone, src: im?.style.backgroundImage || '', h: im?.getBoundingClientRect().height || 0, hut: hut ? getComputedStyle(hut).display : 'gone',
-      top: parseFloat(b.style.top), tf: im?.style.transform || '' };
+      top: parseFloat(b.style.top), tf: im ? getComputedStyle(im).transform : '' }; // the bob is a CSS animation (lane 2 perf)
   }));
   const a = await look(); await page.waitForTimeout(1300); const m = await look(); await page.waitForTimeout(1300); const b = await look();
   assert(a.length === 5 && a.every(x => x.src.includes(`buildings/${x.zone}.webp`) && x.h >= 25 && x.hut === 'none'), `every hut is its zone's islet: ${JSON.stringify(a)}`);
   assert(a.every(x => x.top >= 0), `every islet stays on the picture (none off its top): ${JSON.stringify(a.map(x => [x.zone, x.top]))}`);
   assert(b.every((x, i) => x.tf && new Set([a[i].tf, m[i].tf, x.tf]).size > 1), `the islets bob: ${JSON.stringify([a, m, b].map(l => l.map(x => x.tf)))}`);
+  // Lane 2 perf (Eugene 20 Dec: "the keeper huts' bob stutters"): the bob moves a little every frame (a compositor
+  // animation), never stepping in whole pixels a few times a second; the islets are not re-created while it runs.
+  const smooth = await page.evaluate(() => new Promise(res => {
+    const ims = [...document.querySelectorAll('#wld-stage .wld-isle')], ys = ims.map(() => []), t0 = performance.now();
+    const f = () => { ims.forEach((im, i) => ys[i].push(new DOMMatrix(getComputedStyle(im).transform).m42));
+      if (performance.now() - t0 < 1500) requestAnimationFrame(f);
+      else res({ same: ims.every(im => im.isConnected), still: ys.map(a => a.filter((y, k) => k && y === a[k - 1]).length / a.length), step: Math.max(...ys.flatMap(a => a.map((y, k) => (k ? Math.abs(y - a[k - 1]) : 0)))) }); };
+    requestAnimationFrame(f);
+  }));
+  assert(smooth.same && smooth.still.every(x => x < 0.2) && smooth.step < 0.4, `the islets bob smoothly (a small move every frame, no re-creation): ${JSON.stringify(smooth)}`);
   const page0 = await page.content();
   assert(!/buildings\/\w+\.webp/.test(page0.split('<body')[0]), 'the building pictures are not in the page head (loaded later)');
   for (const z of ['meadow', 'ember', 'frost', 'tide']) {
@@ -8915,9 +8927,9 @@ await test('world island buildings: each hut becomes its zone\'s building islet 
   await rm.page.emulateMedia({ reducedMotion: 'reduce' });
   await seedWorld(rm.page);
   await rm.page.waitForFunction(async () => (await (await import('/js/ui_world.js')).worldFx())?.fxStat.isles >= 5, null, { timeout: 8000 });
-  const tfs = () => rm.page.$$eval('#wld-stage .wld-isle', ims => ims.map(i => i.style.transform));
+  const tfs = () => rm.page.$$eval('#wld-stage .wld-isle', ims => ims.map(i => getComputedStyle(i).transform));
   const r0 = await tfs(); await rm.page.waitForTimeout(600); const r1 = await tfs();
-  assert(r0.length === 5 && r0.every((t, i) => t === '' && r1[i] === ''), `reduced motion: islets shown, still: ${JSON.stringify([r0, r1])}`);
+  assert(r0.length === 5 && r0.every((t, i) => t === 'none' && r1[i] === 'none'), `reduced motion: islets shown, still: ${JSON.stringify([r0, r1])}`);
   assert(!rm.errors.length, `console errors: ${rm.errors.join(' | ')}`);
   await rm.ctx.close();
   // A building picture that fails: that zone keeps its hut, the others still swap.

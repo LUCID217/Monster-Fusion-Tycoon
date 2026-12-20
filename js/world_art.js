@@ -118,6 +118,10 @@ export const ISLAND_FX = {
   src: 'assets/world/island-fx.webp',
   code: 'assets/world/island-fx.js', // the animation itself (loaded later, like the pictures)
   zoomCap: { picPx: 1.25, floor: 1.5 },
+  // The ambient canvas's backing store is at most this many device pixels per CSS pixel (ETSAO's effectDpr below it):
+  // its glows, snow and sparks are soft, and a DPR-3 canvas uploaded every frame cost a phone ~600 ms a second
+  // (lane 2 perf, 20 Dec 2026). The island picture, buildings, creatures and UI stay at device pixels.
+  dprMax: 2,
   // Grove mushrooms, back to front: atlas rect, where the cut-out's top left sits, its base (the stem's foot, inside
   // the cut-out) that it squashes and sways about.
   mush: [

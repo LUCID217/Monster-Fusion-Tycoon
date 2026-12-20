@@ -35,6 +35,8 @@ export function effectDensity() { return C().enabled ? T().density : 1; }
 export function dense(n) { return n > 0 ? Math.max(1, Math.round(n * effectDensity())) : 0; }
 /** Frame rate effect loops are paced to while busy (the lowest tier holds a steady 30). */
 export function busyFps() { return C().enabled ? Math.min(T().fps, refreshHz >= 100 && C().highRefresh ? 120 : 60) : 1000; }
+/** The frame time loops through frame() are paced to right now, in ms (idle or busy). */
+export function frameBudgetMs() { return C().enabled ? 1000 / (isIdle() ? C().idleFps : busyFps()) : 1000 / 60; }
 /** True when nothing has been touched for idleAfterMs: loops through frame() run at idleFps. */
 export function isIdle() { return C().enabled && now() - lastInput > C().idleAfterMs; }
 /** The current state, for tests and the dev kit. */

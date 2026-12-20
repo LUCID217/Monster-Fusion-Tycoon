@@ -23,6 +23,7 @@ import { storeGet, storeSet } from './save.js';
 import { displayName } from './creature.js';
 import { WORLD, WORLD_ART, ISLAND, ISLAND_PICTURE, ISLAND_PICTURE_WORLD, ISLAND_FX, TRAINER_ART } from './world_art.js';
 import { trainerPresent, presentTrainers } from './trainers.js';
+import { frame as etsaoFrame, effectDpr, frameBudgetMs } from './etsao.js';
 
 /** The five element zones, the ring segments clockwise from the back. */
 export const RING = ['ember', 'stone', 'frost', 'tide', 'grove'];
@@ -432,7 +433,7 @@ let fx = null, fxLoad = null;
 /** Resolves to the animation module (or null if it can't load); the tests read its fxStat. */
 export function worldFx() {
   if (!fxLoad) fxLoad = ISLAND_FX.code && location.protocol !== 'file:' ? import(new URL(ISLAND_FX.code, location.href).href).then(m => {
-    m.fxInit(ISLAND_FX, ISLAND_PICTURE, ISLAND_PICTURE_WORLD); fx = m;
+    m.fxInit(ISLAND_FX, ISLAND_PICTURE, ISLAND_PICTURE_WORLD, { frame: etsaoFrame, dpr: effectDpr, budget: frameBudgetMs }); fx = m; // paced and scaled by ETSAO
     if (stage?.querySelector('.wld-fx')) { fx.fxMount(stage); applyCam(); }
     return m;
   }).catch(() => null) : Promise.resolve(null);

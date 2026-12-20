@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="4c5e1cff1a" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="13e2c8a068" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -1407,6 +1407,10 @@ a { color: var(--crystal); }
 .trn-others > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
 .trn-close { margin-top: 14px; width: 100%; min-height: 44px; }
 .mv-lesson { font-size: .62rem; padding: 1px 6px; }
+/* The building islets' bob (assets/world/island-fx.js sets each one's period and phase): compositor-run, smooth at the
+   screen's rate, no main-thread work (lane 2 perf, 20 Dec 2026). Still under reduced motion. */
+@keyframes wld-isle-bob { from { transform: translateY(calc(var(--bob, 3px) * -1)); } to { transform: translateY(var(--bob, 3px)); } }
+@media (prefers-reduced-motion: reduce) { .wld-isle { animation: none !important; } }
 
 </style>
 </head>
