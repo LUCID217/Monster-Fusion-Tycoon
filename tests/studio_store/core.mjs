@@ -84,7 +84,6 @@ export function originAllowed(s, game, origin) {
 
 const corsHeaders = origin => ({
   'access-control-allow-origin': origin,
-  'access-control-allow-credentials': 'false',
   vary: 'Origin',
 });
 const PREFLIGHT = {
