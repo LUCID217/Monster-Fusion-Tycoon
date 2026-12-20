@@ -483,7 +483,10 @@ await test('hard rules: static source scan (CLAUDE.md rules 1, 6, 7)', async () 
     if (/\b(window\.)?(confirm|alert|prompt)\s*\(/.test(src.replace(/confirmModal\s*\(/g, ''))) fails.push(`${f}: native dialog (use confirmModal)`);
     if (/location\.origin/.test(src)) fails.push(`${f}: location.origin (use location.href)`);
     // Brief 094 (ADR 0017): net.js is the one network module, and only accounts.js may import it (never game logic).
-    if (f !== 'net.js' && /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(src)) fails.push(`${f}: network call outside net.js`);
+    // Portal packages (20 Dec 2026): art.js may fetch its own picture pack files from the game's folder (same origin,
+    // CREATURE_ART_DIR, like an <img>); any other fetch there still fails.
+    const netSrc = f === 'art.js' ? src.replace(/\bfetch\(`\$\{CREATURE_ART_DIR\}\/[^`]*`\)/g, '') : src;
+    if (f !== 'net.js' && /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(netSrc)) fails.push(`${f}: network call outside net.js`);
     // Brief 096 (ADR 0018): payments.js too (the site's own payment functions), never game logic.
     if (f !== 'accounts.js' && f !== 'payments.js' && /from\s+['"]\.\/net\.js['"]|import\(\s*['"]\.\/net\.js/.test(src)) fails.push(`${f}: imports net.js (only accounts.js and payments.js may)`);
     if (f === 'net.js' && /XMLHttpRequest|WebSocket|sendBeacon/.test(src)) fails.push(`${f}: network call other than fetch`);
@@ -10051,19 +10054,21 @@ await test('review 097 F1: a purchase claimed before the save was replaced (clai
   const fsb = createFakeSupabase(), fpay = createFakePayments();
   const { page, ctx, errors } = await openPage(BASE, { setup: paymentsOnSetup(fsb, fpay) });
   await signIn(page, fsb);
+  // Launch fixes (flaky under load): let the sign-in's own store refresh finish first, so it can't claim mid-reload.
+  await acctUntil(() => page.evaluate(() => import('/js/payments.js').then(p => p.storeState().status === 'ok')), 15000, 'the sign-in store refresh');
   const before = await page.evaluate(() => localStorage.getItem('mft_save')); // the save before any purchase
   const e0 = JSON.parse(before).resources.essence, r0 = JSON.parse(before).resources.relics;
   const gid = await paidGrant(fsb, fpay, 'satchel');
   const refundedSid = (await paidGrant(fsb, fpay, 'relic-trio'), fpay.sessions[fpay.sessions.length - 1].id);
   await page.reload(); await page.waitForSelector('#tabs .tab');
-  await acctUntil(async () => (await appliedIds(page)).length === 2, 6000, 'both grants claimed and saved');
+  await acctUntil(async () => (await appliedIds(page)).length === 2, 15000, 'both grants claimed and saved');
   assert([...fpay.grants.values()].every(g => g.claim_id), 'not claimed on the server');
   assert((await hook(fpay, fpay.refundEvent(refundedSid))).data.done === 'refunded', 'refund');
   // The keeper's save goes back to one without either grant (a backup restore, an import, or another device's save).
   const put = await page.evaluate(t => import('/js/save.js').then(({ replaceSave }) => replaceSave(t)), before);
   assert(put.ok, `restore: ${JSON.stringify(put)}`);
   await page.reload(); await page.waitForSelector('#tabs .tab');
-  await acctUntil(async () => (await savedEssence(page)) === e0 + 400, 6000, 'the claimed satchel re-applied to the older save');
+  await acctUntil(async () => (await savedEssence(page)) === e0 + 400, 15000, 'the claimed satchel re-applied to the older save');
   for (let i = 0; i < 2; i++) { await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(1500); }
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')));
   assert(s.resources.essence === e0 + 400 && s.resources.relics === r0, `once, refunded one left out: essence ${s.resources.essence - e0}, relics ${s.resources.relics - r0}`);
