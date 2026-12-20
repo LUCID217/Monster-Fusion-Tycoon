@@ -9504,19 +9504,22 @@ await test('brief 101 (report 115 F5): a refused token refresh signs out only wh
   await signIn(page, fake);
   const id = fake.userId(EMAIL);
   await acctUntil(() => fake.rows.get(id), 5000, 'the first upload');
-  const expire = () => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('mft_account')); r.expiresAt = 0; localStorage.setItem('mft_account', JSON.stringify(r)); });
+  // Launch fixes (flaky under load): an upload already in flight writes its in-memory record back and can undo a single
+  // expiry, and an upload with the old token leaves nothing changed to upload. So each poll expires the token again and
+  // changes the coins again, and the waits are on the refresh answers the fake served, not on a clock.
+  const expire = () => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('mft_account') || 'null'); if (!r || !r.accessToken) return; r.expiresAt = 0; localStorage.setItem('mft_account', JSON.stringify(r)); });
+  let c = 2468;
+  const nudge = async () => { await expire(); await setCoins(page, ++c); };
   fake.refreshAnswer = { status: 429, body: { code: 429, error_code: 'over_request_rate_limit', msg: 'rate limit' } };
-  await expire();
-  await setCoins(page, 2468);
-  await page.waitForTimeout(2500);
+  await acctUntil(async () => { if (fake.refreshServed.includes(429)) return true; await nudge(); return false; }, 15000, 'a rate-limited refresh');
+  await page.waitForTimeout(300);
   let rec = await acctRecord(page);
   assert(rec && rec.accessToken && rec.user, 'a rate-limited refresh signed the keeper out');
   fake.refreshAnswer = null;
-  await acctUntil(() => fake.rows.get(id).coins === 2468, 4000, 'the upload once the refresh works');
+  await acctUntil(async () => fake.rows.get(id).coins === c, 15000, 'the upload once the refresh works');
   fake.refreshAnswer = { status: 400, body: { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' } };
-  await expire();
-  await setCoins(page, 1357);
-  await acctUntil(async () => { const r = await acctRecord(page); return !r || !r.accessToken; }, 4000, 'the sign-out on a dead refresh token');
+  await acctUntil(async () => { const r = await acctRecord(page); if (!r || !r.accessToken) return true; await nudge(); return false; }, 15000, 'the sign-out on a dead refresh token');
+  assert(fake.refreshServed.includes(400), 'signed out without the dead refresh token being served');
   assert(/sign in/.test(await page.textContent('#btn-account')), 'Settings still shows signed in');
   const real = errors.filter(e => !/Failed to load resource/.test(e));
   assert(real.length === 0, 'console errors: ' + real.join(' | '));

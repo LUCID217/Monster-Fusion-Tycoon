@@ -23,6 +23,7 @@ export function createFakeSupabase() {
     rows, log, otps, offline: false,
     // Brief 101 (report 115 F2): commit a cloud write, then lose its answer (the tab closed, or a mobile answer dropped).
     dropAnswers: false,
+    refreshServed: [], // the statuses refreshAnswer was served with (tests wait on these, not on a clock)
     refreshAnswer: null, // brief 101 (F5): { status, body } answers every token refresh (a rate limit, a dead token)
     userId(email) {
       if (!users.has(email)) users.set(email, `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`);
@@ -90,7 +91,7 @@ export function createFakeSupabase() {
       const email = [...users].find(([, id]) => id === who)[0];
       return json(route, 200, { id: who, email });
     }
-    if (p === '/auth/v1/token' && q.get('grant_type') === 'refresh_token' && fake.refreshAnswer) return json(route, fake.refreshAnswer.status, fake.refreshAnswer.body);
+    if (p === '/auth/v1/token' && q.get('grant_type') === 'refresh_token' && fake.refreshAnswer) { fake.refreshServed.push(fake.refreshAnswer.status); return json(route, fake.refreshAnswer.status, fake.refreshAnswer.body); }
     if (p === '/auth/v1/token' && q.get('grant_type') === 'refresh_token') {
       const id = refresh.get(body && body.refresh_token);
       if (!id) return json(route, 400, { error: 'invalid_grant' });
