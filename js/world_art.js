@@ -167,3 +167,16 @@ export const TRAINER_ART = {
   tide:  { sm: 'assets/world/trainers/tide-128.webp',  lg: 'assets/world/trainers/tide-360.webp',  spot: [650, 748] },
   grove: { sm: 'assets/world/trainers/grove-128.webp', lg: 'assets/world/trainers/grove-360.webp', spot: [178, 522] },
 };
+
+// The five element Keepers (Keepers on the islands, Eugene 20 Dec 2026): his Grok Keeper concepts cut by
+// tools/art/cut_trainers.py --kind keeper. sm stands beside the Keeper's hut on the island (128 px tall); lg (360 px)
+// is the small portrait on the habitat's Keeper line. Loaded only when drawn. Meadow has no Keeper character.
+// `spot`: the Keeper's post on the painted island (feet, ISLAND_PICTURE pixels), beside the zone's first hut (anchor 0),
+// picked by hand clear of the huts' pictures, the labels and the trainer, between creature spots.
+export const KEEPER_ART = {
+  ember: { sm: 'assets/world/keepers/ember-128.webp', lg: 'assets/world/keepers/ember-360.webp', spot: [705, 298] },
+  stone: { sm: 'assets/world/keepers/stone-128.webp', lg: 'assets/world/keepers/stone-360.webp', spot: [928, 226] },
+  frost: { sm: 'assets/world/keepers/frost-128.webp', lg: 'assets/world/keepers/frost-360.webp', spot: [1236, 572] },
+  tide:  { sm: 'assets/world/keepers/tide-128.webp',  lg: 'assets/world/keepers/tide-360.webp',  spot: [655, 800] },
+  grove: { sm: 'assets/world/keepers/grove-128.webp', lg: 'assets/world/keepers/grove-360.webp', spot: [328, 628] },
+};

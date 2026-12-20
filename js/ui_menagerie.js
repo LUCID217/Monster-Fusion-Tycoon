@@ -18,6 +18,7 @@ import {
   showCreatureModal, closeModal, confirmModal, renderResources, renderActiveTab, COIN, ESS, REL } from './ui.js';
 import { saveGame } from './save.js';
 import { trainerPresent } from './trainers.js';
+import { KEEPER_ART } from './world_art.js';
 import { openTrainer } from './ui_trainers.js';
 import { allowanceText, spanText } from './limits.js';
 import { chestBurst, tapShield } from './ui_burst.js';
@@ -344,8 +345,11 @@ function chestHtml(h) {
   const next = keeperNextCost(h);
   const costText = c => [c.coins ? `${fmt(c.coins)} ${COIN}` : '', c.relics ? `${c.relics} ${REL}` : ''].filter(Boolean).join(' + ');
   const affordable = c => (!c.coins || S.resources.coins >= c.coins) && (!c.relics || S.resources.relics >= c.relics);
+  // Keepers on the islands (20 Dec 2026): the element's Keeper as a small portrait (its 360 px tier, a CSS background:
+  // nothing shows if it can't load).
+  const kpic = h.keeper >= 1 && KEEPER_ART[h.biome] ? `<span class="hb-kpic" style="background-image:url('${KEEPER_ART[h.biome].lg}')" aria-hidden="true"></span>` : '';
   const keeperLine = h.keeper >= 1
-    ? `🧑‍🌾 Keeper Lv ${h.keeper}: collects up to ${fmt(cap)} every 4 h while you play (${fmt(keeperBudgetLeft(h))} left this window)`
+    ? `${kpic}🧑‍🌾 Keeper Lv ${h.keeper}: collects up to ${fmt(cap)} every 4 h while you play (${fmt(keeperBudgetLeft(h))} left this window)`
     : '🧑‍🌾 No Keeper: tap Collect to bank this chest';
   const keeperBtn = !next ? '<span class="htag gold">Keeper max</span>'
     : !keeperUnlocked() ? `<button class="hb-keeper ghost" disabled title="Collect ${E.keeperUnlock.at} times to unlock">🔒 Keeper (collect ${E.keeperUnlock.at}×)</button>`

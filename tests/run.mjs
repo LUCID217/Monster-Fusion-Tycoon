@@ -10930,6 +10930,92 @@ for (const [w, h] of [[412, 915], [360, 740]]) {
   });
 }
 
+// --- Keepers on the islands (Eugene 20 Dec 2026): the element's Keeper character beside its zone's first hut ------
+const keeperSeed = (page, hire) => page.evaluate(async hire => {
+  const { S } = await import('/js/state.js'); const E = await import('/js/economy.js'); const W = await import('/js/wallet.js');
+  const { makeBaseCreature } = await import('/js/creature.js'); const { renderActiveTab, switchTab } = await import('/js/ui.js');
+  if (S.battle?.tour) S.battle.tour.done = true; Object.assign(S.moneyHints, { coins: true, essence: true, relics: true }); S.trainers.hinted = true;
+  if (!S.habitatOrder.some(h => S.habitats[h].biome === 'ember')) { W.grant('coins', 500000, 'test'); E.buyHabitat('ember'); E.buyHabitat('grove');
+    let n = 0; for (const hid of S.habitatOrder) { const el = S.habitats[hid].biome === 'meadow' ? 'grove' : S.habitats[hid].biome;
+      for (let i = 0; i < 3; i++) { const c = makeBaseCreature({ element: el, rarity: 'common', seed: 31000 + n++ }); S.creatures[c.id] = c; E.placeCreature(c, hid); } } }
+  for (const hid of S.habitatOrder) S.habitats[hid].keeper = hire.includes(S.habitats[hid].biome) ? 1 : 0;
+  switchTab('menagerie'); renderActiveTab();
+}, hire);
+const keepers = page => page.$$eval('#wld-stage .wld-keeper', ks => ks.map(k => k.dataset.keeper));
+
+await test('keepers on the islands: the element\'s Keeper stands beside its first hut only once a Keeper is hired there (none in the Meadow), loads its picture lazily, survives ticks, a tap opens that zone\'s panel (with the Keeper portrait) and the hut keeps its taps; no overflow at 360', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { width: 360, scale: 3 });
+  await keeperSeed(page, []);
+  await page.waitForSelector('#wld-stage .wld-bld[data-zone="ember"]');
+  assert((await keepers(page)).length === 0, 'no Keeper character before a Keeper is hired: ' + await keepers(page));
+  assert(!/assets\/world\/keepers\//.test(await page.content()), 'no Keeper picture is named before one is hired (lazy)');
+  await keeperSeed(page, ['ember', 'meadow']);
+  await page.waitForSelector('#wld-stage .wld-keeper[data-keeper="ember"] img', { timeout: 5000 });
+  assert(JSON.stringify(await keepers(page)) === '["ember"]', 'only Ember\'s Keeper (the Meadow has none, Grove has no Keeper hired): ' + await keepers(page));
+  await page.waitForFunction(() => document.querySelector('.wld-keeper img')?.naturalWidth > 0, null, { timeout: 8000 });
+  // Render on change: three ticks keep the same element (no rebuild), and it stays out of the hut's box.
+  await page.evaluate(() => { window.__kp = document.querySelector('.wld-keeper'); });
+  await page.waitForTimeout(3300);
+  const geo = await page.evaluate(() => { const k = document.querySelector('.wld-keeper'), h = document.querySelector('.wld-bld[data-zone="ember"]');
+    const a = k.querySelector('img').getBoundingClientRect(), b = h.getBoundingClientRect();
+    return { same: window.__kp === k && k.isConnected, apart: a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom, h: a.height };
+  });
+  assert(geo.same, 'the Keeper was rebuilt by a tick');
+  assert(geo.apart, 'the Keeper\'s picture overlaps its hut');
+  // A tap on it opens the Ember zone panel; the hut answers its own taps at its centre still.
+  await page.$eval('.wld-keeper', k => { document.getAnimations().forEach(a => { if (a.animationName === 'wld-wander') a.pause(); }); k.closest('#wld-viewport').scrollIntoView({ block: 'center' }); });
+  await page.waitForTimeout(400);
+  const pt = await page.$eval('.wld-keeper', k => { const r = k.querySelector('img').getBoundingClientRect();
+    for (const [i, j] of [[5, 5], [5, 4], [4, 5], [6, 5], [5, 3], [5, 6], [4, 3], [6, 3], [5, 7]]) { const x = r.left + r.width * i / 10, y = r.top + r.height * j / 10;
+      if (document.elementFromPoint(x, y)?.closest('.wld-keeper') === k) return [x, y]; } return null; });
+  assert(pt, 'no visible spot on the Keeper');
+  await page.mouse.click(pt[0], pt[1]); await page.waitForTimeout(300);
+  const s = await worldState(page);
+  assert(s.panel === 'ember' && !s.modal, 'a tap on the Keeper opens the Ember zone: ' + JSON.stringify([s.panel, s.modal]));
+  const panel = await page.evaluate(() => ({ pic: document.querySelectorAll('#tab-menagerie .hb-kpic').length, over: document.documentElement.scrollWidth - innerWidth }));
+  assert(panel.pic === 1 && panel.over <= 1, 'one Keeper portrait on the Keeper line, no overflow at 360: ' + JSON.stringify(panel));
+  const hutTop = await page.$eval('.wld-bld[data-zone="ember"]', b => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height * 0.6)?.closest('.wld-bld, .wld-keeper')?.className || ''; });
+  assert(!/wld-keeper/.test(hutTop), 'the Keeper\'s tap box covers its hut: ' + hutTop);
+  // Its tap box is about 44 px at the fitted view (80 x 80 world units, like the trainer's).
+  const box = await page.evaluate(async () => { await (await import('/js/ui_world.js')).resetWorldView(); const k = document.querySelector('.wld-keeper'); const s = (await import('/js/ui_world.js')).worldCamera().s; return 80 * s; });
+  assert(box >= 40, 'Keeper tap box (px) ' + box);
+  assert(!errors.length, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('keepers on the islands: the bob is a smooth compositor animation with its own period (a small move every frame, never re-created), still under reduced motion; a picture that fails to load shows nothing (no broken picture)', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
+  await keeperSeed(page, ['ember', 'grove']);
+  await page.waitForFunction(() => document.querySelectorAll('.wld-keeper img').length === 2 && [...document.querySelectorAll('.wld-keeper img')].every(i => i.naturalWidth > 0), null, { timeout: 8000 });
+  const smooth = await page.evaluate(() => new Promise(res => {
+    const ks = [...document.querySelectorAll('#wld-stage .wld-keeper')], ys = ks.map(() => []), t0 = performance.now();
+    const f = () => { ks.forEach((k, i) => ys[i].push(new DOMMatrix(getComputedStyle(k).transform).m42));
+      if (performance.now() - t0 < 1500) requestAnimationFrame(f);
+      else res({ same: ks.every(k => k.isConnected), durs: ks.map(k => getComputedStyle(k).animationDuration), names: ks.map(k => getComputedStyle(k).animationName),
+        still: ys.map(a => a.filter((y, k) => k && y === a[k - 1]).length / a.length), step: Math.max(...ys.flatMap(a => a.map((y, k) => (k ? Math.abs(y - a[k - 1]) : 0)))) }); };
+    requestAnimationFrame(f);
+  }));
+  assert(smooth.same && smooth.names.every(n => n === 'wld-keeper-bob') && new Set(smooth.durs).size === 2, 'own bob animation, own period: ' + JSON.stringify(smooth));
+  assert(smooth.still.every(x => x < 0.2) && smooth.step < 0.4, 'the Keepers bob smoothly (a small move every frame): ' + JSON.stringify(smooth));
+  assert(!errors.length, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  const rm = await openPage(BASE, { scale: 3 });
+  await rm.page.emulateMedia({ reducedMotion: 'reduce' });
+  await keeperSeed(rm.page, ['ember']);
+  await rm.page.waitForSelector('.wld-keeper');
+  const tf = await rm.page.$eval('.wld-keeper', k => [getComputedStyle(k).animationName, getComputedStyle(k).transform]);
+  assert(tf[0] === 'none' && tf[1] === 'none', 'reduced motion: the Keeper stands still: ' + tf);
+  await rm.ctx.close();
+  const fl = await openPage(BASE, { scale: 3, routes: c => c.route(/\/assets\/world\/keepers\/ember-128\.webp/, route => route.abort()) });
+  await keeperSeed(fl.page, ['ember', 'grove']);
+  await fl.page.waitForFunction(() => document.querySelector('.wld-keeper[data-keeper="grove"] img')?.naturalWidth > 0, null, { timeout: 8000 });
+  await fl.page.waitForTimeout(500);
+  const f = await fl.page.evaluate(() => ({ ks: [...document.querySelectorAll('.wld-keeper')].map(k => k.dataset.keeper), broken: [...document.querySelectorAll('#wld-stage img')].filter(i => i.complete && !i.naturalWidth).length }));
+  assert(JSON.stringify(f.ks) === '["grove"]' && f.broken === 0, 'a failed Keeper picture is removed, nothing broken shows: ' + JSON.stringify(f));
+  assert(!fl.errors.filter(notPictureFailure).length, 'console errors: ' + fl.errors.join(' | '));
+  await fl.ctx.close();
+});
+
 // --- Egg hatch juice (Eugene, 17 Dec 2026: "more juice for the egg cracks"; CONFIG.ui.hatchJuice, js/ui_hatch.js) ---
 const hatchShots = process.env.MFT_SHOTS || null;
 const openHatchTest = async (page, { isNew = true, rarity = 'uncommon', element = 'tide' } = {}) => page.evaluate(async ({ isNew, rarity, element }) => {
