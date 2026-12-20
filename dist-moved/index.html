@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="9e405b8bb4" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="bf173fa461" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -1199,6 +1199,7 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .hb-bar { height: 8px; margin: 6px 0 4px; border-radius: 999px; background: rgba(8, 4, 30, .5); overflow: hidden; }
 .hb-bar > div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f3c552, #e59a1c); transition: width .4s; }
 .hb-chest-line { font-size: .76rem; line-height: 1.3; }
+.hb-kpic { float: left; width: 30px; height: 36px; margin: -4px 6px 0 0; background: center bottom / contain no-repeat; filter: drop-shadow(0 0 2px rgba(255, 213, 107, .45)); }
 .hb-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .hb-actions button { flex: 1 1 auto; min-width: 0; padding: 6px 8px; font-size: .78rem; }
 .away-panel { border: 2px solid #f3c552; }
@@ -1375,6 +1376,14 @@ a { color: var(--crystal); }
 .wld-trainer:focus-visible img { outline: 3px solid #ffd75e; border-radius: 8px; }
 @keyframes wld-trainer-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .wld-trainer { animation: none; } }
+/* Keepers on the islands (20 Dec 2026): beside their hut, their own bob (period and phase set inline by ui_world.js),
+   run by the compositor; still under reduced motion. Tap box 80 x 80 world units (about 44 px at fit), like the trainer. */
+.wld-keeper { position: absolute; cursor: pointer; outline: none; animation: wld-keeper-bob 2s ease-in-out infinite alternate; will-change: transform; }
+.wld-keeper::before { content: ""; position: absolute; left: -19.6px; right: -19.6px; top: -12px; bottom: -20px; }
+.wld-keeper img { position: relative; width: 100%; height: 100%; object-fit: contain; object-position: bottom; display: block; filter: drop-shadow(0 0 3px rgba(255, 213, 107, .45)); }
+.wld-keeper:focus-visible img { outline: 3px solid #ffd75e; border-radius: 8px; }
+@keyframes wld-keeper-bob { from { transform: translateY(-1.5px); } to { transform: translateY(1.5px); } }
+@media (prefers-reduced-motion: reduce) { .wld-keeper { animation: none; } }
 .trn-visit { margin-top: 8px; min-height: 44px; width: 100%; }
 .trn-head { display: flex; gap: 12px; align-items: flex-end; }
 .trn-portrait { flex: 0 0 auto; width: 104px; height: 130px; border-radius: 14px; background: radial-gradient(ellipse at 50% 85%, color-mix(in srgb, var(--el) 45%, transparent), transparent 70%), var(--glass-2); border: 1px solid var(--rim-soft); overflow: hidden; }
