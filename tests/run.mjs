@@ -9908,9 +9908,13 @@ await test('brief 096: the store screen shows the seven items with contents, pri
 
 await test('brief 096: a claim whose answer is lost is retried with the same claim id: the purchase arrives once, never lost and never doubled', async () => {
   const fsb = createFakeSupabase(), fpay = createFakePayments();
-  const drop = { n: 1 };
-  const { page, ctx } = await openPage(BASE, { setup: paymentsOnSetup(fsb, fpay, { dropClaimAnswer: drop }) });
+  const drop = { n: 1 }, seen = [];
+  const { page, ctx } = await openPage(BASE, { setup: paymentsOnSetup(fsb, fpay, { dropClaimAnswer: drop, seen }) });
   await signIn(page, fsb);
+  // Launch fixes (flaky under load): the sign-in's own store refresh waits on the cloud comparison and can still be
+  // running when the purchase lands; it then claims (and loses) the answer in this page and the reload retries it before
+  // the check below polls. Let that refresh finish first, so the one lost answer is the reloaded page's.
+  await acctUntil(async () => seen.some(r => r.method === 'GET') && await page.evaluate(() => import('/js/payments.js').then(p => p.storeState().status === 'ok')), 15000, 'the sign-in store refresh');
   const e0 = await essenceOf(page);
   // Pay through the server as the store would (a session for this keeper), then the webhook.
   const tok = await page.evaluate(() => JSON.parse(localStorage.getItem('mft_account')).accessToken);
@@ -9920,7 +9924,8 @@ await test('brief 096: a claim whose answer is lost is retried with the same cla
   await hook(fpay, fpay.completedEvent(fpay.sessions[0].id));
   const relics0 = await page.evaluate(() => import('/js/state.js').then(({ S }) => S.resources.relics));
   await page.reload(); await page.waitForSelector('#tabs .tab');
-  await acctUntil(async () => drop.n === 0, 6000, 'the claim (answer dropped)');
+  await acctUntil(async () => drop.n === 0, 15000, 'the claim (answer dropped)');
+  assert(seen.filter(r => r.method === 'POST').length === 1, `one claim, its answer lost: ${JSON.stringify(seen)}`);
   await page.waitForTimeout(800);
   const held = await page.evaluate(() => JSON.parse(localStorage.getItem('mft_store') || 'null'));
   assert(held && held.pending && held.pending.claim, `no pending claim kept: ${JSON.stringify(held)}`);
