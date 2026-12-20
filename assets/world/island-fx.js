@@ -11,7 +11,9 @@
 // if it fails). The islet hovers over its anchor with a contact shadow and bobs gently in this loop (none under
 // prefers-reduced-motion; a CSS animation). The .wld-bld box keeps its tap: ui_world.js opens the zone's habitats as before.
 
-const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Launch fixes M3: the reduced-motion query is made once (matchMedia() every frame showed in the profile).
+const MQ = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const still = () => !!(MQ && MQ.matches);
 // Pacing and resolution come from ETSAO (js/etsao.js), handed in by fxInit: the loop runs through its frame() (full
 // rate while the keeper is touching the game, CONFIG.etsao.idleFps when idle, lower on a struggling phone) and the
 // canvas draws at its effectDpr(), capped at ISLAND_FX.dprMax (soft ambient effects: the browser upscales the backing
@@ -19,7 +21,7 @@ const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-red
 // loop ran every frame at DPR 3 and the canvas upload ("Commit") took ~600 ms a second on a 4x-throttled phone.
 let H = { frame: cb => requestAnimationFrame(cb), dpr: () => Math.min(3, globalThis.devicePixelRatio || 1), budget: () => 1000 / 60 };
 const dprOf = () => Math.min(FX?.dprMax ?? 3, H.dpr());
-let cv = null, vp = null, ctx = null, raf = 0, onScreen = true, io = null, atlas = null, view = null, last = 0, ema = 16.7, slowN = 0, fastN = 0;
+let cv = null, vp = null, ctx = null, raf = 0, onScreen = true, io = null, ro = null, vpWide = true, atlas = null, view = null, last = 0, ema = 16.7, slowN = 0, fastN = 0;
 /** For the tests: frames drawn, the effect density (1 = full, the guard lowers it), and `slow` ms of busy work a frame. */
 export const fxStat = { frames: 0, density: 1, slow: 0, running: false, isles: 0 };
 
@@ -116,6 +118,10 @@ export function fxMount(stageEl) {
   if (!cv) return;
   if (!io && typeof IntersectionObserver === 'function') io = new IntersectionObserver(es => { onScreen = es.some(e => e.isIntersecting); fxWake(); });
   if (io) { io.disconnect(); io.observe(vp); }
+  // Launch fixes M3: the viewport's width comes from a ResizeObserver, not offsetWidth every frame (a forced layout
+  // each frame was the island's biggest script cost at CPU x4).
+  if (!ro && typeof ResizeObserver === 'function') ro = new ResizeObserver(es => { vpWide = es.some(e => e.contentRect.width > 0); fxWake(); });
+  if (ro) { ro.disconnect(); vpWide = true; if (vp) ro.observe(vp); }
   if (!atlas && FX.src) { const im = new Image(); im.onload = () => { atlas = im; }; im.src = new URL(FX.src, location.href).href; }
   fxWake();
 }
@@ -132,7 +138,7 @@ function fit() {
   const d = dprOf(), w = Math.round(view.vw * d), h = Math.round(view.vh * d);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
 }
-const live = () => !!(cv && cv.isConnected && vp && vp.offsetWidth > 0 && onScreen && !document.hidden && !still());
+const live = () => !!(cv && cv.isConnected && vp && (ro ? vpWide : vp.offsetWidth > 0) && onScreen && !document.hidden && !still());
 /** Start the loop if the island can be seen; it stops itself when it can't. */
 export function fxWake() {
   if (raf || !live()) { if (cv && still()) ctx?.clearRect(0, 0, cv.width, cv.height); return; }
@@ -140,7 +146,7 @@ export function fxWake() {
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', fxWake);
-  if (typeof matchMedia === 'function') matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', fxWake);
+  MQ?.addEventListener?.('change', fxWake);
 }
 
 function guard(now) { // the frame guard: frames long for the pace they run at thin the effects, a long smooth run brings them back

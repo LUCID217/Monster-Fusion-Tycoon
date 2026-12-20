@@ -18,7 +18,7 @@
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
-import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText, COIN, ESS, REL } from './ui.js';
+import { registerTab, tabHTML, cardsKey, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText, COIN, ESS, REL } from './ui.js';
 import { startBattle, stepBattle, cantUse, moveInfo, moveInfoFor, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf, tapEnergy, isAnswer } from './battle.js';
 import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, tapChargeKeys, tapChargesOwned, buyTapCharge } from './sparring.js';
 import { allowanceText, refillsInMs, spanText, clockBehind, CLOCK_MOVED_BACK } from './limits.js';
@@ -48,7 +48,7 @@ function render(panel) {
   if (pickedId && !S.creatures[pickedId]) pickedId = null;
   const picked = pickedId ? S.creatures[pickedId] : null;
   const left = paidWinsLeft();
-  panel.innerHTML = `
+  if (tabHTML(panel, `
     <div class="section">
       <h2 style="margin-bottom:2px">🥊 Sparring Ring</h2>
       <div class="dim" style="font-size:.8rem">Pick a creature and fight a wild rival. Basic moves fire on their own:
@@ -77,7 +77,7 @@ function render(panel) {
     <div class="section">
       <h3 style="margin:0 0 6px">Choose your fighter</h3>
       ${creatures.length ? '<div class="card-grid" id="ring-roster"></div>' : '<div class="dim">No creatures yet. Hatch an egg in the Shop.</div>'}
-    </div>`;
+    </div>`, true, `${cardsKey(creatures)}|${pickedId}`)) return; // launch fixes M3: a tick keeps unchanged markup and cards
   const grid = panel.querySelector('#ring-roster');
   if (grid) for (const c of creatures) {
     grid.appendChild(creatureCard(c, { selected: c.id === pickedId, onClick: () => { pickedId = c.id; render(panel); } }));

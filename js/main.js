@@ -278,7 +278,7 @@ function startLoop() {
     }
 
     renderResources();
-    renderActiveTab();
+    renderActiveTab({ tick: true }); // launch fixes M3: unchanged markup is kept, numbers are patched in place
     updateBadge();
     checkMoneyHints(); // brief 053: Cinder explains a currency the first time the keeper gains it
     checkTrainerHint(); // trainers brief: the first trainer on the island

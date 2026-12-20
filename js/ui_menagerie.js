@@ -14,7 +14,7 @@ import {
   keeperBudgetLeft, keeperNextCost, keeperUnlocked, buyKeeper, canTend, tendHabitat, collectHabitat, BAND_LABEL,
 } from './economy.js';
 import {
-  registerTab, creatureCard, fmt, fmtSigned, esc, toast, switchTab, openModal,
+  registerTab, tabHTML, tabUnchanged, cardsKey, creatureCard, fmt, fmtSigned, esc, toast, switchTab, openModal,
   showCreatureModal, closeModal, confirmModal, renderResources, renderActiveTab, COIN, ESS, REL } from './ui.js';
 import { saveGame } from './save.js';
 import { trainerPresent } from './trainers.js';
@@ -147,7 +147,13 @@ function render(panel) {
       panel.innerHTML = `<div id="hab-top"></div><div id="${hostId}"></div><div id="hab-bottom"></div>`;
       topEl = panel.querySelector('#hab-top'); botEl = panel.querySelector('#hab-bottom');
     }
-    topEl.innerHTML = top;
+    // Launch fixes M3: on a tick, unchanged markup is kept and numbers are patched in place (ui.js tabHTML); the
+    // stage below is signature-checked by mountWorld/mountIslands as before.
+    // The creature cards are added after the markup (wireHabitat, the reserve grid), so their data is a key of its own.
+    const cardKey = cardKeyOf(shown, reserve);
+    const same = cardKey === lastCardKey && tabUnchanged([[topEl, top], [botEl, html]]);
+    lastCardKey = cardKey;
+    if (!same) tabHTML(topEl, top, false);
     if (world) {
       mountWorld(panel.querySelector('#wld-host'), {
         onZone: () => { renderActiveTab(); showZonePanel(panel.querySelector('#wld-zone-panel')); },
@@ -161,9 +167,12 @@ function render(panel) {
         onChange: renderActiveTab,
       });
     }
-    botEl.innerHTML = html;
+    if (same) return;
+    tabHTML(botEl, html, false);
   } else {
-    panel.innerHTML = top + html; // open <details> survive the tick via renderActiveTab()
+    const cardKey = cardKeyOf(shown, reserve), keep = cardKey === lastCardKey;
+    lastCardKey = cardKey;
+    if (tabHTML(panel, top + html, keep)) return; // open <details> survive the tick via renderActiveTab()
   }
 
   panel.querySelector('#away-ok')?.addEventListener('click', () => { awayReport = null; render(panel); });
@@ -211,6 +220,13 @@ function render(panel) {
   // -- wire: reserve creatures
   const grid = panel.querySelector('#reserve-grid');
   if (grid) for (const c of reserve) grid.appendChild(creatureCard(c, { showNet: true, list: true, onClick: openCreature }));
+}
+
+// Launch fixes M3: what the creature cards on this screen show (each creature's data and its net per minute). A tick
+// keeps the screen only while this is unchanged.
+let lastCardKey = '';
+function cardKeyOf(hids, reserve) {
+  return cardsKey([...hids.flatMap(hid => creaturesInHabitat(hid)), ...reserve]);
 }
 
 /** Build a habitat of `biome` (the expansion box, or a locked zone's panel); its zone opens. */

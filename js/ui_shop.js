@@ -9,7 +9,7 @@ import { allowanceLeft, allowanceText, spanText, CLOCK_MOVED_BACK } from './limi
 import { BASE_SPECIES, shopRotation, slotOffer, cantBuy, buyShopCopy, copyPrice, msUntilRotation, shopSchedule, whenNext } from './rotating_shop.js';
 import { speciesName } from './creature.js';
 import { radiantOddsText } from './ui_help.js';
-import { registerTab, fmt, toast, renderResources, renderActiveTab, mountArt, mountShowcase, esc, elementIcons, openModal, closeModal, COIN, ESS, REL } from './ui.js';
+import { registerTab, tabHTML, fmt, toast, renderResources, renderActiveTab, mountArt, mountShowcase, esc, elementIcons, openModal, closeModal, COIN, ESS, REL } from './ui.js';
 import { saveGame } from './save.js';
 import { artImage } from './art.js';
 import { showHatch } from './ui_hatch.js';
@@ -22,7 +22,7 @@ const SH = CONFIG.shop;
 let askedSpecies = BASE_SPECIES[0].key;
 
 function render(panel) {
-  panel.innerHTML = `
+  if (tabHTML(panel, `
     ${rotatingShopHtml()}
     <div class="section">
       <h2 style="margin-bottom:2px">🥚 Eggs</h2>
@@ -79,7 +79,7 @@ function render(panel) {
         ${xchg('buy-relic', `${COIN} → ${REL}`, `Buy 1 relic for ${SH.relicCostCoins.toLocaleString('en-US')} coins`,
           S.resources.coins >= SH.relicCostCoins && allowanceLeft('buyRelic') >= 1, 'buyRelic')}
       </div>
-    </details>`;
+    </details>`, true, JSON.stringify(S.shop))) return; // launch fixes M3: a tick keeps unchanged markup
 
   wireRotatingShop(panel);
   panel.querySelector('#buy-egg').addEventListener('click', () => doEgg(null));

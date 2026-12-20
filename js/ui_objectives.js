@@ -8,7 +8,7 @@ import {
   ensureDailies, dailyProgress, claimDaily, milestoneList, claimMilestone, claimableCount,
 } from './objectives.js';
 import { S } from './state.js';
-import { registerTab, fmt, toast, renderResources, renderActiveTab, COIN, ESS, REL } from './ui.js';
+import { registerTab, tabHTML, fmt, toast, renderResources, renderActiveTab, COIN, ESS, REL } from './ui.js';
 import { saveGame } from './save.js';
 import { presentTrainers, lessonReady } from './trainers.js';
 
@@ -65,7 +65,7 @@ function render(panel) {
   const allMs = `<details style="margin-top:6px"><summary class="dim" style="cursor:pointer">
     All milestones (${claimedCount}/${all.length} claimed)</summary>${all.map(msRow).join('')}</details>`;
 
-  panel.innerHTML = `
+  if (tabHTML(panel, `
     <div class="section">
       <h2 style="margin-bottom:2px">📅 Today</h2>
       <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.dailyRewardCoins} ${COIN} + ${O.dailyRewardEssence} ${ESS}. New ones every day.</div>
@@ -90,7 +90,7 @@ function render(panel) {
           ['⬆️ Upgrades', S.counters.habitatUpgrades],
         ].map(([k, v]) => `<span class="dim">${k}: <b class="num" style="color:var(--ink)">${v}</b></span>`).join('')}
       </div>
-    </div>`;
+    </div>`)) return; // launch fixes M3: a tick keeps unchanged markup
 
   panel.querySelectorAll('button[data-daily]').forEach(b =>
     b.addEventListener('click', () => {

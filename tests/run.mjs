@@ -879,6 +879,51 @@ await test('brief 053: a keeper who finishes Cinder\'s tour needs no coin hint; 
 });
 
 // --- Brief 072 (report 093 F1, F4) ------------------------------------------------------------------
+await test('launch fixes M3: the tick keeps unchanged screens (no rebuild), patches the numbers in place, and an action still rebuilds and wires', async () => {
+  const { page, ctx, errors } = await openPage(BASE);
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const { makeBaseCreature } = await import('/js/creature.js');
+    const { placeCreature } = await import('/js/economy.js'); const { saveGame } = await import('/js/save.js');
+    for (let i = 0; i < 4; i++) { const c = makeBaseCreature({ element: 'ember', rarity: 'common', seed: 4242 + i }); S.creatures[c.id] = c; placeCreature(c, S.habitatOrder[0]); }
+    S.tutorial.done = true; if (S.battle?.tour) S.battle.tour.done = true; saveGame();
+  });
+  await page.reload(); await page.waitForSelector('#tabs .tab');
+  for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
+    await page.click(`#tabs .tab[data-tab="${t}"]`); await page.waitForTimeout(400);
+    const out = await page.evaluate(async () => {
+      const p = document.querySelector('#main .panel.active');
+      let rebuilt = 0;
+      const mo = new MutationObserver(ms => { for (const m of ms) if (m.type === 'childList' && [...m.removedNodes].some(n => n.nodeType === 1 && n.querySelector?.('button, .section, .card-grid'))) rebuilt++; });
+      mo.observe(p, { childList: true, subtree: true });
+      const first = p.querySelector('button, .section');
+      await new Promise(r => setTimeout(r, 3300)); // three ticks
+      mo.disconnect();
+      return { rebuilt, same: first ? first.isConnected : true };
+    });
+    assert(out.rebuilt === 0 && out.same, `${t}: the idle tick rebuilt the screen: ${JSON.stringify(out)}`);
+  }
+  // The numbers still follow the state: the Collect button shows the chests' coins tick after tick, on the same node.
+  await page.click('#tabs .tab[data-tab="menagerie"]'); await page.waitForTimeout(300);
+  const btn = await page.$('#btn-collect');
+  const check = () => page.evaluate(async () => { const { chestsTotal } = await import('/js/economy.js');
+    const b = document.getElementById('btn-collect'); return { text: b.textContent.replace(/\s+/g, ' ').trim(), want: Math.floor(chestsTotal()), disabled: b.disabled }; });
+  await page.waitForFunction(() => /Collect [1-9]/.test(document.getElementById('btn-collect')?.textContent || ''), null, { timeout: 15000 });
+  for (let i = 0; i < 3; i++) {
+    await page.waitForTimeout(1050);
+    const c = await check();
+    assert(c.text.endsWith(`Collect ${c.want}`) || c.text.endsWith(`Collect ${c.want - 1}`) || c.text.endsWith(`Collect ${c.want + 1}`), `the Collect count is stale: ${JSON.stringify(c)}`);
+  }
+  assert(await btn.evaluate(b => b.isConnected), 'the Collect button was rebuilt by the tick');
+  // An action rebuilds and wires: Collect pays once and the button shows the emptied chests.
+  const coins0 = await page.evaluate(() => import('/js/state.js').then(({ S }) => S.resources.coins));
+  await page.click('#btn-collect');
+  const coins1 = await page.evaluate(() => import('/js/state.js').then(({ S }) => S.resources.coins));
+  assert(coins1 > coins0, `Collect after patched ticks paid nothing (${coins0} -> ${coins1})`);
+  assert(!(await btn.evaluate(b => b.isConnected)), 'the action did not rebuild the screen');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
 await test('brief 072 (report 093 F1): a press held across a tick still lands (100, 200 and 400 ms holds on Buy egg)', async () => {
   for (const hold of [100, 200, 400]) {
     const { page, ctx, errors } = await openPage();
@@ -1893,9 +1938,12 @@ await test('art delivery (brief 028 fix): 10 income ticks on the habitat screen 
       window.__t.blank += [...document.querySelectorAll('#tab-menagerie .creature-card .art')].filter(a => !a.querySelector('image[data-key]')).length;
     }, 40);
   });
-  await page.waitForTimeout(tickMs * 10 + 300);
+  // Launch fixes M3: the idle tick no longer rebuilds an unchanged screen, so 10 full rebuilds (what an action does)
+  // are driven here, one a tick, while the ticks run: every rebuild must reuse the pictures.
+  for (let i = 0; i < 10; i++) { await page.evaluate(() => import('/js/ui.js').then(u => u.renderActiveTab())); await page.waitForTimeout(tickMs); }
+  await page.waitForTimeout(300);
   const t = await page.evaluate(() => { clearInterval(window.__tBlank); return window.__t; });
-  assert(t.rebuilt >= 6 * 9, `the tick should still rebuild the cards (that is what this test guards); saw ${t.rebuilt} new cards`);
+  assert(t.rebuilt >= 6 * 9, `the rebuilds should make new cards (that is what this test guards); saw ${t.rebuilt} new cards`);
   assert(requests === 0, `${requests} picture requests during 10 ticks (want 0)`);
   assert(t.art === 0, `${t.art} new creature art nodes during 10 ticks (want 0: the existing node is reused)`);
   assert(t.img === 0, `${t.img} new <img> elements during 10 ticks (want 0)`);
@@ -1934,9 +1982,13 @@ await test('art delivery (brief 028 fix): a re-mount reuses the drawn node only 
 });
 
 // Brief 092: every picture box on the open screen is drawn (cards and the middle island's figures).
-// Islands away from the middle draw only when they come near the screen, so they are left out.
+// Islands away from the middle draw only when they come near the screen, so they are left out. Launch fixes M3: so
+// are boxes scrolled far below the window (released by the observer; drawn again as they come near, and no longer
+// redrawn by an every-second rebuild).
 const screenSettled = page => page.waitForFunction(() => [...document.querySelectorAll('#main .panel.active .art')]
-  .filter(a => !a.closest('.isl-slide:not(.cur)')).every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
+  .filter(a => !a.closest('.isl-slide:not(.cur)'))
+  .filter(a => { const r = a.getBoundingClientRect(); return r.top < innerHeight + 400 && r.bottom > -400; })
+  .every(a => a.querySelector('image[data-key]')), null, { timeout: 8000 });
 
 // --- Brief 034 Part D: smooth tab switches (report 049 quick wins 1-4) --------------------------
 const seedSixOnHabitat = page => page.evaluate(async () => {
@@ -9809,6 +9861,13 @@ function paymentsOnSetup(fsb, fpay, { dropClaimAnswer = null, seen = [] } = {}) 
 const essenceOf = page => page.evaluate(() => import('/js/state.js').then(({ S }) => S.resources.essence));
 const savedEssence = page => page.evaluate(() => JSON.parse(localStorage.getItem('mft_save')).resources.essence);
 
+await test('purchases review 2 M1: a new-format sb_secret_ service key goes on apikey only; the legacy service_role JWT keeps both headers', async () => {
+  const { serviceHeaders } = await import(pathToFileURL(join(ROOT, 'netlify', 'lib', 'live_deps.mjs')).href);
+  const n = serviceHeaders('sb_secret_abc'), l = serviceHeaders('eyJhbGciOiJIUzI1NiJ9.x.y');
+  assert(JSON.stringify(n) === JSON.stringify({ apikey: 'sb_secret_abc' }), `new key: ${JSON.stringify(n)}`);
+  assert(l.apikey === 'eyJhbGciOiJIUzI1NiJ9.x.y' && l.Authorization === 'Bearer eyJhbGciOiJIUzI1NiJ9.x.y', `legacy key: ${JSON.stringify(l)}`);
+});
+
 await test('purchases review 2 H1: a test-mode store runs only on a deploy preview or localhost: the functions refuse production (context, return address or request host) and the page keeps accounts and the store off elsewhere', async () => {
   const fake = createFakePayments();
   const tok = fake.token(KEEPER);
@@ -10585,7 +10644,7 @@ await test('economy A migration: a v13 save boots as v14 (collect pool paid in, 
   for (const k of ['creatures', 'lineage', 'discovered', 'trainers', 'upgrades', 'habitatOrder']) assert(canon(c.stored[k]) === canon(s[k]), `loading the v14 save again changed "${k}"`);
   assert(Object.values(c.stored.habitats).every(h => h.keeper === 1), 'Keepers kept on reload');
   assert((await backupsOf(page)).length === 1, 'loading the v14 save again wrote a backup');
-  // Transfer: a v14 export reads back the same; a v13 file still reads (and comes in as v14); a v15 file is refused.
+  // Transfer: a v14 export reads back the same; a v13 file still reads (and comes in as v14); a v16 file is refused.
   const t = await page.evaluate(async v13raw => {
     const T = await import('/js/transfer.js');
     const { S } = await import('/js/state.js');

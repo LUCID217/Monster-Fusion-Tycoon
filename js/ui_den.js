@@ -8,7 +8,7 @@ import { S } from './state.js';
 import { fusionCost, fusionTimeSec, canFuse, startFusion, fusionOdds } from './fusion.js';
 import { classRecipeTableHtml, elementCycleHtml } from './ui_help.js';
 import {
-  registerTab, creatureCard, showCreatureModal, fmt, esc, toast, renderResources, warmSoon, currentTab, COIN, ESS, REL } from './ui.js';
+  registerTab, tabHTML, cardsKey, creatureCard, showCreatureModal, fmt, esc, toast, renderResources, warmSoon, currentTab, COIN, ESS, REL } from './ui.js';
 import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf } from './creature.js';
 import { saveGame } from './save.js';
 import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix } from './ui_fusion_reveal.js';
@@ -66,7 +66,7 @@ function render(panel) {
     }
   }
 
-  panel.innerHTML = `
+  if (tabHTML(panel, `
     <div class="section">
       <h2>🧬 Fusion Chamber</h2>
       <div class="den-stage">
@@ -99,7 +99,7 @@ function render(panel) {
       <div class="card-grid" id="den-roster" style="margin-top:10px">
         ${roster.length < 2 ? '<div class="dim">You need at least two creatures. Hatch eggs in the Shop.</div>' : ''}
       </div>
-    </div>`;
+    </div>`, true, `${cardsKey(roster)}|${pickA}|${pickB}`)) return; // launch fixes M3: a tick keeps unchanged markup and cards
 
   // Selected parents in the stage slots.
   if (a) panel.querySelector('#den-a').appendChild(creatureCard(a, { onClick: () => { pickA = null; render(panel); }, onInfo: cc => showCreatureModal(cc) }));

@@ -11,7 +11,7 @@
 
 import { CONFIG, ELEMENTS, ELEMENT_CYCLE, TYPES, CLASS_KEYS, CLASSES } from './config.js';
 import { S } from './state.js';
-import { registerTab, mountArt, mountShowcase, mountListCard, listCardsOn, esc, openModal, closeModal, setDexWarmList, currentTab, openCardView } from './ui.js';
+import { registerTab, tabHTML, mountArt, mountShowcase, mountListCard, listCardsOn, esc, openModal, closeModal, setDexWarmList, currentTab, openCardView } from './ui.js';
 import { tryImportString } from './ui_share.js';
 import { displayName, bodyLabel, hybridFamily } from './creature.js';
 import { DEX_PAGES, DEX_PER_ELEMENT, DEX_TOTAL, dexKey } from './dex.js';
@@ -110,7 +110,7 @@ function renderBook(panel) {
     return `<div class="dex-page" data-page="${i}"><div class="dex-grid${i ? ' dex-hybrids' : ''}">${grid}</div></div>`;
   };
 
-  panel.innerHTML = `
+  if (tabHTML(panel, `
     <div class="section">
       <div class="row spread">
         <h2 style="margin:0">📖 Bestiary</h2>
@@ -141,7 +141,7 @@ function renderBook(panel) {
         <input type="text" id="import-box" placeholder="Paste a share string or link" style="flex:1;min-width:0">
         <button id="import-btn" class="primary">View</button>
       </div>
-    </details>` : ''}`;
+    </details>` : ''}`, true, JSON.stringify(disc))) return; // launch fixes M3: a tick keeps unchanged markup
 
   panel.querySelectorAll('.dex-tab').forEach(b =>
     b.addEventListener('click', () => { dexEl = b.dataset.el; renderBook(panel); }));

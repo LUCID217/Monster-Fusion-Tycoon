@@ -12,6 +12,8 @@ import {
 import { rarityColor, displayName, freshName, bodyLabel, levelOf, xpToNext, grown, grownStats, growthMult } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic, perMin, bandOf, BAND_LABEL } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
+import { iconize, stripEmoji } from './ui_icons.js'; // launch fixes M3: a patched text gets its icons at once
+const HAS_EMOJI = /\p{Extended_Pictographic}/u;
 
 // ui_lineage.js registers its modal here on import (mirrors the tab
 // registry pattern — keeps ui.js from importing a ui_* module).
@@ -64,10 +66,154 @@ document.documentElement.addEventListener('pointerleave', () => releasePress(nul
 window.addEventListener('blur', () => releasePress(null));
 document.addEventListener('visibilitychange', () => releasePress(null));
 
-/** Re-render only the visible tab (called every UI frame — keep renderers cheap). */
-export function renderActiveTab() {
+// --- Render on change (launch fixes M3, 20 Dec 2026) --------------------------------------------------------------
+// The 1 s tick used to rebuild the whole visible tab (one long task about every 3 s at CPU x4 on the island). Now a
+// renderer sets its markup through tabHTML(): on a tick, markup that is the same as what the element shows is left
+// alone, and markup that differs only in text or attribute values (coins, timers, chest bars) is patched in place on
+// the nodes the last full set made. Anything else (a tag added, removed or renamed) is a full rebuild, as before.
+// Every patch first checks that the node still holds the old value, so a node the page changed since falls back to a
+// full rebuild. Actions (renderActiveTab() without { tick: true }) always rebuild.
+let ticking = false;
+const tabShown = new WeakMap(); // element -> { html, tok, own, els } from its last full set
+const VOID = /^<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)\b/i;
+const split = html => html.split(/(<[^>]*>)/);
+let decoder = null;
+const decode = t => { if (!/&/.test(t)) return t; decoder ??= document.createElement('textarea'); decoder.innerHTML = t; return decoder.value; };
+const attrsOf = tag => { const m = /^<([^\s/>]+)([^]*?)\/?>$/.exec(tag); if (!m) return null;
+  const out = new Map(); for (const a of m[2].matchAll(/([^\s="'/>]+)(?:="([^"]*)")?/g)) out.set(a[1], a[2] === undefined ? '' : decode(a[2])); return { name: m[1], attrs: out }; };
+
+/** Map each tag token of `tok` to its element's index in document order (text tokens map to null). */
+function ownersOf(tok) {
+  const own = new Array(tok.length).fill(null); let n = 0;
+  for (let i = 1; i < tok.length; i += 2) {
+    const t = tok[i];
+    if (t.startsWith('</') || t.startsWith('<!')) continue;
+    own[i] = n++;
+  }
+  return { own, n };
+}
+const ATTR_ICON = new Set(['title', 'aria-label', 'placeholder', 'alt']); // ui_icons.js strips emoji from these
+/** Swap the emoji of one text node for icons now (as the ui_icons observer would) and return the nodes it became. */
+function iconGroup(t) {
+  if (!HAS_EMOJI.test(t.data)) return [t];
+  const p = t.parentNode, before = t.previousSibling, after = t.nextSibling;
+  iconize(t);
+  const out = [];
+  for (let x = before ? before.nextSibling : p.firstChild; x && x !== after; x = x.nextSibling) out.push(x);
+  return out;
+}
+
+/** Patch `el` from its last full set to `html` (text and attribute values only). True when `el` now shows `html`. */
+function tryPatch(el, html, key = '') {
+  const rec = tabShown.get(el);
+  if (!rec || !el.isConnected || rec.key !== key) return false;
+  // The element still holds the nodes of its last full set (nothing else set its markup since, e.g. the den's brewing screen).
+  const kids = el.childNodes;
+  if (kids.length !== rec.kids.length || rec.kids.some((k, i) => kids[i] !== k)) return false;
+  if (rec.html === html) return true;
+  if (!rec.els) return false;
+  const tok = split(html);
+  if (tok.length !== rec.tok.length) return false;
+  const jobs = [];
+  for (let i = 0; i < tok.length; i++) {
+    const a = rec.tok[i], b = tok[i];
+    if (a === b) continue;
+    if (i % 2 === 0) { // text: the nodes this token became (icons included) are swapped for the new text's
+      const g = rec.groups && rec.groups[i];
+      if (!a || !b || !g || !g.length) return false;
+      const p = g[0].parentNode;
+      if (!p || g.some(x => x.parentNode !== p) || g.map(x => x.textContent).join('') !== rec.gtext[i]) return false;
+      jobs.push(() => {
+        const t = document.createTextNode(decode(b));
+        p.insertBefore(t, g[0]);
+        for (const x of g) x.remove();
+        const ng = iconGroup(t);
+        rec.groups[i] = ng; rec.gtext[i] = ng.map(x => x.textContent).join('');
+      });
+    } else { // a tag: same element and attribute names, new values
+      const A = attrsOf(a), B = attrsOf(b), e = rec.els[rec.own[i]];
+      if (!A || !B || A.name !== B.name || !e || !e.isConnected) return false;
+      // `disabled` may come or go (a button affordable again); any other attribute added or dropped is a rebuild.
+      const dA = A.attrs.has('disabled'), dB = B.attrs.has('disabled');
+      if (dA !== dB) {
+        if (e.hasAttribute('disabled') !== dA) return false;
+        jobs.push(() => e.toggleAttribute('disabled', dB));
+        A.attrs.delete('disabled'); B.attrs.delete('disabled');
+      }
+      if (A.attrs.size !== B.attrs.size) return false;
+      for (const [k, v] of B.attrs) {
+        if (!A.attrs.has(k)) return false;
+        const old = A.attrs.get(k);
+        if (old === v) continue;
+        if (k === 'id') return false; // a new id is a different element: rebuild
+        const cur = e.getAttribute(k);
+        if (cur !== old && !(ATTR_ICON.has(k) && cur === stripEmoji(old))) return false;
+        jobs.push(() => e.setAttribute(k, v));
+      }
+    }
+  }
+  for (const j of jobs) j();
+  rec.html = html; rec.tok = tok; rec.kids = [...el.childNodes];
+  return true;
+}
+
+/**
+ * Set a tab element's markup. Returns true when, on a tick, the element already shows it (or was patched to it): the
+ * caller then skips its wiring, because the nodes and their listeners are the ones from the last full set. Returns
+ * false after a full set (the caller wires as usual). `mayPatch` false forces a full set. `key` names what the caller
+ * adds after the markup (creature cards: cardsKey()); a different key is a full set.
+ */
+export function tabHTML(el, html, mayPatch = true, key = '') {
+  if (ticking && mayPatch && tryPatch(el, html, key)) return true;
+  el.innerHTML = html;
+  const tok = split(html), { own, n } = ownersOf(tok);
+  const els = [...el.querySelectorAll('*')];
+  const rec = { html, key, tok, own, els: els.length === n ? els : null, groups: null, gtext: null }; // parser fix-up: never patched
+  if (rec.els) {
+    // The text nodes in order, one per non-empty text token (else no text is patched), with their icons swapped now.
+    const texts = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let x = w.nextNode(); x; x = w.nextNode()) texts.push(x);
+    const idx = []; for (let i = 0; i < tok.length; i += 2) if (tok[i]) idx.push(i);
+    if (texts.length === idx.length) {
+      rec.groups = new Array(tok.length); rec.gtext = new Array(tok.length);
+      idx.forEach((ti, j) => { const g = iconGroup(texts[j]); rec.groups[ti] = g; rec.gtext[ti] = g.map(x => x.textContent).join(''); });
+    }
+  }
+  rec.kids = [...el.childNodes];
+  tabShown.set(el, rec);
+  return false;
+}
+/** What a list of creature cards shows, as a tabHTML() key: what a card draws (not values that drift every tick and no
+ *  card shows, like happiness or XP inside a level). */
+export function cardsKey(list) {
+  return list.filter(Boolean).map(c => JSON.stringify([c.id, displayName(c), c.element, c.type, c.cls, c.rarity, c.tier,
+    levelText(c), intendedArtKey(c), grownStats(c), c.traits, c.skills, perMin(incomeBreakdown(c).net)])).join('|');
+}
+
+/** True when, on a tick, every [el, html] pair already shows (or was patched to) its markup; nothing is set otherwise
+ *  needed beyond the patches. Use before tabHTML() when one renderer fills several elements and wires them together. */
+export function tabUnchanged(pairs) {
+  if (!ticking) return false;
+  for (const [el, html] of pairs) if (!el || !tryPatch(el, html)) return false;
+  return true;
+}
+
+// Safety net: a picture box released while off screen that is back in view without its picture (the observer
+// should have drawn it; the old every-second rebuild always healed it) makes this tick a full rebuild.
+function releasedInView(panel) {
+  for (const a of panel.querySelectorAll('.art[data-art-state="released"]')) {
+    const r = a.getBoundingClientRect();
+    if (r.width > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) return true;
+  }
+  return false;
+}
+
+/** Re-render only the visible tab. The 1 s tick passes { tick: true }: then unchanged markup is kept (see tabHTML). */
+export function renderActiveTab(opts) {
+  let tick = !!(opts && opts.tick === true);
   const panel = document.getElementById(`tab-${activeTab}`);
   if (!panel) return;
+  if (tick && releasedInView(panel)) tick = false; // see releasedInView
   if (pressesInPanel.size) { renderWaiting = true; return; } // brief 072: never rebuild under a finger
   // Don't clobber a text field the player is typing in (import box, etc.) —
   // the periodic tick re-render would wipe their input mid-keystroke.
@@ -83,7 +229,8 @@ export function renderActiveTab() {
     if (!imgs.has(k)) imgs.set(k, []);
     imgs.get(k).push(img);
   }
-  fn(panel);
+  ticking = tick;
+  try { fn(panel); } finally { ticking = false; }
   keepImages(panel, imgs);
   const after = panel.querySelectorAll('details');
   for (const i of openIdx) if (after[i]) after[i].open = true;
