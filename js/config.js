@@ -566,13 +566,13 @@ export const CONFIG = {
 
   // Accounts and store (ADR 0017, 0018); more knobs in net.js.
   accounts: {
-    enabled: false,
-    supabaseUrl: '',
-    anonKey: '',                // the PUBLIC anon key only
+    enabled: true,
+    supabaseUrl: 'https://dyfybxlumnlcqupbbwqv.supabase.co',
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5ZnlieGx1bW5sY3F1cGJid3F2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3ODIyOTIsImV4cCI6MjExMzM1ODI5Mn0.r6FZERzXlypF3z1T1lAZttbNWFUqGkZhMvvP1J2kA04',                // the PUBLIC anon key only
     uploadEverySeconds: 120,
   },
   payments: {
-    enabled: false,
+    enabled: true,
     mode: 'test',
     essencePerFreeDay: 115,
     relicsPerFreeDay: 1,
@@ -582,7 +582,7 @@ export const CONFIG = {
   // and localhost, liveBase on liveHost only; anywhere else (portals) the store stays off.
   store: {
     game: 'mft',
-    testBase: '',
+    testBase: 'https://deploy-preview-23--ets-games.netlify.app',
     liveBase: 'https://ebontidestudios.com',
     liveHost: 'monsterfusion.ebontidestudios.com',
   },
