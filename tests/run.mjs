@@ -2543,6 +2543,47 @@ await test('dev kit (brief 032): the release build (DEV_KIT_BUILD off) never sho
   await ctx.close();
 });
 
+await test('dev kit (launch fixes H2): ?dev=1 does nothing off a dev host, even in a dev-kit build; a deploy preview offers it in the release build', async () => {
+  // A "production" host: the same files served as 127.0.0.2 (not localhost, not a deploy preview).
+  const prod = BASE.replace('localhost', '127.0.0.2');
+  let { page, ctx, errors } = await openPage(prod + '?dev=1', { devBuild: true });
+  await page.waitForTimeout(300);
+  assert(!(await page.$('#devkit-btn')) && !(await page.$('#devkit')), 'the dev kit showed on a non-dev host');
+  assert(await page.evaluate(() => localStorage.getItem('mft_dev')) === null, 'a dev flag was stored on a non-dev host');
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+  // A deploy preview host, release config (DEV_KIT_BUILD off): ?dev=1 opens the kit (Eugene's preview testing).
+  const PREV = 'https://deploy-preview-32--mft-test.netlify.app/';
+  ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route(PREV + '**', async r => r.fulfill({ response: await r.fetch({ url: BASE + r.request().url().slice(PREV.length) }) }));
+  page = await ctx.newPage(); errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(PREV + '?dev=1'); await page.waitForSelector('#devkit-btn', { timeout: 10000 });
+  const hosts = await page.evaluate(async () => { const d = await import('/js/devflags.js');
+    return ['deploy-preview-32--mft.netlify.app', 'monsterfusion.ebontidestudios.com', 'mft.netlify.app', 'main--mft.netlify.app', 'localhost', 'html-classic.itch.zone', 'x.crazygames.com']
+      .map(h => [h, d.devHost(h), d.previewHost(h)]); });
+  assert(JSON.stringify(hosts) === JSON.stringify([['deploy-preview-32--mft.netlify.app', true, true], ['monsterfusion.ebontidestudios.com', false, false], ['mft.netlify.app', false, false], ['main--mft.netlify.app', false, false], ['localhost', true, false], ['html-classic.itch.zone', false, false], ['x.crazygames.com', false, false]]), `host rules: ${JSON.stringify(hosts)}`);
+  assert(!errors.length, `console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+});
+
+await test('dev kit (launch fixes H2): build-single refuses a build while DEV_KIT_BUILD is true unless --dev, and --dev never goes with --portal', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { cpSync } = await import('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'mft-devguard-'));
+  cpSync(join(ROOT, 'tools'), join(dir, 'tools'), { recursive: true, filter: f => !/node_modules|__pycache__/.test(f) });
+  cpSync(join(ROOT, 'js'), join(dir, 'js'), { recursive: true });
+  const cfgPath = join(dir, 'js', 'config.js');
+  writeFileSync(cfgPath, readFileSync(cfgPath, 'utf8').replace(/^export const DEV_KIT_BUILD = (true|false);/m, 'export const DEV_KIT_BUILD = true;'));
+  const run = args => spawnSync('node', [join(dir, 'tools', 'build-single.mjs'), ...args], { cwd: dir, encoding: 'utf8' });
+  const plain = run(['--out', join(dir, 'o1')]);
+  assert(plain.status !== 0 && /DEV_KIT_BUILD is true/.test(plain.stderr), `a plain build should refuse: ${plain.status} ${plain.stderr.slice(-300)}`);
+  const portal = run(['--portal', 'itch', '--dev']);
+  assert(portal.status !== 0 && /--dev is for a deploy-preview build/.test(portal.stderr), `--dev --portal should refuse: ${portal.stderr.slice(-300)}`);
+  assert(/^export const DEV_KIT_BUILD = false;/m.test(readFileSync(join(ROOT, 'js', 'config.js'), 'utf8')), 'the committed config must keep DEV_KIT_BUILD false');
+  rmSync(dir, { recursive: true, force: true });
+});
+
 await test('dev kit (brief 027): hidden without ?dev=1, remembered once opened, ?dev=0 turns it off', async () => {
   const { page, ctx, errors } = await openPage(BASE, { devBuild: true });
   assert(!(await page.$('#devkit-btn')) && !(await page.$('#devkit')), 'the dev kit is reachable without the flag');

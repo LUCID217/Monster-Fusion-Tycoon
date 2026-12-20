@@ -97,6 +97,18 @@ for (const f of readdirSync(join(root, 'js')).filter(f => f.endsWith('.js'))) {
   sources[basename(f, '.js')] = readFileSync(join(root, 'js', f), 'utf8');
 }
 delete sources.moved; // the hand-over page's module is never part of the game build
+// Launch fixes H2 (2026-12-20): no build ships the dev kit switched on by accident. js/config.js keeps
+// DEV_KIT_BUILD false; while it is true every build refuses unless --dev is given. --dev bakes DEV_KIT_BUILD
+// on into this build only (a preview-only branch; never --portal). Even then the kit runs only on localhost and
+// deploy-preview hosts (js/devflags.js), so ?dev=1 does nothing on the live site or a portal.
+const DEV = process.argv.includes('--dev');
+const DEV_LINE = /^export const DEV_KIT_BUILD = (true|false);/m;
+if (!DEV_LINE.test(sources.config)) throw new Error('js/config.js has no DEV_KIT_BUILD line');
+if (DEV && (PORTAL || MOVED || OFFLINE)) throw new Error('--dev is for a deploy-preview build of dist/ only');
+if (!DEV && /^export const DEV_KIT_BUILD = true;/m.test(sources.config)) {
+  throw new Error('DEV_KIT_BUILD is true in js/config.js: set it to false (release), or pass --dev for a preview-only build');
+}
+if (DEV) sources.config = sources.config.replace(DEV_LINE, 'export const DEV_KIT_BUILD = true;');
 
 if (MOVED) {
   await buildMoved();
