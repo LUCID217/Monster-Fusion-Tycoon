@@ -78,7 +78,7 @@ const tabShown = new WeakMap(); // element -> { html, tok, own, els } from its l
 const VOID = /^<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)\b/i;
 const split = html => html.split(/(<[^>]*>)/);
 let decoder = null;
-const decode = t => { if (!/&/.test(t)) return t; decoder ??= document.createElement('textarea'); decoder.innerHTML = t; return decoder.value; };
+const decode = t => { if (!/&/.test(t)) return t; if (!decoder) decoder = document.createElement('textarea'); decoder.innerHTML = t; return decoder.value; };
 const attrsOf = tag => { const m = /^<([^\s/>]+)([^]*?)\/?>$/.exec(tag); if (!m) return null;
   const out = new Map(); for (const a of m[2].matchAll(/([^\s="'/>]+)(?:="([^"]*)")?/g)) out.set(a[1], a[2] === undefined ? '' : decode(a[2])); return { name: m[1], attrs: out }; };
 
