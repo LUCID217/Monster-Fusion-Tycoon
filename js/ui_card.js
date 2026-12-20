@@ -8,7 +8,7 @@
 import { isMastered } from './battle.js';
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { displayName, grownStats, hybridFamily } from './creature.js';
-import { hybridPairOf, creatureHiUrl } from './art.js';
+import { hybridPairOf, creatureHiUrl, creatureHiSrc, PORTAL_ART } from './art.js';
 import { setShowcaseBuilder, esc, elementIcons, levelText } from './ui.js';
 
 const PLUM = '#2A2238'; // the art's outline colour (README art direction), not tuning
@@ -83,14 +83,24 @@ function showcaseCard(c, opts = {}) {
 
 // Ship item 5: the 1024 px picture over the 256 one (outside the art pool), shown once decoded; on failure removed.
 function addHiPicture(card, c) {
+  if (PORTAL_ART?.hi) { // portal copy: the picture comes out of a pack (art.js creatureHiSrc), then shows the same way
+    creatureHiSrc(c).then(url => { if (url) showHi(card, url, () => URL.revokeObjectURL(url)); });
+    return;
+  }
   const url = creatureHiUrl(c);
   if (!url) return;
+  showHi(card, url, null);
+}
+
+function showHi(card, url, done) {
+  const layer = card.querySelector('.sc-layer');
+  if (!layer) { done?.(); return; }
   const img = new Image();
   img.className = 'sc-hi';
   img.alt = '';
-  card.querySelector('.sc-layer').appendChild(img);
+  layer.appendChild(img);
   img.src = url;
-  img.decode().then(() => img.classList.add('ready'), () => img.remove());
+  img.decode().then(() => { img.classList.add('ready'); done?.(); }, () => { img.remove(); done?.(); });
 }
 
 // --- Tilt: one shared animation loop for the cards that are moving --------------------------------------------

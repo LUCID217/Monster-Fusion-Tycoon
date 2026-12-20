@@ -38,7 +38,7 @@ import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js';
 import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
 import { startEtsao } from './etsao.js';  // ETSAO core: frame-time tiers, idle capping
-import { initPortal, gameplayStart } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
+import { initPortal, gameplayStart, portalName } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
 import { startIcons } from './ui_icons.js'; // UI finishing pass: every emoji drawn as a journal icon
 
 startIcons();
@@ -239,7 +239,8 @@ function boot() {
   const importing = handleImportHash(); // brief 085: a #import=… save code from the old address opens Import save
   // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import or a sign-in).
   const tour = signIn => { if (!location.hash && !importing && !signIn && !S.tutorial.done) startTutorial(); };
-  if (CONFIG.accounts.enabled) import('./ui_store.js').then(m => tour(m.startOnline()), () => tour(false));
+  // A portal copy never shows the Store or sign-in (portal rules: no outside payments; portal packages 20 Dec 2026).
+  if (CONFIG.accounts.enabled && !portalName()) import('./ui_store.js').then(m => tour(m.startOnline()), () => tour(false));
   else tour(false);
   startEtsao();
   initPortal();
