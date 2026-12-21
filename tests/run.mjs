@@ -11294,8 +11294,10 @@ await test('twilight look: no old palette tokens, no parchment or leather, the c
     const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     const lum = hex => { const c = hex.replace('#', '').match(/../g).map(x => parseInt(x, 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
     const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+    // Coral warnings: --bad on a panel, --bad-slip on the lightest slip under the finger (--paper-3).
     return { ink: ratio(v('--ink'), v('--paper')), dim: ratio(v('--ink-dim'), v('--paper')), dimCard: ratio(v('--ink-dim'), v('--paper-2')),
-      glassButton: ratio(v('--ink'), '#5a4c98'), gold: ratio(v('--on-gold'), v('--gold-md')), goldLo: ratio(v('--on-gold'), v('--gold-lo')), goldText: ratio(v('--brass-hi'), v('--paper')) };
+      glassButton: ratio(v('--ink'), '#5a4c98'), gold: ratio(v('--on-gold'), v('--gold-md')), goldLo: ratio(v('--on-gold'), v('--gold-lo')), goldText: ratio(v('--brass-hi'), v('--paper')),
+      coral: ratio(v('--bad'), v('--paper')), coralOnSlip: ratio(v('--bad-slip'), v('--paper-3')) };
   });
   for (const [k, r] of Object.entries(contrast)) if (r < 4.5) all.push(`contrast ${k} is ${r.toFixed(2)}:1 (under 4.5)`);
   assert(all.length === 0, all.join('\n  '));

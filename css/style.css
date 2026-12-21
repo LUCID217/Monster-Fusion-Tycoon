@@ -35,6 +35,7 @@
   --brass-hi: #ffe2a0;
   --good: #75e6ab;
   --bad: #ff807a;
+  --bad-slip: #ffa39e;   /* coral text on the lightest slip (under the finger, --paper-3): 4.66:1 (coral itself is 3.65:1 there) */
   --gold: #ffd477;
   --essence: #68e5ff;
   --relic: #d9b8ff;
@@ -1251,6 +1252,8 @@ button.ghost .dim { color: var(--ink-dim); }
 #menu button { color: var(--ink); text-shadow: none; box-shadow: none; background: transparent; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font-weight: 600; }
 #menu button:hover { background: rgba(255, 255, 255, .08); }
 #menu button.bad { color: var(--bad); }
+/* Under the finger a slip lightens to --paper-3: its coral text lightens with it (WCAG AA 4.5:1); panels keep --bad. */
+#menu button.bad:is(:hover, :active, :focus-visible), button:is(:hover, :active):not(:disabled) .bad { color: var(--bad-slip); }
 /* Tab bar: glass tiles */
 #tabs { gap: 4px; padding: 5px 5px calc(5px + env(safe-area-inset-bottom)); }
 #tabs .tab { padding: 6px 1px; }
