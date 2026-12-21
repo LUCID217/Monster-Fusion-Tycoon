@@ -11777,6 +11777,15 @@ for (const [w, h] of [[360, 640], [412, 780], [1005, 1187]]) {
     });
     assert(!lay.hit.length, 'controls overlap: ' + lay.hit);
     assert(lay.below >= lay.vh, 'the habitat list shows behind the tab bar: ' + JSON.stringify(lay));
+    // Eugene 22 Dec: the Keeper and the trainer are two people: own picture, own label, own window.
+    const two = await page.evaluate(() => ['#hm-keeper', '#hm-trainer'].map(q => { const b = document.querySelector(q), i = b.querySelector('img'), r = i.getBoundingClientRect(); return { src: i.src, tag: b.querySelector('.hm-tag').textContent, h: r.height, fit: getComputedStyle(i).objectFit }; }));
+    assert(/keepers\//.test(two[0].src) && /trainers\//.test(two[1].src) && /^Keeper/.test(two[0].tag) && /^Trainer/.test(two[1].tag), 'the two are not told apart: ' + JSON.stringify(two));
+    assert(two.every(x => x.h >= 88 && x.fit === 'contain'), 'the whole character is not shown: ' + JSON.stringify(two));
+    await page.click('#hm-trainer');
+    assert(/trainers\//.test(await page.$eval('#modal .hm-kwin img', i => i.src)), 'a locked trainer opened the Keeper');
+    await page.click('#hm-to-keeper');
+    assert(/keepers\//.test(await page.$eval('#modal .hm-kwin img', i => i.src)), 'See the Keeper did not open the Keeper');
+    await page.click('.tw-close');
     const coins = () => page.evaluate(async () => (await import('/js/state.js')).S.resources.coins);
     const c0 = await coins();
     await page.click('#hm-keeper');

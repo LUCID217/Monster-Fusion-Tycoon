@@ -100,12 +100,24 @@ function staffHtml(hid) {
   const h = S.habitats[hid], T = CONFIG.trainers, lv = h.keeper | 0;
   const face = (art, icon) => art ? `<img src="${art.lg}" alt="" decoding="async">` : `<b>${icon}</b>`;
   const next = keeperNextCost(h);
-  const note = lv ? `Lv ${lv}` : keeperUnlocked() ? `Hire ${costText(next)}` : `${collectsLeft()} collects to go`;
+  const note = lv ? `Lv ${lv}` : keeperUnlocked() ? `Hire · ${costText(next)}` : `${collectsLeft()} collects to go`;
   const tr = TRAINER_ART[h.biome], here = tr && trainerPresent(h.biome);
   return `<button class="hm-staff keeper${lv ? '' : ' away'}" id="hm-keeper" aria-label="Keeper: ${lv ? 'level ' + lv : 'not hired'}">
       <span class="hm-face">${face(KEEPER_ART[h.biome], '🧑‍🌾')}</span><span class="hm-tag">Keeper<small>${note}</small></span></button>
-    ${tr ? `<button class="hm-staff trainer${here ? '' : ' away'}" id="hm-trainer" aria-label="Trainer ${esc(T.names[h.biome])}: ${here ? 'open lessons' : 'comes with the Keeper'}">
-      <span class="hm-face">${face(tr, '📜')}</span><span class="hm-tag">${esc(T.names[h.biome])}<small>${here ? 'Lessons' : 'Needs a Keeper'}</small></span></button>` : ''}`;
+    ${tr ? `<button class="hm-staff trainer${here ? '' : ' away'}" id="hm-trainer" aria-label="Trainer ${esc(T.names[h.biome])}: ${here ? 'open lessons' : 'arrives with the Keeper'}">
+      <span class="hm-face">${face(tr, '📜')}</span><span class="hm-tag">Trainer<small>${esc(T.names[h.biome])} · ${here ? 'lessons' : 'locked'}</small></span></button>` : ''}`;
+}
+
+/** A trainer who has not arrived yet: who they are, what they teach, how to bring them (they are not the Keeper). */
+function trainerWindow(hid) {
+  const h = S.habitats[hid], T = CONFIG.trainers, el = h.biome, L = T.lessons.map(l => l.level);
+  const m = openModal(`<h2>${esc(T.names[el])}, the ${esc(T.titles[el])}</h2>
+    <div class="hm-kwin"><img src="${TRAINER_ART[el].lg}" alt=""><div>
+      <p>Teaches your ${esc(scenes[el])} monsters a stronger special move at levels ${L.slice(0, -1).join(', ')} and ${L[L.length - 1]}.</p>
+      <p><b>Arrives when you hire this island's Keeper.</b></p></div></div>
+    <div class="tw-actions"><button class="tw-close">Close</button><button id="hm-to-keeper" class="primary">See the Keeper</button></div>`);
+  m.querySelector('.tw-close').onclick = closeModal;
+  m.querySelector('#hm-to-keeper').onclick = e => { tapShield(e); keeperWindow(hid); };
 }
 
 function keeperWindow(hid) {
@@ -363,8 +375,8 @@ function wire() {
   host.querySelector('#hm-zones').onclick = () => zones(homeHabitatId());
   host.querySelector('#hm-staffs').onclick = e => {
     const hid = homeHabitatId(), el = S.habitats[hid].biome;
-    if (e.target.closest('#hm-keeper') || (e.target.closest('#hm-trainer') && !trainerPresent(el))) keeperWindow(hid);
-    else if (e.target.closest('#hm-trainer')) cb.onTrainer?.(el);
+    if (e.target.closest('#hm-keeper')) keeperWindow(hid);
+    else if (e.target.closest('#hm-trainer')) { if (trainerPresent(el)) cb.onTrainer?.(el); else trainerWindow(hid); }
   };
   host.querySelector('#hm-display').onclick = () => display(homeHabitatId());
   host.querySelector('#hm-world').addEventListener('click', () => cb.onWorld?.());
