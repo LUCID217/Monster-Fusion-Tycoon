@@ -13,12 +13,16 @@ let api = null;
 /** Start ads once the first screen is painted. hooks: busy(), pause(), resume() (main.js). */
 export function startAdsSoon(hooks) {
   if (!CONFIG.ads.enabled || portalName() === 'itch') return; // the itch.io copy has no ad code path at all
+  if (!/^https?:$/.test(location.protocol)) return;            // a file:// copy (the offline file) can't load modules or ads
   const go = () => import('./ads.js').then(m => {
     api = m;
     m.startAds({ ...hooks, changed: () => { renderResources(); renderActiveTab(); } });
     renderActiveTab();
   }, () => { /* the module didn't load: the game plays on without ads */ });
-  requestAnimationFrame(() => setTimeout(go, 0));
+  // Offline there is no ad to show and the module file may not be there: wait until the phone is back online.
+  const soon = () => requestAnimationFrame(() => setTimeout(go, 0));
+  if (navigator.onLine === false) window.addEventListener('online', soon, { once: true });
+  else soon();
 }
 
 export function rewardedReady(placement) { return !!api && api.rewardedReady(placement); }

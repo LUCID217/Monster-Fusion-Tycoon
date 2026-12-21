@@ -9929,7 +9929,7 @@ await test('brief 096: switched off = no Store button and no request to a paymen
   for (const url of [BASE, ship.base]) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const fns = [];
-    ctx.on('request', r => { if (/\.netlify\/functions|stripe|assets\/js\/|ui_account|ui_store|accounts\.js|payments\.js|net\.js/i.test(r.url())) fns.push(r.url()); }); // ship item 12: the account and store files aren't fetched either
+    ctx.on('request', r => { if (/\.netlify\/functions|stripe|assets\/js\/(?!ads\.js)|ui_account|ui_store|accounts\.js|payments\.js|net\.js/i.test(r.url())) fns.push(r.url()); }); // ADR 0019: the ads module is its own lazy file, not a payment file // ship item 12: the account and store files aren't fetched either
     const page = await ctx.newPage();
     await page.goto(url + '?checkout=done');
     if (url === BASE) await page.waitForSelector('#tabs .tab'); else await shippedBoot(page);
