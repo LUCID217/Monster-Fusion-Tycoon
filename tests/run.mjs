@@ -11657,7 +11657,8 @@ await test('Twilight home keeps scenery and ordered favourites across reloads wi
     return Object.values(S.creatures).map(c => [c.id, c.habitatId]);
   });
   const before = await placements();
-  const [a, b] = before.filter(([, hid]) => !hid).map(([id]) => id);
+  const hid0 = await page.evaluate(async () => (await import('/js/state.js')).S.habitatOrder[0]);
+  const [a, b] = before.filter(([, hid]) => hid === hid0).map(([id]) => id); // favourites are the habitat's own residents
   await page.click('#hm-zones');
   assert((await page.$$('[data-scene]')).length === 6, 'expected six painted zones');
   await page.click('[data-scene=frost]');
@@ -11682,10 +11683,144 @@ await test('Twilight home keeps scenery and ordered favourites across reloads wi
     for (const id of ids) delete S.creatures[id];
     (await import('/js/ui.js')).renderActiveTab();
   }, [a, b]);
-  assert((await page.$$('.hm-mon')).length === 2, 'missing favourites did not fall back to residents');
+  assert((await page.$$('.hm-mon')).length === 0, 'missing favourites did not fall back to residents (none left here)');
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
+
+await test('Twilight home (Eugene 21 Dec): a habitat shows only its own residents; Display offers only them; a stored or moved-out non-resident is never featured; Auto returns to the residents', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
+  await homeSetup(page, 3, 2);
+  const ids = await page.evaluate(async () => {
+    const { S, creaturesInHabitat } = await import('/js/state.js');
+    const [h0, h1] = S.habitatOrder;
+    const res = creaturesInHabitat(h0).map(c => c.id);
+    const other = Object.values(S.creatures).find(c => c.habitatId !== h0).id; // reserve or the other habitat
+    return { h0, h1, res, other };
+  });
+  // The picker lists only this habitat's residents.
+  await page.click('#hm-display');
+  const offered = await page.$$eval('[data-pick]', els => els.map(el => el.dataset.pick));
+  assert(offered.slice().sort().join() === ids.res.slice().sort().join(), `Display offers non-residents: ${offered} vs ${ids.res}`);
+  await page.click(`[data-pick="${ids.res[2]}"]`);
+  await page.click(`[data-pick="${ids.res[0]}"]`);
+  await page.click('#hm-apply');
+  let shown = await page.$$eval('.hm-mon', els => els.map(el => el.dataset.id));
+  assert(shown.join() === [ids.res[2], ids.res[0]].join(), 'favourites not shown in order: ' + shown);
+  // A preference that names a non-resident (an old build, a hand edit) never puts it on this habitat's stage.
+  await page.evaluate(async ({ h0, other, res }) => {
+    localStorage.setItem('mft_ui_view_' + h0, JSON.stringify({ zone: 'meadow', ids: [other, res[1]] }));
+  }, ids);
+  await page.reload(); await page.waitForSelector('#hm-display');
+  shown = await page.$$eval('.hm-mon', els => els.map(el => el.dataset.id));
+  assert(!shown.includes(ids.other) && shown.join() === ids.res[1], 'a non-resident was featured: ' + shown);
+  // A featured creature that moves out drops out of the set (and stays out if it comes back later).
+  await page.evaluate(async ({ h1, res }) => {
+    const { S } = await import('/js/state.js'); S.creatures[res[1]].habitatId = h1; (await import('/js/ui.js')).renderActiveTab();
+  }, ids);
+  shown = await page.$$eval('.hm-mon', els => els.map(el => el.dataset.id));
+  assert(!shown.includes(ids.res[1]) && shown.length === 2, 'moved-out favourite still shown: ' + shown);
+  await page.evaluate(async ({ h0, res }) => {
+    const { S } = await import('/js/state.js'); S.creatures[res[1]].habitatId = h0; (await import('/js/ui.js')).renderActiveTab();
+  }, ids);
+  shown = await page.$$eval('.hm-mon', els => els.map(el => el.dataset.id));
+  assert(shown.length === 3, 'back to residents (Auto) after the favourite left: ' + shown);
+  // Auto: every resident again; and nothing of this lives in the save.
+  await page.click('#hm-display'); await page.click('#hm-auto'); await page.click('#hm-apply');
+  shown = await page.$$eval('.hm-mon', els => els.map(el => el.dataset.id));
+  assert(shown.slice().sort().join() === ids.res.slice().sort().join(), 'Auto did not return to the residents: ' + shown);
+  const inSave = await page.evaluate(async () => { (await import('/js/save.js')).saveGame(); return Object.keys(localStorage).filter(k => /save/i.test(k)).some(k => /mft_ui_view_/.test(localStorage.getItem(k) || '')); });
+  assert(!inSave, 'display favourites leaked into the save');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('Twilight Collect (Eugene 21 Dec): every Collect pops the painted 3D chest with coins and sparkles; the old flat placeholder chest is gone', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, width: 411 });
+  await page.setViewportSize({ width: 411, height: 780 });
+  await homeSetup(page, 2, 1);
+  const fill = () => page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); for (const hid of S.habitatOrder) S.habitats[hid].pool = 400;
+    (await import('/js/ui.js')).renderActiveTab();
+  });
+  const look = () => page.evaluate(() => {
+    const ch = document.querySelector('.chest-pop');
+    const art = ch?.querySelector('.chest-art');
+    return { chest: !!ch, art: art ? getComputedStyle(art).backgroundImage : '', flat: !!document.querySelector('.chest-lid, .chest-box'),
+      coins: document.querySelectorAll('.coin-burst').length, sparks: document.querySelectorAll('.spark-burst').length };
+  });
+  const check = (r, where) => {
+    assert(r.chest && /hud\.webp/.test(r.art), `${where}: no painted chest (${JSON.stringify(r)})`);
+    assert(!r.flat, `${where}: the old flat placeholder chest showed`);
+    assert(r.coins > 0 && r.sparks > 0, `${where}: no coins or sparkles`);
+  };
+  await fill();
+  await page.click('#btn-collect');
+  await page.waitForTimeout(250);
+  const home = await look();
+  if (process.env.MFT_TWILIGHT_SHOTS) {
+    await page.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(n => { if (/Cinder/.test(n.textContent)) n.remove(); }));
+    await page.screenshot({ path: join(process.env.MFT_TWILIGHT_SHOTS, 'collect-chest-411x780.png') });
+  }
+  check(home, 'home Collect');
+  await page.waitForTimeout(1500);
+  // The same chest on the World map's Collect (Collect all) and on an island's own chest.
+  await page.evaluate(async () => { (await import('/js/ui_world.js')).setMenagerieView?.('island'); (await import('/js/ui.js')).renderActiveTab(); });
+  await fill();
+  const hero = await page.$('.earn-hero #btn-collect');
+  if (hero) { await hero.click(); await page.waitForTimeout(250); check(await look(), 'Collect all'); await page.waitForTimeout(1500); }
+  const burst = await page.evaluate(async () => {
+    const { chestBurst } = await import('/js/ui_burst.js');
+    chestBurst(document.querySelector('#tabs'), 120, { fill: 0.5 });
+    return 1;
+  });
+  check(await look(), 'island chest');
+  const src = await readFile(join(ROOT, 'js', 'ui_burst.js'), 'utf8');
+  assert(!/chest-lid|chest-box/.test(src), 'placeholder chest markup still in ui_burst.js');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+for (const [w, h, fs] of [[360, 640, 100], [390, 700, 100], [411, 780, 100], [412, 915, 100], [411, 780, 125]]) {
+  await test(`Ring result card fits (Eugene 21 Dec, ${w}x${h}${fs !== 100 ? `, text ${fs}%` : ''}): both buttons fully on screen and tappable without scrolling, nothing clipped, win and close-call`, async () => {
+    const { page, ctx, errors } = await openPage(BASE, { width: w });
+    await page.setViewportSize({ width: w, height: h });
+    if (fs !== 100) await page.addStyleTag({ content: `html { font-size: ${fs}% !important; }` });
+    await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 15; });
+    await page.click('#tabs .tab[data-tab="ring"]');
+    await page.waitForTimeout(150);
+    await page.click('#ring-roster .creature-card');
+    await page.click('#btn-spar');
+    const seen = new Set();
+    for (let i = 0; i < 16 && seen.size < ((w === 360 || (w === 411 && fs === 100)) ? 2 : 1); i++) {
+      await page.waitForSelector('#fight-result', { timeout: 20000 });
+      await page.waitForTimeout(650); // the card's pop-in has settled
+      const r = await page.evaluate(() => {
+        const card = document.getElementById('fight-result'), C = card.getBoundingClientRect();
+        const box = s => {
+          const e = document.querySelector(s), R = e.getBoundingClientRect();
+          const hit = document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2);
+          return { top: R.top, bottom: R.bottom, left: R.left, right: R.right, hit: !!hit && (hit === e || e.contains(hit)) };
+        };
+        return { win: card.classList.contains('win'), card: { top: C.top, bottom: C.bottom }, again: box('#fight-again'), leave: box('#fight-leave'), vh: innerHeight, vw: innerWidth };
+      });
+      for (const k of ['again', 'leave']) {
+        const b = r[k];
+        assert(b.top >= 0 && b.bottom <= r.vh && b.left >= 0 && b.right <= r.vw, `${k} button off screen: ${JSON.stringify(b)} vh ${r.vh}`);
+        assert(b.top >= r.card.top && b.bottom <= r.card.bottom, `${k} button clipped by the card: ${JSON.stringify(b)} card ${JSON.stringify(r.card)}`);
+        assert(b.hit, `${k} button is covered (not tappable): ${JSON.stringify(b)}`);
+      }
+      if (process.env.MFT_TWILIGHT_SHOTS && w === 411 && fs === 100 && r.win) await page.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(n => n.remove()));
+      if (process.env.MFT_TWILIGHT_SHOTS && w === 411 && fs === 100 && r.win) await page.screenshot({ path: join(process.env.MFT_TWILIGHT_SHOTS, 'ring-victory-411x780.png') });
+      seen.add(r.win ? 'win' : 'close');
+      if (seen.size < ((w === 360 || (w === 411 && fs === 100)) ? 2 : 1)) { await page.click('#fight-again'); await page.waitForTimeout(50); }
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert(overflow <= 1, `overflows by ${overflow}px`);
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  });
+}
 
 for (const w of [360, 390]) {
   await test(`ship item 17 (${w}px): the Island tab opens on one habitat full screen: big wandering creatures (about half the screen), one floating Collect, World one tap away; transform-only motion; no overflow`, async () => {
