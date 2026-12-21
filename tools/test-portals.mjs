@@ -28,7 +28,12 @@ const SDK_STUB = `window.__cg = [];
   window.CrazyGames = { SDK: { init: async () => { window.__cg.push('init'); }, game: {
     settings, addSettingsChangeListener: f => listeners.push(f), removeSettingsChangeListener: () => {},
     gameplayStart: () => window.__cg.push('start'), gameplayStop: () => window.__cg.push('stop'),
-    loadingStart: () => {}, loadingStop: () => {}, happytime: () => {} } } };
+    loadingStart: () => {}, loadingStop: () => {}, happytime: () => {} },
+    environment: 'crazygames',
+    // Ads (ADR 0020): an ad that starts, then finishes; records the type and the game's mute switch while it plays.
+    ad: { hasAdblock: async () => false, requestAd: (type, cb) => { window.__cgAds.push(type); cb.adStarted();
+      setTimeout(() => { window.__cgAdMuted.push(document.getElementById('btn-mute')?.getAttribute('aria-pressed')); cb.adFinished(); }, 120); } } } };
+  window.__cgAds = []; window.__cgAdMuted = [];
 })();`;
 
 let failures = 0;
@@ -77,17 +82,34 @@ async function run(browser, name, dir, size) {
   // Accounts, the Store and the dev kit are forced off in a portal copy whatever js/config.js says.
   const sw = await f.evaluate(async () => { const m = await import('config'); return [m.CONFIG.accounts.enabled, m.CONFIG.payments.enabled, m.DEV_KIT_BUILD]; });
   ok(sw.every(v => v === false), 'accounts, payments or the dev kit on in a portal copy: ' + sw);
-  // First hatch, through Cinder's tour (the same taps a new keeper makes).
-  const taps = 3;
-  await f.click('#tut-next'); await f.click('#tut-next');
+  // Cinder's six-action first run on the habitat home screen (ship items 16f, 17): collect, free egg, hatch, pick two,
+  // fuse (the guided first fusion), place. The same taps a new keeper makes.
+  const taps = await f.evaluate(async () => (await import('config')).CONFIG.tutorial.hatchTaps);
+  const go = async () => { await f.waitForSelector('#tut-go', { timeout: 8000 }); await f.click('#tut-go'); await f.waitForTimeout(300); };
+  await f.click('#tut-next');
   await f.waitForFunction(() => !document.querySelector('#btn-collect')?.disabled, null, { timeout: 8000 });
   await f.click('#btn-collect'); await f.waitForTimeout(300);
-  await f.click('#tut-go'); await f.waitForTimeout(300);
-  await f.click('#tut-next');
-  await f.click('#tabs .tab[data-tab="shop"]'); await f.waitForTimeout(300);
+  await go(); // to the Shop
   await f.click('#buy-egg'); await f.waitForSelector('#hatch:not(.hidden)');
   for (let i = 0; i < taps; i++) { await f.click('#hatch-egg', { force: true }); await f.waitForTimeout(150); }
   await f.waitForSelector('#hatch-done', { state: 'visible', timeout: 8000 }); await f.click('#hatch-done'); await f.waitForTimeout(300);
+  await go(); // to Fusion
+  for (const i of [0, 1]) { await f.locator('#den-roster .creature-card').nth(i).click(); await f.waitForTimeout(250); }
+  const fusions0 = await f.evaluate(async () => (await import('state')).S.counters.fusions);
+  await f.click('#btn-fuse'); await f.waitForTimeout(300);
+  // The helix and the reveal card take a tap to close; Cinder's button waits for the fusion to finish.
+  const closeReveal = async () => {
+    const ok = await f.$('.fr-ok');
+    if (ok && await ok.isVisible()) { await ok.click({ force: true }); return; }
+    if (await f.$('#fusion-reveal')) await f.click('#fusion-reveal', { force: true, position: { x: 20, y: 20 } }).catch(() => {});
+  };
+  for (let i = 0; i < 60 && !(await f.$('#tut-go')); i++) { await closeReveal(); await f.waitForTimeout(400); }
+  for (let i = 0; i < 10 && await f.$('#fusion-reveal'); i++) { await closeReveal(); await f.waitForTimeout(400); }
+  await go(); // back to the island
+  if (await f.$('#btn-autoplace')) { await f.click('#btn-autoplace'); await f.waitForTimeout(300); }
+  await f.waitForSelector('#tut-next', { timeout: 8000 }); await f.click('#tut-next'); await f.waitForTimeout(300);
+  const tour = await f.evaluate(async () => { const { S } = await import('state'); return { done: S.tutorial.done, fusions: S.counters.fusions, overlay: !!document.getElementById('tut') }; });
+  ok(tour.done && !tour.overlay && tour.fusions === fusions0 + 1, 'the first run (guided fusion) did not finish: ' + JSON.stringify(tour));
   // The full card's 1024 px picture comes out of its pack (portal copies only): open the new creature's card.
   const hatched = await f.evaluate(async () => Object.keys((await import('state')).S.creatures).length);
   ok(hatched >= 1, 'no creature after the hatch: ' + hatched);
@@ -130,6 +152,28 @@ async function run(browser, name, dir, size) {
   if (name === 'crazygames') {
     const calls = await f.evaluate(() => window.__cg.join(','));
     ok(calls === 'init,start,stop,start', 'CrazyGames calls: ' + calls);
+  }
+  // Ads (ADR 0020). CrazyGames: a rewarded ad through the SDK pays +10 essence once; a midgame ad is requested at a
+  // natural break (after the grace sessions); the game mutes while it plays and gets the keeper's sound back.
+  // itch.io: no ad code, no reward buttons.
+  await f.click('#tabs .tab[data-tab="shop"]'); await f.waitForTimeout(400);
+  if (name === 'crazygames') {
+    const e0 = await f.evaluate(async () => (await import('state')).S.resources.essence);
+    ok(await f.$('#ad-essence button[data-ad="essence"]'), 'no rewarded button in the CrazyGames copy');
+    await f.click('#ad-essence button[data-ad="essence"]'); await f.waitForTimeout(600);
+    const e1 = await f.evaluate(async () => (await import('state')).S.resources.essence);
+    ok(e1 === e0 + 10, `the rewarded ad paid ${e1 - e0} essence, want 10`);
+    await f.evaluate(() => { const r = JSON.parse(localStorage.getItem('mft_ads') || '{}'); r.sessions = 3; localStorage.setItem('mft_ads', JSON.stringify(r)); });
+    f = await boot(); // session 4: past the grace sessions
+    await f.waitForTimeout(400);
+    const shown = await f.evaluate(async () => (await import('ads')).breakPoint('ring'));
+    const ads = await f.evaluate(() => ({ types: window.__cgAds.join(','), muted: window.__cgAdMuted.join(','), calls: window.__cg.join(',') }));
+    ok(shown && ads.types === 'midgame', 'the midgame ad was not requested at a break: ' + JSON.stringify(ads));
+    ok(ads.muted === 'true' && await muteState() === false, 'the game was not muted during the ad, or the sound did not come back: ' + JSON.stringify(ads));
+    ok(/stop,start$/.test(ads.calls), 'gameplayStop/Start not sent around the ad: ' + ads.calls);
+  } else {
+    ok(!(await f.$('button[data-ad]')), 'a reward button in the itch.io copy');
+    ok(await f.evaluate(() => import('ads').then(() => 'loaded', () => 'absent')) === 'absent', 'the itch.io copy carries the ads module');
   }
   const overflow = await f.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(overflow <= 1, 'sideways overflow: ' + overflow);
