@@ -44,14 +44,20 @@ function view(hid) {
   return prefs.get(hid);
 }
 function applyView(hid, changes) {
+  if (changes.ids) changes = { ...changes, ids: changes.ids.filter(id => S.creatures[id]?.habitatId === hid) };
   const v = Object.assign(view(hid), changes);
   storeSet('mft_ui_view_' + hid, JSON.stringify(v));
   closeModal();
   sig = '';
   cb.onChange?.();
 }
+// A habitat's favourites are only ever its own residents (Eugene 21 Dec: "the monsters displayed on the home screen
+// aren't locked for their zones"). One that moved out, was sold or was fused away drops out of the set for good.
 function featured(hid) {
-  return view(hid).ids.filter(id => Object.prototype.hasOwnProperty.call(S.creatures, id));
+  const v = view(hid);
+  const keep = v.ids.filter(id => Object.prototype.hasOwnProperty.call(S.creatures, id) && S.creatures[id].habitatId === hid);
+  if (keep.length !== v.ids.length) { v.ids = keep; storeSet('mft_ui_view_' + hid, JSON.stringify(v)); }
+  return keep;
 }
 function zones(hid) {
   const m = openModal(`<h2>Island zones</h2>
@@ -68,10 +74,10 @@ function zones(hid) {
   };
 }
 function display(hid) {
-  const ids = featured(hid), roster = Object.values(S.creatures), max = H().maxCreatures;
+  const ids = featured(hid), roster = creaturesInHabitat(hid), max = H().maxCreatures;
   const m = openModal(`<h2>Display monsters</h2>
-    <p>Pick up to ${max} favourites in display order for ${esc(S.habitats[hid].name)}. They keep earning in their own habitats.</p>
-    <div class="tw-grid tw-picks">${roster.map(c => `<button data-pick="${esc(c.id)}"><span class="art"></span>${esc(displayName(c))}<small>Lv ${c.level} · ${esc(c.rarity)}</small></button>`).join('') || 'Hatch an egg to meet your first monster.'}</div>
+    <p>Pick up to ${max} of ${esc(S.habitats[hid].name)}'s residents to show here, in display order.</p>
+    <div class="tw-grid tw-picks">${roster.map(c => `<button data-pick="${esc(c.id)}"><span class="art"></span>${esc(displayName(c))}<small>Lv ${c.level} · ${esc(c.rarity)}</small></button>`).join('') || 'No monsters live here yet. Move one in from the World map.'}</div>
     <div class="tw-actions"><button class="tw-close">Cancel</button><button id="hm-auto">Auto</button><button id="hm-apply" class="primary"></button></div>`);
   const items = [...m.querySelectorAll('[data-pick]')], apply = m.querySelector('#hm-apply');
   function refresh() {
