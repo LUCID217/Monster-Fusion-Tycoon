@@ -11738,7 +11738,7 @@ await test('element effects (Eugene 22 Dec): every monster has the new effect of
   const r = await page.evaluate(async () => {
     const { ART } = await import('/js/art_assets.js'); const { generateCreatureArt } = await import('/js/art.js'); const Cr = await import('/js/creature.js');
     const els = ['ember', 'stone', 'frost', 'tide', 'grove'], bad = [], used = new Set();
-    for (const element of els) for (const type of ['beast', 'avian', 'crawler', 'construct', 'pouncer']) for (const cls of ['brute', 'guardian', 'tender', 'seer', 'trickster']) {
+    for (const element of els) for (const type of ['beast', 'avian', 'crawler', 'construct', 'wyrm']) for (const cls of ['brute', 'guardian', 'tender', 'seer', 'trickster']) {
       const c = { ...Cr.makeBaseCreature({ element, rarity: 'common', seed: 7 }), type, cls };
       const pic = s => (s.match(/<image href="([^"]+)" data-fx/) || [])[1];
       const a = pic((await generateCreatureArt(c)).svg), k = Object.keys(ART.fx).find(x => ART.fx[x] === a);
