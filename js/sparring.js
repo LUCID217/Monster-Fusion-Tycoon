@@ -69,6 +69,14 @@ export function buyTapCharge(key) {
   return { ok: true };
 }
 
+/** One free charge of `key` (a finished rewarded ad, ADR 0019). Returns { ok } or { ok:false, why }. */
+export function giftTapCharge(key) {
+  if (!Object.prototype.hasOwnProperty.call(CONFIG.shop.tapCharges, key)) return { ok: false, why: 'No such charge.' };
+  if (!S.items || typeof S.items !== 'object') S.items = {};
+  S.items[key] = tapChargesOwned(key) + 1;
+  return { ok: true };
+}
+
 /**
  * Start a fight. The fighter stops earning in its habitat until it's settled.
  * Returns { ok, spar: { id, creatureId, seed }, fighter, rival } or { ok:false, why }.

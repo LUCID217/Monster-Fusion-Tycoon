@@ -579,6 +579,35 @@ export const CONFIG = {
     themeEarnedAtSpecies: 60,
   },
 
+  // Ads (ADR 0019, design store-and-ads section 5; Eugene 21 Dec 2026). js/ads.js is the only code that talks to an ad
+  // provider; js/ui_ads.js loads it after first paint. Counters live under `storageKey`, beside the save, never in it.
+  ads: {
+    enabled: true,              // master switch: false = js/ads.js never loads, no script tag, no ad calls
+    storageKey: 'mft_ads',      // daily reward counts, sessions seen, last interstitial time (no save change)
+    web: {                      // Google H5 Games Ads (Ad Placement API) on our own site
+      enabled: true,
+      client: '',               // AdSense publisher id ("ca-pub-…"): Eugene enters it; agents never do. Empty = web ads off
+      test: true,               // data-adbreak-test="on": Google's test ads. false only after AdSense approves the site
+      consentWaitSec: 8,        // no Google consent message by then: test mode goes on, live mode requests no ads
+      retrySec: [30, 60, 120, 300], // a reward offer that came back empty is asked for again after each wait (last repeats)
+    },
+    crazygames: {
+      noFillWaitSec: 60,        // after an ad that didn't fill, reward buttons hide this long
+    },
+    rewarded: {                 // fixed rewards only: never eggs, fusion rolls, radiant eggs or relics from an ad
+      essence: { amount: 10, perDay: 3 },
+      tapCharge: { key: 'tapX5', perDay: 2 }, // one free tap charge (CONFIG.shop.tapCharges) a watch
+    },
+    interstitial: {
+      everyNthBreak: 3,         // at most every 3rd natural break (a closed Ring result or fusion reveal)
+      minGapSec: 180,           // never within this long of the last one (kept across reloads)
+      maxPerSession: 6,
+      graceSessions: 3,         // none in a keeper's first 3 sessions (page loads with ads on)
+    },
+    fakeSeconds: 3,             // the preview-only fake ad (?ads=fake on localhost or a deploy preview)
+    breakTimeoutSec: 120,       // a provider that never says it is done can't keep the game paused longer than this
+  },
+
   // --------------------------------------------------------------------------
   // UI — presentation timings (not balance)
   // --------------------------------------------------------------------------

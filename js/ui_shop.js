@@ -13,6 +13,7 @@ import { registerTab, tabHTML, fmt, toast, renderResources, renderActiveTab, mou
 import { saveGame } from './save.js';
 import { artImage } from './art.js';
 import { showHatch } from './ui_hatch.js';
+import { adButtonHtml, onAdButton } from './ui_ads.js'; // ADR 0019: hidden whenever no ad can be delivered
 
 registerTab('shop', render);
 
@@ -47,6 +48,7 @@ function render(panel) {
         <div class="dim" style="font-size:.78rem;margin-top:6px" id="radiant-odds">Radiant odds: ${radiantOddsText()}. Rare and better creatures cost real upkeep.</div>
       </div>
     </div>
+    ${adEssenceHtml()}
     ${rotatingShopHtml()}
     <div class="section">
       <h2 style="margin-bottom:2px">🧑‍🤝‍🧑 Staff</h2>
@@ -81,6 +83,7 @@ function render(panel) {
     </details>`, true, JSON.stringify(S.shop))) return; // launch fixes M3: a tick keeps unchanged markup
 
   wireRotatingShop(panel);
+  panel.querySelector('#ad-essence button[data-ad]')?.addEventListener('click', () => onAdButton('essence'));
   panel.querySelector('#buy-egg').addEventListener('click', () => doEgg(null));
   panel.querySelector('#buy-radiant')?.addEventListener('click', () => {
     const res = buyRadiantEgg();
@@ -109,6 +112,12 @@ function render(panel) {
       toast(`${res.item.name} joins the menagerie!`, 'gold');
       saveGame(); renderResources(); renderActiveTab();
     }));
+}
+
+/** Free essence for a rewarded ad (ADR 0019): the whole block is gone when no ad can be delivered. */
+function adEssenceHtml() {
+  const btn = adButtonHtml('essence');
+  return btn ? `<div class="section" id="ad-essence">${btn}</div>` : '';
 }
 
 // --- The rotating monster shop (brief 087) ---------------------------------------------------------------------

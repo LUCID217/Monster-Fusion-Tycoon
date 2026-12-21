@@ -311,8 +311,14 @@ if (PORTAL) {
   }
 }
 for (const name of LAZY_ORDER) if (!(name in sources)) throw new Error(`the lazy module ${name} is not in js/`);
+// Ads (ADR 0019): js/ads.js, the only provider code. Our own site loads it lazily after first paint as its own hashed
+// file (like the Store); the CrazyGames copy carries it inside the page (portals cap the file count); the itch.io copy
+// has no ad code at all (ui_ads.js never imports it there).
+const ADS_FILE = !OFFLINE && !PORTAL;
+if (!('ads' in sources)) throw new Error('js/ads.js is missing');
 for (const [name, src] of Object.entries(sources)) {
   if (!OFFLINE && LAZY.has(name)) continue;
+  if (name === 'ads' && (ADS_FILE || PORTAL === 'itch')) continue;
   imports[name] = 'data:text/javascript;base64,' + Buffer.from(stripComments(bareify(src)), 'utf8').toString('base64');
 }
 if (!OFFLINE && !PORTAL) {
@@ -328,6 +334,10 @@ if (!OFFLINE && !PORTAL) {
     lazyUrl[name] = `${name}.js?v=${sha(bytes)}`;
   }
   imports.ui_store = `./assets/js/${lazyUrl.ui_store}`;
+  const adsBytes = Buffer.from(stripComments(bareify(sources.ads)), 'utf8');
+  put(join(outDir, 'assets', 'js', 'ads.js'), adsBytes);
+  lazyKeep.add('ads.js');
+  imports.ads = `./assets/js/ads.js?v=${sha(adsBytes)}`;
   for (const name of Object.keys(sources)) if (!LAZY.has(name) && /'(net|accounts|payments|ui_account)'/.test(bareify(sources[name]))) throw new Error(`${name} imports a lazy module other than ui_store`);
   prune(join(outDir, 'assets', 'js'), lazyKeep);
 }

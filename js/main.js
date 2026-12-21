@@ -39,6 +39,9 @@ import { initDevKit, tickEconomy } from './devkit.js';
 import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
 import { startEtsao } from './etsao.js';  // ETSAO core: frame-time tiers, idle capping
 import { initPortal, gameplayStart, portalName } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
+import { startAdsSoon } from './ui_ads.js'; // ADR 0019: ads load after first paint; js/ads.js is the only provider code
+import { isHatchOpen } from './ui_hatch.js';
+import { revealOpen } from './ui_fusion_reveal.js';
 import { startIcons } from './ui_icons.js'; // UI finishing pass: every emoji drawn as a journal icon
 
 startIcons();
@@ -245,6 +248,25 @@ function boot() {
   startEtsao();
   initPortal();
   if (document.visibilityState !== 'hidden') gameplayStart(); // the first playable screen is up
+  startAdsSoon({ busy: adBusy, pause: pauseForAd, resume: resumeAfterAd });
+}
+
+/** No interstitial now (ADR 0019): the tutorial (or a keeper who hasn't finished it), a fight, a hatch, a fusion reveal
+ *  or any window open. */
+function adBusy() {
+  const modalOpen = !document.getElementById('modal-backdrop')?.classList.contains('hidden');
+  return tutorialRunning() || !(S.tutorial && S.tutorial.done) || !!activeSpar() || isHatchOpen() || revealOpen() || modalOpen;
+}
+/** While an ad is up the game is paused: the tick stops and the time isn't counted (no away report for an ad). */
+let adPaused = false;
+function pauseForAd() {
+  if (loopId === null) return;
+  clearInterval(loopId); loopId = null; adPaused = true;
+}
+function resumeAfterAd() {
+  if (!adPaused) return;
+  adPaused = false;
+  if (loopId === null && !hiddenAt && document.visibilityState !== 'hidden') { startLoop(); renderResources(); renderActiveTab(); }
 }
 
 // --- The loop ----------------------------------------------------------------
@@ -292,7 +314,7 @@ let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     saveGame();
-    if (loopId !== null) { clearInterval(loopId); loopId = null; hiddenAt = Date.now(); }
+    if (loopId !== null || adPaused) { clearInterval(loopId); loopId = null; hiddenAt = Date.now(); adPaused = false; }
   } else if (otherTabSaved() && document.hasFocus()) reloadForOtherTab(); // brief 072: a stale tab reloads when shown
   else if (loopId === null && hiddenAt) resumeFromHidden();
 });

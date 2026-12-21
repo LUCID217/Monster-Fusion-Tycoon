@@ -21,6 +21,9 @@ function call(name) {
   (ready || Promise.resolve()).then(() => { try { s.game?.[name]?.(); } catch { /* a portal never breaks the game */ } });
 }
 
+/** The portal SDK and the promise of its init (ads.js waits on it), or null when there is no SDK. */
+export function portalSdk() { return sdk() && ready ? { sdk: sdk(), ready } : null; }
+
 /** The portal this copy was built for ('' on our own site). */
 export function portalName() { return document.querySelector('meta[name="mft-portal"]')?.content || ''; }
 

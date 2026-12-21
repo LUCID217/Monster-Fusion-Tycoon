@@ -114,3 +114,11 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Trainer** | One per element island (Ember, Stone, Frost, Tide, Grove; none in the Meadow), standing there once a habitat of that element has a Keeper. Teaches lessons and spends the XP pool (trainers brief, 20 Dec 2026) | `trainerPresent()` (`trainers.js`), `openTrainer()` (`ui_trainers.js`), `CONFIG.trainers` |
 | **Lesson** | An upgrade to a monster's element special (Ring button 4) from its element's trainer, at Lv 5, 10 and 15; the third makes it the element's **signature move**. The first lesson a player ever takes is free | `learnLesson()`, `lessonRank()` (`battle.js`), `creature.skills` `{ id, rank }` |
 | **Mastered** | A monster that has taken all three lessons; its card shows the ⭐ Mastered mark | `isMastered()` (`battle.js`), `.sc-mastered` |
+
+## Ads (ADR 0019)
+| Term | Meaning | In code |
+| --- | --- | --- |
+| **Ad provider** | Who serves the ads on this copy: `web` (Google H5 Games Ads on our own site, needs the publisher id), `crazygames` (the CrazyGames SDK in that portal copy), `none` (itch.io, switches off, blocked script, unknown host) or `fake` (preview only, `?ads=fake` on localhost or a deploy preview) | `adProvider()` (`ads.js`) |
+| **Rewarded ad** | An ad the keeper chooses with a button that names a fixed reward first (+10 essence, 3 a day; a free ×5 tap charge, 2 a day); paid once, only when watched to the end; the button is hidden when no ad can be delivered | `rewardedReady()`, `showRewarded()`, `adButtonHtml()` (`ui_ads.js`), `CONFIG.ads.rewarded` |
+| **Natural break / interstitial** | Closing a Ring result or a fusion reveal; an interstitial may show there under the pacing rules (every 3rd break, 180 s apart, 6 a session, not in the first 3 sessions, never while busy) | `breakPoint()`, `CONFIG.ads.interstitial` |
+| **Ad-free pass** | Hook for a paid pass (none exists): rewards without the ad, no breaks | `adFree()` |

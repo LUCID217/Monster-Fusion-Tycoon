@@ -11,6 +11,7 @@ import {
   registerTab, tabHTML, cardsKey, creatureCard, showCreatureModal, fmt, esc, toast, renderResources, warmSoon, currentTab, COIN, ESS, REL } from './ui.js';
 import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf, speciesName } from './creature.js';
 import { saveGame } from './save.js';
+import { breakPoint } from './ui_ads.js';
 import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix } from './ui_fusion_reveal.js';
 
 registerTab('den', render);
@@ -230,7 +231,7 @@ function renderPending(panel) {
 function startReveal() {
   const q = queuedReveal; queuedReveal = null;
   const c = q && S.creatures[q.id];
-  if (c) playFusionReveal(c, { isNew: q.isNew });
+  if (c) playFusionReveal(c, { isNew: q.isNew }).then(closed => { if (closed) breakPoint('fusion'); }); // ADR 0019: a natural break
 }
 
 /** Called from the main loop when a fusion resolves, so any tab can toast it. */

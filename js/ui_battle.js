@@ -26,6 +26,7 @@ import { allowanceText, refillsInMs, spanText, clockBehind, CLOCK_MOVED_BACK } f
 /** When the next paid win comes (brief 076: the 4-hour clock); while the clock guard holds, that it moved back (brief 079). */
 const refillText = () => (clockBehind() ? `on hold, ${CLOCK_MOVED_BACK}` : `in ${spanText(refillsInMs('paidWins'))}`);
 import { saveGame } from './save.js';
+import { adButtonHtml, onAdButton, breakPoint } from './ui_ads.js'; // ADR 0019
 import { displayName } from './creature.js';
 import { xpFightsLeft } from './growth.js';
 
@@ -92,6 +93,7 @@ function render(panel) {
       saveGame(); renderResources(); render(panel);
       return;
     }
+    if (e.target.closest('button[data-ad]')) { onAdButton('tapCharge'); return; }
     const use = e.target.closest('button[data-use]');
     if (use) { pickedCharge = use.dataset.use === '' ? null : use.dataset.use; render(panel); }
   });
@@ -115,6 +117,7 @@ function chargesHtml() {
     <div class="dim" style="font-size:.74rem">One fight each: every tap on the energy bar adds ×N energy (up to
       ${T.energyCapPerAction}⚡ a move). Used up when the fight starts.</div>
     <div class="charge-grid">${rows}</div>
+    ${adButtonHtml('tapCharge')}
   </div>`;
 }
 
@@ -213,11 +216,14 @@ function startFight(fighter) {
     root.querySelector('#specials').remove();
     root.querySelector('#fight-hint').closest('.row').remove(); // the banner carries the buttons now
     root.insertAdjacentHTML('beforeend', won ? winBanner(b, res) : closeBanner(b, res));
-    root.querySelector('#fight-leave').addEventListener('click', closeModal);
+    // Closing the result is a natural break (ADR 0019): an interstitial may show there, never during the fight.
+    root.querySelector('#fight-leave').addEventListener('click', () => { closeModal(); breakPoint('ring'); });
     root.querySelector('#fight-again').addEventListener('click', () => {
       closeModal();
-      const again = S.creatures[b.you.c.id];
-      if (again) startFight(again);
+      breakPoint('ring').then(() => {
+        const again = S.creatures[b.you.c.id];
+        if (again) startFight(again);
+      });
     });
   };
 
