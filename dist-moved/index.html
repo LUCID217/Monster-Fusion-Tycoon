@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="c850abd803" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="50763ad207" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -23,25 +23,28 @@
 
 :root {
   color-scheme: dark;
-  /* Ship item 17 palette (Eugene, 20 Dec 2026): navy #10132E, indigo #242451, glass #403D70, gold #FFD477, ivory
-     #FFF4DB, cyan #68E5FF (magic, fusion), mint #75E6AB (income), coral #FF807A (warnings). */
-  --sky-0: #10132e;    /* the top of the sky: navy */
-  --sky-1: #161a40;
-  --sky-2: #242451;    /* indigo */
-  --sky-3: #403d70;    /* the glass haze at the horizon */
+  /* PALETTE: TWILIGHT IS THE BASE (Eugene's pick, 20 Dec 2026: violet dusk, lilac haze, violet glass panels). The sky,
+     panels, glass and depth colours below stay in that violet family. The ship item 17 list (gold #FFD477, ivory
+     #FFF4DB, cyan #68E5FF magic and fusion, mint #75E6AB income, coral #FF807A warnings) sets the ACCENTS only. Its
+     navy/indigo background values (#10132E, #242451, #403D70) were applied to the sky once and turned the twilight
+     into a navy night (21 Dec, reverted): never use them for the sky or panels. */
+  --sky-0: #0f0a2e;    /* the top of the sky */
+  --sky-1: #22185a;
+  --sky-2: #3b2474;    /* violet dusk */
+  --sky-3: #5a3a8c;    /* the lilac haze at the horizon */
   --vellum: rgba(8, 4, 30, .42);   /* sunken wells and tracks */
-  --paper: #2c2b5e;    /* a glass panel, as an opaque colour (its lightest point over the sky) */
-  --paper-2: #34336a;  /* a glass slip or card on a panel */
-  --paper-3: #403d70;  /* a slip under the finger */
-  --glass: linear-gradient(168deg, rgba(64, 61, 112, .62) 0%, rgba(36, 36, 81, .7) 100%), rgba(36, 36, 81, .5);
-  --glass-2: linear-gradient(168deg, rgba(64, 61, 112, .55), rgba(36, 36, 81, .55)), rgba(16, 19, 46, .35);
-  --glass-3: linear-gradient(168deg, rgba(84, 80, 140, .7), rgba(64, 61, 112, .7)), rgba(36, 36, 81, .6);
-  --rule: rgba(255, 244, 219, .14); /* hairlines and quiet borders on glass */
+  --paper: #33296a;    /* a glass panel, as an opaque colour (its lightest point over the sky) */
+  --paper-2: #3d3279;  /* a glass slip or card on a panel */
+  --paper-3: #4a3e8c;  /* a slip under the finger */
+  --glass: linear-gradient(168deg, rgba(150, 130, 230, .26) 0%, rgba(86, 66, 170, .22) 38%, rgba(30, 20, 78, .62) 100%), rgba(28, 20, 72, .58);
+  --glass-2: linear-gradient(168deg, rgba(170, 150, 240, .20), rgba(60, 44, 130, .30)), rgba(40, 30, 96, .55);
+  --glass-3: linear-gradient(168deg, rgba(190, 170, 255, .28), rgba(80, 60, 160, .34)), rgba(52, 40, 116, .6);
+  --rule: rgba(196, 178, 255, .24); /* hairlines and quiet borders on glass */
   --rim: rgba(255, 212, 119, .55);   /* the thin warm-gold rim */
-  --rim-soft: rgba(255, 212, 119, .14);
+  --rim-soft: rgba(255, 212, 119, .22);
   --glow: 0 0 14px rgba(170, 140, 255, .22);
   --ink: #fff4db;       /* cream-white body text */
-  --ink-dim: #d4cfe6;   /* quiet text: still AA on the lightest glass */
+  --ink-dim: #d8cdf2;   /* quiet text: still AA on the lightest glass */
   --brass: #ffd477;     /* the gold accent: text, rims, active marks */
   --brass-hi: #ffe2a0;
   --good: #75e6ab;
@@ -63,11 +66,11 @@
   --depth-edge: 4px;
   --depth-edge-sm: 3px;
   --depth-edge-x: 1px;
-  --depth-edge-color: #0c0f26;   /* a panel's lip */
+  --depth-edge-color: #150e3a;   /* a panel's lip */
   --depth-edge-accent: #8a5a14;               /* the edge under a gold button */
   --depth-edge-tab: #b98a34;    /* the open tab's and the Ring rope's edge (gold) */
-  --surface-lo: #242451;
-  --card-lo: #2a2a5c;
+  --surface-lo: #2a2160;
+  --card-lo: #2e2468;
   --depth-shadow-rgb: 6, 2, 24;
   --depth-shadow: 0 6px 18px rgba(6, 2, 24, .42);
   --depth-shadow-lg: 0 16px 40px rgba(6, 2, 24, .6);
@@ -1439,7 +1442,13 @@ a { color: var(--crystal); }
 .hm-stage { position: relative; isolation: isolate; z-index: 0; overflow: hidden; outline: none; touch-action: pan-y;
   height: calc(100vh - 62px - 76px - env(safe-area-inset-bottom)); height: calc(100dvh - 62px - 76px - env(safe-area-inset-bottom));
   min-height: 460px; margin: -14px -14px 14px; border-radius: 0 0 26px 26px;
-  background: radial-gradient(ellipse 90% 55% at 50% 30%, rgba(117, 96, 220, .35), transparent 70%), radial-gradient(ellipse 120% 50% at 50% 100%, rgba(255, 128, 122, .14), transparent 70%); }
+  /* Twilight like the concept: deep blue-violet at the top easing to a warm violet-pink glow at the horizon. */
+  background: radial-gradient(ellipse 120% 45% at 50% 82%, rgba(255, 150, 190, .42), rgba(196, 110, 200, .22) 45%, transparent 75%),
+    linear-gradient(180deg, rgba(28, 24, 88, .35) 0%, rgba(46, 36, 120, .45) 30%, rgba(74, 47, 142, .7) 60%, rgba(122, 74, 166, .9) 82%, #9a5ab0 100%); } /* see-through at the top: the page's star tile shows */
+.hm-cloud.c, .hm-cloud.d { width: 62%; height: 90px; bottom: auto; filter: none;
+  background: radial-gradient(ellipse at 50% 55%, rgba(255, 196, 228, .72), rgba(214, 150, 226, .4) 50%, transparent 72%); }
+.hm-cloud.c { left: -26%; top: 44%; animation-duration: 30s; }
+.hm-cloud.d { right: -28%; top: 52%; animation-duration: 38s; animation-direction: alternate-reverse; }
 @media (max-width: 640px) { .hm-stage { margin: -10px -10px 12px; } }
 .hm-sky { position: absolute; inset: 0; pointer-events: none; }
 .hm-moon { position: absolute; left: 12%; top: 17%; width: 34px; height: 34px; border-radius: 50%; box-shadow: 9px -5px 0 0 #fff4db; transform: rotate(-20deg); opacity: .9; filter: drop-shadow(0 0 10px rgba(255, 212, 119, .6)); }
@@ -1496,8 +1505,8 @@ a { color: var(--crystal); }
 @media (prefers-reduced-motion: reduce) { .hm-stage *, .hm-stage *::after, .hm-stage { animation: none !important; } }
 .home-bar { display: flex; justify-content: flex-start; margin-bottom: 8px; }
 
-/* Ship item 17 palette pass: fewer panel borders (spacing and brightness separate them); rarity colours stay on the
-   creatures; magic and fusion read cyan. */
+/* Ship item 17 palette pass (accents only; the twilight sky and panels stay, see PALETTE in :root): fewer panel
+   borders (spacing and brightness separate them); rarity colours stay on the creatures; magic and fusion read cyan. */
 .section, .faux3d .section { border-color: transparent; }
 .money-card, .manage-row, .move, .den-result, .charges, .stage-card, .fighter, .shop-item, .objective, .lin-node { border-color: transparent; }
 .htag, .stage-chip, .hb-band { border-color: transparent; }
