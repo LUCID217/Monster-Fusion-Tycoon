@@ -5,7 +5,7 @@ import { S, creaturesInHabitat } from './state.js';
 import { mountArt, esc, fmt, COIN, REL, openModal, closeModal, toast, renderResources } from './ui.js';
 import { chestsTotal, habitatPerSec, perMin, chestCap, keeperNextCost, keeperUnlocked, buyKeeper } from './economy.js';
 import { trainerPresent } from './trainers.js';
-import { KEEPER_ART, TRAINER_ART } from './world_art.js';
+import { KEEPER_ART, TRAINER_ART, ISLAND_PICTURE, ISLAND_FX } from './world_art.js';
 import { creatureHiSrc } from './art.js';
 import { displayName } from './creature.js';
 import { storeGet, storeSet, saveGame } from './save.js';
@@ -256,7 +256,10 @@ async function warmAround(hid) {
     await Promise.all(residentsOf(id).map(async c => { try { const src = await creatureHiSrc(c); if (src) await hiPicture(src).done; } catch { /* asked for on arrival */ } }));
   }
   if (warmed !== key) return;
-  backdrops ||= ['fusion', 'stone'].map(z => picture(getComputedStyle(document.documentElement).getPropertyValue(`--tw-zone-${z}`).trim().replace(/^url\(\s*["']?|["']?\s*\)$/g, '')));
+  if (!backdrops) { // the Fusion and Ring backdrops and the World map
+    backdrops = ['fusion', 'stone'].map(z => picture(getComputedStyle(document.documentElement).getPropertyValue(`--tw-zone-${z}`).trim().replace(/^url\(\s*["']?|["']?\s*\)$/g, '')));
+    for (const src of [ISLAND_PICTURE.src, ISLAND_FX.src]) backdrops.push(picture(src));
+  }
   layer(sceneOf(hid));
   for (const [z, l] of layers) { if (layers.size <= SCENES_KEPT) break; if (z !== wantZone) { layers.delete(z); l.img.remove(); } }
 }
