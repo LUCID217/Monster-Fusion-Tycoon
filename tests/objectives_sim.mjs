@@ -184,3 +184,20 @@ export async function playthrough(page, { minutes = 30, step = 15, trainers = fa
     };
   }, { minutes, step, trainers });
 }
+
+/** clockInit made exact (ship item 11 test): the clock starts at `start` (ms) and moves only by __mftAdvance, and
+ *  Math.random is a seeded stream (mulberry32 of `seed`), so egg rolls and fusion seeds are the same every run. */
+export const clockInitSeeded = (seed, start = Date.UTC(2026, 11, 21, 0, 0, 0)) => ({
+  fn: ({ seed, start }) => {
+    let off = 0;
+    Date.now = () => start + off;
+    window.__mftAdvance = sec => { off += sec * 1000; };
+    let a = seed >>> 0;
+    Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const ids = [];
+    const si = window.setInterval.bind(window);
+    window.setInterval = (...x) => { const id = si(...x); ids.push(id); return id; };
+    window.__mftStopLoops = () => { for (const id of ids) clearInterval(id); ids.length = 0; };
+  },
+  arg: { seed, start },
+});
