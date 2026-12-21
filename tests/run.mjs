@@ -11738,8 +11738,8 @@ await test('menu (review 22 Dec, Lows a and b): a menu tap mid-fight in the Ring
 });
 
 await test('home (review 22 Dec, Low c): with both scene pictures failing, the plain backdrop shows, never the previous island; the scene comes on a later tick, or at once when back online', async () => {
-  let block = true;
-  const { page, ctx, errors } = await openPage(BASE, { home: true, routes: c => c.route(/zone-(ember|frost)[^/]*\.webp/, r => (block ? r.abort() : r.continue())) });
+  let block = /zone-(ember|frost)/;
+  const { page, ctx, errors } = await openPage(BASE, { home: true, routes: c => c.route(/zone-(ember|frost)[^/]*\.webp/, r => (block.test(r.request().url()) ? r.abort() : r.continue())) });
   await homeSetup(page, 2, 3); // Meadow, Ember, Frost
   await page.waitForTimeout(800);
   const look = () => page.evaluate(() => ({ zone: document.getElementById('home-host').dataset.zone, on: [...document.querySelectorAll('.hm-scenes img.on')].map(i => i.src).join(), bg: getComputedStyle(document.querySelector('.hm-scenes')).backgroundImage }));
@@ -11747,18 +11747,14 @@ await test('home (review 22 Dec, Low c): with both scene pictures failing, the p
   await page.click('#hm-next'); await page.waitForTimeout(700);
   let l = await look();
   assert(l.zone === 'ember' && !l.on && l.bg === 'none', 'the previous island is still showing: ' + JSON.stringify(l));
-  block = false;
+  block = /zone-frost/;
   await page.waitForFunction(() => /zone-ember/.test(document.querySelector('.hm-scenes img.on')?.src || ''), null, { timeout: 15000 }); // by itself, on a tick
-  block = true;
-  await page.evaluate(() => { const i = [...document.querySelectorAll('.hm-scenes img')].find(x => /zone-frost/.test(x.src)); window.__frostReady = !!i; });
-  if (!(await page.evaluate(() => window.__frostReady))) {
-    await page.click('#hm-next'); await page.waitForTimeout(500);
-    l = await look();
-    assert(l.zone === 'frost' && !/ember|meadow/.test(l.on + l.bg), 'the previous island is still showing: ' + JSON.stringify(l));
-    block = false;
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await page.waitForFunction(() => /zone-frost/.test(document.querySelector('.hm-scenes img.on')?.src || ''), null, { timeout: 2500 });
-  }
+  await page.click('#hm-next'); await page.waitForTimeout(700);
+  l = await look();
+  assert(l.zone === 'frost' && !l.on && l.bg === 'none', 'the previous island is still showing: ' + JSON.stringify(l));
+  block = /^$/;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(() => /zone-frost/.test(document.querySelector('.hm-scenes img.on')?.src || ''), null, { timeout: 2500 }); // sooner than the 5 s retry
   const odd = errors.filter(e => !/Failed to load resource/.test(e));
   assert(!odd.length, odd.join(' | '));
   await ctx.close();
