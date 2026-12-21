@@ -108,7 +108,7 @@ function build(hid) {
   const at = S.habitatOrder.indexOf(hid);
   host.innerHTML = `
     <div class="hm-sky" aria-hidden="true"><i class="hm-moon"></i>${sparks}</div>
-    <div class="hm-cloud a" aria-hidden="true"></div><div class="hm-cloud b" aria-hidden="true"></div>
+    <div class="hm-cloud c" aria-hidden="true"></div><div class="hm-cloud d" aria-hidden="true"></div><div class="hm-cloud a" aria-hidden="true"></div><div class="hm-cloud b" aria-hidden="true"></div>
     <button class="hm-ground" id="hm-ground" aria-label="Manage ${esc(h.name)}" style="left:${Math.round((W - gw) / 2)}px;top:${gTop}px;${groundStyle(crop, gw)}"></button>
     ${mons.map((c, i) => {
       const [fx, fy, sc] = spots[i];
