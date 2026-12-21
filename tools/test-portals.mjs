@@ -219,8 +219,34 @@ async function sdkCase(browser, dir, { delay = 0, body = SDK_STUB, check }) {
   } finally { timers.forEach(clearTimeout); await ctx.close(); }
 }
 const REWARD = '#ad-essence button[data-ad="essence"]';
+// Review 22 Dec 2026: the home screen's ready-ahead monsters also work where big pictures come out of packs.
+async function homeAhead(page) {
+  await page.evaluate(async () => {
+    const { S } = await import('state'), E = await import('economy'), Cr = await import('creature');
+    S.resources.coins = 1e6;
+    for (const b of ['ember', 'frost']) E.buyHabitat(b);
+    for (const h of S.habitatOrder.slice(1)) { const c = Cr.makeBaseCreature({ element: S.habitats[h].biome, rarity: 'common', seed: 33 }); c.habitatId = h; S.creatures[c.id] = c; }
+    (await import('save')).saveGame();
+  });
+  await page.reload({ waitUntil: 'commit' }); await page.waitForSelector('#hm-next'); await page.waitForTimeout(3500);
+  const hops = await page.evaluate(async () => {
+    const out = [], make = URL.createObjectURL; let made = 0;
+    URL.createObjectURL = b => { made++; return make.call(URL, b); };
+    for (let i = 0; i < 6; i++) {
+      document.querySelector('#hm-next').click();
+      await new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q)));
+      const m = [...document.querySelectorAll('.hm-mon-in')];
+      out.push(!!document.querySelector('.hm-scenes img.on') && m.length > 0 && m.every(x => x.classList.contains('hi')));
+      await new Promise(q => setTimeout(q, 300));
+    }
+    return { out, made };
+  });
+  ok(hops.out.every(Boolean), 'an island or its monsters were not ready at the tap: ' + JSON.stringify(hops));
+  ok(hops.made === 0, `kept pictures were read out of their packs again: ${hops.made}`);
+}
 const essence = page => page.evaluate(async () => (await import('state')).S.resources.essence);
 const SDK_CASES = [
+  ['home screen: islands and monsters ready before the tap', { check: homeAhead }],
   ['SDK script never answers: playable, no reward button', { delay: Infinity, check: async page => {
     await page.waitForTimeout(1500);
     ok(!(await page.$('button[data-ad]')), 'a reward button with no SDK');

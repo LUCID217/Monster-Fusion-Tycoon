@@ -11689,6 +11689,104 @@ await test('home (Eugene 22 Dec): the scenery is always the habitat\'s own eleme
   await ctx.close();
 });
 
+await test('menu (Eugene 22 Dec): a menu tap always answers: it leaves the Ring tour and opens the tab; in the first tour Cinder says why; after the tours every tab opens', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
+  await homeSetup(page, 2, 2);
+  const tap = async name => { // a real tap at the button's place, whatever lies over it
+    const at = await page.$eval(`#tabs [data-tab=${name}]`, b => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await page.mouse.click(at[0], at[1]); await page.waitForTimeout(250);
+    return page.evaluate(() => document.querySelector('.panel.active').id.slice(4));
+  };
+  for (const t of ['den', 'shop', 'collection', 'objectives', 'menagerie']) assert(await tap(t) === t, `the ${t} button did nothing`);
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); Object.assign(S.battle.tour, { done: false, step: 0 }); (await import('/js/ui_tutorial.js')).startRingTour(); });
+  await page.waitForTimeout(300);
+  assert(await page.$('#tut-bubble'), 'the Ring tour did not start');
+  assert(await tap('shop') === 'shop' && !(await page.$('#tut')), 'a menu tap did not leave the Ring tour');
+  assert(await tap('ring') === 'ring' && !(await page.$('#tut')), 'the Ring tour came back by itself');
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); Object.assign(S.tutorial, { done: false, giftGiven: false, step: 0, base: null }); (await import('/js/ui.js')).switchTab('menagerie'); (await import('/js/ui_tutorial.js')).startTutorial(); });
+  await page.waitForTimeout(300);
+  await tap('objectives');
+  assert(/Skip tutorial/.test(await page.$eval('#tut-hint', p => p.textContent)), 'a menu tap in the first tour gave no answer');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('menu (review 22 Dec, Lows a and b): a menu tap mid-fight in the Ring tour leaves the fight with no reward or penalty and opens the tab; a tap on the window over the menu does not', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { keepRingTour: true });
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 120; });
+  await page.click('#tabs .tab[data-tab="ring"]'); await page.waitForSelector('#tut-next');
+  await page.click('#tut-next'); await page.waitForTimeout(150);
+  await page.click('#ring-roster .creature-card'); await page.waitForSelector('#ring-pick .moves'); await page.waitForTimeout(350);
+  await page.click('#tut-next'); await page.waitForTimeout(250);
+  await page.click('#btn-spar'); await page.waitForSelector('#fight'); await page.waitForTimeout(400);
+  const rec = () => page.evaluate(async () => { const { S } = await import('/js/state.js'); const b = S.battle; return { active: !!b.active, n: b.wins + b.losses, streak: b.streak, ess: S.resources.essence }; });
+  const b0 = await rec();
+  assert(b0.active && await page.$('#tut-bubble'), 'no fight under the tour: ' + JSON.stringify(b0));
+  const [x, y] = await page.$eval('#tabs [data-tab=shop]', b => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  // The window stretched over the menu: a tap there belongs to the window.
+  await page.evaluate(() => { document.getElementById('modal').style.cssText = 'height:100vh;max-height:none;border-radius:0'; });
+  await page.mouse.click(x, y); await page.waitForTimeout(250);
+  assert(await page.$('#tut') && (await rec()).active, 'a tap on the window was taken for a menu tap');
+  await page.evaluate(() => { document.getElementById('modal').style.cssText = ''; });
+  await page.mouse.click(x, y); await page.waitForTimeout(700);
+  const r = await page.evaluate(() => ({ tab: document.querySelector('.panel.active').id, tut: !!document.getElementById('tut'), open: !document.getElementById('modal-backdrop').classList.contains('hidden') }));
+  const b1 = await rec();
+  assert(r.tab === 'tab-shop' && !r.tut && !r.open, 'the fight window stayed over the Shop: ' + JSON.stringify(r));
+  assert(!b1.active && b1.n === b0.n && b1.streak === b0.streak && b1.ess === b0.ess, 'leaving cost or paid something: ' + JSON.stringify([b0, b1]));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('home (review 22 Dec, Low c): with both scene pictures failing, the plain backdrop shows, never the previous island; the scene comes on a later tick, or at once when back online', async () => {
+  let block = true;
+  const { page, ctx, errors } = await openPage(BASE, { home: true, routes: c => c.route(/zone-(ember|frost)[^/]*\.webp/, r => (block ? r.abort() : r.continue())) });
+  await homeSetup(page, 2, 3); // Meadow, Ember, Frost
+  await page.waitForTimeout(800);
+  const look = () => page.evaluate(() => ({ zone: document.getElementById('home-host').dataset.zone, on: [...document.querySelectorAll('.hm-scenes img.on')].map(i => i.src).join(), bg: getComputedStyle(document.querySelector('.hm-scenes')).backgroundImage }));
+  assert((await look()).on || (await look()).bg !== 'none', 'the Meadow is not showing');
+  await page.click('#hm-next'); await page.waitForTimeout(700);
+  let l = await look();
+  assert(l.zone === 'ember' && !l.on && l.bg === 'none', 'the previous island is still showing: ' + JSON.stringify(l));
+  block = false;
+  await page.waitForFunction(() => /zone-ember/.test(document.querySelector('.hm-scenes img.on')?.src || ''), null, { timeout: 15000 }); // by itself, on a tick
+  block = true;
+  await page.evaluate(() => { const i = [...document.querySelectorAll('.hm-scenes img')].find(x => /zone-frost/.test(x.src)); window.__frostReady = !!i; });
+  if (!(await page.evaluate(() => window.__frostReady))) {
+    await page.click('#hm-next'); await page.waitForTimeout(500);
+    l = await look();
+    assert(l.zone === 'frost' && !/ember|meadow/.test(l.on + l.bg), 'the previous island is still showing: ' + JSON.stringify(l));
+    block = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForFunction(() => /zone-frost/.test(document.querySelector('.hm-scenes img.on')?.src || ''), null, { timeout: 2500 });
+  }
+  const odd = errors.filter(e => !/Failed to load resource/.test(e));
+  assert(!odd.length, odd.join(' | '));
+  await ctx.close();
+});
+
+await test('home (Eugene 22 Dec): the next and previous islands and their monsters are ready before the tap; a change shows at once; at most 4 full scenes are kept', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
+  await homeSetup(page, 2, 4);
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const Cr = await import('/js/creature.js');
+    for (const h of S.habitatOrder.slice(1)) { const c = Cr.makeBaseCreature({ element: S.habitats[h].biome, rarity: 'common', seed: 33 }); c.habitatId = h; S.creatures[c.id] = c; }
+    (await import('/js/save.js')).saveGame();
+  });
+  await page.reload(); await page.waitForSelector('#hm-next'); await page.waitForTimeout(2500);
+  const r = await page.evaluate(async () => {
+    document.querySelector('#hm-next').click();
+    await new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q)));
+    const on = document.querySelector('.hm-scenes img.on');
+    return { zone: document.querySelector('#home-host').dataset.zone, on: on && on.src, hi: [...document.querySelectorAll('.hm-mon-in')].every(m => m.classList.contains('hi')) };
+  });
+  assert(r.on && r.on.includes('zone-' + r.zone), 'the next island was not ready: ' + JSON.stringify(r));
+  assert(r.hi, 'its monsters were not ready');
+  for (let i = 0; i < 6; i++) { await page.click('#hm-next'); await page.waitForTimeout(400); }
+  assert((await page.$$('.hm-scenes img')).length <= 4, 'too many full scenes kept');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('home (Eugene 22 Dec): an element habitat shows and offers only its own residents of its own element; a Meadow shows any; nobody is moved', async () => {
   const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
   await homeSetup(page, 3, 2);

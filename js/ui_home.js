@@ -5,12 +5,13 @@ import { S, creaturesInHabitat } from './state.js';
 import { mountArt, esc, fmt, COIN, REL, openModal, closeModal, toast, renderResources } from './ui.js';
 import { chestsTotal, habitatPerSec, perMin, chestCap, keeperNextCost, keeperUnlocked, buyKeeper } from './economy.js';
 import { trainerPresent } from './trainers.js';
-import { KEEPER_ART, TRAINER_ART } from './world_art.js';
-import { creatureHiSrc } from './art.js';
+import { KEEPER_ART, TRAINER_ART, ISLAND_PICTURE, ISLAND_FX } from './world_art.js';
+import { creatureHiSrc, creatureHiUrl } from './art.js';
 import { displayName } from './creature.js';
 import { storeGet, storeSet, saveGame } from './save.js';
 import { zoneOfBiome, menagerieView, worldOn } from './ui_world.js';
 import { dense } from './etsao.js';
+import { tapShield } from './ui_burst.js';
 
 const H = () => CONFIG.ui.home;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -70,13 +71,17 @@ function featured(hid) {
 }
 /** Zones: go to your habitat of an element (22 Dec 2026; it used to repaint the scenery, which put monsters on islands
  *  of the wrong element). An element with no habitat yet leads to Build. */
+function livingNote(id) {
+  const all = creaturesInHabitat(id).length, here = islandResidents(id).length;
+  return here === all ? `${all} living here` : `${all} living here, ${here} on show`;
+}
 function zones(hid) {
   const by = Object.fromEntries(Object.keys(scenes).map(z => [z, S.habitatOrder.filter(id => sceneOf(id) === z)]));
   const tile = (z, id, name, note) => `<button ${id ? `data-home="${esc(id)}" aria-pressed="${id === hid}"` : `data-build="${z}"`}>
       <span class="tw-scene" data-zone="${z}"></span>${esc(name)}<small>${note}</small></button>`;
   const m = openModal(`<h2>Go to an island</h2>
     <div class="tw-grid">${Object.entries(scenes).map(([z, label]) => by[z].length
-      ? by[z].map(id => tile(z, id, S.habitats[id].name, `${creaturesInHabitat(id).length} living here`)).join('')
+      ? by[z].map(id => tile(z, id, S.habitats[id].name, livingNote(id))).join('')
       : tile(z, null, label, 'Not built yet')).join('')}</div>
     <button class="tw-close">Close</button>`);
   m.querySelector('.tw-close').onclick = closeModal;
@@ -116,9 +121,9 @@ function keeperWindow(hid) {
       ${next ? `<button id="hm-hire" class="primary" ${open && canPay(next) ? '' : 'disabled'}>${lv ? 'Level up' : 'Hire'} · ${costText(next)}</button>` : ''}</div>`);
   m.querySelector('.tw-close').onclick = closeModal;
   const hire = m.querySelector('#hm-hire');
-  if (hire) hire.onclick = () => {
+  if (hire) hire.onclick = e => {
     if (hire.disabled) return;
-    hire.disabled = true;
+    hire.disabled = true; tapShield(e); // a quick second tap lands nowhere once the window has closed
     const had = trainerPresent(h.biome), res = buyKeeper(h);
     if (!res.ok) { hire.disabled = false; return toast(res.why, 'bad'); }
     toast(`🧑‍🌾 ${esc(h.name)}'s Keeper is now level ${res.level}: chest holds ${fmt(chestCap(h))}.`, 'gold');
@@ -130,7 +135,7 @@ function display(hid) {
   const ids = featured(hid), roster = islandResidents(hid), max = H().maxCreatures;
   const m = openModal(`<h2>Display monsters</h2>
     <p>Pick up to ${max} of ${esc(S.habitats[hid].name)}'s residents to show here, in display order.</p>
-    <div class="tw-grid tw-picks">${roster.map(c => `<button data-pick="${esc(c.id)}"><span class="art"></span>${esc(displayName(c))}<small>Lv ${c.level} · ${esc(c.rarity)}</small></button>`).join('') || 'No monsters live here yet. Move one in from the World map.'}</div>
+    <div class="tw-grid tw-picks">${roster.map(c => `<button data-pick="${esc(c.id)}"><span class="art"></span>${esc(displayName(c))}<small>Lv ${c.level} · ${esc(c.rarity)}</small></button>`).join('') || (creaturesInHabitat(hid).length ? `Only ${esc(scenes[sceneOf(hid)])} monsters show on this island. The others living here still earn coins.` : 'No monsters live here yet. Move one in from the World map.')}</div>
     <div class="tw-actions"><button class="tw-close">Cancel</button><button id="hm-auto">Auto</button><button id="hm-apply" class="primary"></button></div>`);
   const items = [...m.querySelectorAll('[data-pick]')], apply = m.querySelector('#hm-apply');
   function refresh() {
@@ -178,6 +183,130 @@ function residentsOf(hid) {
   return islandResidents(hid).slice().sort((a, b) => R.indexOf(b.rarity) - R.indexOf(a.rarity)).slice(0, H().maxCreatures);
 }
 
+// --- Scenery and big pictures, ready before they are needed (Eugene 22 Dec: "0.5-1.5 sec load time between changes") ---
+// This habitat's scene and its neighbours' are kept as decoded <img> layers, and the neighbours' residents' big pictures
+// are decoded too, so an arrow, swipe or Zones tap only fades. A scene not here yet shows its 300 px copy at once.
+const SCENE_RETRY_MS = 5000; // a scene that failed is asked for again after this long
+let retryAt = 0;             // 0 = nothing to ask for again
+const SCENES_KEPT = 4, HI_KEPT = 16; // full scenes are ~9 MB each decoded, big creature pictures ~4 MB
+let scenesEl = null, bodyEl = null, wantZone = '';
+const layers = new Map(), smalls = new Map(), hiPics = new Map();
+
+function sceneUrl(zone, small) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(`--zone-${zone}${small ? '-sm' : ''}`).trim();
+  return v.replace(/^url\(\s*["']?|["']?\s*\)$/g, '');
+}
+function picture(src) {
+  const img = new Image();
+  img.decoding = 'async'; img.alt = ''; img.src = src;
+  const p = { img, ready: false };
+  p.done = img.decode().then(() => { p.ready = true; return true; }, () => false);
+  return p;
+}
+function layer(zone) {
+  let l = layers.get(zone);
+  if (l) { layers.delete(zone); layers.set(zone, l); return l; } // most recently used last
+  l = picture(sceneUrl(zone, false));
+  layers.set(zone, l);
+  l.img.setAttribute('aria-hidden', 'true');
+  scenesEl.appendChild(l.img);
+  l.done.then(ok => {
+    if (ok) { if (wantZone === zone) lightUp(zone); } else { layers.delete(zone); l.img.remove(); sceneFailed(zone); }
+  });
+  return l;
+}
+function small(zone) {
+  if (!smalls.has(zone)) {
+    const p = picture(sceneUrl(zone, true));
+    smalls.set(zone, p);
+    p.done.then(ok => { if (!ok) { smalls.delete(zone); sceneFailed(zone); } else if (wantZone === zone && !layers.get(zone)?.ready) soften(zone); });
+  }
+  return smalls.get(zone);
+}
+function soften(zone) {
+  scenesEl.style.backgroundImage = `url("${sceneUrl(zone, true)}")`;
+  for (const l of layers.values()) l.img.classList.remove('on');
+}
+function lightUp(zone) { for (const [z, l] of layers) l.img.classList.toggle('on', z === zone); }
+/** A picture of `zone` failed. With neither one here, the plain backdrop shows, never the previous island; both are
+ *  asked for again on a tick (retryScene) or as soon as the phone is back online. */
+function sceneFailed(zone) {
+  if (zone !== wantZone) return;
+  retryAt = Date.now() + SCENE_RETRY_MS;
+  if (layers.has(zone) || smalls.has(zone)) return; // the other one is here or still coming
+  scenesEl.style.backgroundImage = '';
+  for (const l of layers.values()) l.img.classList.remove('on');
+}
+function retryScene() {
+  if (!retryAt || Date.now() < retryAt || navigator.onLine === false || !host?.isConnected) return;
+  retryAt = 0;
+  showScene(wantZone);
+}
+window.addEventListener('online', () => { if (retryAt) { retryAt = 1; retryScene(); } });
+function showScene(zone) {
+  if (zone === wantZone && layers.get(zone)?.ready) return;
+  if (zone !== wantZone) retryAt = 0;
+  wantZone = zone;
+  if (layer(zone).ready) lightUp(zone);
+  else if (small(zone).ready) soften(zone); // otherwise the last island stays until either picture is here
+}
+/** A creature's big picture, decoded and kept for the next visit; null if it has none. Kept by the picture's own
+ *  address: a portal copy reads it out of a pack, which gives a new blob: address every time it is asked. */
+function hiPicture(c) {
+  const key = creatureHiUrl(c);
+  if (!key) return null;
+  let p = hiPics.get(key);
+  if (p) hiPics.delete(key);
+  else {
+    const fresh = p = { img: null, ready: false, src: '' };
+    p.done = creatureHiSrc(c).then(src => {
+      if (!src) return false;
+      const q = picture(src);
+      fresh.src = src; fresh.img = q.img;
+      return q.done;
+    }).catch(() => false).then(ok => {
+      fresh.ready = ok;
+      if (!ok) { if (hiPics.get(key) === fresh) hiPics.delete(key); letGo(fresh); }
+      return ok;
+    });
+  }
+  hiPics.set(key, p);
+  while (hiPics.size > HI_KEPT) { const [k, old] = hiPics.entries().next().value; hiPics.delete(k); old.done.then(() => letGo(old)); }
+  return p;
+}
+function letGo(p) { if (p.src.startsWith('blob:')) URL.revokeObjectURL(p.src); }
+/** The next idle moment, or after CONFIG.artDelivery.warmIdleMs at the latest (Safari has no idle callback). */
+function idle() {
+  const ms = CONFIG.artDelivery.warmIdleMs;
+  return new Promise(go => { if (typeof requestIdleCallback === 'function') requestIdleCallback(() => go(), { timeout: ms }); else setTimeout(go, ms); });
+}
+const bigPictures = hid => Promise.all(residentsOf(hid).map(c => hiPicture(c)?.done));
+let warmed = '', backdrops = null;
+/** Once this island is up: its neighbours, then every small copy, then the Fusion and Ring backdrops. */
+async function warmAround(hid) {
+  const order = S.habitatOrder, i = order.indexOf(hid), n = order.length;
+  const near = n > 1 ? [...new Set([order[(i + 1) % n], order[(i - 1 + n) % n]])] : [];
+  const key = [hid, ...near.map(id => id + residentsOf(id).map(c => c.id + c.level))].join();
+  if (key === warmed) return;
+  warmed = key;
+  await Promise.all([layers.get(wantZone)?.done, bigPictures(hid)]); // what the player is looking at comes first
+  await idle();
+  if (warmed !== key) return;
+  await Promise.all(Object.keys(scenes).map(z => small(z).done));
+  for (const id of near) {
+    if (warmed !== key) return; // the player has moved on
+    layer(sceneOf(id));
+    await bigPictures(id);
+  }
+  if (warmed !== key) return;
+  if (!backdrops) { // the Fusion and Ring backdrops and the World map
+    backdrops = ['fusion', 'stone'].map(z => picture(getComputedStyle(document.documentElement).getPropertyValue(`--tw-zone-${z}`).trim().replace(/^url\(\s*["']?|["']?\s*\)$/g, '')));
+    for (const src of [ISLAND_PICTURE.src, ISLAND_FX.src]) backdrops.push(picture(src));
+  }
+  layer(sceneOf(hid));
+  for (const [z, l] of layers) { if (layers.size <= SCENES_KEPT) break; if (z !== wantZone) { layers.delete(z); l.img.remove(); } }
+}
+
 function signature(hid, w, h) {
   return [hid, w, h, S.habitatOrder.join(','), S.habitats[hid]?.biome, S.habitats[hid]?.keeper | 0, trainerPresent(S.habitats[hid]?.biome), residentsOf(hid).map(c => `${c.id}:${c.rarity}:${c.level}:${c.type}`).join(',')].join('|');
 }
@@ -189,6 +318,7 @@ function build(hid) {
   const W = host.clientWidth, Hh = host.clientHeight;
   const zone = sceneOf(hid);
   host.dataset.zone = zone;
+  showScene(zone);
   const mons = residentsOf(hid);
   const size = Math.round(Math.min(Hh * (mons.length > 2 ? .28 : .39), W * (H().creatureWidth[mons.length] || H().creatureWidth[1])));
   const spots = standSpots(mons.length, zone);
@@ -201,7 +331,7 @@ function build(hid) {
   }).join('');
   const many = S.habitatOrder.length > 1;
   const at = S.habitatOrder.indexOf(hid);
-  host.innerHTML = `
+  bodyEl.innerHTML = `
     <div class="hm-sky" aria-hidden="true">${sparks}</div>
     <button class="hm-ground" id="hm-ground" aria-label="Manage ${esc(h.name)}"></button>
     ${mons.map((c, i) => {
@@ -230,25 +360,25 @@ function build(hid) {
     upgradePicture(b.querySelector('.hm-hi-box'), c);
   });
   patch(hid);
+  warmAround(hid);
 }
 
 // The stage's creatures are big: after the card picture, the full card's 1024 px picture takes over once decoded
 // (in a box of its own beside the card picture's, which the art module may redraw at any time).
 function upgradePicture(box, c) {
-  Promise.resolve(creatureHiSrc(c)).then(src => {
-    if (!src || !box.isConnected) return;
-    const img = new Image();
-    img.decoding = 'async'; img.alt = ''; img.src = src;
-    img.decode().then(() => {
-      if (!box.isConnected) return;
-      box.replaceChildren(img);
-      box.parentElement.classList.add('hi');
-    }).catch(() => {});
-  }).catch(() => {});
+  const p = hiPicture(c);
+  if (!p) return;
+  const put = () => {
+    if (!box.isConnected) return;
+    box.replaceChildren(p.img.isConnected ? p.img.cloneNode() : p.img); // two of one species share a picture
+    box.parentElement.classList.add('hi');
+  };
+  if (p.ready) put(); else p.done.then(ok => { if (ok) put(); });
 }
 
 /** The two numbers that change on a tick: the chest total on Collect and the habitat's rate. */
 function patch(hid) {
+  retryScene();
   const btn = host.querySelector('#btn-collect');
   const inChests = Math.floor(chestsTotal());
   const label = `Collect ${COIN} ${fmt(inChests)}`;
@@ -256,6 +386,8 @@ function patch(hid) {
   if (btn) btn.disabled = inChests < 1;
   const staffs = host.querySelector('#hm-staffs'), sh = staffHtml(hid);
   if (staffs && staffs.dataset.k !== sh) { staffs.dataset.k = sh; staffs.innerHTML = sh; }
+  const hire = document.getElementById('hm-hire'), up = hire && keeperNextCost(S.habitats[hid]); // an open Keeper window follows the purse
+  if (up) hire.disabled = !(keeperUnlocked() && canPay(up));
   const { net } = habitatPerSec(S.habitats[hid]);
   const rate = host.querySelector('#hm-rate');
   const r = `${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))} ${COIN}/min`;
@@ -312,6 +444,11 @@ export function mountHome(el, callbacks) {
     host = el; sig = '';
     host.className = 'hm-stage' + (reducedMotion() ? ' still' : '');
     host.tabIndex = 0;
+    scenesEl = document.createElement('div'); scenesEl.className = 'hm-scenes'; scenesEl.setAttribute('aria-hidden', 'true');
+    bodyEl = document.createElement('div'); bodyEl.className = 'hm-body';
+    host.replaceChildren(scenesEl, bodyEl);
+    for (const l of layers.values()) scenesEl.appendChild(l.img); // back from another view: still decoded
+    wantZone = '';
     wireSwipe(host);
     if (typeof IntersectionObserver === 'function') {
       io?.disconnect();

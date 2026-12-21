@@ -15,7 +15,7 @@ import { S, reserveCreatures, creaturesInHabitat, habitatCapacity, tutorialFreeE
 import { payFarewellGift } from './wallet.js';
 import { allowanceRefillText } from './limits.js';
 import { saveGame } from './save.js';
-import { switchTab, renderResources, renderActiveTab, toast, fmt, mountArt, COIN, ESS, REL } from './ui.js';
+import { switchTab, renderResources, renderActiveTab, closeModal, toast, fmt, mountArt, COIN, ESS, REL } from './ui.js';
 import { isHatchOpen } from './ui_hatch.js';
 import { setRingVisitHook, setFightHold } from './ui_battle.js';
 import { activeSpar } from './sparring.js';
@@ -374,6 +374,7 @@ function ensureLayer() {
       <div class="tut-body">
         <div class="tut-name">Cinder <span class="dim" id="tut-count"></span></div>
         <div class="tut-text" id="tut-text"></div>
+        <p class="tut-hint" id="tut-hint" role="status"></p>
         <div class="tut-actions"><button id="tut-skip" class="ghost">Skip tutorial</button><span id="tut-next-slot"></span></div>
       </div>
     </div>`;
@@ -401,6 +402,7 @@ function loadCinder() {
 function renderBubble(i) {
   const st = tour.steps[i];
   shownStep = i;
+  document.getElementById('tut-hint').textContent = '';
   scrolledFor = -1;
   const text = document.getElementById('tut-text');
   const html = val(st.say);
@@ -472,6 +474,22 @@ function guardClick(e) {
     const { all } = targetsOf(st);
     if (all.some(el => el.contains(t))) return;
   }
+  // Eugene 22 Dec: "the menu buttons down the bottom don't work". A menu tap always answers: it leaves the Ring tour and
+  // goes where it was asked to; in the first tour Cinder says how to get there.
+  // The tour's dim layer lies over the menu, so the button is found under the tap.
+  const under = e.detail > 0 ? document.elementsFromPoint(e.clientX, e.clientY) : [t];
+  // A tap on an open window is for the window, even where the menu lies behind it.
+  const menu = under.some(x => x.closest('#modal')) ? null : under.map(x => x.closest('#tabs .tab')).find(Boolean);
+  if (menu && tour === RING_TOUR) {
+    e.preventDefault(); e.stopPropagation();
+    if (menu.dataset.tab === 'ring') return;
+    closeModal(); // a fight held by the tour ends here as if left (no reward, no penalty)
+    finish();
+    switchTab(menu.dataset.tab);
+    toast('🔥 Cinder: "See you in the Ring! Tap the gear to take my Ring tour again."');
+    return;
+  }
+  if (menu) document.getElementById('tut-hint').textContent = 'The menu opens after this short tour. Do this step, or tap Skip tutorial.';
   e.preventDefault();
   e.stopPropagation();
   const bubble = document.getElementById('tut-bubble');
