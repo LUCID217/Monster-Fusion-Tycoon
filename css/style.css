@@ -1330,7 +1330,7 @@ a { color: var(--crystal); }
 .isl-views button { min-height: 34px; padding: 3px 10px; }
 .rot-look { min-height: 44px; padding: 3px 12px; }
 .show-card.full{width:min(320px,84vw)}
-.show-card .sc-hi{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.show-card .sc-hi{position:absolute;left:8.65%;top:12.5%;width:82.7%;height:82.7%;opacity:0;pointer-events:none}
 .show-card .sc-hi.ready{opacity:1}
 .creature-card{position:relative}
 .creature-card .cc-info{position:absolute;top:3px;right:3px;width:28px;height:28px;min-height:0;padding:0;border-radius:50%;font:italic 700 .8rem Georgia,serif;color:var(--ink);background:rgba(20,12,60,.85);border:1px solid var(--rim)}
@@ -1477,6 +1477,9 @@ a { color: var(--crystal); }
 .hm-art > img, .hm-art > svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(6, 4, 30, .45)); }
 .hm-hi-box { position: absolute; inset: 0; display: block; }
 .hm-hi-box > img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(6, 4, 30, .45)); }
+/* No card effect on an island, and the monster exactly where the big picture lands, so nothing jumps. */
+.hm-art [data-fx] { display: none; }
+.hm-art > svg { overflow: visible; transform: translateY(-4.65%) scale(1.209); }
 .hm-mon-in.hi > .hm-art { visibility: hidden; }
 .hm-empty { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(16, 19, 46, .6); color: #fff4db; font-size: .9rem; pointer-events: none; }
 .hm-top { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; align-items: center; gap: 10px; z-index: 300; pointer-events: none; }

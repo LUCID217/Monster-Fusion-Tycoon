@@ -11732,6 +11732,31 @@ await test('home (Eugene 22 Dec): the next and previous islands and their monste
   await ctx.close();
 });
 
+await test('element effects (Eugene 22 Dec): every monster has the new effect of its own element behind it, three arrangements, the same one each time; the big picture lands on the small one', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
+  await homeSetup(page, 3, 2);
+  const r = await page.evaluate(async () => {
+    const { ART } = await import('/js/art_assets.js'); const { generateCreatureArt } = await import('/js/art.js'); const Cr = await import('/js/creature.js');
+    const els = ['ember', 'stone', 'frost', 'tide', 'grove'], bad = [], used = new Set();
+    for (const element of els) for (const type of ['beast', 'avian', 'crawler', 'construct', 'pouncer']) for (const cls of ['brute', 'guardian', 'tender', 'seer', 'trickster']) {
+      const c = { ...Cr.makeBaseCreature({ element, rarity: 'common', seed: 7 }), type, cls };
+      const pic = s => (s.match(/<image href="([^"]+)" data-fx/) || [])[1];
+      const a = pic((await generateCreatureArt(c)).svg), k = Object.keys(ART.fx).find(x => ART.fx[x] === a);
+      if (!k || !k.startsWith(element + '_') || a !== pic((await generateCreatureArt(c)).svg)) bad.push([element, type, cls, k]); else used.add(k);
+    }
+    const { S } = await import('/js/state.js');
+    const c = Cr.makeBaseCreature({ element: 'tide', rarity: 'rare', seed: 9 }); S.creatures[c.id] = c;
+    (await import('/js/ui.js')).showCreatureModal(c);
+    return { keys: Object.keys(ART.fx).length, used: used.size, bad };
+  });
+  assert(r.keys === 15 && r.used === 15 && r.bad.length === 0, 'effects: ' + JSON.stringify(r));
+  await page.waitForSelector('.show-card .sc-hi.ready');
+  const gap = await page.evaluate(() => { const q = s => document.querySelector('.show-card ' + s).getBoundingClientRect(), a = q('.sc-hi'), b = q('.sc-art image[data-key]'); return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width)); });
+  assert(gap < 3, 'the big picture is ' + gap + ' px off the small one');
+  assert(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+
 await test('home (Eugene 22 Dec): an element habitat shows and offers only its own residents of its own element; a Meadow shows any; nobody is moved', async () => {
   const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
   await homeSetup(page, 3, 2);

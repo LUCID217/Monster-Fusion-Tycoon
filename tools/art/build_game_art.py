@@ -34,7 +34,8 @@ for t in ['beast', 'avian', 'crawler', 'construct']:
         if os.path.exists(m) and has_alpha(Image.open(m).convert('RGBA')):
             out['marks'][f'{t}_{c}'] = uri(square_body(m), 70)
 for k in ['ember', 'stone', 'frost', 'tide', 'grove']:
-    out['fx'][k] = uri(fit(f'assets/fx/fx_{k}.png', 160), 70)
+    for v in (1, 2, 3):  # three arrangements (tools/art/build_element_fx.py); 480 px: the full card draws them ~900 px wide
+        out['fx'][f'{k}_{v}'] = uri(fit(f'assets/fx/fx_{k}_{v}.png', 480), 78)
 for k in ['mystery', 'radiant', 'ember', 'stone', 'frost', 'tide', 'grove']:
     with open(f'assets/eggs/twilight-{k}.webp', 'rb') as egg:
         out['egg'][k] = 'data:image/webp;base64,' + base64.b64encode(egg.read()).decode()

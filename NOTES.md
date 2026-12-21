@@ -2,6 +2,10 @@
 
 What is open and what still holds, newest first. `README.md` is the design reference; history lives in git and `_reports/` (brief 072 cut this file to open items). Each run updates it.
 
+
+## 2026-12-22 · New element effects behind every monster (Eugene)
+His Grok effect catalogues of 18 Dec had never been put in the game. Now 15 backdrops (3 per element, 480 px) replace the 5 old ones: `tools/art/build_element_fx.py` from `_final_art/fx/cells/`, then `build_game_art.py`. The monster is drawn a little smaller so the effect frames it; `.sc-hi` and `.hm-art` in style.css follow that spot. The old flat disc is gone. Old pictures: `_archive/fx-2026-12-22/`. No save change.
+
 ## Open, newest first
 
 - **2026-12-21 Integration: ads into `mft/launch-2026-12` (release candidate, PR #32). No save-schema change. Production deploys: 0.** Launch `5290f91` (twilight UX batch) merged into `mft/ads-2026-12-21`, then the launch branch fast-forwarded. Ads ADR renumbered to 0020 (0019 is the studio-store ADR on another branch). `tools/test-portals.mjs` drives the six-action tour on the home screen (guided first fusion), and on the CrazyGames copy a rewarded ad and a midgame request through the SDK stand-in (muted during, sound and gameplayStop/Start back); itch copy has no ads module. Ship item 11 objectives test is exact (`clockInitSeeded`: seeded Math.random + virtual clock), 20 fixed seeds, all rules per seed, early pace on the median keeper (fusion_5 median 4.8 min, range 3.8-7.3); out of quarantine. Coral on the lightest slip: `--bad-slip` #ffa39e (4.66:1). Check 274/274 green, portals 4/4 green, page 863 KiB.

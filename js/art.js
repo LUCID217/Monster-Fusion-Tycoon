@@ -445,18 +445,23 @@ function accentOf(c) {
   return a && a !== c.element && ELEMENT_PALETTES[a] ? a : null;
 }
 
-/** Brief 025: the creature's own full-colour image with the element FX behind it, the rarity aura,
- *  sparkles and tier notches. No element filter or accent markings: the image is already coloured. */
+/** The element effect behind a creature (Eugene's Grok effects, 22 Dec 2026): one of three arrangements, always the same
+ *  one for a species. */
+function fxOf(c) {
+  const n = String(c.type || '').length + ['brute', 'guardian', 'tender', 'seer', 'trickster'].indexOf(c.cls) + 1;
+  return ART.fx?.[`${c.element}_${n % 3 + 1}`] || null;
+}
+
+/** Brief 025: the creature's own full-colour image with the element FX behind it, the
+ *  sparkles (rarity shows in the card's rim) and tier notches. No element filter or accent markings: the image is already coloured. */
 function drawCreatureImageSVG(c, size = 256) {
   const art = resolveCreatureArt(c);
   const pal = ELEMENT_PALETTES[c.element];
   if (!art || !pal) return null;
   const rng = mulberry32((c.seed >>> 0) ^ 0xa47);
   const parts = [];
-  const aura = { common: 0, uncommon: 0.14, rare: 0.22, epic: 0.32, legendary: 0.44, mythic: 0.56 }[c.rarity] ?? 0;
-  if (aura > 0) parts.push(`<circle cx="50" cy="52" r="47" fill="${pal[0]}" opacity="${aura}"/>`);
-  if (ART.fx?.[c.element]) parts.push(`<image href="${ART.fx[c.element]}" x="2" y="2" width="96" height="96" opacity="0.5"/>`);
-  parts.push(`<image href="${size === 128 ? art.thumb : art.uri}" data-art="${art.approved ? 'approved' : 'provisional'}" data-key="${art.key}" x="2" y="2" width="96" height="92"/>`);
+  if (fxOf(c)) parts.push(`<image href="${fxOf(c)}" data-fx x="-2" y="-2" width="104" height="104"/>`);
+  parts.push(`<image href="${size === 128 ? art.thumb : art.uri}" data-art="${art.approved ? 'approved' : 'provisional'}" data-key="${art.key}" x="7" y="11" width="86" height="86"/>`); // the effect frames it (22 Dec 2026); .sc-hi in style.css sits on the same spot
   if (c.rarity === 'legendary' || c.rarity === 'mythic') {
     const n = c.rarity === 'mythic' ? 6 : 4;
     for (let i = 0; i < n; i++) {
@@ -488,7 +493,7 @@ function drawVinylSVG(c) {
 
   const aura = { common: 0, uncommon: 0.14, rare: 0.22, epic: 0.32, legendary: 0.44, mythic: 0.56 }[c.rarity] ?? 0;
   if (aura > 0) parts.push(`<circle cx="50" cy="55" r="46" fill="${pal[0]}" opacity="${aura}"/>`);
-  if (ART.fx?.[c.element]) parts.push(`<image href="${ART.fx[c.element]}" x="2" y="2" width="96" height="96" opacity="0.5"/>`);
+  if (fxOf(c)) parts.push(`<image href="${fxOf(c)}" data-fx x="-2" y="-2" width="104" height="104"/>`);
 
   parts.push(`<image href="${body}"${design ? ' data-design' : ''} x="0" y="0" width="100" height="100" filter="url(#mf-${c.element})"/>`);
   if (marks) parts.push(`<image href="${marks}" data-accent="${accent}" x="0" y="0" width="100" height="100" filter="url(#mf-acc-${accent})"/>`);
