@@ -40,7 +40,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 const server = createServer(async (req, res) => {
   const path = join(ROOT, decodeURIComponent(req.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html'));
-  if (!path.startsWith(ROOT) || !existsSync(path)) { res.writeHead(404); return res.end(); }
+  if (!path.startsWith(ROOT) || !existsSync(path) || !statSync(path).isFile()) { res.writeHead(404); return res.end(); } // a folder (the shipped worker's './') is a 404
   res.writeHead(200, { 'content-type': MIME[extname(path)] || 'application/octet-stream' });
   res.end(await readFile(path));
 });
@@ -494,7 +494,11 @@ await test('hard rules: static source scan (CLAUDE.md rules 1, 6, 7)', async () 
     // Brief 096 (ADR 0018): payments.js too (the site's own payment functions), never game logic.
     if (f !== 'accounts.js' && f !== 'payments.js' && /from\s+['"]\.\/net\.js['"]|import\(\s*['"]\.\/net\.js/.test(src)) fails.push(`${f}: imports net.js (only accounts.js and payments.js may)`);
     if (f === 'net.js' && /XMLHttpRequest|WebSocket|sendBeacon/.test(src)) fails.push(`${f}: network call other than fetch`);
-    for (const u of raw.match(/https?:\/\/[^\s'"`)]+/g) || []) if (!u.startsWith('http://www.w3.org/')) fails.push(`${f}: external URL ${u}`);
+    // ADR 0019: the one ad provider script, named only in ads.js.
+    const ADS_URL = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
+    for (const u of raw.match(/https?:\/\/[^\s'"`)]+/g) || []) if (!u.startsWith('http://www.w3.org/') && !(f === 'ads.js' && u === ADS_URL)) fails.push(`${f}: external URL ${u}`);
+    if (f !== 'ads.js' && /googlesyndication|adsbygoogle|adBreak|requestAd/.test(src)) fails.push(`${f}: ad provider code outside ads.js (ADR 0019)`);
+    if (f === 'fusion.js' && /ads\.js|ui_ads/.test(src)) fails.push(`${f}: ad code in fusion (hard rule 1)`);
     if (f !== 'save.js' && /localStorage|sessionStorage/.test(src)) fails.push(`${f}: storage outside save.js (guard with storageOk())`);
     if (/(api[_-]?key|secret|bearer)\s*[:=]/i.test(src)) fails.push(`${f}: looks like a secret`);
   }
@@ -11691,6 +11695,330 @@ await test('ship item 17: the home stage is kept across ticks (no rebuild), stop
   assert(!(await page.$('#home-host')) && await page.$('#wld-host'), 'with the switch off the Island tab should be the World map');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+// ==============================================================================
+// Ads (ADR 0019, 21 Dec 2026): js/ads.js with the preview-only fake provider, a stand-in Google script and a stand-in
+// CrazyGames SDK. No real provider is reached.
+// ==============================================================================
+const ADS_SHOTS = process.env.ADS_SHOTS ? join(ROOT, '_reports', 'shots', 'ads-2026-12-21') : null;
+if (ADS_SHOTS) mkdirSync(ADS_SHOTS, { recursive: true });
+const adsShot = async (page, name) => { if (ADS_SHOTS) await page.screenshot({ path: join(ADS_SHOTS, name) }); };
+/** Seed the ads record once per tab (not again on a reload). day: 'TODAY' or 'YESTERDAY' are the page's local dates. */
+const adsSeed = rec => ({ fn: r => {
+  try {
+    if (sessionStorage.getItem('__adsSeeded')) return;
+    const d = new Date(Date.now() - (r.day === 'YESTERDAY' ? 86400000 : 0));
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    localStorage.setItem('mft_ads', JSON.stringify({ ...r, day: r.day ? day : '' }));
+    sessionStorage.setItem('__adsSeeded', '1');
+  } catch { /* no storage */ }
+}, arg: rec });
+const adsConfig = edit => async ctx => ctx.route(/\/js\/config\.js(\?.*)?$/, async route => route.fulfill({ contentType: 'text/javascript',
+  body: edit(await readFile(join(ROOT, 'js', 'config.js'), 'utf8')) }));
+const WEB_CLIENT = src => src.replace("client: '',", "client: 'ca-pub-1234567890123456',");
+/** Wait until js/ads.js has started (in the source build) and return its provider. */
+const adsProvider = page => page.evaluate(async () => {
+  for (let i = 0; i < 100; i++) {
+    const A = await import('/js/ads.js');
+    if (A.adsState().rec.sessions > 0 || A.adProvider() !== 'none') return A.adProvider();
+    await new Promise(r => setTimeout(r, 50));
+  }
+  return (await import('/js/ads.js')).adProvider();
+});
+const essence = page => page.evaluate(async () => (await import('/js/state.js')).S.resources.essence);
+const adsRec = page => page.evaluate(() => JSON.parse(localStorage.getItem('mft_ads') || 'null'));
+
+await test('ads: a rewarded ad (fake provider) pays +10 essence exactly once, only when watched to the end; the game pauses and mutes for it and the keeper\'s own sound comes back', async () => {
+  const { page, ctx, errors } = await openPage(BASE + '?ads=fake');
+  assert(await adsProvider(page) === 'fake', 'the fake provider should run on localhost with ?ads=fake');
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  const btn = '#ad-essence button[data-ad="essence"]';
+  const label = await page.textContent(btn);
+  assert(/^\s*\+10\b/.test(label) && /watch an ad/.test(label) && /\(3 left today\)/.test(label), 'button label: ' + label);
+  await adsShot(page, 'shop-essence-button.png');
+  const e0 = await essence(page);
+  await page.click(btn);
+  await page.waitForSelector('#ad-fake #ad-fake-close', { state: 'visible', timeout: 2000 });
+  await adsShot(page, 'fake-ad-overlay.png');
+  const during = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const snap = () => JSON.stringify([S.resources, S.habitatOrder.map(h => S.habitats[h].pool)]);
+    const a = snap(); await new Promise(r => setTimeout(r, 1500)); return { same: a === snap(), muted: (await import('/js/sound.js')).muted() }; });
+  assert(during.same && during.muted, 'while the ad is up the game should be paused and muted: ' + JSON.stringify(during));
+  await page.waitForSelector('#ad-fake', { state: 'detached', timeout: 5000 });
+  await page.waitForTimeout(300);
+  assert(await essence(page) === e0 + 10, `essence ${e0} -> ${await essence(page)}, want +10`);
+  assert((await adsRec(page)).used.essence === 1, 'the day count should be 1');
+  const after = await page.evaluate(async () => ({ muted: (await import('/js/sound.js')).muted(), stored: localStorage.getItem('mft_muted') }));
+  assert(!after.muted && after.stored === null, 'sound should be back to the keeper\'s own setting, stored choice untouched: ' + JSON.stringify(after));
+  assert(/\(2 left today\)/.test(await page.textContent(btn)), 'the button should say 2 left');
+  await page.waitForTimeout(3500);
+  assert(await essence(page) === e0 + 10, 'the reward was paid again');
+  // Muted keeper: stays muted after the ad.
+  await page.click('#btn-mute'); await page.click(btn);
+  await page.waitForSelector('#ad-fake', { state: 'detached', timeout: 6000 }); await page.waitForTimeout(200);
+  assert(await page.evaluate(async () => (await import('/js/sound.js')).muted()) && await page.evaluate(() => localStorage.getItem('mft_muted')) === '1', 'a muted keeper should stay muted after an ad');
+  // The tick runs again after the ad.
+  const ticks = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const a = S.clock.maxSeen; await new Promise(r => setTimeout(r, 2300)); return S.clock.maxSeen > a; });
+  assert(ticks, 'the game tick did not come back after the ad');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ads: a dismissed ad pays nothing and costs nothing; a failed ad says so and pays nothing; no fill or no provider hides the button', async () => {
+  let { page, ctx, errors } = await openPage(BASE + '?ads=fake');
+  await adsProvider(page);
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  const e0 = await essence(page), c0 = await page.evaluate(async () => (await import('/js/state.js')).S.resources.coins);
+  await page.click('#ad-essence button[data-ad]');
+  await page.click('#ad-fake-close');
+  await page.waitForTimeout(3800);
+  assert(await essence(page) === e0, 'a dismissed ad paid essence');
+  assert((await adsRec(page)).used.essence === 0, 'a dismissed ad used up a daily watch');
+  assert(await page.evaluate(async () => (await import('/js/state.js')).S.resources.coins) >= c0, 'a dismissed ad cost coins');
+  assert(/\(3 left today\)/.test(await page.textContent('#ad-essence button[data-ad]')), 'a dismissed ad should leave 3');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  ({ page, ctx, errors } = await openPage(BASE + '?ads=fake-error'));
+  await adsProvider(page);
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  const e1 = await essence(page);
+  await page.click('#ad-essence button[data-ad]'); await page.waitForTimeout(400);
+  assert(!(await page.$('#ad-fake')) && await essence(page) === e1 && (await adsRec(page)).used.essence === 0, 'a failed ad paid or counted');
+  assert(/No ad right now/.test(await page.textContent('#toasts')), 'a failed ad should say so');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  for (const q of ['?ads=fake-nofill', '']) {
+    ({ page, ctx, errors } = await openPage(BASE + q));
+    await adsProvider(page);
+    await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+    assert(!(await page.$('#ad-essence')) && !(await page.$('button[data-ad]')), `a reward button showed with ${q || 'no provider'}`);
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  }
+});
+
+await test('ads: daily caps hold across reloads and reset on a new day; the free tap charge (Ring) pays one charge and hides at its cap', async () => {
+  let { page, ctx, errors } = await openPage(BASE + '?ads=fake', { init: adsSeed({ day: 'TODAY', used: { essence: 3, tapCharge: 1 }, sessions: 0, lastAt: 0 }) });
+  await adsProvider(page);
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  assert(!(await page.$('#ad-essence')), 'the essence button showed with 3 of 3 used');
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await adsProvider(page);
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  assert(!(await page.$('#ad-essence')), 'the cap did not hold across a reload');
+  // Ring: the free tap charge (1 of 2 left).
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); if (!Object.keys(S.creatures).length) (await import('/js/shop.js')).buyEgg(); });
+  await page.click('#tabs .tab[data-tab="ring"]'); await page.waitForTimeout(300);
+  await page.click('#ring-roster .creature-card'); await page.waitForTimeout(300);
+  const tb = '#ring-charges button[data-ad="tapCharge"]';
+  const label = await page.textContent(tb);
+  assert(/^\s*Free/.test(label) && /tap charge/.test(label) && /\(1 left today\)/.test(label), 'tap charge button: ' + label);
+  await adsShot(page, 'ring-tap-charge-button.png');
+  const k0 = await page.evaluate(async () => (await import('/js/state.js')).S.items?.tapX5 || 0);
+  await page.click(tb);
+  await page.waitForSelector('#ad-fake', { state: 'detached', timeout: 6000 }); await page.waitForTimeout(300);
+  assert(await page.evaluate(async () => (await import('/js/state.js')).S.items.tapX5) === k0 + 1, 'the tap charge was not paid once');
+  assert(!(await page.$(tb)), 'the tap charge button should hide at 2 of 2');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  // A new day (stored as yesterday): three again.
+  await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('mft_ads')); const d = new Date(Date.now() - 86400000);
+    r.day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; localStorage.setItem('mft_ads', JSON.stringify(r)); });
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await adsProvider(page);
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  assert(/\(3 left today\)/.test(await page.textContent('#ad-essence button[data-ad]') || ''), 'a new day did not reset the count');
+  await ctx.close();
+});
+
+/** Call breakPoint() in the page; close a fake ad at once. Returns [overlayShown, resolvedTrue]. */
+const adBreak = page => page.evaluate(async () => {
+  const p = (await import('/js/ads.js')).breakPoint('ring');
+  await new Promise(r => setTimeout(r, 60));
+  const ov = !!document.getElementById('ad-fake');
+  if (ov) document.getElementById('ad-fake-close').click();
+  return [ov, await p];
+});
+
+await test('ads: interstitial pacing (every 3rd break, 180 s apart across reloads, 6 a session, none in the first 3 sessions); none during the tutorial, a hatch or an open window', async () => {
+  // Session 3 of 3: still the grace period.
+  let { page, ctx, errors } = await openPage(BASE + '?ads=fake', { init: adsSeed({ day: 'TODAY', used: {}, sessions: 2, lastAt: 0 }) });
+  await adsProvider(page);
+  for (let i = 0; i < 4; i++) assert(!(await adBreak(page))[0], 'an interstitial showed in a keeper\'s first 3 sessions');
+  await ctx.close();
+  ({ page, ctx, errors } = await openPage(BASE + '?ads=fake', { init: adsSeed({ day: 'TODAY', used: {}, sessions: 3, lastAt: 0 }) }));
+  await adsProvider(page);
+  const seq = [];
+  for (let i = 0; i < 6; i++) seq.push((await adBreak(page))[0]);
+  assert(JSON.stringify(seq) === JSON.stringify([false, false, true, false, false, false]), 'every 3rd break, then 180 s apart: ' + JSON.stringify(seq));
+  // Across a reload the 180 s still hold.
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await adsProvider(page);
+  for (let i = 0; i < 3; i++) assert(!(await adBreak(page))[0], 'a reload skipped the 180 s gap');
+  // The session cap: with the gap moved back each time, the 3rd break shows, up to 6 in a session.
+  const old = () => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('mft_ads')); r.lastAt = Date.now() - 181000; localStorage.setItem('mft_ads', JSON.stringify(r)); });
+  let shown = 0;
+  for (let i = 0; i < 24; i++) { await old(); if ((await adBreak(page))[0]) shown++; }
+  assert(shown === 6, `want 6 interstitials this session, got ${shown}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  // Busy: tutorial not done, a window open, a hatch: never, and those breaks don't count.
+  ({ page, ctx, errors } = await openPage(BASE + '?ads=fake', { init: adsSeed({ day: 'TODAY', used: {}, sessions: 5, lastAt: 0 }) }));
+  await adsProvider(page);
+  await page.evaluate(async () => { (await import('/js/state.js')).S.tutorial.done = false; });
+  for (let i = 0; i < 3; i++) assert(!(await adBreak(page))[0], 'an interstitial showed before the tutorial was done');
+  await page.evaluate(async () => { (await import('/js/state.js')).S.tutorial.done = true; (await import('/js/ui.js')).openModal('<p>test window</p>'); });
+  for (let i = 0; i < 3; i++) assert(!(await adBreak(page))[0], 'an interstitial showed over an open window');
+  await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(200);
+  await page.click('#buy-egg'); await page.waitForTimeout(150);
+  assert(await page.evaluate(async () => (await import('/js/ui_hatch.js')).isHatchOpen()), 'the hatch should be open');
+  for (let i = 0; i < 3; i++) assert(!(await adBreak(page))[0], 'an interstitial showed during a hatch');
+  await page.evaluate(async () => (await import('/js/ui_hatch.js')).closeHatch());
+  const free = [];
+  for (let i = 0; i < 3; i++) free.push((await adBreak(page))[0]);
+  assert(JSON.stringify(free) === '[false,false,true]', 'busy breaks were counted: ' + JSON.stringify(free));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// A stand-in for Google's adsbygoogle.js: consent first, then adConfig's onReady, a reward offer, an ad that is viewed
+// (or dismissed when window.__dismiss is set). Records the order of everything it was asked.
+const GOOGLE_STUB = `(function () {
+  window.__g = window.__g || [];
+  var q = window.adsbygoogle || [];
+  function handle(o) {
+    if (o.onReady || o.preloadAdBreaks) { window.__g.push('config'); if (o.onReady) setTimeout(o.onReady, 10); return; }
+    if (o.sound) { window.__g.push('sound'); return; }
+    window.__g.push(o.type);
+    var done = function (st) { if (o.afterAd) o.afterAd(); if (o.adBreakDone) o.adBreakDone({ breakStatus: st }); };
+    if (o.type === 'reward') setTimeout(function () { o.beforeReward(function () { o.beforeAd(); setTimeout(function () {
+      if (window.__dismiss) { o.adDismissed(); done('dismissed'); } else { o.adViewed(); done('viewed'); } }, 100); }); }, 10);
+    if (o.type === 'next') { o.beforeAd(); setTimeout(function () { done('viewed'); }, 100); }
+  }
+  window.adsbygoogle = { push: handle };
+  q.forEach(handle);
+  setTimeout(function () { window.__g.push('consent'); var fc = window.googlefc; (fc && fc.callbackQueue || []).forEach(function (c) { c.CONSENT_DATA_READY && c.CONSENT_DATA_READY(); }); }, 100);
+})();`;
+
+await test('ads: web provider (Google stand-in): the script loads after first paint with the publisher id and test mode; nothing is requested before consent; a viewed reward pays once, a dismissed one nothing', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { routes: async c => {
+    await adsConfig(WEB_CLIENT)(c);
+    await c.route(/pagead2\.googlesyndication\.com/, r => r.fulfill({ contentType: 'text/javascript', body: GOOGLE_STUB }));
+  } });
+  assert(await adsProvider(page) === 'web', 'the web provider should run with a publisher id');
+  await page.waitForTimeout(600);
+  const tag = await page.evaluate(() => { const s = document.querySelector('script[src*="googlesyndication"]'); return s && { src: s.src, client: s.dataset.adClient, test: s.getAttribute('data-adbreak-test'), async: s.async }; });
+  assert(tag && tag.client === 'ca-pub-1234567890123456' && tag.test === 'on' && tag.async && /client=ca-pub-1234567890123456/.test(tag.src), 'script tag: ' + JSON.stringify(tag));
+  const order = await page.evaluate(() => window.__g.slice(0, 3));
+  assert(JSON.stringify(order) === '["consent","config","reward"]', 'consent must come before any ad call: ' + JSON.stringify(order));
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  const e0 = await essence(page);
+  await page.click('#ad-essence button[data-ad]'); await page.waitForTimeout(600);
+  assert(await essence(page) === e0 + 10, 'a viewed web reward should pay +10');
+  await page.waitForTimeout(1500); // the next offer
+  await page.evaluate(() => { window.__dismiss = true; });
+  await page.click('#ad-essence button[data-ad]'); await page.waitForTimeout(600);
+  assert(await essence(page) === e0 + 10 && (await adsRec(page)).used.essence === 1, 'a dismissed web reward paid');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ads: a blocked ad script leaves no page errors and the same game (no reward buttons, every tab renders)', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { routes: async c => {
+    await adsConfig(WEB_CLIENT)(c);
+    await c.route(/pagead2\.googlesyndication\.com/, r => r.abort('blockedbyclient'));
+  } });
+  await adsProvider(page); await page.waitForTimeout(600);
+  for (const t of ['menagerie', 'den', 'shop', 'ring', 'collection']) {
+    const tab = await page.$(`#tabs .tab[data-tab="${t}"]`); if (tab) { await tab.click(); await page.waitForTimeout(150); }
+  }
+  assert(!(await page.$('button[data-ad]')), 'a reward button showed with the script blocked');
+  assert((await adBreak(page))[1] === false, 'a break showed an ad with the script blocked');
+  // The browser itself logs the blocked request ("Failed to load resource"); the game adds nothing.
+  const own = errors.filter(e => !/^Failed to load resource/.test(e));
+  assert(own.length === 0, 'console errors: ' + own.join(' | '));
+  await ctx.close();
+});
+
+await test('ads: switches off (CONFIG.ads.enabled false) load no ad module, no script and show nothing; with no publisher id no script tag either', async () => {
+  for (const [edit, why] of [[src => src.replace(/(\n  ads: \{\n    enabled: )true/, '$1false'), 'enabled false'], [src => src, 'no publisher id']]) {
+    const reqs = [];
+    const { page, ctx, errors } = await openPage(BASE + '?x=1', { routes: async c => { await adsConfig(edit)(c); c.on('request', r => reqs.push(r.url())); } });
+    await page.waitForTimeout(800);
+    await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+    assert(!(await page.$('button[data-ad]')) && !(await page.$('script[src*="googlesyndication"]')), `${why}: a button or script tag`);
+    assert(!reqs.some(u => /googlesyndication|crazygames/.test(u)), `${why}: an ad request`);
+    if (why === 'enabled false') assert(!reqs.some(u => /\/js\/ads\.js/.test(u)), 'enabled false: js/ads.js was loaded');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  }
+});
+
+await test('ads: the fake provider can\'t run on the live host (only localhost and deploy previews)', async () => {
+  const prod = BASE.replace('localhost', '127.0.0.2');
+  let { page, ctx, errors } = await openPage(prod + '?ads=fake');
+  await page.waitForTimeout(600);
+  assert(await adsProvider(page) === 'none', 'the fake provider ran off a dev host');
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  assert(!(await page.$('button[data-ad]')), 'a reward button showed on the live host');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  const hosts = await (async () => { const o = await openPage(BASE); const h = await o.page.evaluate(async () => { const d = await import('/js/devflags.js');
+    return ['monsterfusion.ebontidestudios.com', 'deploy-preview-40--monsterfusion-ets.netlify.app', 'main--monsterfusion-ets.netlify.app', 'html-classic.itch.zone'].map(x => d.devHost(x)); }); await o.ctx.close(); return h; })();
+  assert(JSON.stringify(hosts) === '[false,true,false,false]', 'host fence: ' + JSON.stringify(hosts));
+});
+
+await test('ads: shipped builds: dist loads js/ads.js lazily (fake works on localhost); the CrazyGames copy asks only its SDK (never Google); the itch.io copy has no ad code', async () => {
+  // Own site, shipped page: ads.js is its own file, fetched after first paint.
+  let { page, ctx, errors } = await openPage(BASE + 'dist/monster-fusion-tycoon.html?ads=fake');
+  await page.waitForTimeout(800);
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  assert(await page.$('#ad-essence button[data-ad]'), 'the shipped build shows no reward button with ?ads=fake');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+  const shipped = readFileSync(join(ROOT, 'dist', 'monster-fusion-tycoon.html'), 'utf8');
+  assert(/"ads": "\.\/assets\/js\/ads\.js\?v=[0-9a-f]+"/.test(shipped) && !/googlesyndication/.test(shipped), 'the shipped page should name ads.js as a lazy file and carry no Google address');
+  // CrazyGames copy with a stand-in SDK that has ads.
+  const out = mkdtempSync(join(tmpdir(), 'mft-ads-cg-'));
+  const outItch = mkdtempSync(join(tmpdir(), 'mft-ads-itch-'));
+  try {
+    execFileSync('node', [join(ROOT, 'tools', 'build-single.mjs'), '--portal', 'crazygames', '--out', out], { cwd: ROOT });
+    const GAME = 'https://game.portal.test/';
+    ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const reqs = [];
+    ctx.on('request', r => reqs.push(r.url()));
+    await ctx.route(`${GAME}**`, async r => {
+      const path = decodeURIComponent(new URL(r.request().url()).pathname);
+      const file = join(out, path === '/' ? 'index.html' : path);
+      if (!file.startsWith(out) || !existsSync(file)) return r.fulfill({ status: 404, body: '' });
+      r.fulfill({ status: 200, contentType: MIME[extname(file)] || 'application/octet-stream', body: await readFile(file) });
+    });
+    await ctx.route(/googlesyndication/, r => r.abort());
+    await ctx.route('https://sdk.crazygames.com/crazygames-sdk-v3.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.__cg = [];
+      window.CrazyGames = { SDK: { environment: 'crazygames', init: async () => {}, game: { gameplayStart() {}, gameplayStop() {} },
+        ad: { hasAdblock: async () => false, requestAd: (type, cb) => { window.__cg.push(type); cb.adStarted(); setTimeout(() => cb.adFinished(), 80); } } } };` }));
+    await ctx.addInitScript(() => { try { localStorage.setItem('mft_ui.menagerieView', 'island'); } catch { /* */ } });
+    page = await ctx.newPage(); errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(GAME + 'index.html'); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(500);
+    if (await page.$('#help-close')) await page.click('#help-close');
+    if (await page.$('#tut-skip')) await page.click('#tut-skip');
+    await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(400);
+    const e0 = await page.evaluate(() => Number((document.querySelector('[data-res="essence"], #res-essence') || {}).textContent) || null);
+    assert(await page.$('#ad-essence button[data-ad]'), 'the CrazyGames copy shows no reward button with an SDK that has ads');
+    await page.click('#ad-essence button[data-ad]'); await page.waitForTimeout(500);
+    assert(await page.evaluate(() => window.__cg.join(',')) === 'rewarded', 'the SDK was not asked for one rewarded ad: ' + await page.evaluate(() => window.__cg.join(',')));
+    assert(/\(2 left today\)/.test(await page.textContent('#ad-essence button[data-ad]')), 'the CrazyGames reward was not counted');
+    void e0;
+    assert(!reqs.some(u => /googlesyndication|adsbygoogle/.test(u)), 'the CrazyGames copy asked Google');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+    // itch.io copy: no ads module in the import map and no provider code in any module.
+    execFileSync('node', [join(ROOT, 'tools', 'build-single.mjs'), '--portal', 'itch', '--out', outItch], { cwd: ROOT });
+    const html = readFileSync(join(outItch, 'index.html'), 'utf8');
+    const map = JSON.parse(/<script type="importmap">\n([\s\S]*?)\n<\/script>/.exec(html)[1]).imports;
+    assert(!('ads' in map), 'the itch.io copy carries js/ads.js');
+    const code = Object.values(map).filter(u => u.startsWith('data:')).map(u => Buffer.from(u.split(',')[1], 'base64').toString('utf8')).join('\n');
+    assert(!/googlesyndication|adsbygoogle|requestAd/.test(code + html), 'the itch.io copy has ad provider code');
+  } finally { rmSync(out, { recursive: true, force: true }); rmSync(outItch, { recursive: true, force: true }); }
 });
 
 await browser.close();
