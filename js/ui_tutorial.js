@@ -374,6 +374,7 @@ function ensureLayer() {
       <div class="tut-body">
         <div class="tut-name">Cinder <span class="dim" id="tut-count"></span></div>
         <div class="tut-text" id="tut-text"></div>
+        <p class="tut-hint" id="tut-hint" role="status"></p>
         <div class="tut-actions"><button id="tut-skip" class="ghost">Skip tutorial</button><span id="tut-next-slot"></span></div>
       </div>
     </div>`;
@@ -401,6 +402,7 @@ function loadCinder() {
 function renderBubble(i) {
   const st = tour.steps[i];
   shownStep = i;
+  document.getElementById('tut-hint').textContent = '';
   scrolledFor = -1;
   const text = document.getElementById('tut-text');
   const html = val(st.say);
@@ -472,6 +474,20 @@ function guardClick(e) {
     const { all } = targetsOf(st);
     if (all.some(el => el.contains(t))) return;
   }
+  // Eugene 22 Dec: "the menu buttons down the bottom don't work". A menu tap always answers: it leaves the Ring tour and
+  // goes where it was asked to; in the first tour Cinder says how to get there.
+  // The tour's dim layer lies over the menu, so the button is found under the tap.
+  const under = e.detail > 0 ? document.elementsFromPoint(e.clientX, e.clientY) : [t];
+  const menu = under.map(x => x.closest('#tabs .tab')).find(Boolean);
+  if (menu && tour === RING_TOUR) {
+    e.preventDefault(); e.stopPropagation();
+    if (menu.dataset.tab === 'ring') return;
+    finish();
+    switchTab(menu.dataset.tab);
+    toast('🔥 Cinder: "See you in the Ring! Tap the gear to take my Ring tour again."');
+    return;
+  }
+  if (menu) document.getElementById('tut-hint').textContent = 'The menu opens after this short tour. Do this step, or tap Skip tutorial.';
   e.preventDefault();
   e.stopPropagation();
   const bubble = document.getElementById('tut-bubble');

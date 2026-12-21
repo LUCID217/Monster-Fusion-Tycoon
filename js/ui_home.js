@@ -183,6 +183,84 @@ function residentsOf(hid) {
   return islandResidents(hid).slice().sort((a, b) => R.indexOf(b.rarity) - R.indexOf(a.rarity)).slice(0, H().maxCreatures);
 }
 
+// --- Scenery and big pictures, ready before they are needed (Eugene 22 Dec: "0.5-1.5 sec load time between changes") ---
+// This habitat's scene and its neighbours' are kept as decoded <img> layers, and the neighbours' residents' big pictures
+// are decoded too, so an arrow, swipe or Zones tap only fades. A scene not here yet shows its 300 px copy at once.
+const SCENES_KEPT = 4, HI_KEPT = 16; // full scenes are ~9 MB each decoded, big creature pictures ~4 MB
+let scenesEl = null, bodyEl = null, wantZone = '';
+const layers = new Map(), smalls = new Map(), hiPics = new Map();
+
+function sceneUrl(zone, small) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(`--zone-${zone}${small ? '-sm' : ''}`).trim();
+  return v.replace(/^url\(\s*["']?|["']?\s*\)$/g, '');
+}
+function picture(src) {
+  const img = new Image();
+  img.decoding = 'async'; img.alt = ''; img.src = src;
+  const p = { img, ready: false };
+  p.done = img.decode().then(() => { p.ready = true; return true; }, () => false);
+  return p;
+}
+function layer(zone) {
+  let l = layers.get(zone);
+  if (l) { layers.delete(zone); layers.set(zone, l); return l; } // most recently used last
+  l = picture(sceneUrl(zone, false));
+  layers.set(zone, l);
+  l.img.setAttribute('aria-hidden', 'true');
+  scenesEl.appendChild(l.img);
+  l.done.then(ok => {
+    if (ok) { if (wantZone === zone) lightUp(zone); } else { layers.delete(zone); l.img.remove(); } // asked for again next time
+  });
+  return l;
+}
+function small(zone) {
+  if (!smalls.has(zone)) {
+    const p = picture(sceneUrl(zone, true));
+    smalls.set(zone, p);
+    p.done.then(ok => { if (!ok) smalls.delete(zone); else if (wantZone === zone && !layers.get(zone)?.ready) soften(zone); });
+  }
+  return smalls.get(zone);
+}
+function soften(zone) {
+  scenesEl.style.backgroundImage = `url("${sceneUrl(zone, true)}")`;
+  for (const l of layers.values()) l.img.classList.remove('on');
+}
+function lightUp(zone) { for (const [z, l] of layers) l.img.classList.toggle('on', z === zone); }
+function showScene(zone) {
+  if (zone === wantZone && layers.get(zone)?.ready) return;
+  wantZone = zone;
+  if (layer(zone).ready) lightUp(zone);
+  else if (small(zone).ready) soften(zone); // otherwise the last island stays until either picture is here
+}
+/** A creature's big picture, decoded and kept for the next visit. */
+function hiPicture(src) {
+  let p = hiPics.get(src);
+  if (p) hiPics.delete(src); else { p = picture(src); p.done.then(ok => { if (!ok) hiPics.delete(src); }); }
+  hiPics.set(src, p);
+  while (hiPics.size > HI_KEPT) hiPics.delete(hiPics.keys().next().value);
+  return p;
+}
+let warmed = '', backdrops = null;
+/** Once this island is up: its neighbours, then every small copy, then the Fusion and Ring backdrops. */
+async function warmAround(hid) {
+  const order = S.habitatOrder, i = order.indexOf(hid), n = order.length;
+  const near = n > 1 ? [...new Set([order[(i + 1) % n], order[(i - 1 + n) % n]])] : [];
+  const key = [hid, ...near.map(id => id + residentsOf(id).map(c => c.id + c.level))].join();
+  if (key === warmed) return;
+  warmed = key;
+  await layers.get(wantZone)?.done;
+  await Promise.all(Object.keys(scenes).map(z => small(z).done));
+  for (const id of near) {
+    if (warmed !== key) return; // the player has moved on
+    layer(sceneOf(id));
+    await Promise.all(residentsOf(id).map(async c => { try { const src = await creatureHiSrc(c); if (src) await hiPicture(src).done; } catch { /* asked for on arrival */ } }));
+  }
+  if (warmed !== key) return;
+  backdrops ||= ['fusion', 'stone'].map(z => picture(getComputedStyle(document.documentElement).getPropertyValue(`--tw-zone-${z}`).trim().replace(/^url\(\s*["']?|["']?\s*\)$/g, '')));
+  layer(sceneOf(hid));
+  for (const [z, l] of layers) { if (layers.size <= SCENES_KEPT) break; if (z !== wantZone) { layers.delete(z); l.img.remove(); } }
+}
+
 function signature(hid, w, h) {
   return [hid, w, h, S.habitatOrder.join(','), S.habitats[hid]?.biome, S.habitats[hid]?.keeper | 0, trainerPresent(S.habitats[hid]?.biome), residentsOf(hid).map(c => `${c.id}:${c.rarity}:${c.level}:${c.type}`).join(',')].join('|');
 }
@@ -194,6 +272,7 @@ function build(hid) {
   const W = host.clientWidth, Hh = host.clientHeight;
   const zone = sceneOf(hid);
   host.dataset.zone = zone;
+  showScene(zone);
   const mons = residentsOf(hid);
   const size = Math.round(Math.min(Hh * (mons.length > 2 ? .28 : .39), W * (H().creatureWidth[mons.length] || H().creatureWidth[1])));
   const spots = standSpots(mons.length, zone);
@@ -206,7 +285,7 @@ function build(hid) {
   }).join('');
   const many = S.habitatOrder.length > 1;
   const at = S.habitatOrder.indexOf(hid);
-  host.innerHTML = `
+  bodyEl.innerHTML = `
     <div class="hm-sky" aria-hidden="true">${sparks}</div>
     <button class="hm-ground" id="hm-ground" aria-label="Manage ${esc(h.name)}"></button>
     ${mons.map((c, i) => {
@@ -235,6 +314,7 @@ function build(hid) {
     upgradePicture(b.querySelector('.hm-hi-box'), c);
   });
   patch(hid);
+  warmAround(hid);
 }
 
 // The stage's creatures are big: after the card picture, the full card's 1024 px picture takes over once decoded
@@ -242,13 +322,13 @@ function build(hid) {
 function upgradePicture(box, c) {
   Promise.resolve(creatureHiSrc(c)).then(src => {
     if (!src || !box.isConnected) return;
-    const img = new Image();
-    img.decoding = 'async'; img.alt = ''; img.src = src;
-    img.decode().then(() => {
+    const put = p => {
       if (!box.isConnected) return;
-      box.replaceChildren(img);
+      box.replaceChildren(p.img.isConnected ? p.img.cloneNode() : p.img); // two of one species share a picture
       box.parentElement.classList.add('hi');
-    }).catch(() => {});
+    };
+    const p = hiPicture(src);
+    if (p.ready) put(p); else p.done.then(ok => { if (ok) put(p); });
   }).catch(() => {});
 }
 
@@ -319,6 +399,11 @@ export function mountHome(el, callbacks) {
     host = el; sig = '';
     host.className = 'hm-stage' + (reducedMotion() ? ' still' : '');
     host.tabIndex = 0;
+    scenesEl = document.createElement('div'); scenesEl.className = 'hm-scenes'; scenesEl.setAttribute('aria-hidden', 'true');
+    bodyEl = document.createElement('div'); bodyEl.className = 'hm-body';
+    host.replaceChildren(scenesEl, bodyEl);
+    for (const l of layers.values()) scenesEl.appendChild(l.img); // back from another view: still decoded
+    wantZone = '';
     wireSwipe(host);
     if (typeof IntersectionObserver === 'function') {
       io?.disconnect();

@@ -1534,7 +1534,7 @@ a { color: var(--crystal); }
   --glass-2:linear-gradient(154deg,#32568a,#193461 85%); --glass-3:linear-gradient(#416aa4,#284475);
   --rule:rgba(181,215,255,.27); --rim-soft:rgba(255,224,164,.32);
   --on-gold:#54260e; --gold-md:#ffce60; --gold-lo:#ffad35; --gold-hi:#fff3ac;
-  --tw-hud:url(../assets/ui/hud.webp); --tw-meadow:url(../assets/ui/meadow.webp); --tw-zone-fusion:url(../assets/ui/zone-fusion.webp); --tw-zone-stone:url(../assets/ui/zone-stone.webp);
+  --tw-hud:url(../assets/ui/hud.webp); --tw-meadow:url(../assets/ui/meadow.webp); --zone-ember:url(../assets/ui/zone-ember.webp); --zone-stone:url(../assets/ui/zone-stone.webp); --zone-frost:url(../assets/ui/zone-frost.webp); --zone-tide:url(../assets/ui/zone-tide.webp); --zone-grove:url(../assets/ui/zone-grove.webp); --zone-meadow:url(../assets/ui/meadow.webp); --zone-meadow-sm:url(../assets/ui/zone-meadow-sm.webp); --zone-ember-sm:url(../assets/ui/zone-ember-sm.webp); --zone-stone-sm:url(../assets/ui/zone-stone-sm.webp); --zone-frost-sm:url(../assets/ui/zone-frost-sm.webp); --zone-tide-sm:url(../assets/ui/zone-tide-sm.webp); --zone-grove-sm:url(../assets/ui/zone-grove-sm.webp); --tw-zone-fusion:url(../assets/ui/zone-fusion.webp); --tw-zone-stone:url(../assets/ui/zone-stone.webp);
 }
 body::before, html.tex body::before {
   background:linear-gradient(#03163688,#15396988 50%,#071838ea),var(--tw-meadow) center 27% / cover no-repeat;
@@ -1686,8 +1686,21 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 }
 /* Eugene 22 Dec 2026: the home stage runs to the bottom of the screen, so the habitat list under it never shows beside the tab bar. */
 #home-host.hm-stage { --hm-tabs:calc(88px + env(safe-area-inset-bottom)); height:calc(100vh - 59px - env(safe-area-inset-top)); height:calc(100dvh - 59px - env(safe-area-inset-top)); background-size:cover; }
-#home-host[data-zone]:not([data-zone=meadow]), .tw-scene:not([data-zone=meadow]) { background-image:var(--scene); }
+#home-host.hm-stage { background-image:none; background-color:#1b2a6b; }
 .tw-scene { background-size:cover; background-position:center; }
+.tw-scene[data-zone=meadow] { background-image:var(--zone-meadow-sm); }
+.tw-scene[data-zone=ember] { background-image:var(--zone-ember-sm); }
+.tw-scene[data-zone=stone] { background-image:var(--zone-stone-sm); }
+.tw-scene[data-zone=frost] { background-image:var(--zone-frost-sm); }
+.tw-scene[data-zone=tide] { background-image:var(--zone-tide-sm); }
+.tw-scene[data-zone=grove] { background-image:var(--zone-grove-sm); }
+/* The islands (22 Dec 2026): the pictures of this habitat and its neighbours stay decoded in here, so a change is one fade. */
+.hm-scenes { position:absolute; inset:0; z-index:-1; overflow:hidden; background:center /cover no-repeat; }
+.hm-scenes img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .14s linear; }
+.hm-scenes img.on { opacity:1; }
+.hm-body { position:absolute; inset:0; }
+.tut-hint { color:#ffd98a; font-weight:700; margin:6px 0 0; }
+.tut-hint:empty { display:none; }
 .hm-nav { top:auto; bottom:calc(var(--hm-tabs) + 158px); margin-top:0; }
 #btn-collect.hm-collect { bottom:calc(var(--hm-tabs) + 18px); }
 .hm-dots { bottom:calc(var(--hm-tabs) + 2px); }
