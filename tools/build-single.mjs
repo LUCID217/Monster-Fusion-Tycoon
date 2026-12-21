@@ -273,7 +273,7 @@ for (const sub of ['ui', 'fonts']) {
     if (!/\.(webp|woff2)$/.test(f)) continue;
     const bytes = readFileSync(join(dir, f));
     if (OFFLINE) {
-      const inline = sub === 'ui' ? /^(coin|essence|relic)-|^(coin|hud|meadow|zones)\.webp$/.test(f) : /^(Fraunces|Nunito)\.woff2$/.test(f);
+      const inline = sub === 'ui' ? /^(coin|essence|relic)-|^(coin|hud|meadow|zone-[a-z]+)\.webp$/.test(f) : /^(Fraunces|Nunito)\.woff2$/.test(f);
       if (inline) uiUrls[`../assets/${sub}/${f}`] = `data:${sub === 'ui' ? 'image/webp' : 'font/woff2'};base64,${bytes.toString('base64')}`;
       continue;
     }

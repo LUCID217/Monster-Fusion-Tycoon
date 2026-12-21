@@ -2,11 +2,13 @@
 // Only the economy reads actual residents. The World map is still the management view.
 import { CONFIG, ELEMENTS } from './config.js';
 import { S, creaturesInHabitat } from './state.js';
-import { mountArt, esc, fmt, COIN, openModal, closeModal } from './ui.js';
-import { chestsTotal, habitatPerSec, perMin } from './economy.js';
+import { mountArt, esc, fmt, COIN, REL, openModal, closeModal, toast, renderResources } from './ui.js';
+import { chestsTotal, habitatPerSec, perMin, chestCap, keeperNextCost, keeperUnlocked, buyKeeper } from './economy.js';
+import { trainerPresent } from './trainers.js';
+import { KEEPER_ART, TRAINER_ART } from './world_art.js';
 import { creatureHiSrc } from './art.js';
 import { displayName } from './creature.js';
-import { storeGet, storeSet } from './save.js';
+import { storeGet, storeSet, saveGame } from './save.js';
 import { zoneOfBiome, menagerieView, worldOn } from './ui_world.js';
 import { dense } from './etsao.js';
 
@@ -31,20 +33,27 @@ export function setHomeHabitat(hid) {
 
 
 const scenes = { meadow: 'Meadow', ember: 'Ember', stone: 'Stone', frost: 'Frost', tide: 'Tide', grove: 'Grove' };
+/** The scenery is always the habitat's own element (Eugene 22 Dec 2026); an older stored scenery choice is ignored. */
+const sceneOf = hid => zoneOfBiome(S.habitats[hid].biome);
+/** Who may stand on this habitat's island: its own residents of its own element (Eugene 22 Dec). A Meadow takes any. */
+function islandResidents(hid) {
+  const biome = S.habitats[hid].biome;
+  return creaturesInHabitat(hid).filter(c => zoneOfBiome(biome) === 'meadow' || c.element === biome);
+}
 const prefs = new Map();
 function view(hid) {
   if (!prefs.has(hid)) {
     let v;
     try { v = JSON.parse(storeGet('mft_ui_view_' + hid)); } catch { /* damaged preference */ }
     prefs.set(hid, {
-      zone: Object.keys(scenes).includes(v?.zone) ? v.zone : zoneOfBiome(S.habitats[hid].biome),
       ids: Array.isArray(v?.ids) ? [...new Set(v.ids.filter(id => typeof id === 'string'))].slice(0, H().maxCreatures) : [],
     });
   }
   return prefs.get(hid);
 }
+const fits = (id, hid) => Object.prototype.hasOwnProperty.call(S.creatures, id) && islandResidents(hid).includes(S.creatures[id]);
 function applyView(hid, changes) {
-  if (changes.ids) changes = { ...changes, ids: changes.ids.filter(id => S.creatures[id]?.habitatId === hid) };
+  if (changes.ids) changes = { ...changes, ids: changes.ids.filter(id => fits(id, hid)) };
   const v = Object.assign(view(hid), changes);
   storeSet('mft_ui_view_' + hid, JSON.stringify(v));
   closeModal();
@@ -55,26 +64,70 @@ function applyView(hid, changes) {
 // aren't locked for their zones"). One that moved out, was sold or was fused away drops out of the set for good.
 function featured(hid) {
   const v = view(hid);
-  const keep = v.ids.filter(id => Object.prototype.hasOwnProperty.call(S.creatures, id) && S.creatures[id].habitatId === hid);
+  const keep = v.ids.filter(id => fits(id, hid));
   if (keep.length !== v.ids.length) { v.ids = keep; storeSet('mft_ui_view_' + hid, JSON.stringify(v)); }
   return keep;
 }
+/** Zones: go to your habitat of an element (22 Dec 2026; it used to repaint the scenery, which put monsters on islands
+ *  of the wrong element). An element with no habitat yet leads to Build. */
 function zones(hid) {
-  const m = openModal(`<h2>Island zones</h2>
-    <p>Choose the scenery for ${esc(S.habitats[hid].name)}. Your income and habitats stay the same.</p>
-    <div class="tw-grid">${Object.entries(scenes).map(([id, label]) =>
-      `<button data-scene="${id}" aria-pressed="${id === view(hid).zone}"><span class="tw-scene" data-zone="${id}"></span>${label}</button>`).join('')}</div>
-    ${S.habitatOrder.length > 1 ? `<h3>Switch habitat</h3><div class="tw-grid">${S.habitatOrder.map(id =>
-      `<button data-home="${esc(id)}" aria-pressed="${id === hid}">${esc(S.habitats[id].name)}</button>`).join('')}</div>` : ''}
+  const by = Object.fromEntries(Object.keys(scenes).map(z => [z, S.habitatOrder.filter(id => sceneOf(id) === z)]));
+  const tile = (z, id, name, note) => `<button ${id ? `data-home="${esc(id)}" aria-pressed="${id === hid}"` : `data-build="${z}"`}>
+      <span class="tw-scene" data-zone="${z}"></span>${esc(name)}<small>${note}</small></button>`;
+  const m = openModal(`<h2>Go to an island</h2>
+    <div class="tw-grid">${Object.entries(scenes).map(([z, label]) => by[z].length
+      ? by[z].map(id => tile(z, id, S.habitats[id].name, `${creaturesInHabitat(id).length} living here`)).join('')
+      : tile(z, null, label, 'Not built yet')).join('')}</div>
     <button class="tw-close">Close</button>`);
   m.querySelector('.tw-close').onclick = closeModal;
-  for (const b of m.querySelectorAll('[data-scene]')) b.onclick = () => applyView(hid, { zone: b.dataset.scene });
   for (const b of m.querySelectorAll('[data-home]')) b.onclick = () => {
     setHomeHabitat(b.dataset.home); closeModal(); cb.onChange?.();
   };
+  for (const b of m.querySelectorAll('[data-build]')) b.onclick = () => { closeModal(); cb.onBuild?.(); };
+}
+
+// --- Keeper and trainer on the home screen (Eugene 22 Dec: they could not be hired or seen from here) ----------------
+const costText = c => [c.coins ? `${fmt(c.coins)} ${COIN}` : '', c.relics ? `${c.relics} ${REL}` : ''].filter(Boolean).join(' + ');
+const canPay = c => (!c.coins || S.resources.coins >= c.coins) && (!c.relics || S.resources.relics >= c.relics);
+const collectsLeft = () => { const U = CONFIG.economy.keeperUnlock; return Math.max(0, U.at - (S.counters[U.counter] || 0)); };
+
+function staffHtml(hid) {
+  const h = S.habitats[hid], T = CONFIG.trainers, lv = h.keeper | 0;
+  const face = (art, icon) => art ? `<img src="${art.lg}" alt="" decoding="async">` : `<b>${icon}</b>`;
+  const next = keeperNextCost(h);
+  const note = lv ? `Lv ${lv}` : keeperUnlocked() ? `Hire ${costText(next)}` : `${collectsLeft()} collects to go`;
+  const tr = TRAINER_ART[h.biome], here = tr && trainerPresent(h.biome);
+  return `<button class="hm-staff keeper${lv ? '' : ' away'}" id="hm-keeper" aria-label="Keeper: ${lv ? 'level ' + lv : 'not hired'}">
+      <span class="hm-face">${face(KEEPER_ART[h.biome], '🧑‍🌾')}</span><span class="hm-tag">Keeper<small>${note}</small></span></button>
+    ${tr ? `<button class="hm-staff trainer${here ? '' : ' away'}" id="hm-trainer" aria-label="Trainer ${esc(T.names[h.biome])}: ${here ? 'open lessons' : 'comes with the Keeper'}">
+      <span class="hm-face">${face(tr, '📜')}</span><span class="hm-tag">${esc(T.names[h.biome])}<small>${here ? 'Lessons' : 'Needs a Keeper'}</small></span></button>` : ''}`;
+}
+
+function keeperWindow(hid) {
+  const h = S.habitats[hid], lv = h.keeper | 0, next = keeperNextCost(h), art = KEEPER_ART[h.biome], open = keeperUnlocked();
+  const E = CONFIG.economy, T = CONFIG.trainers, tr = TRAINER_ART[h.biome];
+  const m = openModal(`<h2>${esc(h.name)}'s Keeper</h2>
+    <div class="hm-kwin">${art ? `<img src="${art.lg}" alt="">` : ''}<div>
+      <p>${lv ? `Level ${lv}. Collects up to ${fmt(chestCap(h))} ${COIN} every 4 hours while you play.` : 'Collects this island\'s coins for you while you play, and gives it a bigger chest.'}</p>
+      ${next ? `<p>${lv ? `Level ${lv + 1}` : 'Hired'}: the chest holds <b>${fmt(E.chestByKeeper[lv + 1])}</b> ${COIN}.</p>` : '<p>Top level.</p>'}
+      ${tr && !lv ? `<p>${esc(T.names[h.biome])}, the ${esc(T.titles[h.biome])}, arrives with the first Keeper.</p>` : ''}
+      ${open ? '' : `<p><b>${collectsLeft()} more collects</b> to unlock Keepers.</p>`}</div></div>
+    <div class="tw-actions"><button class="tw-close">Close</button>
+      ${next ? `<button id="hm-hire" class="primary" ${open && canPay(next) ? '' : 'disabled'}>${lv ? 'Level up' : 'Hire'} · ${costText(next)}</button>` : ''}</div>`);
+  m.querySelector('.tw-close').onclick = closeModal;
+  const hire = m.querySelector('#hm-hire');
+  if (hire) hire.onclick = () => {
+    if (hire.disabled) return;
+    hire.disabled = true;
+    const had = trainerPresent(h.biome), res = buyKeeper(h);
+    if (!res.ok) { hire.disabled = false; return toast(res.why, 'bad'); }
+    toast(`🧑‍🌾 ${esc(h.name)}'s Keeper is now level ${res.level}: chest holds ${fmt(chestCap(h))}.`, 'gold');
+    if (!had && trainerPresent(h.biome) && S.trainers?.hinted) toast(`📜 ${esc(T.names[h.biome])}, the ${esc(T.titles[h.biome])}, has arrived on your island!`, 'gold');
+    saveGame(); renderResources(); closeModal(); sig = ''; cb.onChange?.();
+  };
 }
 function display(hid) {
-  const ids = featured(hid), roster = creaturesInHabitat(hid), max = H().maxCreatures;
+  const ids = featured(hid), roster = islandResidents(hid), max = H().maxCreatures;
   const m = openModal(`<h2>Display monsters</h2>
     <p>Pick up to ${max} of ${esc(S.habitats[hid].name)}'s residents to show here, in display order.</p>
     <div class="tw-grid tw-picks">${roster.map(c => `<button data-pick="${esc(c.id)}"><span class="art"></span>${esc(displayName(c))}<small>Lv ${c.level} · ${esc(c.rarity)}</small></button>`).join('') || 'No monsters live here yet. Move one in from the World map.'}</div>
@@ -122,11 +175,11 @@ function residentsOf(hid) {
   const ids = featured(hid);
   if (ids.length) return ids.map(id => S.creatures[id]);
   const R = CONFIG.rarity.order;
-  return creaturesInHabitat(hid).slice().sort((a, b) => R.indexOf(b.rarity) - R.indexOf(a.rarity)).slice(0, H().maxCreatures);
+  return islandResidents(hid).slice().sort((a, b) => R.indexOf(b.rarity) - R.indexOf(a.rarity)).slice(0, H().maxCreatures);
 }
 
 function signature(hid, w, h) {
-  return [hid, view(hid).zone, w, h, S.habitatOrder.join(','), S.habitats[hid]?.biome, residentsOf(hid).map(c => `${c.id}:${c.rarity}:${c.level}:${c.type}`).join(',')].join('|');
+  return [hid, w, h, S.habitatOrder.join(','), S.habitats[hid]?.biome, S.habitats[hid]?.keeper | 0, trainerPresent(S.habitats[hid]?.biome), residentsOf(hid).map(c => `${c.id}:${c.rarity}:${c.level}:${c.type}`).join(',')].join('|');
 }
 
 function seeded(seed) { let x = (seed * 2654435761) >>> 0 || 1; return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 10000) / 10000; }; }
@@ -134,7 +187,7 @@ function seeded(seed) { let x = (seed * 2654435761) >>> 0 || 1; return () => { x
 function build(hid) {
   const h = S.habitats[hid];
   const W = host.clientWidth, Hh = host.clientHeight;
-  const zone = view(hid).zone;
+  const zone = sceneOf(hid);
   host.dataset.zone = zone;
   const mons = residentsOf(hid);
   const size = Math.round(Math.min(Hh * (mons.length > 2 ? .28 : .39), W * (H().creatureWidth[mons.length] || H().creatureWidth[1])));
@@ -159,13 +212,14 @@ function build(hid) {
       return `<button class="hm-mon" data-id="${esc(c.id)}" aria-label="${esc(displayName(c))}" style="left:${left}px;top:${top}px;width:${s}px;height:${s}px;z-index:${Math.round(fy * 100)};--roam:${roam}px;--wd:${(H().wanderSec[0] + rnd() * (H().wanderSec[1] - H().wanderSec[0])).toFixed(1)}s;--wdelay:-${(rnd() * 8).toFixed(1)}s">
         <span class="hm-mon-in"><span class="hm-shadow"></span><span class="art hm-art"></span><span class="hm-hi-box"></span></span></button>`;
     }).join('')}
-    ${mons.length ? '' : `<div class="hm-empty">No monsters here yet</div>`}
+    ${mons.length ? '' : `<div class="hm-empty">${zone === 'meadow' ? 'No monsters here yet' : `No ${scenes[zone]} monsters here yet`}</div>`}
     <div class="hm-top">
       <button id="hm-world" class="hm-chip" aria-label="World map">World</button>
       <div class="hm-name"><b>${esc(h.name)}</b><span class="hm-rate num" id="hm-rate"></span></div>
       <button class="hm-chip" id="hm-display">Display</button>
     </div>
     <button class="hm-chip" id="hm-zones">Zones · ${scenes[zone]} ▾</button>
+    <div class="hm-staffs" id="hm-staffs"></div>
     <button id="btn-collect" class="primary hm-collect"></button>
     ${many ? `<button class="hm-nav prev" id="hm-prev" aria-label="Previous habitat">‹</button><button class="hm-nav next" id="hm-next" aria-label="Next habitat">›</button>
       <div class="hm-dots" aria-hidden="true">${S.habitatOrder.map((_, i) => `<i class="${i === at ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
@@ -200,6 +254,8 @@ function patch(hid) {
   const label = `Collect ${COIN} ${fmt(inChests)}`;
   if (btn && btn.dataset.label !== label) { btn.dataset.label = label; btn.innerHTML = label; }
   if (btn) btn.disabled = inChests < 1;
+  const staffs = host.querySelector('#hm-staffs'), sh = staffHtml(hid);
+  if (staffs && staffs.dataset.k !== sh) { staffs.dataset.k = sh; staffs.innerHTML = sh; }
   const { net } = habitatPerSec(S.habitats[hid]);
   const rate = host.querySelector('#hm-rate');
   const r = `${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))} ${COIN}/min`;
@@ -215,6 +271,11 @@ function step(d) {
 
 function wire() {
   host.querySelector('#hm-zones').onclick = () => zones(homeHabitatId());
+  host.querySelector('#hm-staffs').onclick = e => {
+    const hid = homeHabitatId(), el = S.habitats[hid].biome;
+    if (e.target.closest('#hm-keeper') || (e.target.closest('#hm-trainer') && !trainerPresent(el))) keeperWindow(hid);
+    else if (e.target.closest('#hm-trainer')) cb.onTrainer?.(el);
+  };
   host.querySelector('#hm-display').onclick = () => display(homeHabitatId());
   host.querySelector('#hm-world').addEventListener('click', () => cb.onWorld?.());
   host.querySelector('#btn-collect').addEventListener('click', e => cb.onCollect?.(e));
