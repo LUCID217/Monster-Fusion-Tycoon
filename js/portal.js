@@ -6,7 +6,7 @@
 // SDK that throws or is missing a method can never break the game.
 // ============================================================================
 
-import { muted, setMuted } from './sound.js';
+import { holdMute } from './sound.js';
 
 let ready = null;
 let playing = false;
@@ -35,11 +35,9 @@ export function initPortal() {
   // CrazyGames' own mute (SDK settings.muteAudio) wins over the game's switch while it is on (portal packages,
   // 20 Dec 2026, CrazyGames docs: sdk/game "settings"). When it turns off, the keeper's own choice comes back.
   ready.then(() => {
-    let own = null;
     const follow = settings => {
       if (!settings || typeof settings.muteAudio !== 'boolean') return;
-      if (settings.muteAudio) { if (own === null) own = muted(); setMuted(true, { device: false }); }
-      else if (own !== null) { setMuted(own, { device: false }); own = null; }
+      holdMute('portal', settings.muteAudio); // the keeper's own choice comes back by itself when it turns off
     };
     try { follow(s.game?.settings); s.game?.addSettingsChangeListener?.(follow); } catch { /* a portal never breaks the game */ }
   });

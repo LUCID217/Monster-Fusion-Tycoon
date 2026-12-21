@@ -1,6 +1,6 @@
 import { CONFIG } from 'config';
 import { storeGet, storeSet, saveGame } from 'save';
-import { muted, setMuted, onMuteChange } from 'sound';
+import { muted, holdMute, onMuteChange } from 'sound';
 import { grant } from 'wallet';
 import { giftTapCharge } from 'sparring';
 import { todayStr } from 'objectives';
@@ -13,6 +13,7 @@ let provider = 'none';
 let fakeMode = '';
 let hooks = { busy: () => true, pause() {}, resume() {}, changed() {} };
 let adOpen = false;
+let rewardBusy = false;
 let breaks = 0;
 let shownThisSession = 0;
 let started = false;
@@ -37,6 +38,7 @@ export function rewardLeft(placement) {
   return Math.max(0, spec.perDay - todayRec().used[placement]);
 }
 export function adFree() { return false; }
+export function adShowing() { return adOpen; }
 export function adProvider() { return provider; }
 export function adsState() { return { provider, fakeMode, adOpen, breaks, shownThisSession, rec: readRec(), web: { ...web, showAdFn: !!web.showAdFn }, cg: { ...cg } }; }
 function pickProvider() {
@@ -63,26 +65,23 @@ export function startAds(h) {
   if (provider === 'crazygames') cgInit();
   return provider;
 }
-let ownMute = null;
 function beforeAd() {
   if (adOpen) return;
   adOpen = true;
-  ownMute = muted();
-  setMuted(true, { device: false });
+  holdMute('ad', true);
   try { hooks.pause(); } catch {   }
   gameplayStop();
 }
 function afterAd() {
   if (!adOpen) return;
   adOpen = false;
-  setMuted(ownMute, { device: false });
-  ownMute = null;
+  holdMute('ad', false);
   try { hooks.resume(); } catch {   }
   if (document.visibilityState !== 'hidden') gameplayStart();
 }
 const changed = () => { try { hooks.changed(); } catch {   } };
 export function rewardedReady(placement) {
-  if (rewardLeft(placement) <= 0 || adOpen) return false;
+  if (rewardBusy || rewardLeft(placement) <= 0 || adOpen) return false;
   if (adFree()) return true;
   if (provider === 'fake') return fakeMode !== 'fake-nofill';
   if (provider === 'web') return !!web.showAdFn && !web.blocked;
@@ -108,7 +107,11 @@ export function showRewarded(placement) {
   else if (provider === 'web') run = webReward();
   else if (provider === 'crazygames') run = cgRun('rewarded');
   else return Promise.resolve({ ok: false, why: NO_AD });
-  return run.then(status => {
+  rewardBusy = true;
+  changed();
+  return withTimeout(run).then(status => {
+    rewardBusy = false;
+    if (status === 'timeout') giveUpWeb();
     afterAd();
     let res;
     if (status === 'viewed') res = payReward(placement) ? { ok: true } : { ok: false, why: NO_AD };
@@ -122,7 +125,7 @@ export function showRewarded(placement) {
   });
 }
 export function breakPoint(name) {
-  if (provider === 'none' || adFree() || adOpen) return Promise.resolve(false);
+  if (provider === 'none' || adFree() || adOpen || rewardBusy) return Promise.resolve(false);
   let busy = true;
   try { busy = hooks.busy(); } catch { busy = true; }
   if (busy || document.visibilityState === 'hidden') return Promise.resolve(false);
@@ -137,15 +140,29 @@ export function breakPoint(name) {
     if (!quick && (breaks < I.everyNthBreak || now - r.lastAt < I.minGapSec * 1000 || shownThisSession >= I.maxPerSession)) return Promise.resolve(false);
     run = provider === 'fake' ? fakeRun(false) : webNext(name);
   }
-  let timeout;
-  const capped = Promise.race([run, new Promise(res => { timeout = setTimeout(() => res('timeout'), CONFIG.ads.breakTimeoutSec * 1000); })]);
-  return capped.then(status => {
-    clearTimeout(timeout);
+  return withTimeout(run).then(status => {
+    if (status === 'timeout') giveUpWeb();
     const shown = adOpen || status === 'viewed';
     afterAd();
     changed();
     return shown;
   });
+}
+function withTimeout(run) {
+  let timer;
+  return Promise.race([run, new Promise(res => { timer = setTimeout(() => res('timeout'), CONFIG.ads.breakTimeoutSec * 1000); })])
+    .then(status => { clearTimeout(timer); return status; });
+}
+function giveUpWeb() {
+  if (provider !== 'web') return;
+  web.nextOpen = false;
+  web.offerOpen = false;
+  web.showAdFn = null;
+  web.offerId += 1;
+  const p = web.pending; web.pending = null;
+  if (p) p.resolve('timeout');
+  clearTimeout(web.retryTimer);
+  web.retryTimer = setTimeout(webOffer, 1000);
 }
 function countShown() {
   breaks = 0;

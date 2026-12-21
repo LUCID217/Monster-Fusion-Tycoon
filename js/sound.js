@@ -8,17 +8,30 @@
 import { CONFIG } from './config.js';
 import { storeGet, storeSet } from './save.js';
 
-let isMuted = storeGet(CONFIG.portal.muteKey) === '1';
+// One mute owner (release review L2): the keeper's own choice plus holds (a portal's muteAudio, an ad on screen). The
+// sound is off while the keeper chose it or any hold is on; a hold never touches the keeper's stored choice.
+let keeper = storeGet(CONFIG.portal.muteKey) === '1';
+const holds = new Set();
+let isMuted = keeper;
 const listeners = [];
 
 export function muted() { return isMuted; }
 export function onMuteChange(fn) { listeners.push(fn); }
-/** device: false (a portal's own mute, portal.js) changes the sound now without touching the keeper's stored choice. */
-export function setMuted(on, { device = true } = {}) {
-  isMuted = !!on;
-  if (device) storeSet(CONFIG.portal.muteKey, isMuted ? '1' : null);
+function apply() {
+  isMuted = keeper || holds.size > 0;
   paint();
   for (const fn of listeners) fn(isMuted);
+}
+/** The keeper's own switch (stored beside the save). */
+export function setMuted(on) {
+  keeper = !!on;
+  storeSet(CONFIG.portal.muteKey, keeper ? '1' : null);
+  apply();
+}
+/** Hold the sound off (`on`) or let it go for one owner ('portal', 'ad'); the keeper's choice is untouched. */
+export function holdMute(owner, on) {
+  if (on) holds.add(owner); else holds.delete(owner);
+  apply();
 }
 
 function paint() {

@@ -703,6 +703,8 @@ await test('ship item 11: a fresh save completes the first objectives in order w
   const median = xs => { const v = [...xs].sort((x, y) => x - y); return (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2; };
   console.log(`    ship item 11 sim (20 seeds): median eggs_3 ${median(early.eggs_3)}, discovery_9 ${median(early.discovery_9)}, fusion_5 ${median(early.fusion_5)} min (fusion_5 range ${Math.min(...early.fusion_5)}-${Math.max(...early.fusion_5)})`);
   for (const id of Object.keys(early)) assert(median(early[id]) <= 5, `milestone ${id}: the typical keeper (median of 20 seeds) is late: ${early[id].join(', ')}`);
+  // The tail too (release review): even the slowest of the 20 seeds makes its fifth fusion within 8 minutes.
+  assert(Math.max(...early.fusion_5) <= 8, `fusion_5: the slowest seed is past 8 minutes: ${early.fusion_5.join(', ')}`);
   await shipItem11Maxed(page, errors);
   await ctx.close();
 });
@@ -12068,6 +12070,99 @@ await test('release review M1: a save whose creature id carries markup shows on 
   assert(r.has, 'the home screen did not open');
   assert(r.xss === undefined && r.injected === 0, 'markup in a creature id was injected: ' + JSON.stringify(r));
   assert(r.ids.includes(BAD), 'the creature with the odd id is not on the home screen: ' + JSON.stringify(r.ids));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('release review M2: on the CrazyGames copy two quick taps on a reward button make one rewarded request, pay once and use one daily view (SDK starts the ad 400 ms after the request)', async () => {
+  const out = mkdtempSync(join(tmpdir(), 'mft-ads-m2-'));
+  try {
+    execFileSync('node', [join(ROOT, 'tools', 'build-single.mjs'), '--portal', 'crazygames', '--out', out], { cwd: ROOT });
+    const GAME = 'https://game.portal.test/';
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.route(`${GAME}**`, async r => {
+      const path = decodeURIComponent(new URL(r.request().url()).pathname);
+      const file = join(out, path === '/' ? 'index.html' : path);
+      if (!file.startsWith(out) || !existsSync(file)) return r.fulfill({ status: 404, body: '' });
+      r.fulfill({ status: 200, contentType: MIME[extname(file)] || 'application/octet-stream', body: await readFile(file) });
+    });
+    await ctx.route('https://sdk.crazygames.com/crazygames-sdk-v3.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.__cgAds = [];
+      window.CrazyGames = { SDK: { environment: 'crazygames', init: async () => {}, game: { gameplayStart() {}, gameplayStop() {} },
+        ad: { hasAdblock: async () => false, requestAd: (type, cb) => { window.__cgAds.push(type); setTimeout(() => { cb.adStarted(); setTimeout(() => cb.adFinished(), 100); }, 400); } } } };` }));
+    await ctx.addInitScript(() => { try { localStorage.setItem('mft_ui.menagerieView', 'island'); } catch { /* */ } });
+    const page = await ctx.newPage(); const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(GAME + 'index.html'); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(500);
+    if (await page.$('#help-close')) await page.click('#help-close');
+    if (await page.$('#tut-skip')) await page.click('#tut-skip');
+    await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(400);
+    const e0 = await page.evaluate(async () => (await import('state')).S.resources.essence);
+    await page.evaluate(() => { const b = document.querySelector('#ad-essence button[data-ad]'); b.click(); b.click(); });
+    await page.waitForTimeout(150);
+    const second = await page.$('#ad-essence button[data-ad]');
+    if (second) await second.click().catch(() => {});
+    await page.waitForTimeout(1200);
+    const r = await page.evaluate(async () => ({ ads: window.__cgAds.join(','), ess: (await import('state')).S.resources.essence, used: JSON.parse(localStorage.getItem('mft_ads')).used.essence }));
+    assert(r.ads === 'rewarded' && r.ess === e0 + 10 && r.used === 1, 'double tap: ' + JSON.stringify({ ...r, e0 }));
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  } finally { rmSync(out, { recursive: true, force: true }); }
+});
+
+await test('release review L1, L3: a provider that never finishes (web stand-in) times out: the reward pays nothing, the game and the keeper\'s sound come back, a stuck break frees the next reward offer', async () => {
+  const NEVER = `(function () { window.__g = []; var q = window.adsbygoogle || [];
+    function handle(o) { if (o.onReady) { setTimeout(o.onReady, 10); return; } if (!o.type) return; window.__g.push(o.type);
+      if (o.type === 'reward') setTimeout(function () { o.beforeReward(function () { o.beforeAd(); /* never finishes */ }); }, 10);
+      if (o.type === 'next') o.beforeAd(); /* never finishes */ }
+    window.adsbygoogle = { push: handle }; q.forEach(handle);
+    setTimeout(function () { (window.googlefc && window.googlefc.callbackQueue || []).forEach(function (c) { c.CONSENT_DATA_READY && c.CONSENT_DATA_READY(); }); }, 50); })();`;
+  const { page, ctx, errors } = await openPage(BASE, { init: adsSeed({ day: 'TODAY', used: {}, sessions: 5, lastAt: 0 }), routes: async c => {
+    await adsConfig(src => WEB_CLIENT(src).replace('breakTimeoutSec: 120,', 'breakTimeoutSec: 1,'))(c);
+    await c.route(/pagead2\.googlesyndication\.com/, r => r.fulfill({ contentType: 'text/javascript', body: NEVER }));
+  } });
+  assert(await adsProvider(page) === 'web', 'web provider expected');
+  await page.waitForTimeout(500);
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  const e0 = await essence(page);
+  await page.click('#ad-essence button[data-ad]'); await page.waitForTimeout(300);
+  assert(await page.evaluate(async () => (await import('/js/sound.js')).muted()), 'the game should be muted while the ad is up');
+  await page.waitForTimeout(1500);
+  const after = await page.evaluate(async () => { const A = await import('/js/ads.js'); return { open: A.adShowing(), muted: (await import('/js/sound.js')).muted(), used: JSON.parse(localStorage.getItem('mft_ads')).used.essence }; });
+  assert(!after.open && !after.muted && after.used === 0 && await essence(page) === e0, 'a timed-out reward: ' + JSON.stringify(after));
+  const ticks = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const a = S.clock.maxSeen; await new Promise(r => setTimeout(r, 2300)); return S.clock.maxSeen > a; });
+  assert(ticks, 'the game tick did not come back after the timeout');
+  // A stuck break: three breaks show one 'next' that never ends; after the timeout a new reward offer is asked for.
+  for (let i = 0; i < 3; i++) await page.evaluate(async () => (await import('/js/ads.js')).breakPoint('ring'));
+  await page.waitForTimeout(2600);
+  const st = await page.evaluate(async () => { const A = await import('/js/ads.js'); return { next: A.adsState().web.nextOpen, g: window.__g.join(','), open: A.adShowing() }; });
+  assert(!st.next && !st.open && /next,.*reward$/.test(st.g), 'after a stuck break: ' + JSON.stringify(st));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('release review L4, L2: a tab hidden and shown again during an ad keeps the tick stopped until the ad ends; CrazyGames\' own mute turning on during an ad stays on after it and gives the keeper\'s sound back when it turns off', async () => {
+  const { page, ctx, errors } = await openPage(BASE + '?ads=fake', { init: { fn: () => {
+    const listeners = []; const settings = { muteAudio: false };
+    window.__cgSetMute = on => { settings.muteAudio = on; listeners.forEach(f => f({ ...settings })); };
+    window.CrazyGames = { SDK: { init: async () => {}, game: { settings, addSettingsChangeListener: f => listeners.push(f), gameplayStart() {}, gameplayStop() {} } } };
+  }, arg: null } });
+  await adsProvider(page);
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  await page.click('#ad-essence button[data-ad]'); await page.waitForSelector('#ad-fake');
+  const vis = v => page.evaluate(v => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  await vis('hidden'); await page.waitForTimeout(100); await vis('visible');
+  const under = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const a = S.clock.maxSeen; await new Promise(r => setTimeout(r, 1500)); return S.clock.maxSeen === a; });
+  assert(under, 'the tick restarted under the ad after the tab was shown again');
+  await page.evaluate(() => window.__cgSetMute(true));
+  await page.waitForSelector('#ad-fake', { state: 'detached', timeout: 5000 }); await page.waitForTimeout(300);
+  const m1 = await page.evaluate(async () => (await import('/js/sound.js')).muted());
+  assert(m1, 'CrazyGames\' mute (on during the ad) was dropped when the ad ended');
+  const ticks = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const a = S.clock.maxSeen; await new Promise(r => setTimeout(r, 2300)); return S.clock.maxSeen > a; });
+  assert(ticks, 'the tick did not come back after the ad');
+  await page.evaluate(() => window.__cgSetMute(false));
+  const m2 = await page.evaluate(async () => ({ muted: (await import('/js/sound.js')).muted(), stored: localStorage.getItem('mft_muted') }));
+  assert(!m2.muted && m2.stored === null, 'the keeper\'s sound did not come back: ' + JSON.stringify(m2));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
