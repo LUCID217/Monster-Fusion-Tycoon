@@ -1,26 +1,12 @@
-// ============================================================================
-// ui_home.js — ship item 17 (Eugene, 20 Dec 2026: "bring the monsters to the foreground"; the concept is "Twilight
-// seed 2" in the UI directions sheet): the Island tab opens on ONE habitat, full screen. Its residents (up to
-// CONFIG.ui.home.maxCreatures) stand big on their zone's piece of the painted island and wander; ambient sparkles and
-// drifting clouds around it; one floating Collect. Tap a creature: its window. Tap the ground: manage the habitat.
-// Swipe (or the side arrows, or the arrow keys) between owned habitats. The World button opens the multi-zone island
-// (ui_world.js), now the World map.
-//
-// Existing art and systems only: the ground is a window into the painted island (world_art.js ISLAND_PICTURE, the
-// zone's own polygon box), the creatures are their own pictures. Nothing here is saved: the open habitat and the
-// home/World choice live outside the save (the choice in the same UI key as the List / Island toggle).
-// Motion: wander, bob, sparkles and clouds are CSS animations of transform and opacity only (compositor); the stage
-// is built once per signature and the 1 s tick only patches two numbers. ETSAO's density sets how many sparkles;
-// reduced motion and an off-screen stage stop every animation.
-// ============================================================================
-
+// Painted home stages. Habitat and visual preferences live on this device.
+// Only the economy reads actual residents. The World map is still the management view.
 import { CONFIG, ELEMENTS } from './config.js';
 import { S, creaturesInHabitat } from './state.js';
-import { mountArt, esc, fmt, COIN } from './ui.js';
+import { mountArt, esc, fmt, COIN, openModal, closeModal } from './ui.js';
 import { chestsTotal, habitatPerSec, perMin } from './economy.js';
 import { creatureHiSrc } from './art.js';
 import { displayName } from './creature.js';
-import { ISLAND_PICTURE } from './world_art.js';
+import { storeGet, storeSet } from './save.js';
 import { zoneOfBiome, menagerieView, worldOn } from './ui_world.js';
 import { dense } from './etsao.js';
 
@@ -31,44 +17,95 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
 export function homeOn() { return H().enabled === true && worldOn(); }
 export function homeShown() { return homeOn() && menagerieView() === 'home' && S.habitatOrder.length > 0; }
 
-let openHid = null; // the habitat on screen (not saved)
+let openHid = storeGet('mft_ui_habitat');
 export function homeHabitatId() {
-  if (!openHid || !S.habitats[openHid]) openHid = S.habitatOrder[0] || null;
+  if (!openHid || !S.habitatOrder.includes(openHid)) openHid = S.habitatOrder[0] || null;
   return openHid;
 }
-export function setHomeHabitat(hid) { if (S.habitats[hid]) openHid = hid; }
-
-// --- The ground: the habitat's zone cut from the painted island -------------------------------------------------
-
-/** The crop of the painted island that shows zone `zone`: its polygon's box, widened and taken down past the cliff. */
-export function groundCrop(zone) {
-  const poly = ISLAND_PICTURE.zones[zone].poly, [PW, PH] = ISLAND_PICTURE.size, G = H().ground;
-  const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const w = x1 - x0, h = y1 - y0;
-  const cx0 = Math.max(0, x0 - w * G.padX), cx1 = Math.min(PW, x1 + w * G.padX);
-  const cy0 = Math.max(0, y0 - h * G.padTop), cy1 = Math.min(PH, y1 + h * G.padBottom);
-  return { x: cx0, y: cy0, w: cx1 - cx0, h: cy1 - cy0, surface: [(y0 - cy0) / (cy1 - cy0), (y1 - cy0) / (cy1 - cy0)] };
-}
-
-function groundStyle(crop, wPx) {
-  const [PW, PH] = ISLAND_PICTURE.size, k = wPx / crop.w;
-  return `width:${wPx}px;height:${Math.round(crop.h * k)}px;background-image:url('${ISLAND_PICTURE.src}');`
-    + `background-size:${Math.round(PW * k)}px ${Math.round(PH * k)}px;background-position:${-Math.round(crop.x * k)}px ${-Math.round(crop.y * k)}px`;
-}
-
-// --- Where the creatures stand -----------------------------------------------------------------------------------
-
-/** Spots for n creatures as fractions of the ground box: [x centre, feet y, size scale]; back row higher and smaller. */
-export function standSpots(n, surface) {
-  const [t, b] = surface, out = [];
-  for (let i = 0; i < n; i++) {
-    const back = n > 2 && i % 2 === 1;
-    const x = n === 1 ? 0.5 : 0.2 + 0.6 * (i / (n - 1));
-    const y = back ? t + (b - t) * 0.45 : t + (b - t) * 0.92;
-    out.push([x, y, back ? 0.82 : 1]);
+export function setHomeHabitat(hid) {
+  if (S.habitatOrder.includes(hid)) {
+    openHid = hid;
+    storeSet('mft_ui_habitat', hid);
   }
-  return out;
+}
+
+
+const scenes = { meadow: 'Meadow', ember: 'Ember', stone: 'Stone', frost: 'Frost', tide: 'Tide', grove: 'Grove' };
+const prefs = new Map();
+function view(hid) {
+  if (!prefs.has(hid)) {
+    let v;
+    try { v = JSON.parse(storeGet('mft_ui_view_' + hid)); } catch { /* damaged preference */ }
+    prefs.set(hid, {
+      zone: Object.keys(scenes).includes(v?.zone) ? v.zone : zoneOfBiome(S.habitats[hid].biome),
+      ids: Array.isArray(v?.ids) ? [...new Set(v.ids.filter(id => typeof id === 'string'))].slice(0, H().maxCreatures) : [],
+    });
+  }
+  return prefs.get(hid);
+}
+function applyView(hid, changes) {
+  const v = Object.assign(view(hid), changes);
+  storeSet('mft_ui_view_' + hid, JSON.stringify(v));
+  closeModal();
+  sig = '';
+  cb.onChange?.();
+}
+function featured(hid) {
+  return view(hid).ids.filter(id => Object.prototype.hasOwnProperty.call(S.creatures, id));
+}
+function zones(hid) {
+  const m = openModal(`<h2>Island zones</h2>
+    <p>Choose the scenery for ${esc(S.habitats[hid].name)}. Your income and habitats stay the same.</p>
+    <div class="tw-grid">${Object.entries(scenes).map(([id, label]) =>
+      `<button data-scene="${id}" aria-pressed="${id === view(hid).zone}"><span class="tw-scene" data-zone="${id}"></span>${label}</button>`).join('')}</div>
+    ${S.habitatOrder.length > 1 ? `<h3>Switch habitat</h3><div class="tw-grid">${S.habitatOrder.map(id =>
+      `<button data-home="${esc(id)}" aria-pressed="${id === hid}">${esc(S.habitats[id].name)}</button>`).join('')}</div>` : ''}
+    <button class="tw-close">Close</button>`);
+  m.querySelector('.tw-close').onclick = closeModal;
+  for (const b of m.querySelectorAll('[data-scene]')) b.onclick = () => applyView(hid, { zone: b.dataset.scene });
+  for (const b of m.querySelectorAll('[data-home]')) b.onclick = () => {
+    setHomeHabitat(b.dataset.home); closeModal(); cb.onChange?.();
+  };
+}
+function display(hid) {
+  const ids = featured(hid), roster = Object.values(S.creatures), max = H().maxCreatures;
+  const m = openModal(`<h2>Display monsters</h2>
+    <p>Pick up to ${max} favourites in display order for ${esc(S.habitats[hid].name)}. They keep earning in their own habitats.</p>
+    <div class="tw-grid tw-picks">${roster.map(c => `<button data-pick="${esc(c.id)}"><span class="art"></span>${esc(displayName(c))}<small>Lv ${c.level} · ${esc(c.rarity)}</small></button>`).join('') || 'Hatch an egg to meet your first monster.'}</div>
+    <div class="tw-actions"><button class="tw-close">Cancel</button><button id="hm-auto">Auto</button><button id="hm-apply" class="primary"></button></div>`);
+  const items = [...m.querySelectorAll('[data-pick]')], apply = m.querySelector('#hm-apply');
+  function refresh() {
+    apply.textContent = ids.length ? `Show ${ids.length} / ${max}` : 'Use residents';
+    items.forEach(b => {
+      const pos = ids.indexOf(b.dataset.pick);
+      b.setAttribute('aria-pressed', String(pos >= 0));
+      b.dataset.rank = pos < 0 ? '' : String(pos + 1);
+      b.disabled = pos < 0 && ids.length >= max;
+    });
+  }
+  items.forEach((b, i) => {
+    mountArt(b.querySelector('.art'), roster[i], { thumb: true });
+    b.onclick = () => {
+      const pos = ids.indexOf(b.dataset.pick);
+      if (pos < 0) ids.push(b.dataset.pick); else ids.splice(pos, 1);
+      refresh();
+    };
+  });
+  refresh();
+  m.querySelector('.tw-close').onclick = closeModal;
+  m.querySelector('#hm-auto').onclick = () => { ids.length = 0; refresh(); };
+  apply.onclick = () => applyView(hid, { ids });
+}
+
+// Split large groups across two rows, leaving the horizon visible above them.
+function standSpots(n, zone) {
+  const feet = zone === 'meadow' ? .59 : .535;
+  const back = n > 2 ? Math.floor(n / 2) : 0;
+  return Array.from({ length: n }, (_, i) => {
+    const far = i < back, count = far ? back : n - back;
+    const j = far ? i : i - back;
+    return [.5 + (j - (count - 1) / 2) * (count === 3 ? .29 : .42), feet + (far ? -.105 : back ? .045 : 0), far ? .86 : 1];
+  });
 }
 
 // --- Stage ---------------------------------------------------------------------------------------------------------
@@ -76,12 +113,14 @@ export function standSpots(n, surface) {
 let host = null, cb = {}, sig = '', io = null;
 
 function residentsOf(hid) {
+  const ids = featured(hid);
+  if (ids.length) return ids.map(id => S.creatures[id]);
   const R = CONFIG.rarity.order;
   return creaturesInHabitat(hid).slice().sort((a, b) => R.indexOf(b.rarity) - R.indexOf(a.rarity)).slice(0, H().maxCreatures);
 }
 
 function signature(hid, w, h) {
-  return [hid, w, h, S.habitatOrder.join(','), S.habitats[hid]?.biome, residentsOf(hid).map(c => `${c.id}:${c.rarity}:${c.level}:${c.type}`).join(',')].join('|');
+  return [hid, view(hid).zone, w, h, S.habitatOrder.join(','), S.habitats[hid]?.biome, residentsOf(hid).map(c => `${c.id}:${c.rarity}:${c.level}:${c.type}`).join(',')].join('|');
 }
 
 function seeded(seed) { let x = (seed * 2654435761) >>> 0 || 1; return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 10000) / 10000; }; }
@@ -89,14 +128,11 @@ function seeded(seed) { let x = (seed * 2654435761) >>> 0 || 1; return () => { x
 function build(hid) {
   const h = S.habitats[hid];
   const W = host.clientWidth, Hh = host.clientHeight;
-  const zone = zoneOfBiome(h.biome);
-  const crop = groundCrop(zone);
-  const gw = Math.round(W * H().ground.width);
-  const gh = Math.round(crop.h * gw / crop.w);
-  const gTop = Math.round(Math.min(Hh - gh - Hh * H().ground.bottom, Hh * H().ground.centre - gh / 2));
+  const zone = view(hid).zone;
+  host.dataset.zone = zone;
   const mons = residentsOf(hid);
-  const size = Math.round(W * (H().creatureWidth[mons.length] || H().creatureWidth[1]));
-  const spots = standSpots(mons.length, crop.surface);
+  const size = Math.round(Math.min(Hh * (mons.length > 2 ? .28 : .39), W * (H().creatureWidth[mons.length] || H().creatureWidth[1])));
+  const spots = standSpots(mons.length, zone);
   const rnd = seeded(hid.length * 97 + mons.length);
   const tint = ELEMENTS[h.biome]?.color || '#ffd477';
   const nSpark = reducedMotion() ? 0 : dense(H().sparkles);
@@ -107,22 +143,23 @@ function build(hid) {
   const many = S.habitatOrder.length > 1;
   const at = S.habitatOrder.indexOf(hid);
   host.innerHTML = `
-    <div class="hm-sky" aria-hidden="true"><i class="hm-moon"></i>${sparks}</div>
-    <div class="hm-cloud c" aria-hidden="true"></div><div class="hm-cloud d" aria-hidden="true"></div><div class="hm-cloud a" aria-hidden="true"></div><div class="hm-cloud b" aria-hidden="true"></div>
-    <button class="hm-ground" id="hm-ground" aria-label="Manage ${esc(h.name)}" style="left:${Math.round((W - gw) / 2)}px;top:${gTop}px;${groundStyle(crop, gw)}"></button>
+    <div class="hm-sky" aria-hidden="true">${sparks}</div>
+    <button class="hm-ground" id="hm-ground" aria-label="Manage ${esc(h.name)}"></button>
     ${mons.map((c, i) => {
       const [fx, fy, sc] = spots[i];
       const s = Math.round(size * sc);
-      const left = Math.round(W * (0.5 + (fx - 0.5) * H().spread) - s / 2), top = Math.round(gTop + fy * gh - s * 0.9);
+      const left = Math.round(W * fx - s / 2), top = Math.round(fy * Hh - s * 0.9);
       const roam = Math.round(W * H().wander * (0.6 + rnd() * 0.4)) * (i % 2 ? -1 : 1);
       return `<button class="hm-mon" data-id="${esc(c.id)}" aria-label="${esc(displayName(c))}" style="left:${left}px;top:${top}px;width:${s}px;height:${s}px;z-index:${Math.round(fy * 100)};--roam:${roam}px;--wd:${(H().wanderSec[0] + rnd() * (H().wanderSec[1] - H().wanderSec[0])).toFixed(1)}s;--wdelay:-${(rnd() * 8).toFixed(1)}s">
         <span class="hm-mon-in"><span class="hm-shadow"></span><span class="art hm-art"></span><span class="hm-hi-box"></span></span></button>`;
     }).join('')}
     ${mons.length ? '' : `<div class="hm-empty">No monsters here yet</div>`}
     <div class="hm-top">
-      <button id="hm-world" class="hm-chip" aria-label="World map">🏝️ World</button>
-      <div class="hm-name"><b>${ELEMENTS[h.biome]?.icon || '🌼'} ${esc(h.name)}</b><span class="hm-rate num" id="hm-rate"></span></div>
+      <button id="hm-world" class="hm-chip" aria-label="World map">World</button>
+      <div class="hm-name"><b>${esc(h.name)}</b><span class="hm-rate num" id="hm-rate"></span></div>
+      <button class="hm-chip" id="hm-display">Display</button>
     </div>
+    <button class="hm-chip" id="hm-zones">Zones · ${scenes[zone]} ▾</button>
     <button id="btn-collect" class="primary hm-collect"></button>
     ${many ? `<button class="hm-nav prev" id="hm-prev" aria-label="Previous habitat">‹</button><button class="hm-nav next" id="hm-next" aria-label="Next habitat">›</button>
       <div class="hm-dots" aria-hidden="true">${S.habitatOrder.map((_, i) => `<i class="${i === at ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
@@ -154,7 +191,7 @@ function upgradePicture(box, c) {
 function patch(hid) {
   const btn = host.querySelector('#btn-collect');
   const inChests = Math.floor(chestsTotal());
-  const label = `${COIN} Collect ${fmt(inChests)}`;
+  const label = `Collect ${COIN} ${fmt(inChests)}`;
   if (btn && btn.dataset.label !== label) { btn.dataset.label = label; btn.innerHTML = label; }
   if (btn) btn.disabled = inChests < 1;
   const { net } = habitatPerSec(S.habitats[hid]);
@@ -165,12 +202,14 @@ function patch(hid) {
 
 function step(d) {
   const order = S.habitatOrder, i = order.indexOf(homeHabitatId());
-  openHid = order[(i + d + order.length) % order.length];
+  setHomeHabitat(order[(i + d + order.length) % order.length]);
   sig = '';
   cb.onChange?.();
 }
 
 function wire() {
+  host.querySelector('#hm-zones').onclick = () => zones(homeHabitatId());
+  host.querySelector('#hm-display').onclick = () => display(homeHabitatId());
   host.querySelector('#hm-world').addEventListener('click', () => cb.onWorld?.());
   host.querySelector('#btn-collect').addEventListener('click', e => cb.onCollect?.(e));
   host.querySelector('#hm-ground').addEventListener('click', () => { if (!swiped) cb.onManage?.(S.habitats[homeHabitatId()]); });

@@ -25,14 +25,14 @@ let askedSpecies = BASE_SPECIES[0].key;
 function render(panel) {
   if (tabHTML(panel, `
     <div class="section">
-      <h2 style="margin-bottom:2px">🥚 Eggs</h2>
-      <div class="dim" style="font-size:.8rem;margin-bottom:10px">Hatch instantly into a new creature in your reserve pen.</div>
+      <h2 style="margin-bottom:2px"><i class="tw-egg"></i> Eggs</h2>
+      <div class="dim" style="font-size:.8rem;margin-bottom:10px">Mystery picks a random element. Hatchlings join your reserve.</div>
       <button id="buy-egg" class="primary" style="width:100%;padding:12px;font-size:1rem;border-radius:12px">
-        ${eggIcon('mystery', 34)} Mystery egg · ${eggPrice() === 0 ? 'FREE' : fmt(eggPrice()) + ` ${COIN}`}</button>
+        ${eggIcon('mystery', 62)} Mystery egg · ${eggPrice() === 0 ? 'FREE' : fmt(eggPrice()) + ` ${COIN}`}</button>
       <div class="dim" style="font-size:.78rem;margin:8px 0 4px">Or pick its element: ${eggPrice('ember') === 0 ? 'FREE' : fmt(eggPrice('ember')) + ` ${COIN}`} (+${Math.round(SH.elementEggSurcharge * 100)}%)</div>
       <div class="biome-pick" style="grid-template-columns:repeat(5,1fr);margin-top:0" id="element-eggs">
         ${Object.entries(ELEMENTS).map(([k, e]) =>
-          `<button data-el="${k}" title="Guaranteed ${e.label} egg: ${fmt(eggPrice(k))} coins">${eggIcon(k, 30) || e.icon}</button>`).join('')}
+          `<button data-el="${k}" title="Guaranteed ${e.label} egg: ${fmt(eggPrice(k))} coins">${eggIcon(k, 56) || e.icon}<span>${e.label}</span></button>`).join('')}
       </div>
       <div class="dim" style="font-size:.78rem;margin-top:8px">${(() => {
         const { weights, seers } = eggWeights();
@@ -41,10 +41,10 @@ function render(panel) {
           + (seers ? ` Your ${seers} Seer${seers > 1 ? 's' : ''} on exhibit are improving this.` : ' 🔮 Seers on exhibit improve it.')
           + ' The price goes up a little with each egg. To get rarer creatures, fuse.';
       })()}</div>
-      <div style="margin-top:10px">
+      <div class="tw-radiant" style="margin-top:10px">
         ${radiantEggUnlocked()
-          ? `<button id="buy-radiant" style="width:100%" title="Guaranteed rare or better. Rare+ creatures cost real upkeep!">${eggIcon('radiant', 26) || '✨'} Radiant egg (rare or better) · ${CONFIG.shop.radiantEggRelics} ${REL}</button>`
-          : `<button disabled style="width:100%">🔒 ${eggIcon('radiant', 22)} Radiant egg unlocks after ${CONFIG.shop.radiantEggUnlockFusions} fusions (${S.counters.fusions}/${CONFIG.shop.radiantEggUnlockFusions})</button>`}
+          ? `<button id="buy-radiant" style="width:100%" title="Guaranteed rare or better. Rare+ creatures cost real upkeep!">${eggIcon('radiant', 50) || '✨'} Radiant egg (rare or better) · ${CONFIG.shop.radiantEggRelics} ${REL}</button>`
+          : `<button disabled style="width:100%">🔒 ${eggIcon('radiant', 50)} Radiant egg unlocks after ${CONFIG.shop.radiantEggUnlockFusions} fusions (${S.counters.fusions}/${CONFIG.shop.radiantEggUnlockFusions})</button>`}
         <div class="dim" style="font-size:.78rem;margin-top:6px" id="radiant-odds">Radiant odds: ${radiantOddsText()}. Rare and better creatures cost real upkeep.</div>
       </div>
     </div>

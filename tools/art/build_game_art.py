@@ -36,7 +36,8 @@ for t in ['beast', 'avian', 'crawler', 'construct']:
 for k in ['ember', 'stone', 'frost', 'tide', 'grove']:
     out['fx'][k] = uri(fit(f'assets/fx/fx_{k}.png', 160), 70)
 for k in ['mystery', 'radiant', 'ember', 'stone', 'frost', 'tide', 'grove']:
-    out['egg'][k] = uri(fit(f'assets/eggs/egg_{k}.png', 96))
+    with open(f'assets/eggs/twilight-{k}.webp', 'rb') as egg:
+        out['egg'][k] = 'data:image/webp;base64,' + base64.b64encode(egg.read()).decode()
 for k in ['coin', 'essence', 'relic']:
     out['icon'][k] = uri(fit(f'assets/icons/icon_{k}.png', 48))
 for k in ['meadow', 'ember', 'stone', 'frost', 'tide', 'grove']:

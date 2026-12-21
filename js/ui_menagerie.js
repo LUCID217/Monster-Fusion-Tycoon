@@ -26,7 +26,7 @@ import { artImage } from './art.js';
 import { showShareModal } from './ui_share.js';
 import { displayName } from './creature.js';
 import { feedCandidates, feedDuplicate, feedProgress, cantFeed, canStillClimb, nextRarity } from './feeding.js';
-import { homeShown, homeOn, mountHome, homeHabitatId } from './ui_home.js';
+import { homeShown, homeOn, mountHome, homeHabitatId, setHomeHabitat } from './ui_home.js';
 import { islandsOn, mountIslands, currentHabitatId, setCurrentHabitat, showIslandDetail } from './ui_islands.js';
 import {
   worldOn, menagerieView, setMenagerieView, mountWorld, habitatsByZone, zoneOfBiome, currentZone, setCurrentZone, ZONE_INFO,
@@ -254,6 +254,7 @@ function buildIn(panel, biome) {
   if (!res.ok) return toast(res.why, 'bad');
   toast(`Built <b>${esc(res.habitat.name)}</b>!`);
   setCurrentHabitat(res.habitat.id); // brief 092: the new island comes to the middle
+  if (homeOn()) setHomeHabitat(res.habitat.id);
   setCurrentZone(zoneOfBiome(res.habitat.biome)); // world island: its zone's panel opens
   saveGame(); renderResources(); render(panel);
 }
@@ -335,7 +336,7 @@ function habitatHtml(h, detail = false) {
   const biomeCol = ELEMENTS[h.biome]?.color || '#7a8a5a';
   const themed = themedExhibitElement(h.id);
   return `
-    <div class="habitat${detail ? ' isl-detail' : ''}${artImage('habitat', h.biome) ? ' has-art' : ''}" style="--biome:${biomeCol}${artImage('habitat', h.biome) ? `;--habitat-art:url('${artImage('habitat', h.biome)}')` : ''}" data-habitat="${h.id}">
+    <div class="habitat${detail ? ' isl-detail' : ''}${artImage('habitat', h.biome) ? ' has-art' : ''}" style="--biome:${biomeCol}${artImage('habitat', h.biome) ? `;--habitat-art:url('${artImage('habitat', h.biome)}')` : ''}" data-habitat="${h.id}" data-zone="${zoneOfBiome(h.biome)}">
       <div class="habitat-head">
         <span class="hname">${ELEMENTS[h.biome]?.icon || '🌾'} ${esc(h.name)}</span>
         <span class="htag num">${residents.length}/${cap}</span>

@@ -238,6 +238,7 @@ export function renderActiveTab(opts) {
   }
   ticking = tick;
   try { fn(panel); } finally { ticking = false; }
+  document.getElementById("toasts")?.classList.toggle("above-collect", !!panel.querySelector("#home-host"));
   keepImages(panel, imgs);
   const after = panel.querySelectorAll('details');
   for (const i of openIdx) if (after[i]) after[i].open = true;

@@ -124,41 +124,74 @@ export function prewarmReveal(elements = []) {
  * and bright bands of light running down from the top.
  */
 export function drawHelix(g, w, h, t, { colA, colB, power = 0.5, pulse = 1, bands = 1, still = false }) {
-  const cx = w / 2, top = h * 0.04, bot = h * 0.96, span = bot - top;
-  const breathe = still ? 1 : 1 + 0.035 * pulse * Math.sin(t / 140);
-  const amp = Math.min(w * 0.3, span * 0.2) * breathe;
-  const turns = 2.2, spin = still ? 0 : t * (0.0016 + 0.004 * power);
-  const scale = Math.min(1, Math.max(0.35, h / 650)); // dot size follows the helix height (small brewing helix)
-  const N = 54, sA = glowSprite(colA), sB = glowSprite(colB), sW = glowSprite('#ffffff');
-  const flowMs = 1500 - 700 * power;
-  const flows = [];
-  if (!still) for (let k = 0; k < bands; k++) flows.push(top + (((t / flowMs) + k / bands) % 1) * span);
-  const pts = [];
-  for (let i = 0; i <= N; i++) {
-    const y = top + (span * i) / N, th = (i / N) * turns * Math.PI * 2 + spin;
-    let glow = 0;
-    for (const fy of flows) glow = Math.max(glow, 1 - Math.min(1, Math.abs(y - fy) / (span * 0.09)));
-    pts.push({ y, xa: cx + amp * Math.sin(th), xb: cx - amp * Math.sin(th), za: Math.cos(th), glow });
-  }
-  // Rungs first (behind the strand lights).
-  g.lineWidth = 2; // CSS px; rung y snapped to whole device pixels so the lines stay crisp
-  const dprNow = g.getTransform().a || 1;
-  for (let i = 0; i <= N; i += 3) {
-    const p = pts[i];
-    const sy = Math.round(p.y * dprNow) / dprNow;
-    g.strokeStyle = `rgba(255,255,255,${(0.12 + 0.5 * p.glow).toFixed(3)})`;
-    g.beginPath(); g.moveTo(p.xa, sy); g.lineTo(p.xb, sy); g.stroke();
-  }
-  // Strand lights: the back strand first, nearer and lit points bigger.
-  const dot = (spr, x, y, z, glow) => {
-    const s = (14 + 10 * (z + 1) / 2) * (1 + 0.9 * glow) * breathe * scale;
-    g.globalAlpha = 0.45 + 0.35 * (z + 1) / 2 + 0.2 * glow;
-    g.drawImage(spr, x - s, y - s, s * 2, s * 2);
-    if (glow > 0.55) { g.globalAlpha = glow * 0.8; g.drawImage(sW, x - s * 0.6, y - s * 0.6, s * 1.2, s * 1.2); }
+  // Sample two opposing spirals in depth. Draw the far glass, then the
+  // connectors, then the near glass so each crossing has a legible overpass.
+  const cx = w / 2, span = h * .89, top = (h - span) / 2;
+  const breathe = still ? 1 : 1 + .032 * pulse * Math.sin(t / 235);
+  const radius = Math.min(w * .31, span * .19) * breathe;
+  const spin = still ? .45 : t * (.001 + .0024 * power);
+  const unit = Math.min(w * .024, span * .016);
+  const n = h < 250 ? 48 : 128;
+  const strands = [colA, colB].map((colour, side) => {
+    const points = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, a = 4.25 * Math.PI * u + spin + side * Math.PI;
+      const phase = (u + (still ? 0 : t / (2350 - 800 * power))) * bands;
+      const light = Math.pow(Math.cos(phase * Math.PI), 12);
+      points.push({ x: cx + radius * Math.sin(a), y: top + u * span, z: Math.cos(a), light });
+    }
+    return { colour, points, glow: glowSprite(colour) };
+  });
+  g.save();
+  g.lineCap = 'round';
+  const line = (a, b, width, ink, shift = 0) => {
+    g.beginPath(); g.moveTo(a.x + shift, a.y - shift); g.lineTo(b.x + shift, b.y - shift);
+    g.lineWidth = width; g.strokeStyle = ink; g.stroke();
   };
-  for (const p of pts) { if (p.za < 0) dot(sA, p.xa, p.y, p.za, p.glow); if (-p.za < 0) dot(sB, p.xb, p.y, -p.za, p.glow); }
-  for (const p of pts) { if (p.za >= 0) dot(sA, p.xa, p.y, p.za, p.glow); if (-p.za >= 0) dot(sB, p.xb, p.y, -p.za, p.glow); }
-  g.globalAlpha = 1;
+  for (const front of [false, true]) {
+    if (front) {
+      for (let i = 0; i <= n; i += n / 16) {
+        const a = strands[0].points[i], b = strands[1].points[i];
+        g.globalAlpha = .84;
+        line(a, b, unit * .63, '#88471c');
+        line(a, b, unit * .44, '#ffc361');
+        line(a, b, unit * .16, '#fffbdc', unit * .12);
+      }
+    }
+    for (const { points, colour, glow } of strands) {
+      // Paint each layer along the full arc before the next bevel.
+      for (let layer = 0; layer < 5; layer++) {
+        for (let i = 1; i <= n; i++) {
+          const a = points[i - 1], b = points[i];
+          if ((a.z + b.z >= 0) !== front) continue;
+          const r = unit * (1 + .22 * b.z);
+          g.globalAlpha = front ? 1 : .78;
+          if (!layer) {
+            const size = r * (4 + 2.8 * b.light);
+            g.globalAlpha *= .33;
+            g.drawImage(glow, b.x - size, b.y - size, size * 2, size * 2);
+          } else if (layer === 1) line(a, b, r * 2.2, '#472d42');
+          else if (layer === 2) line(a, b, r * 1.97, '#ffe2a1');
+          else if (layer === 3) line(a, b, r * 1.62, colour);
+          else {
+            g.globalAlpha *= .58 + .4 * b.light;
+            line(a, b, r * (.28 + .46 * b.light), '#fffffc', r * .26);
+          }
+        }
+      }
+      for (let i = 0; i <= n; i += n / 16) {
+        const p = points[i];
+        if ((p.z >= 0) !== front) continue;
+        const r = unit * (1.28 + .2 * p.z + .26 * p.light);
+        g.globalAlpha = front ? 1 : .8;
+        const gem = g.createRadialGradient(p.x - .33*r, p.y - .36*r, 0, p.x, p.y, r);
+        ['#ffffff', '#fffae5', colour, '#6f421c', '#ffecac', '#d68335'].forEach((c, j) =>
+          gem.addColorStop([0, .17, .56, .72, .84, 1][j], c));
+        g.fillStyle = gem; g.beginPath(); g.arc(p.x, p.y, r, 0, 2 * Math.PI); g.fill();
+      }
+    }
+  }
+  g.restore();
 }
 
 /** The two parents' element colours for a fused child (from the lineage ledger), or the child's own. */

@@ -11649,6 +11649,44 @@ const homeSetup = async (page, n = 2, habitats = 2) => page.evaluate(async ({ n,
   const U = await import('/js/ui.js'); U.renderResources(); U.renderActiveTab();
 }, { n, habitats });
 
+await test('Twilight home keeps scenery and ordered favourites across reloads without moving residents', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, width: 360 });
+  await homeSetup(page, 2, 2);
+  const placements = () => page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    return Object.values(S.creatures).map(c => [c.id, c.habitatId]);
+  });
+  const before = await placements();
+  const [a, b] = before.filter(([, hid]) => !hid).map(([id]) => id);
+  await page.click('#hm-zones');
+  assert((await page.$$('[data-scene]')).length === 6, 'expected six painted zones');
+  await page.click('[data-scene=frost]');
+  await page.click('#hm-display');
+  for (const id of [b, a]) await page.click(`[data-pick="${id}"]`);
+  await page.click('#hm-apply');
+  const check = async () => {
+    assert(await page.getAttribute('#home-host', 'data-zone') === 'frost', 'scenery was lost');
+    const ids = await page.$$eval('.hm-mon', els => els.map(el => el.dataset.id));
+    assert(ids.join(',') === [b, a].join(','), 'wrong favourites or order');
+    assert(JSON.stringify(before) === JSON.stringify(await placements()), 'display moved a creature');
+  };
+  await check();
+  await page.click('#hm-next');
+  assert(await page.getAttribute('#home-host', 'data-zone') === 'ember', 'scenery leaked between habitats');
+  await page.click('#hm-prev');
+  await page.evaluate(async () => (await import('/js/save.js')).saveGame());
+  await page.reload(); await page.waitForSelector('#hm-display');
+  await check();
+  await page.evaluate(async ids => {
+    const { S } = await import('/js/state.js');
+    for (const id of ids) delete S.creatures[id];
+    (await import('/js/ui.js')).renderActiveTab();
+  }, [a, b]);
+  assert((await page.$$('.hm-mon')).length === 2, 'missing favourites did not fall back to residents');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 for (const w of [360, 390]) {
   await test(`ship item 17 (${w}px): the Island tab opens on one habitat full screen: big wandering creatures (about half the screen), one floating Collect, World one tap away; transform-only motion; no overflow`, async () => {
     const { page, ctx, errors } = await openPage(BASE, { width: w, home: true });

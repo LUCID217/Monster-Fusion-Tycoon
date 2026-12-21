@@ -136,7 +136,8 @@ async function buildMoved() {
   if (need.has('art_assets')) all.art_assets = '// BUILT by tools/build-single.mjs --moved: the hand-over page shows no pictures.\nexport const ART = {};\n';
   const imports = {};
   for (const name of [...need].sort()) imports[name] = 'data:text/javascript;base64,' + Buffer.from(bareify(all[name]), 'utf8').toString('base64');
-  const css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
+  // This tiny hand-over build has no asset directory.
+  const css = readFileSync(join(root, 'css', 'style.css'), 'utf8').split('/* Twilight • painted islands')[0];
   let html = readFileSync(join(root, 'moved.html'), 'utf8')
     .replace('<link rel="stylesheet" href="css/style.css">', `<style>\n${css}\n</style>`);
   const META = /<meta name="mft-moved-to" content="([^"]*)">/;
@@ -262,11 +263,8 @@ if (OFFLINE) {
   if (existsSync(join(outDir, 'assets', 'world'))) prune(join(outDir, 'assets', 'world'), worldKeep);
 }
 
-// The journal look (UI pass, 17 Dec 2026): the currency icons, the paper and leather tiles (assets/ui/) and the two
-// subset fonts (assets/fonts/) ship as plain files with a content hash (?v=), precached by the worker after the page
-// loads; none of them is in the page's first download. The stylesheet names them as ../assets/...; the bundled copy
-// gets the hashed paths. The one-file offline build inlines the three small currency icons and leaves the tiles and
-// fonts out (ui.js never turns them on there).
+// Ship the UI artwork and typefaces as hashed files for the service worker.
+// A standalone offline copy embeds the painted scenes, icons and both fonts.
 const uiUrls = {};
 for (const sub of ['ui', 'fonts']) {
   const dir = join(root, 'assets', sub), keep = new Set();
@@ -274,7 +272,11 @@ for (const sub of ['ui', 'fonts']) {
   for (const f of readdirSync(dir)) {
     if (!/\.(webp|woff2)$/.test(f)) continue;
     const bytes = readFileSync(join(dir, f));
-    if (OFFLINE) { if (sub === 'ui' && /^(coin|essence|relic)-/.test(f)) uiUrls[`../assets/${sub}/${f}`] = `data:image/webp;base64,${bytes.toString('base64')}`; continue; }
+    if (OFFLINE) {
+      const inline = sub === 'ui' ? /^(coin|essence|relic)-|^(coin|hud|meadow|zones)\.webp$/.test(f) : /^(Fraunces|Nunito)\.woff2$/.test(f);
+      if (inline) uiUrls[`../assets/${sub}/${f}`] = `data:${sub === 'ui' ? 'image/webp' : 'font/woff2'};base64,${bytes.toString('base64')}`;
+      continue;
+    }
     const path = `assets/${sub}/${f}?v=${sha(bytes)}`;
     put(join(outDir, 'assets', sub, f), bytes);
     keep.add(f);

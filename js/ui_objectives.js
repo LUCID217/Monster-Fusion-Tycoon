@@ -67,7 +67,7 @@ function render(panel) {
 
   if (tabHTML(panel, `
     <div class="section">
-      <h2 style="margin-bottom:2px">📅 Today</h2>
+      <h2 style="margin-bottom:2px"><i class="tw-icon" data-tab="objectives"></i> Today</h2>
       <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.dailyRewardCoins} ${COIN} + ${O.dailyRewardEssence} ${ESS}. New ones every day.</div>
       ${dailies}
     </div>

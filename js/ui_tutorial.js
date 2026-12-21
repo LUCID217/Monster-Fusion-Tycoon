@@ -80,7 +80,7 @@ const STEPS = [
     done: () => !!$('#btn-fuse') || !!S.pendingFusion,
   },
   {
-    id: 'fuse', tab: 'den', target: '#btn-fuse', tour: false,
+    id: 'fuse', tab: 'den', target: '#tab-den .den-result', tour: false,
     also: ['#den-roster', '#den-a', '#den-b'],
     rewind: () => !$('#btn-fuse') && !S.pendingFusion ? 'pick' : null,
     say: () => tutorialFreeFusion()
@@ -350,6 +350,7 @@ function finish({ skipped = false } = {}) {
   document.getElementById('tut')?.remove();
   saveGame();
   renderActiveTab();
+  if (tour === MAIN_TOUR && !skipped) window.scrollTo(0, 0);
 }
 
 function payGift() {
@@ -432,7 +433,7 @@ function placeSpotlight() {
   // hatch step, so neither his dim, his spotlight nor his bubble ever covers or darkens the hatch or its reveal card
   // (the hatch screen says "Tap the egg" itself).
   const layer = document.getElementById('tut');
-  const aside = isHatchOpen();
+  const aside = isHatchOpen() || !!document.getElementById('fusion-reveal');
   layer.classList.toggle('aside', aside);
   if (aside) return;
   const { main } = targetsOf(st);
@@ -464,6 +465,7 @@ function guardClick(e) {
   if (!running || !interactive) return;
   const t = e.target;
   if (isHatchOpen() && t.closest('#hatch')) return; // hatching is never blocked
+  if (t.closest('#fusion-reveal')) return;
   if (t.closest('#tut-bubble') || t.closest('#toasts') || t.closest('#btn-mute')) return; // mute works anywhere
   const st = tour.steps[tour.getStep()];
   if (st && !st.next || (st && st.id === 'build-pick')) {

@@ -51,7 +51,7 @@ function render(panel) {
   const left = paidWinsLeft();
   if (tabHTML(panel, `
     <div class="section">
-      <h2 style="margin-bottom:2px">🥊 Sparring Ring</h2>
+      <h2 style="margin-bottom:2px"><i class="tw-icon" data-tab="ring"></i> Sparring Ring</h2>
       <div class="dim" style="font-size:.8rem">Pick a creature and fight a wild rival. Basic moves fire on their own:
         <b>tap the ⚡ bar</b> on basic turns to fill it. When the rival is <b>winding up</b> a big move,
         <b>answer it</b> with your glowing class move: perfect timing makes it stronger, but used with nothing to

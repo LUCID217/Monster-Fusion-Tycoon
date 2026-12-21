@@ -59,7 +59,7 @@ function render(panel) {
       const cost = fusionCost(a, b);
       // Ship item 16e: the outcome first, then Fuse (with its cost); the full genetics wait behind one tap.
       costHtml = `${outcomeHtml(a, b)}`;
-      fuseBtn = `<button id="btn-fuse" class="primary den-fuse"><span class="den-fuse-label">🧬 Fuse!</span><span class="den-fuse-cost num">${fmt(cost.coins)} ${COIN}${cost.essence ? ` + ${fmt(cost.essence)} ${ESS}` : ''} · ${Math.round(fusionTimeSec(a, b))}s</span></button>
+      fuseBtn = `<button id="btn-fuse" class="primary den-fuse"><span class="den-fuse-label">Fuse!</span><span class="den-fuse-cost num">${fmt(cost.coins)} ${COIN}${cost.essence ? ` + ${fmt(cost.essence)} ${ESS}` : ''} · ${Math.round(fusionTimeSec(a, b))}s</span></button>
         <details class="den-genetics"><summary class="dim">🧬 Full genetics</summary>${previewHtml(a, b)}${elementCycleHtml()}${classRecipeTableHtml()}</details>`;
     } else {
       costHtml = `<span class="bad">${check.why}</span>`;
@@ -68,11 +68,11 @@ function render(panel) {
 
   if (tabHTML(panel, `
     <div class="section">
-      <h2>🧬 Fusion Chamber</h2>
+      <h2><i class="tw-icon" data-tab="den"></i> Fusion Chamber</h2>
       <div class="den-stage">
-        <div class="den-slot ${a ? 'filled' : ''}" id="den-a">${a ? '' : '<span style="font-size:1.6rem">🥚</span>Parent 1'}</div>
+        <div class="den-slot ${a ? 'filled' : ''}" id="den-a">${a ? '' : '<span class="tw-egg"></span>Parent 1'}</div>
         <div class="den-x">+</div>
-        <div class="den-slot ${b ? 'filled' : ''}" id="den-b">${b ? '' : '<span style="font-size:1.6rem">🥚</span>Parent 2'}</div>
+        <div class="den-slot ${b ? 'filled' : ''}" id="den-b">${b ? '' : '<span class="tw-egg"></span>Parent 2'}</div>
       </div>
       <div class="den-result">${costHtml}${fuseBtn ? `<div style="margin-top:10px">${fuseBtn}</div>` : ''}</div>
       ${a && b ? '' : `<details class="den-rules" style="margin-top:10px">

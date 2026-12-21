@@ -44,13 +44,13 @@ function layer() {
 /** Cracks drawn over the egg (viewBox 100x100 over the egg's middle), one stage a tap; each stage grows from where
  *  the last one ended. The last stage runs right round the egg: the shell splits along its first path. */
 const CRACK_STAGES = [
-  ['M50 8 L45 22 L53 31 L47 43'],
-  ['M47 43 L55 51 L48 58', 'M53 31 L63 35 L69 28', 'M45 22 L35 27'],
-  ['M2 54 L14 48 L24 56 L34 47 L48 58 L58 49 L68 58 L78 48 L88 55 L98 50', 'M24 56 L22 68', 'M68 58 L72 70', 'M34 47 L31 38'],
+  ['M47 1 L43 12 L46 16 L39 23 L42 26 L33 36 L34 41 L29 47', 'M39 23 L31 24 L25 30', 'M43 12 L51 14 L56 21'],
+  ['M33 36 L45 34 L51 41 L58 39 L62 44 L71 45 L80 54', 'M51 41 L49 50 L53 54 L48 62', 'M71 45 L76 37 L84 34', 'M29 47 L19 50 L15 57'],
+  ['M0 59 L15 57 L23 61 L32 53 L38 59 L42 58 L48 62 L59 53 L68 58 L73 56 L77 60 L80 54 L90 59 L100 56', 'M23 61 L25 68 L21 74', 'M68 58 L64 67 L69 74', 'M38 59 L35 66'],
 ];
 const stageOf = i => CRACK_STAGES[Math.min(i, CRACK_STAGES.length - 1)];
-/** Map a point of the crack box (viewBox units) to percent of the egg button (the box is inset 14% 22%). */
-const toEgg = (x, y) => [22 + 0.56 * x, 14 + 0.72 * y];
+/** Map a point of the crack box (viewBox units) to percent of the egg button (the box is inset 9% 18%). */
+const toEgg = (x, y) => [18 + 0.64 * x, 9 + 0.64 * y];
 /** The split line in egg-button percent, left to right. */
 function splitLine() {
   return [...CRACK_STAGES[CRACK_STAGES.length - 1][0].matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => toEgg(+m[1], +m[2]));
@@ -107,7 +107,10 @@ function frame(now) {
       g.globalAlpha = Math.min(1, a * 1.6);
       g.save(); g.translate(q.x, q.y); g.rotate(q.rot);
       g.beginPath(); g.moveTo(-q.size, -q.size * 0.6); g.lineTo(q.size, -q.size * 0.3); g.lineTo(q.size * 0.1, q.size * 0.8); g.closePath();
-      g.fillStyle = q.col; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(42,34,56,.7)'; g.stroke();
+      const face = g.createLinearGradient(-q.size, -q.size, q.size, q.size);
+      face.addColorStop(0, '#fffdf1'); face.addColorStop(.4, q.col);
+      face.addColorStop(.48, '#ffe9a0'); face.addColorStop(1, '#96521a');
+      g.fillStyle = face; g.fill(); g.lineWidth = .7; g.strokeStyle = '#fff4c6'; g.stroke();
       g.restore();
     } else if (q.glitter) {
       g.globalAlpha = a * (0.5 + 0.5 * Math.sin(q.age / 40 + q.spin));
@@ -192,19 +195,27 @@ export function showHatch(creature, { eggKey = 'mystery', isNew = false } = {}) 
   let count = 0;
   open = true;
   warmSoon(); // brief 041: its card in the Reserve pen is ready by the time the egg is tapped open
+  // Use the same vertices as the final split. The small wedge where a
+  // branch breaks away exposes a bright inner face beneath the amber lip.
+  const facets = [
+    'M39 23 L46 16 L42 24 L33 36 L39 25 L31 24 Z',
+    'M45 34 L51 41 L58 39 L52 43 L49 50 L49 42 Z M71 45 L76 37 L74 44 L80 54 Z',
+    'M32 53 L38 59 L35 66 L36 59 Z M59 53 L68 58 L64 67 L65 58 Z',
+  ];
   const crackSvg = juice
-    ? CRACK_STAGES.slice(0, Math.max(1, taps)).map((ps, i) => ps.map(d =>
-      `<path class="sh" data-crack="${i}" pathLength="1" d="${d}"/><path data-crack="${i}" pathLength="1" d="${d}"/>`).join('')).join('')
+    ? CRACK_STAGES.slice(0, Math.max(1, taps)).map((ps, i) => `<path class="facet" data-crack="${i}" d="${facets[i]}"/>` + ps.map((d, j) =>
+      ['lip', 'gold', 'light'].map(layer => `<path class="${layer}${j ? ' fork' : ''}" data-crack="${i}" pathLength="1" d="${d}"/>`).join('')).join('')).join('')
     : CRACK_STAGES.map(s => s[0]).slice(0, taps).map((d, i) => `<path data-crack="${i}" d="${d}"/>`).join('');
   el.innerHTML = `
     <div class="hatch-card">
-      <div class="hatch-title" id="hatch-title">Tap the egg to hatch it!</div>
+      <div class="hatch-title" id="hatch-title">${esc(ELEMENTS[eggKey]?.label || (eggKey === 'radiant' ? 'Radiant' : 'Mystery'))} egg</div>
       <button class="hatch-egg${juice ? ' juice' : ''}" id="hatch-egg" aria-label="Tap the egg">
         ${egg ? `<img class="hatch-whole" src="${egg}" alt="">` : '<span class="hatch-whole" style="font-size:96px">🥚</span>'}
         <svg class="hatch-cracks" viewBox="0 0 100 100" aria-hidden="true">${crackSvg}</svg>
       </button>
       <div class="hatch-dots" id="hatch-dots">${Array.from({ length: taps }, () => '<span></span>').join('')}</div>
-      <div class="hatch-skip dim hidden" id="hatch-skip">Tap anywhere to skip</div>
+      <div class="hatch-prompt">Tap the egg to hatch it!</div>
+      <div class="hatch-skip dim hidden" id="hatch-skip">Tap outside the egg to skip</div>
       <div class="hatch-result hidden" id="hatch-result">
         ${isNew && juice ? '<div class="hatch-new">NEW!</div>' : ''}
         <div class="hatch-art" id="hatch-art"></div>

@@ -113,7 +113,7 @@ function renderBook(panel) {
   if (tabHTML(panel, `
     <div class="section">
       <div class="row spread">
-        <h2 style="margin:0">📖 Bestiary</h2>
+        <h2 style="margin:0"><i class="tw-icon" data-tab="collection"></i> Bestiary</h2>
         <span><b class="num">${found}</b> <span class="dim">/ ${DEX_TOTAL} species</span></span>
       </div>
       <div class="dex-progress"><div style="width:${(100 * found / DEX_TOTAL).toFixed(1)}%"></div></div>
