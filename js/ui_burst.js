@@ -45,18 +45,20 @@ export function chestBurst(from, amount, { big = false, fill = 0 } = {}) {
   const a = from.getBoundingClientRect(), c = to.getBoundingClientRect();
   const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, x1 = c.left + 14, y1 = c.top + c.height / 2;
   const grow = big ? 1.4 : 1 + 0.25 * Math.min(1, Math.max(0, fill));
-  // The chest: pops up, its lid flips open, then it fades.
+  // The chest: the painted treasure chest (the same picture as the Collect button, Eugene 21 Dec: not the old flat
+  // placeholder) pops up with a golden glow behind it, gives a little shake as the coins burst out, then fades.
   const chest = part('chest-pop' + (big ? ' big' : ''), x0, y0);
-  chest.innerHTML = '<span class="chest-lid"></span><span class="chest-box"></span>';
+  chest.innerHTML = '<span class="chest-glow"></span><span class="chest-art"></span>';
   const pop = chest.animate([
-    { transform: 'translate(-50%, -50%) scale(.3)', opacity: 0 },
-    { transform: 'translate(-50%, -60%) scale(1.15)', opacity: 1, offset: 0.25 },
-    { transform: 'translate(-50%, -60%) scale(1)', opacity: 1, offset: 0.7 },
-    { transform: 'translate(-50%, -60%) scale(.9)', opacity: 0 },
+    { transform: 'translate(-50%, -50%) scale(.3) rotate(0deg)', opacity: 0 },
+    { transform: 'translate(-50%, -60%) scale(1.15) rotate(-6deg)', opacity: 1, offset: 0.2 },
+    { transform: 'translate(-50%, -60%) scale(1.05) rotate(5deg)', opacity: 1, offset: 0.32 },
+    { transform: 'translate(-50%, -60%) scale(1) rotate(0deg)', opacity: 1, offset: 0.7 },
+    { transform: 'translate(-50%, -60%) scale(.9) rotate(0deg)', opacity: 0 },
   ], { duration: b.durationMs + 300, easing: 'ease-out' });
   pop.onfinish = pop.oncancel = () => chest.remove();
-  chest.querySelector('.chest-lid').animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-38deg) translateY(-3px)' }],
-    { duration: 160, delay: 120, fill: 'forwards', easing: 'ease-out' });
+  chest.querySelector('.chest-glow').animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.2)', opacity: 1, offset: 0.35 }, { transform: 'scale(1.5)', opacity: 0 }],
+    { duration: b.durationMs, delay: 80, fill: 'backwards', easing: 'ease-out' });
   // The coins: a fan out of the open lid, then to the counter.
   const n = burstCoins(amount, { big, fill });
   for (let i = 0; i < n; i++) {
