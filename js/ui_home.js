@@ -11,6 +11,7 @@ import { displayName } from './creature.js';
 import { storeGet, storeSet, saveGame } from './save.js';
 import { zoneOfBiome, menagerieView, worldOn } from './ui_world.js';
 import { dense } from './etsao.js';
+import { tapShield } from './ui_burst.js';
 
 const H = () => CONFIG.ui.home;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -70,13 +71,17 @@ function featured(hid) {
 }
 /** Zones: go to your habitat of an element (22 Dec 2026; it used to repaint the scenery, which put monsters on islands
  *  of the wrong element). An element with no habitat yet leads to Build. */
+function livingNote(id) {
+  const all = creaturesInHabitat(id).length, here = islandResidents(id).length;
+  return here === all ? `${all} living here` : `${all} living here, ${here} on show`;
+}
 function zones(hid) {
   const by = Object.fromEntries(Object.keys(scenes).map(z => [z, S.habitatOrder.filter(id => sceneOf(id) === z)]));
   const tile = (z, id, name, note) => `<button ${id ? `data-home="${esc(id)}" aria-pressed="${id === hid}"` : `data-build="${z}"`}>
       <span class="tw-scene" data-zone="${z}"></span>${esc(name)}<small>${note}</small></button>`;
   const m = openModal(`<h2>Go to an island</h2>
     <div class="tw-grid">${Object.entries(scenes).map(([z, label]) => by[z].length
-      ? by[z].map(id => tile(z, id, S.habitats[id].name, `${creaturesInHabitat(id).length} living here`)).join('')
+      ? by[z].map(id => tile(z, id, S.habitats[id].name, livingNote(id))).join('')
       : tile(z, null, label, 'Not built yet')).join('')}</div>
     <button class="tw-close">Close</button>`);
   m.querySelector('.tw-close').onclick = closeModal;
@@ -116,9 +121,9 @@ function keeperWindow(hid) {
       ${next ? `<button id="hm-hire" class="primary" ${open && canPay(next) ? '' : 'disabled'}>${lv ? 'Level up' : 'Hire'} · ${costText(next)}</button>` : ''}</div>`);
   m.querySelector('.tw-close').onclick = closeModal;
   const hire = m.querySelector('#hm-hire');
-  if (hire) hire.onclick = () => {
+  if (hire) hire.onclick = e => {
     if (hire.disabled) return;
-    hire.disabled = true;
+    hire.disabled = true; tapShield(e); // a quick second tap lands nowhere once the window has closed
     const had = trainerPresent(h.biome), res = buyKeeper(h);
     if (!res.ok) { hire.disabled = false; return toast(res.why, 'bad'); }
     toast(`🧑‍🌾 ${esc(h.name)}'s Keeper is now level ${res.level}: chest holds ${fmt(chestCap(h))}.`, 'gold');
@@ -130,7 +135,7 @@ function display(hid) {
   const ids = featured(hid), roster = islandResidents(hid), max = H().maxCreatures;
   const m = openModal(`<h2>Display monsters</h2>
     <p>Pick up to ${max} of ${esc(S.habitats[hid].name)}'s residents to show here, in display order.</p>
-    <div class="tw-grid tw-picks">${roster.map(c => `<button data-pick="${esc(c.id)}"><span class="art"></span>${esc(displayName(c))}<small>Lv ${c.level} · ${esc(c.rarity)}</small></button>`).join('') || 'No monsters live here yet. Move one in from the World map.'}</div>
+    <div class="tw-grid tw-picks">${roster.map(c => `<button data-pick="${esc(c.id)}"><span class="art"></span>${esc(displayName(c))}<small>Lv ${c.level} · ${esc(c.rarity)}</small></button>`).join('') || (creaturesInHabitat(hid).length ? `Only ${esc(scenes[sceneOf(hid)])} monsters show on this island. The others living here still earn coins.` : 'No monsters live here yet. Move one in from the World map.')}</div>
     <div class="tw-actions"><button class="tw-close">Cancel</button><button id="hm-auto">Auto</button><button id="hm-apply" class="primary"></button></div>`);
   const items = [...m.querySelectorAll('[data-pick]')], apply = m.querySelector('#hm-apply');
   function refresh() {
@@ -256,6 +261,8 @@ function patch(hid) {
   if (btn) btn.disabled = inChests < 1;
   const staffs = host.querySelector('#hm-staffs'), sh = staffHtml(hid);
   if (staffs && staffs.dataset.k !== sh) { staffs.dataset.k = sh; staffs.innerHTML = sh; }
+  const hire = document.getElementById('hm-hire'), up = hire && keeperNextCost(S.habitats[hid]); // an open Keeper window follows the purse
+  if (up) hire.disabled = !(keeperUnlocked() && canPay(up));
   const { net } = habitatPerSec(S.habitats[hid]);
   const rate = host.querySelector('#hm-rate');
   const r = `${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))} ${COIN}/min`;
