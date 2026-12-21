@@ -266,7 +266,9 @@ function pauseForAd() {
 function resumeAfterAd() {
   if (!adPaused) return;
   adPaused = false;
-  if (loopId === null && !hiddenAt && document.visibilityState !== 'hidden') { startLoop(); renderResources(); renderActiveTab(); }
+  if (loopId !== null || document.visibilityState === 'hidden') return; // still hidden: showing the tab resumes it
+  if (hiddenAt) resumeFromHidden(); // the tab was hidden during the ad: that time counts as away, as always
+  else { startLoop(); renderResources(); renderActiveTab(); }
 }
 
 // --- The loop ----------------------------------------------------------------
@@ -314,9 +316,10 @@ let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     saveGame();
-    if (loopId !== null || adPaused) { clearInterval(loopId); loopId = null; hiddenAt = Date.now(); adPaused = false; }
+    if (loopId !== null) { clearInterval(loopId); loopId = null; hiddenAt = Date.now(); }
+    else if (adPaused && !hiddenAt) hiddenAt = Date.now(); // hidden under an ad: the ad still owns the pause
   } else if (otherTabSaved() && document.hasFocus()) reloadForOtherTab(); // brief 072: a stale tab reloads when shown
-  else if (loopId === null && hiddenAt) resumeFromHidden();
+  else if (loopId === null && hiddenAt && !adPaused) resumeFromHidden(); // release review L4: never under an ad
 });
 
 function resumeFromHidden() {

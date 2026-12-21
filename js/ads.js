@@ -14,7 +14,7 @@
 
 import { CONFIG } from './config.js';
 import { storeGet, storeSet, saveGame } from './save.js';
-import { muted, setMuted, onMuteChange } from './sound.js';
+import { muted, holdMute, onMuteChange } from './sound.js';
 import { grant } from './wallet.js';
 import { giftTapCharge } from './sparring.js';
 import { todayStr } from './objectives.js';
@@ -29,6 +29,7 @@ let provider = 'none';
 let fakeMode = '';         // 'fake', 'fake-quick' (every break shows), 'fake-nofill', 'fake-error'
 let hooks = { busy: () => true, pause() {}, resume() {}, changed() {} };
 let adOpen = false;        // a full-screen ad is up right now
+let rewardBusy = false;    // a rewarded ad was asked for and hasn't settled (release review M2: one tap, one ad)
 let breaks = 0;            // natural breaks since the last interstitial shown (this page load)
 let shownThisSession = 0;
 let started = false;
@@ -61,6 +62,9 @@ export function rewardLeft(placement) {
 
 /** The ad-free pass hook: true once a keeper has paid to remove ads (no pass exists yet). */
 export function adFree() { return false; }
+
+/** True while a full-screen ad is up (main.js keeps the tick stopped). */
+export function adShowing() { return adOpen; }
 
 /** Which provider this page uses ('web', 'crazygames', 'fake' or 'none'). */
 export function adProvider() { return provider; }
@@ -99,20 +103,17 @@ export function startAds(h) {
 
 // --- Pause and mute while an ad is up --------------------------------------------------------------------------
 
-let ownMute = null;
 function beforeAd() {
   if (adOpen) return;
   adOpen = true;
-  ownMute = muted();
-  setMuted(true, { device: false }); // the keeper's stored choice is untouched
+  holdMute('ad', true); // the keeper's stored choice is untouched
   try { hooks.pause(); } catch { /* the game never breaks on an ad */ }
   gameplayStop();
 }
 function afterAd() {
   if (!adOpen) return;
   adOpen = false;
-  setMuted(ownMute, { device: false }); // exactly the keeper's own setting comes back
-  ownMute = null;
+  holdMute('ad', false); // the keeper's own setting comes back (a portal's mute, if still on, keeps holding)
   try { hooks.resume(); } catch { /* the game never breaks on an ad */ }
   if (document.visibilityState !== 'hidden') gameplayStart();
 }
@@ -122,7 +123,7 @@ const changed = () => { try { hooks.changed(); } catch { /* the game never break
 
 /** True when a tap on `placement`'s button can deliver an ad (and its reward) right now. */
 export function rewardedReady(placement) {
-  if (rewardLeft(placement) <= 0 || adOpen) return false;
+  if (rewardBusy || rewardLeft(placement) <= 0 || adOpen) return false;
   if (adFree()) return true;
   if (provider === 'fake') return fakeMode !== 'fake-nofill';
   if (provider === 'web') return !!web.showAdFn && !web.blocked;
@@ -154,7 +155,11 @@ export function showRewarded(placement) {
   else if (provider === 'web') run = webReward();
   else if (provider === 'crazygames') run = cgRun('rewarded');
   else return Promise.resolve({ ok: false, why: NO_AD });
-  return run.then(status => {
+  rewardBusy = true;
+  changed();
+  return withTimeout(run).then(status => {
+    rewardBusy = false;
+    if (status === 'timeout') giveUpWeb();
     afterAd(); // whatever the provider said, the game is back
     let res;
     if (status === 'viewed') res = payReward(placement) ? { ok: true } : { ok: false, why: NO_AD };
@@ -175,7 +180,7 @@ export function showRewarded(placement) {
  * Shows an interstitial only if every rule allows it; resolves when the game is back (true if an ad showed).
  */
 export function breakPoint(name) {
-  if (provider === 'none' || adFree() || adOpen) return Promise.resolve(false);
+  if (provider === 'none' || adFree() || adOpen || rewardBusy) return Promise.resolve(false);
   let busy = true;
   try { busy = hooks.busy(); } catch { busy = true; }
   if (busy || document.visibilityState === 'hidden') return Promise.resolve(false);
@@ -190,15 +195,33 @@ export function breakPoint(name) {
     if (!quick && (breaks < I.everyNthBreak || now - r.lastAt < I.minGapSec * 1000 || shownThisSession >= I.maxPerSession)) return Promise.resolve(false);
     run = provider === 'fake' ? fakeRun(false) : webNext(name);
   }
-  let timeout;
-  const capped = Promise.race([run, new Promise(res => { timeout = setTimeout(() => res('timeout'), CONFIG.ads.breakTimeoutSec * 1000); })]);
-  return capped.then(status => {
-    clearTimeout(timeout);
+  return withTimeout(run).then(status => {
+    if (status === 'timeout') giveUpWeb();
     const shown = adOpen || status === 'viewed';
     afterAd();
     changed();
     return shown;
   });
+}
+
+/** A provider that never says it is done can't keep the game paused: after breakTimeoutSec the run is 'timeout'. */
+function withTimeout(run) {
+  let timer;
+  return Promise.race([run, new Promise(res => { timer = setTimeout(() => res('timeout'), CONFIG.ads.breakTimeoutSec * 1000); })])
+    .then(status => { clearTimeout(timer); return status; });
+}
+
+/** After a timeout (release review L1, L3): the web provider forgets the stuck request and asks for a new offer. */
+function giveUpWeb() {
+  if (provider !== 'web') return;
+  web.nextOpen = false;
+  web.offerOpen = false;
+  web.showAdFn = null;
+  web.offerId += 1; // a late answer to the stuck request is ignored
+  const p = web.pending; web.pending = null;
+  if (p) p.resolve('timeout');
+  clearTimeout(web.retryTimer);
+  web.retryTimer = setTimeout(webOffer, 1000);
 }
 
 /** An interstitial actually started: it counts toward the pacing (across reloads for the gap). */
