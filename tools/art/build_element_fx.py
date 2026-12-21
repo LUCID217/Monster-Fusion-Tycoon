@@ -49,8 +49,8 @@ def compose(el, v):
     rnd = random.Random(f'{el}{v}')
     base = Image.new('RGBA', (S, S), GLOW[el] + (0,))
     m = Image.new('L', (S, S), 0)
-    ImageDraw.Draw(m).ellipse((S * .1, S * .1, S * .9, S * .9), fill=120)
-    base.putalpha(m.filter(ImageFilter.GaussianBlur(70)))
+    ImageDraw.Draw(m).ellipse((S * .2, S * .2, S * .8, S * .8), fill=130)
+    base.putalpha(m.filter(ImageFilter.GaussianBlur(44)))
     flip = -1 if v == 1 else 1
     # angle (0 = up, clockwise), distance from the middle, size
     spots = [(-48, .335, .37), (52, .335, .34)], [(0, .385, .23), (-98, .375, .25), (100, .375, .25)], [(-24, .43, .13), (28, .44, .12), (-130, .43, .16)]
