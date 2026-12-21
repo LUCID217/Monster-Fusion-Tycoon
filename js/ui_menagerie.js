@@ -167,6 +167,8 @@ function render(panel) {
         onCollect: e => collectTap(e, panel),
         onWorld: () => { setMenagerieView('island'); renderActiveTab(); window.scrollTo(0, 0); },
         onChange: renderActiveTab,
+        onTrainer: openTrainer,
+        onBuild: () => { const x = panel.querySelector('#expand-box'); if (x) { x.open = true; x.scrollIntoView({ block: 'center' }); } },
       });
     } else if (world) {
       mountWorld(panel.querySelector('#wld-host'), {

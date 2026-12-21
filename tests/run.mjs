@@ -11649,44 +11649,105 @@ const homeSetup = async (page, n = 2, habitats = 2) => page.evaluate(async ({ n,
   const U = await import('/js/ui.js'); U.renderResources(); U.renderActiveTab();
 }, { n, habitats });
 
-await test('Twilight home keeps scenery and ordered favourites across reloads without moving residents', async () => {
+await test('home (Eugene 22 Dec): the scenery is always the habitat\'s own element; Zones goes to your habitats and leads to Build; ordered favourites survive a reload without moving residents', async () => {
   const { page, ctx, errors } = await openPage(BASE, { home: true, width: 360 });
-  await homeSetup(page, 2, 2);
+  await homeSetup(page, 2, 2); // a Meadow and an Ember habitat
   const placements = () => page.evaluate(async () => {
     const { S } = await import('/js/state.js');
     return Object.values(S.creatures).map(c => [c.id, c.habitatId]);
   });
   const before = await placements();
-  const hid0 = await page.evaluate(async () => (await import('/js/state.js')).S.habitatOrder[0]);
-  const [a, b] = before.filter(([, hid]) => hid === hid0).map(([id]) => id); // favourites are the habitat's own residents
-  await page.click('#hm-zones');
-  assert((await page.$$('[data-scene]')).length === 6, 'expected six painted zones');
-  await page.click('[data-scene=frost]');
+  const [hid0, hid1] = await page.evaluate(async () => (await import('/js/state.js')).S.habitatOrder);
+  const [a, b] = before.filter(([, hid]) => hid === hid0).map(([id]) => id);
+  // An old build's stored scenery choice no longer repaints the island.
+  await page.evaluate(h => localStorage.setItem('mft_ui_view_' + h, JSON.stringify({ zone: 'frost', ids: [] })), hid0);
+  await page.evaluate(async () => (await import('/js/save.js')).saveGame());
+  await page.reload(); await page.waitForSelector('#hm-display');
   await page.click('#hm-display');
   for (const id of [b, a]) await page.click(`[data-pick="${id}"]`);
   await page.click('#hm-apply');
   const check = async () => {
-    assert(await page.getAttribute('#home-host', 'data-zone') === 'frost', 'scenery was lost');
+    assert(await page.getAttribute('#home-host', 'data-zone') === 'meadow', 'the scenery is not the habitat\'s own');
     const ids = await page.$$eval('.hm-mon', els => els.map(el => el.dataset.id));
     assert(ids.join(',') === [b, a].join(','), 'wrong favourites or order');
     assert(JSON.stringify(before) === JSON.stringify(await placements()), 'display moved a creature');
   };
   await check();
-  await page.click('#hm-next');
-  assert(await page.getAttribute('#home-host', 'data-zone') === 'ember', 'scenery leaked between habitats');
+  await page.click('#hm-zones');
+  assert((await page.$$('.tw-grid [data-home]')).length === 2 && (await page.$$('.tw-grid [data-build]')).length === 4, 'Zones should list 2 habitats and 4 elements to build');
+  await page.click(`[data-home="${hid1}"]`);
+  assert(await page.getAttribute('#home-host', 'data-zone') === 'ember', 'Zones did not go to the Ember habitat');
+  await page.click('#hm-zones'); await page.click('[data-build=tide]');
+  assert(await page.$eval('#expand-box', d => d.open), 'an unbuilt element did not lead to Build');
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.click('#hm-prev');
-  await page.evaluate(async () => (await import('/js/save.js')).saveGame());
   await page.reload(); await page.waitForSelector('#hm-display');
   await check();
-  await page.evaluate(async ids => {
-    const { S } = await import('/js/state.js');
-    for (const id of ids) delete S.creatures[id];
-    (await import('/js/ui.js')).renderActiveTab();
-  }, [a, b]);
-  assert((await page.$$('.hm-mon')).length === 0, 'missing favourites did not fall back to residents (none left here)');
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
+
+await test('home (Eugene 22 Dec): an element habitat shows and offers only its own residents of its own element; a Meadow shows any; nobody is moved', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
+  await homeSetup(page, 3, 2);
+  const r = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const Cr = await import('/js/creature.js'); const Hm = await import('/js/ui_home.js');
+    const h1 = S.habitatOrder[1]; const ids = {};
+    for (const el of ['ember', 'tide']) { const c = Cr.makeBaseCreature({ element: el, rarity: 'common', seed: 950 }); c.habitatId = h1; S.creatures[c.id] = c; ids[el] = c.id; }
+    localStorage.setItem('mft_ui_view_' + h1, JSON.stringify({ ids: [ids.tide] })); // a stored favourite of the wrong element
+    const U = await import('/js/ui.js'); U.renderActiveTab();
+    const meadow = [...document.querySelectorAll('.hm-mon')].length;
+    Hm.setHomeHabitat(h1); U.renderActiveTab();
+    const ember = [...document.querySelectorAll('.hm-mon')].map(e => e.dataset.id);
+    document.querySelector('#hm-display').click();
+    const picks = [...document.querySelectorAll('[data-pick]')].map(e => e.dataset.pick);
+    return { ids, meadow, ember, picks, still: S.creatures[ids.tide].habitatId === h1 };
+  });
+  assert(r.meadow === 3, 'the Meadow should show all three elements: ' + r.meadow);
+  assert(r.ember.includes(r.ids.ember) && !r.ember.includes(r.ids.tide), 'a Tide monster stands on the Ember island: ' + JSON.stringify(r));
+  assert(!r.picks.includes(r.ids.tide), 'Display offers the wrong element');
+  assert(r.still, 'the display moved a creature');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+for (const [w, h] of [[360, 640], [412, 780], [1005, 1187]]) {
+  await test(`home (Eugene 22 Dec, ${w}x${h}): the Keeper and trainer are on the home screen, hire charges once and brings the trainer; no control overlaps; nothing shows behind the tab bar`, async () => {
+    const { page, ctx, errors } = await openPage(BASE, { home: true, width: w });
+    await page.setViewportSize({ width: w, height: h });
+    await homeSetup(page, 1, 2);
+    await page.evaluate(async () => {
+      const { S } = await import('/js/state.js'); S.counters.collects = 0;
+      const Hm = await import('/js/ui_home.js'); Hm.setHomeHabitat(S.habitatOrder[1]); (await import('/js/ui.js')).renderActiveTab();
+    });
+    await page.click('#hm-keeper');
+    assert(await page.$eval('#hm-hire', b => b.disabled), 'a locked Keeper can be hired');
+    await page.click('.tw-close');
+    await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.counters.collects = 15; (await import('/js/ui.js')).renderActiveTab(); });
+    const lay = await page.evaluate(() => {
+      const box = q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+      const q = ['#hm-keeper', '#hm-trainer', '#btn-collect', '#hm-prev', '#hm-next', '#hm-world', '#hm-display', '#hm-zones', '#tabs'], b = q.map(box), hit = [];
+      for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) if (b[i][0] < b[j][2] && b[j][0] < b[i][2] && b[i][1] < b[j][3] && b[j][1] < b[i][3]) hit.push(q[i] + ' ' + q[j]);
+      return { hit, below: document.querySelector('#hab-bottom').getBoundingClientRect().top, vh: innerHeight };
+    });
+    assert(!lay.hit.length, 'controls overlap: ' + lay.hit);
+    assert(lay.below >= lay.vh, 'the habitat list shows behind the tab bar: ' + JSON.stringify(lay));
+    const coins = () => page.evaluate(async () => (await import('/js/state.js')).S.resources.coins);
+    const c0 = await coins();
+    await page.click('#hm-keeper');
+    await page.evaluate(() => { const b = document.querySelector('#hm-hire'); b.click(); b.click(); });
+    const r = await page.evaluate(async () => {
+      const { S } = await import('/js/state.js'); const { CONFIG } = await import('/js/config.js');
+      return { lv: S.habitats[S.habitatOrder[1]].keeper, cost: CONFIG.economy.keeperCost[1].coins, away: document.querySelector('#hm-trainer').classList.contains('away') };
+    });
+    assert(r.lv === 1 && Math.abs(c0 - await coins() - r.cost) < 5, 'hire did not charge exactly once: ' + JSON.stringify(r));
+    assert(!r.away, 'the trainer did not arrive');
+    await page.$eval('#hm-trainer', b => b.click());
+    assert(await page.$('#modal .trn-row, #modal .trn-info') || /trainer/i.test(await page.$eval('#modal', m => m.textContent)), 'the trainer opened no lessons');
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  });
+}
 
 await test('Twilight home (Eugene 21 Dec): a habitat shows only its own residents; Display offers only them; a stored or moved-out non-resident is never featured; Auto returns to the residents', async () => {
   const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
