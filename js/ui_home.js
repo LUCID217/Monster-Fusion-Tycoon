@@ -115,7 +115,7 @@ function build(hid) {
       const s = Math.round(size * sc);
       const left = Math.round(W * (0.5 + (fx - 0.5) * H().spread) - s / 2), top = Math.round(gTop + fy * gh - s * 0.9);
       const roam = Math.round(W * H().wander * (0.6 + rnd() * 0.4)) * (i % 2 ? -1 : 1);
-      return `<button class="hm-mon" data-id="${c.id}" aria-label="${esc(displayName(c))}" style="left:${left}px;top:${top}px;width:${s}px;height:${s}px;z-index:${Math.round(fy * 100)};--roam:${roam}px;--wd:${(H().wanderSec[0] + rnd() * (H().wanderSec[1] - H().wanderSec[0])).toFixed(1)}s;--wdelay:-${(rnd() * 8).toFixed(1)}s">
+      return `<button class="hm-mon" data-id="${esc(c.id)}" aria-label="${esc(displayName(c))}" style="left:${left}px;top:${top}px;width:${s}px;height:${s}px;z-index:${Math.round(fy * 100)};--roam:${roam}px;--wd:${(H().wanderSec[0] + rnd() * (H().wanderSec[1] - H().wanderSec[0])).toFixed(1)}s;--wdelay:-${(rnd() * 8).toFixed(1)}s">
         <span class="hm-mon-in"><span class="hm-shadow"></span><span class="art hm-art"></span><span class="hm-hi-box"></span></span></button>`;
     }).join('')}
     ${mons.length ? '' : `<div class="hm-empty">No monsters here yet</div>`}

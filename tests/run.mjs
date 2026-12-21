@@ -12050,6 +12050,28 @@ await test('ads: shipped builds: dist loads js/ads.js lazily (fake works on loca
   } finally { rmSync(out, { recursive: true, force: true }); rmSync(outItch, { recursive: true, force: true }); }
 });
 
+await test('release review M1: a save whose creature id carries markup shows on the home screen as plain text (no injected element, no script run)', async () => {
+  const BAD = '"><img src=x onerror="window.__xss=1">';
+  let { page, ctx, errors } = await openPage(BASE, { home: true });
+  await page.evaluate(async bad => {
+    const { S } = await import('/js/state.js');
+    if (!Object.keys(S.creatures).length) (await import('/js/shop.js')).buyEgg();
+    const c = Object.values(S.creatures)[0];
+    delete S.creatures[c.id];
+    c.id = bad; c.habitatId = S.habitatOrder[0];
+    S.creatures[bad] = c;
+    (await import('/js/save.js')).saveGame();
+  }, BAD);
+  await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(800);
+  const r = await page.evaluate(bad => ({ xss: window.__xss, injected: document.querySelectorAll('#home-host img[src="x"], img[onerror]').length,
+    ids: [...document.querySelectorAll('#home-host .hm-mon')].map(b => b.dataset.id), has: !!document.querySelector('#home-host') }), BAD);
+  assert(r.has, 'the home screen did not open');
+  assert(r.xss === undefined && r.injected === 0, 'markup in a creature id was injected: ' + JSON.stringify(r));
+  assert(r.ids.includes(BAD), 'the creature with the odd id is not on the home screen: ' + JSON.stringify(r.ids));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await browser.close();
 server.close();
 // Brief 072: a list entry that matches no test, or several, would silently skip or forgive the wrong test.

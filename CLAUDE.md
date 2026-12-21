@@ -68,7 +68,8 @@ At the end of every run: `tools/check.sh` passes (rebuilds the bundle and runs t
 - Deleting files, features or save data
 - New dependencies, network calls, a backend, or anything that costs money (image APIs, Meshy credits)
 - Deploying, merging, or any push outside the working branch
-- Any production rollback. **Never roll production back past PR #26** (merged 2026-12-10, `84453c6`, save schema 12; brief 079 records it): a build from before PR #26 meeting a v12 save must never be restored. Problems after PR #26 are fixed forward.
+- Any production rollback. **Current floor (release review L5, 21 Dec 2026):** save schema 13 is live (PR #29/#31 on `main`, `a10c16f`), so never roll production back past the deploy that took `main` to schema 13. Once PR #32 (launch + ads, save schema 15) is merged, **PR #32 is the floor**: never roll production back past it, and problems after it are fixed forward. Whichever of the two is the latest merged is the floor; the lines below stay as history.
+- Older floor (history, still true): **Never roll production back past PR #26** (merged 2026-12-10, `84453c6`, save schema 12; brief 079 records it): a build from before PR #26 meeting a v12 save must never be restored. Problems after PR #26 are fixed forward.
   - History (still true): never roll production back past PR #23 (merged 2026-12-09, `20381f5`, save schema 11; release report 086): a build from before PR #23 meeting a v11 save must never be restored.
   - History (still true): never roll production back past PR #21 (merged 2026-12-07, `d0263bc`, save schema 10): the PR #20 page meeting a v10 save shows players a fresh game with Cinder's tutorial and saving off (their v10 save is kept, review 067 E6). Problems after PR #21 are fixed forward.
   - History (still true): never roll production back to a deploy from before PR #20: that code backs a newer save up to the single `mft_save.backup` key and then saves a fresh game over it (ADR 0004).
