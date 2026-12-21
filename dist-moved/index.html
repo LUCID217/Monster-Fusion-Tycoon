@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="48b8faa5c6" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="1cf15dc147" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -305,7 +305,7 @@ h3 { font-size: 1rem; }
 #modal {
   background: var(--paper); border: 1px solid var(--rim);
   border-radius: 18px; padding: 20px; max-width: 520px; width: calc(100% - 40px);
-  max-height: 85vh; overflow-y: auto;
+  max-height: 85vh; max-height: 85dvh; overflow-y: auto; /* dvh: the height a phone shows with its browser bars */
 }
 #modal .art-big { width: 140px; height: 140px; margin: 0 auto 8px; }
 #modal .art-big svg { width: 100%; height: 100%; }
@@ -666,6 +666,19 @@ h3 { font-size: 1rem; }
 .fb-streak { font-weight: 700; }
 .fb-tip { font-size: .85rem; max-width: 260px; }
 .fb-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 260px; margin-top: 10px; }
+/* The result card always fits its box (Eugene 21 Dec): the buttons are pinned at the bottom; the rest shrinks with
+   the screen height and, only if it still can't fit, scrolls inside the card above them. */
+.fight-banner { justify-content: flex-start; gap: 0; padding: 12px 14px; }
+.fb-body { flex: 1 1 auto; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column;
+  align-items: center; justify-content: safe center; gap: 4px; }
+.fb-body > * { flex: none; }
+.fight-banner .fb-actions { flex: none; margin-top: 8px; }
+.fight-banner .fb-icon { font-size: clamp(2.2rem, 7vh, 4rem); }
+.fight-banner .fb-title { font-size: clamp(1.7rem, 5.4vh, 2.4rem); }
+.fight-banner.win .fb-title { font-size: clamp(1.9rem, 6vh, 2.8rem); }
+.fight-banner .fb-reward { margin: 2px 0; }
+.fight-banner .fb-reward span { font-size: clamp(1rem, 3.2vh, 1.3rem); padding: 4px 12px; }
+.fight-banner .fb-actions button { padding: clamp(7px, 1.4vh, 11px); }
 .fb-actions button { padding: 11px; font-size: 1rem; }
 .confetti { position: absolute; inset: 0; pointer-events: none; }
 .confetti span { position: absolute; top: -10%; font-size: 1.4rem; animation: fb-fall 2.2s ease-in forwards; }
@@ -1207,12 +1220,13 @@ body.dk-codes .creature-card::after { content: attr(data-code); display: block; 
 .away-panel { border: 2px solid #f3c552; }
 @media (prefers-reduced-motion: reduce) { .hb-bar > div { transition: none; } }
 /* Chest burst (report 126 E2): a chest pops open over Collect and coins fly to the purse. Transform/opacity only. */
-.chest-pop { position: fixed; z-index: 60; width: 34px; height: 28px; pointer-events: none; }
-.chest-pop.big { width: 46px; height: 38px; }
-.chest-pop .chest-box { position: absolute; left: 0; right: 0; bottom: 0; height: 62%; border-radius: 4px 4px 6px 6px;
-  background: linear-gradient(#b86a2c, #8a4a1c); box-shadow: inset 0 0 0 2px #2A2238, inset 0 -4px 0 #f3c552; }
-.chest-pop .chest-lid { position: absolute; left: 0; right: 0; top: 0; height: 42%; border-radius: 10px 10px 3px 3px;
-  background: linear-gradient(#d4843c, #a85a22); box-shadow: inset 0 0 0 2px #2A2238; transform-origin: 8% 100%; }
+/* The chest is the painted one from the HUD sheet (assets/ui/hud.webp, bottom-right cell), the same as the Collect button. */
+.chest-pop { position: fixed; z-index: 60; width: 72px; height: 72px; pointer-events: none; }
+.chest-pop.big { width: 96px; height: 96px; }
+.chest-pop .chest-art { position: absolute; inset: 0; background: url(../assets/ui/hud.webp) 100% 100% / 400% 300% no-repeat;
+  filter: drop-shadow(0 4px 4px rgba(120, 49, 0, .5)); }
+.chest-pop .chest-glow { position: absolute; inset: -30%; border-radius: 50%; will-change: transform, opacity;
+  background: radial-gradient(circle, rgba(255, 243, 172, .9) 0, rgba(255, 206, 96, .55) 35%, rgba(255, 173, 53, 0) 68%); }
 .chest-pop, .coin-burst, .spark-burst { left: 0; top: 0; will-change: transform, opacity; }
 .coin-burst { position: fixed; z-index: 61; width: 14px; height: 14px; border-radius: 50%; pointer-events: none; box-sizing: border-box;
   border: 1.5px solid #2A2238; background: radial-gradient(circle at 35% 35%, #fff3b8, #f3c552 45%, #d18f12); }
