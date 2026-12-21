@@ -20,7 +20,7 @@ import { giftTapCharge } from './sparring.js';
 import { todayStr } from './objectives.js';
 import { dayMayTurn } from './limits.js';
 import { devHost } from './devflags.js';
-import { portalName, portalSdk, gameplayStart, gameplayStop } from './portal.js';
+import { portalName, portalSdk, whenPortalSdk, gameplayStart, gameplayStop } from './portal.js';
 
 const WEB_SCRIPT = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'; // ADR 0020: the one allowed script
 export const PLACEMENTS = ['essence', 'tapCharge'];
@@ -81,7 +81,7 @@ function pickProvider() {
   let host = '', q = '';
   try { const u = new URL(location.href); host = u.hostname; q = u.searchParams.get('ads') || ''; } catch { /* no URL */ }
   if (/^fake(-quick|-nofill|-error)?$/.test(q) && devHost(host) && !portal) { fakeMode = q; return 'fake'; }
-  if (portal === 'crazygames') return portalSdk() ? 'crazygames' : 'none';
+  if (portal === 'crazygames') return 'crazygames'; // its script may still be on the way: no buttons until cgInit() has it
   if (portal) return 'none';
   const W = CONFIG.ads.web;
   if (W.enabled && /^ca-pub-\d{10,20}$/.test(W.client) && /^https?:$/.test(location.protocol)) return 'web';
@@ -127,7 +127,7 @@ export function rewardedReady(placement) {
   if (adFree()) return true;
   if (provider === 'fake') return fakeMode !== 'fake-nofill';
   if (provider === 'web') return !!web.showAdFn && !web.blocked;
-  if (provider === 'crazygames') return cg.ok && !cg.adblock && Date.now() >= cg.waitUntil;
+  if (provider === 'crazygames') return cg.ok && !cg.off && !cg.adblock && Date.now() >= cg.waitUntil;
   return false;
 }
 
@@ -331,12 +331,15 @@ function webNext(name) {
 
 // --- crazygames: the CrazyGames SDK v3 ------------------------------------------------------------------------------
 
-const cg = { ok: false, adblock: false, waitUntil: 0 };
+// off: the SDK said ads are disabled for this session (Basic Launch, Kids mode): no more requests, no reward buttons.
+// The SDK has no way to ask beforehand (docs checked 22 Dec 2026): the first refused request, midgame or rewarded, tells us.
+const cg = { ok: false, off: false, adblock: false, waitUntil: 0 };
+const CG_OFF = ['adsDisabled', 'adsDisabledBasicLaunch']; // the second is the code's former name
 
 function cgInit() {
-  const p = portalSdk();
-  if (!p) return;
-  p.ready.then(async () => {
+  whenPortalSdk().then(async p => {
+    if (!p) return; // no SDK: the game plays on without ads
+    await p.ready;
     try {
       if (p.sdk.environment === 'disabled' || !p.sdk.ad || typeof p.sdk.ad.requestAd !== 'function') return;
       try { cg.adblock = !!(await p.sdk.ad.hasAdblock()); } catch { cg.adblock = false; }
@@ -348,13 +351,13 @@ function cgInit() {
 
 function cgRun(type) {
   const p = portalSdk();
-  if (!p || !cg.ok) return Promise.resolve('error');
+  if (!p || !cg.ok || cg.off) return Promise.resolve('error');
   return new Promise(resolve => {
     try {
       p.sdk.ad.requestAd(type, {
         adStarted: () => { beforeAd(); if (type === 'midgame') countShown(); },
         adFinished: () => resolve('viewed'),
-        adError: () => resolve('error'), // also no fill: nothing paid, nothing spent
+        adError: e => { if (CG_OFF.includes(e?.code)) cg.off = true; resolve('error'); }, // also no fill: nothing paid, nothing spent
       });
     } catch { resolve('error'); }
   });

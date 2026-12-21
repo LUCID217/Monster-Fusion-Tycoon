@@ -50,9 +50,9 @@ for row in "${LIMITS[@]}"; do
     [ ! -e "$dir/$f" ] || { echo "FAIL $name: ships $f" >&2; fail=1; }
   done
   if grep -q 'rel="manifest"\|apple-touch-icon' "$dir/index.html"; then echo "FAIL $name: Add to Home Screen links left in" >&2; fail=1; fi
-  ext=$(grep -o '<script src="https\?://[^"]*"' "$dir/index.html" || true)
+  ext=$(grep -o '<script [^>]*src="https\?://[^"]*"' "$dir/index.html" || true)
   if [ "$name" = "crazygames" ]; then
-    [ "$ext" = '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"' ] || { echo "FAIL $name: SDK script missing or another external script: $ext" >&2; fail=1; }
+    [ "$ext" = '<script async data-portal-sdk src="https://sdk.crazygames.com/crazygames-sdk-v3.js"' ] || { echo "FAIL $name: SDK script missing or another external script: $ext" >&2; fail=1; }
   else
     [ -z "$ext" ] || { echo "FAIL $name: external script: $ext" >&2; fail=1; }
   fi

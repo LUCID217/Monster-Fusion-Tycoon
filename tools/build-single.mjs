@@ -358,7 +358,7 @@ html = html.replace(
 const buildId = createHash('sha1').update(JSON.stringify(imports)).update(css).update(html).digest('hex').slice(0, 10);
 html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">
 <meta name="mft-build" content="${buildId}"${OFFLINE ? ' data-offline-file="1"' : ''}${KILL_SW || PORTAL ? ' data-no-sw="1"' : ''}>`
-  + (PORTAL ? `\n<meta name="mft-portal" content="${PORTAL}">` + (PORTAL_SDK[PORTAL] ? `\n<script src="${PORTAL_SDK[PORTAL]}"></script>` : '') : ''));
+  + (PORTAL ? `\n<meta name="mft-portal" content="${PORTAL}">` + (PORTAL_SDK[PORTAL] ? `\n<script async data-portal-sdk src="${PORTAL_SDK[PORTAL]}"></script>` : '') : ''));
 html = html.replace(
   '<script type="module" src="js/main.js"></script>',
   `<script type="importmap">\n${JSON.stringify({ imports }, null, 1)}\n</script>\n` +

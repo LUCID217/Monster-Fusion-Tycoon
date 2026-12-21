@@ -11423,12 +11423,12 @@ await test('ship item 8: the portal adapter is silent without an SDK and reports
   await ctx.close();
   // The shipped page never names the SDK; the portal build adds it and turns the offline worker off.
   const shipped = readFileSync(join(ROOT, 'dist', 'monster-fusion-tycoon.html'), 'utf8');
-  assert(!/crazygames-sdk|<script src="https?:/.test(shipped), 'the shipped page loads a portal SDK or an external script');
+  assert(!/crazygames-sdk|<script [^>]*src="https?:/.test(shipped), 'the shipped page loads a portal SDK or an external script');
   const out = mkdtempSync(join(tmpdir(), 'mft-portal-'));
   try {
     execFileSync('node', [join(ROOT, 'tools', 'build-single.mjs'), '--portal', 'crazygames', '--out', out], { cwd: ROOT });
     const p = readFileSync(join(out, 'index.html'), 'utf8');
-    assert(/<script src="https:\/\/sdk\.crazygames\.com\/crazygames-sdk-v3\.js"><\/script>/.test(p) && /name="mft-portal" content="crazygames"/.test(p) && /data-no-sw="1"/.test(p), 'portal copy is missing the SDK, its name or the no-worker flag');
+    assert(/<script async data-portal-sdk src="https:\/\/sdk\.crazygames\.com\/crazygames-sdk-v3\.js"><\/script>/.test(p) && /name="mft-portal" content="crazygames"/.test(p) && /data-no-sw="1"/.test(p), 'portal copy is missing the SDK, its name or the no-worker flag');
     assert(!existsSync(join(out, 'sw.js')), 'the portal copy ships the offline worker');
   } finally { rmSync(out, { recursive: true, force: true }); }
 });

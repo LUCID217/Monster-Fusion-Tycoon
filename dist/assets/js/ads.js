@@ -6,7 +6,7 @@ import { giftTapCharge } from 'sparring';
 import { todayStr } from 'objectives';
 import { dayMayTurn } from 'limits';
 import { devHost } from 'devflags';
-import { portalName, portalSdk, gameplayStart, gameplayStop } from 'portal';
+import { portalName, portalSdk, whenPortalSdk, gameplayStart, gameplayStop } from 'portal';
 const WEB_SCRIPT = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
 export const PLACEMENTS = ['essence', 'tapCharge'];
 let provider = 'none';
@@ -48,7 +48,7 @@ function pickProvider() {
   let host = '', q = '';
   try { const u = new URL(location.href); host = u.hostname; q = u.searchParams.get('ads') || ''; } catch {   }
   if (/^fake(-quick|-nofill|-error)?$/.test(q) && devHost(host) && !portal) { fakeMode = q; return 'fake'; }
-  if (portal === 'crazygames') return portalSdk() ? 'crazygames' : 'none';
+  if (portal === 'crazygames') return 'crazygames';
   if (portal) return 'none';
   const W = CONFIG.ads.web;
   if (W.enabled && /^ca-pub-\d{10,20}$/.test(W.client) && /^https?:$/.test(location.protocol)) return 'web';
@@ -85,7 +85,7 @@ export function rewardedReady(placement) {
   if (adFree()) return true;
   if (provider === 'fake') return fakeMode !== 'fake-nofill';
   if (provider === 'web') return !!web.showAdFn && !web.blocked;
-  if (provider === 'crazygames') return cg.ok && !cg.adblock && Date.now() >= cg.waitUntil;
+  if (provider === 'crazygames') return cg.ok && !cg.off && !cg.adblock && Date.now() >= cg.waitUntil;
   return false;
 }
 function payReward(placement) {
@@ -255,11 +255,12 @@ function webNext(name) {
     } catch { web.nextOpen = false; resolve('none'); }
   });
 }
-const cg = { ok: false, adblock: false, waitUntil: 0 };
+const cg = { ok: false, off: false, adblock: false, waitUntil: 0 };
+const CG_OFF = ['adsDisabled', 'adsDisabledBasicLaunch'];
 function cgInit() {
-  const p = portalSdk();
-  if (!p) return;
-  p.ready.then(async () => {
+  whenPortalSdk().then(async p => {
+    if (!p) return;
+    await p.ready;
     try {
       if (p.sdk.environment === 'disabled' || !p.sdk.ad || typeof p.sdk.ad.requestAd !== 'function') return;
       try { cg.adblock = !!(await p.sdk.ad.hasAdblock()); } catch { cg.adblock = false; }
@@ -270,13 +271,13 @@ function cgInit() {
 }
 function cgRun(type) {
   const p = portalSdk();
-  if (!p || !cg.ok) return Promise.resolve('error');
+  if (!p || !cg.ok || cg.off) return Promise.resolve('error');
   return new Promise(resolve => {
     try {
       p.sdk.ad.requestAd(type, {
         adStarted: () => { beforeAd(); if (type === 'midgame') countShown(); },
         adFinished: () => resolve('viewed'),
-        adError: () => resolve('error'),
+        adError: e => { if (CG_OFF.includes(e?.code)) cg.off = true; resolve('error'); },
       });
     } catch { resolve('error'); }
   });

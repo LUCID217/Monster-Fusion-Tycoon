@@ -182,6 +182,73 @@ async function run(browser, name, dir, size) {
   await ctx.close();
 }
 
+// The SDK arriving late or never, and ads switched off (22 Dec 2026). CrazyGames copy only, phone size.
+const DISABLED_STUB = SDK_STUB + `;window.CrazyGames.SDK.ad.requestAd = (type, cb) => { window.__cgAds.push(type); cb.adError({ code: 'adsDisabled', message: 'Basic Launch' }); };`;
+async function sdkCase(browser, dir, { delay = 0, body = SDK_STUB, check }) {
+  const GAME = 'https://game.portal.test/';
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
+  const timers = [];
+  try {
+    await ctx.route(`${GAME}**`, async r => {
+      const path = decodeURIComponent(new URL(r.request().url()).pathname);
+      const file = normalize(join(dir, path));
+      if (!file.startsWith(dir) || !existsSync(file)) return r.fulfill({ status: 403, body: '' });
+      r.fulfill({ status: 200, contentType: TYPES[extname(file)] || 'application/octet-stream', body: await readFile(file) });
+    });
+    await ctx.route(SDK_URL, r => {
+      const send = () => r.fulfill({ contentType: 'text/javascript', body }).catch(() => {});
+      if (delay === Infinity) return; // never answers
+      if (delay) timers.push(setTimeout(send, delay)); else return send();
+    });
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const t0 = Date.now();
+    await page.goto(`${GAME}index.html`, { waitUntil: 'commit' });
+    await page.waitForSelector('#tabs .tab', { timeout: 5000 }); // playable within 5 s whatever the SDK does
+    const playable = Date.now() - t0;
+    await page.waitForSelector('#tut-skip'); await page.click('#tut-skip');
+    await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForSelector('#buy-egg');
+    await check(page, playable);
+    ok(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { timers.forEach(clearTimeout); await ctx.close(); }
+}
+const REWARD = '#ad-essence button[data-ad="essence"]';
+const essence = page => page.evaluate(async () => (await import('state')).S.resources.essence);
+const SDK_CASES = [
+  ['SDK script never answers: playable, no reward button', { delay: Infinity, check: async page => {
+    await page.waitForTimeout(1500);
+    ok(!(await page.$('button[data-ad]')), 'a reward button with no SDK');
+    ok(await page.evaluate(async () => (await import('ads')).breakPoint('ring')) === false, 'a break showed an ad with no SDK');
+  } }],
+  ['SDK script arrives after 10 s: gameplayStart sent, rewarded ad pays', { delay: 10000, check: async (page, playable) => {
+    ok(playable < 5000 && !(await page.$(REWARD)) && await page.evaluate(() => !window.CrazyGames), 'the SDK was already there');
+    await page.waitForSelector(REWARD, { timeout: 15000 });
+    ok(await page.evaluate(() => window.__cg.join(',')) === 'init,start', 'late SDK calls: ' + await page.evaluate(() => window.__cg.join(',')));
+    const e0 = await essence(page);
+    await page.click(REWARD); await page.waitForTimeout(600);
+    ok(await essence(page) === e0 + 10, 'the late SDK\'s rewarded ad did not pay 10');
+    ok(await page.evaluate(() => window.__cg.join(',')) === 'init,start,stop,start', 'calls around the ad: ' + await page.evaluate(() => window.__cg.join(',')));
+  } }],
+  ['adsDisabled on a rewarded tap: nothing paid, buttons gone for the session', { body: DISABLED_STUB, check: async page => {
+    await page.waitForSelector(REWARD);
+    const e0 = await essence(page);
+    await page.click(REWARD); await page.waitForTimeout(400);
+    // Past the ordinary 60 s no-fill wait the buttons must still be gone, and nothing more is asked.
+    const r = await page.evaluate(async () => { const a = await import('ads'), dn = Date.now; Date.now = () => dn() + 3600e3;
+      try { return [a.rewardedReady('essence'), a.rewardedReady('tapCharge'), await a.breakPoint('ring')]; } finally { Date.now = dn; } });
+    ok(r.every(v => v === false), 'ads still offered after adsDisabled: ' + r);
+    ok(!(await page.$('button[data-ad]')) && await essence(page) === e0, 'a button is left, or something was paid');
+    ok(await page.evaluate(() => window.__cgAds.join(',')) === 'rewarded', 'asked again after adsDisabled');
+  } }],
+  ['adsDisabled on a midgame break: the reward buttons go before any tap', { body: DISABLED_STUB, check: async page => {
+    await page.waitForSelector(REWARD);
+    await page.evaluate(async () => { const { CONFIG } = await import('config'); CONFIG.ads.interstitial.graceSessions = 0; await (await import('ads')).breakPoint('ring'); });
+    ok(await page.evaluate(() => window.__cgAds.join(',')) === 'midgame', 'no midgame request was made');
+    ok(!(await page.$('button[data-ad]')), 'a reward button is left after adsDisabled');
+  } }],
+];
+
 const browser = await chromium.launch();
 for (const name of ['crazygames', 'itch']) {
   const dir = join(ROOT, 'out', name);
@@ -192,6 +259,12 @@ for (const name of ['crazygames', 'itch']) {
     try { await run(browser, name, dir, size); console.log(`✓ ${label} (${((Date.now() - t0) / 1000).toFixed(1)} s)`); }
     catch (e) { failures++; console.log(`✗ ${label}: ${e.message.split('\n')[0]}`); }
   }
+}
+for (const [label, spec] of SDK_CASES) {
+  const dir = join(ROOT, 'out', 'crazygames');
+  if (!existsSync(join(dir, 'index.html'))) break; // already counted above
+  try { await sdkCase(browser, dir, spec); console.log(`✓ crazygames, ${label}`); }
+  catch (e) { failures++; console.log(`✗ crazygames, ${label}: ${e.message.split('\n')[0]}`); }
 }
 await browser.close();
 if (failures) { console.error(`${failures} portal test(s) failed`); process.exit(1); }
