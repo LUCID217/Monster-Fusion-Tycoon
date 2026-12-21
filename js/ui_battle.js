@@ -213,9 +213,25 @@ function startFight(fighter) {
     saveGame();
     renderResources();
     const won = res.ok && res.winner === 'you';
+    // The banner covers the fight's own box: keep that box as tall as it was with the move buttons in it, so the
+    // card has room for its two buttons (Eugene 21 Dec: "the sparring doesn't quite fit").
+    const keepH = root.offsetHeight;
     root.querySelector('#specials').remove();
     root.querySelector('#fight-hint').closest('.row').remove(); // the banner carries the buttons now
     root.insertAdjacentHTML('beforeend', won ? winBanner(b, res) : closeBanner(b, res));
+    // ...taller if the card needs it, but never taller than the window can show at once, so both buttons are on
+    // screen without scrolling; anything that still can't fit scrolls inside the card above them. One measure, once.
+    const card = root.querySelector('#fight-result');
+    const win = root.closest('#modal');
+    const cs = win ? getComputedStyle(win) : null;
+    const room = cs ? (parseFloat(cs.maxHeight) || win.clientHeight) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4 : Infinity;
+    const body = card.querySelector('.fb-body'), acts = card.querySelector('.fb-actions'), ccs = getComputedStyle(card);
+    const need = body.scrollHeight + acts.offsetHeight + parseFloat(getComputedStyle(acts).marginTop)
+      + parseFloat(ccs.paddingTop) + parseFloat(ccs.paddingBottom) - 12;
+    const fitH = Math.round(Math.max(0, Math.min(Math.max(keepH, need), room)));
+    root.style.minHeight = `${fitH}px`;
+    card.style.bottom = 'auto'; card.style.height = `${fitH + 12}px`; // inset -6px on every side, as before
+    card.scrollIntoView?.({ block: 'nearest' });
     // Closing the result is a natural break (ADR 0020): an interstitial may show there, never during the fight.
     root.querySelector('#fight-leave').addEventListener('click', () => { closeModal(); breakPoint('ring'); });
     root.querySelector('#fight-again').addEventListener('click', () => {
@@ -343,6 +359,7 @@ function winBanner(b, res) {
   const r = res.reward;
   return `<div class="fight-banner win" id="fight-result">
     ${confetti()}
+    <div class="fb-body">
     <div class="fb-icon">🏆</div>
     <div class="fb-title">VICTORY!</div>
     <div class="fb-sub">${esc(displayName(b.you.c))} wins!</div>
@@ -350,6 +367,7 @@ function winBanner(b, res) {
       : `<div class="fb-sub">Bragging rights! Next paid win: ${refillText()}.</div>`}
     ${S.battle.streak > 1 ? `<div class="fb-streak">🔥 ${S.battle.streak} wins in a row!</div>` : ''}
     ${xpLine(res.xp)}
+    </div>
     <div class="fb-actions"><button id="fight-again" class="primary">🥊 Fight again</button><button id="fight-leave">Back to the ring</button></div>
   </div>`;
 }
@@ -371,6 +389,7 @@ function closeBanner(b, res = {}) {
   const titles = close ? CLOSE_TITLES : BRAVE_TITLES;
   const title = titles[b.seed % titles.length];
   return `<div class="fight-banner close" id="fight-result">
+    <div class="fb-body">
     <div class="fb-icon">💪</div>
     <div class="fb-title">${title}</div>
     <div class="fb-sub">${close
@@ -379,6 +398,7 @@ function closeBanner(b, res = {}) {
     ${xpLine(res.xp)}
     <div class="fb-tip">Tip: watch the rival's card. When it's <b>winding up</b>, tap your glowing class move to answer it,
       and keep enough ⚡ for that answer. Used with nothing to answer, it fires the rival up. Rematches are free!</div>
+    </div>
     <div class="fb-actions"><button id="fight-again" class="primary">🥊 Rematch</button><button id="fight-leave">Back to the ring</button></div>
   </div>`;
 }

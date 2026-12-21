@@ -291,7 +291,7 @@ h3 { font-size: 1rem; }
 #modal {
   background: var(--paper); border: 1px solid var(--rim);
   border-radius: 18px; padding: 20px; max-width: 520px; width: calc(100% - 40px);
-  max-height: 85vh; overflow-y: auto;
+  max-height: 85vh; max-height: 85dvh; overflow-y: auto; /* dvh: the height a phone shows with its browser bars */
 }
 #modal .art-big { width: 140px; height: 140px; margin: 0 auto 8px; }
 #modal .art-big svg { width: 100%; height: 100%; }
@@ -652,6 +652,19 @@ h3 { font-size: 1rem; }
 .fb-streak { font-weight: 700; }
 .fb-tip { font-size: .85rem; max-width: 260px; }
 .fb-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 260px; margin-top: 10px; }
+/* The result card always fits its box (Eugene 21 Dec): the buttons are pinned at the bottom; the rest shrinks with
+   the screen height and, only if it still can't fit, scrolls inside the card above them. */
+.fight-banner { justify-content: flex-start; gap: 0; padding: 12px 14px; }
+.fb-body { flex: 1 1 auto; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column;
+  align-items: center; justify-content: safe center; gap: 4px; }
+.fb-body > * { flex: none; }
+.fight-banner .fb-actions { flex: none; margin-top: 8px; }
+.fight-banner .fb-icon { font-size: clamp(2.2rem, 7vh, 4rem); }
+.fight-banner .fb-title { font-size: clamp(1.7rem, 5.4vh, 2.4rem); }
+.fight-banner.win .fb-title { font-size: clamp(1.9rem, 6vh, 2.8rem); }
+.fight-banner .fb-reward { margin: 2px 0; }
+.fight-banner .fb-reward span { font-size: clamp(1rem, 3.2vh, 1.3rem); padding: 4px 12px; }
+.fight-banner .fb-actions button { padding: clamp(7px, 1.4vh, 11px); }
 .fb-actions button { padding: 11px; font-size: 1rem; }
 .confetti { position: absolute; inset: 0; pointer-events: none; }
 .confetti span { position: absolute; top: -10%; font-size: 1.4rem; animation: fb-fall 2.2s ease-in forwards; }
