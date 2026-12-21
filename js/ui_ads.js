@@ -1,5 +1,5 @@
 // ============================================================================
-// ui_ads.js: the page side of ads (ADR 0019). Loads js/ads.js lazily after first paint (never on itch.io or with
+// ui_ads.js: the page side of ads (ADR 0020). Loads js/ads.js lazily after first paint (never on itch.io or with
 // CONFIG.ads.enabled off), and gives the tabs the reward buttons and the natural-break call. Talks to no provider
 // itself: until ads.js is in, every reward button is hidden and every break shows nothing.
 // ============================================================================

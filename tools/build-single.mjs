@@ -311,7 +311,7 @@ if (PORTAL) {
   }
 }
 for (const name of LAZY_ORDER) if (!(name in sources)) throw new Error(`the lazy module ${name} is not in js/`);
-// Ads (ADR 0019): js/ads.js, the only provider code. Our own site loads it lazily after first paint as its own hashed
+// Ads (ADR 0020): js/ads.js, the only provider code. Our own site loads it lazily after first paint as its own hashed
 // file (like the Store); the CrazyGames copy carries it inside the page (portals cap the file count); the itch.io copy
 // has no ad code at all (ui_ads.js never imports it there).
 const ADS_FILE = !OFFLINE && !PORTAL;

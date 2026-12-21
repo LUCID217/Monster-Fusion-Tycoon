@@ -69,7 +69,7 @@ export function buyTapCharge(key) {
   return { ok: true };
 }
 
-/** One free charge of `key` (a finished rewarded ad, ADR 0019). Returns { ok } or { ok:false, why }. */
+/** One free charge of `key` (a finished rewarded ad, ADR 0020). Returns { ok } or { ok:false, why }. */
 export function giftTapCharge(key) {
   if (!Object.prototype.hasOwnProperty.call(CONFIG.shop.tapCharges, key)) return { ok: false, why: 'No such charge.' };
   if (!S.items || typeof S.items !== 'object') S.items = {};

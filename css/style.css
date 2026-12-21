@@ -1499,7 +1499,7 @@ a { color: var(--crystal); }
 .den-outcome .do-rare b { color: var(--essence) !important; }
 .den-preview [data-r] { color: inherit; }
 
-/* ==== Ads (ADR 0019): reward buttons and the preview-only fake ad. Kept in one block. ==== */
+/* ==== Ads (ADR 0020): reward buttons and the preview-only fake ad. Kept in one block. ==== */
 .ad-reward { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 12px; font-weight: 600; text-align: center; }
 .ad-reward .dim { font-weight: 400; }
 #ad-fake { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; background: rgba(8, 10, 30, .94); }

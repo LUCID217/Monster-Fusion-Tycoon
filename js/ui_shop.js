@@ -13,7 +13,7 @@ import { registerTab, tabHTML, fmt, toast, renderResources, renderActiveTab, mou
 import { saveGame } from './save.js';
 import { artImage } from './art.js';
 import { showHatch } from './ui_hatch.js';
-import { adButtonHtml, onAdButton } from './ui_ads.js'; // ADR 0019: hidden whenever no ad can be delivered
+import { adButtonHtml, onAdButton } from './ui_ads.js'; // ADR 0020: hidden whenever no ad can be delivered
 
 registerTab('shop', render);
 
@@ -114,7 +114,7 @@ function render(panel) {
     }));
 }
 
-/** Free essence for a rewarded ad (ADR 0019): the whole block is gone when no ad can be delivered. */
+/** Free essence for a rewarded ad (ADR 0020): the whole block is gone when no ad can be delivered. */
 function adEssenceHtml() {
   const btn = adButtonHtml('essence');
   return btn ? `<div class="section" id="ad-essence">${btn}</div>` : '';

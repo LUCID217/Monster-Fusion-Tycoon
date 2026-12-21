@@ -494,10 +494,10 @@ await test('hard rules: static source scan (CLAUDE.md rules 1, 6, 7)', async () 
     // Brief 096 (ADR 0018): payments.js too (the site's own payment functions), never game logic.
     if (f !== 'accounts.js' && f !== 'payments.js' && /from\s+['"]\.\/net\.js['"]|import\(\s*['"]\.\/net\.js/.test(src)) fails.push(`${f}: imports net.js (only accounts.js and payments.js may)`);
     if (f === 'net.js' && /XMLHttpRequest|WebSocket|sendBeacon/.test(src)) fails.push(`${f}: network call other than fetch`);
-    // ADR 0019: the one ad provider script, named only in ads.js.
+    // ADR 0020: the one ad provider script, named only in ads.js.
     const ADS_URL = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
     for (const u of raw.match(/https?:\/\/[^\s'"`)]+/g) || []) if (!u.startsWith('http://www.w3.org/') && !(f === 'ads.js' && u === ADS_URL)) fails.push(`${f}: external URL ${u}`);
-    if (f !== 'ads.js' && /googlesyndication|adsbygoogle|adBreak|requestAd/.test(src)) fails.push(`${f}: ad provider code outside ads.js (ADR 0019)`);
+    if (f !== 'ads.js' && /googlesyndication|adsbygoogle|adBreak|requestAd/.test(src)) fails.push(`${f}: ad provider code outside ads.js (ADR 0020)`);
     if (f === 'fusion.js' && /ads\.js|ui_ads/.test(src)) fails.push(`${f}: ad code in fusion (hard rule 1)`);
     if (f !== 'save.js' && /localStorage|sessionStorage/.test(src)) fails.push(`${f}: storage outside save.js (guard with storageOk())`);
     if (/(api[_-]?key|secret|bearer)\s*[:=]/i.test(src)) fails.push(`${f}: looks like a secret`);
@@ -9929,7 +9929,7 @@ await test('brief 096: switched off = no Store button and no request to a paymen
   for (const url of [BASE, ship.base]) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const fns = [];
-    ctx.on('request', r => { if (/\.netlify\/functions|stripe|assets\/js\/(?!ads\.js)|ui_account|ui_store|accounts\.js|payments\.js|net\.js/i.test(r.url())) fns.push(r.url()); }); // ADR 0019: the ads module is its own lazy file, not a payment file // ship item 12: the account and store files aren't fetched either
+    ctx.on('request', r => { if (/\.netlify\/functions|stripe|assets\/js\/(?!ads\.js)|ui_account|ui_store|accounts\.js|payments\.js|net\.js/i.test(r.url())) fns.push(r.url()); }); // ADR 0020: the ads module is its own lazy file, not a payment file // ship item 12: the account and store files aren't fetched either
     const page = await ctx.newPage();
     await page.goto(url + '?checkout=done');
     if (url === BASE) await page.waitForSelector('#tabs .tab'); else await shippedBoot(page);
@@ -11698,7 +11698,7 @@ await test('ship item 17: the home stage is kept across ticks (no rebuild), stop
 });
 
 // ==============================================================================
-// Ads (ADR 0019, 21 Dec 2026): js/ads.js with the preview-only fake provider, a stand-in Google script and a stand-in
+// Ads (ADR 0020, 21 Dec 2026): js/ads.js with the preview-only fake provider, a stand-in Google script and a stand-in
 // CrazyGames SDK. No real provider is reached.
 // ==============================================================================
 const ADS_SHOTS = process.env.ADS_SHOTS ? join(ROOT, '_reports', 'shots', 'ads-2026-12-21') : null;

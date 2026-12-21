@@ -115,7 +115,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Lesson** | An upgrade to a monster's element special (Ring button 4) from its element's trainer, at Lv 5, 10 and 15; the third makes it the element's **signature move**. The first lesson a player ever takes is free | `learnLesson()`, `lessonRank()` (`battle.js`), `creature.skills` `{ id, rank }` |
 | **Mastered** | A monster that has taken all three lessons; its card shows the ⭐ Mastered mark | `isMastered()` (`battle.js`), `.sc-mastered` |
 
-## Ads (ADR 0019)
+## Ads (ADR 0020)
 | Term | Meaning | In code |
 | --- | --- | --- |
 | **Ad provider** | Who serves the ads on this copy: `web` (Google H5 Games Ads on our own site, needs the publisher id), `crazygames` (the CrazyGames SDK in that portal copy), `none` (itch.io, switches off, blocked script, unknown host) or `fake` (preview only, `?ads=fake` on localhost or a deploy preview) | `adProvider()` (`ads.js`) |

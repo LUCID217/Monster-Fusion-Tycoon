@@ -579,7 +579,7 @@ export const CONFIG = {
     themeEarnedAtSpecies: 60,
   },
 
-  // Ads (ADR 0019, design store-and-ads section 5; Eugene 21 Dec 2026). js/ads.js is the only code that talks to an ad
+  // Ads (ADR 0020, design store-and-ads section 5; Eugene 21 Dec 2026). js/ads.js is the only code that talks to an ad
   // provider; js/ui_ads.js loads it after first paint. Counters live under `storageKey`, beside the save, never in it.
   ads: {
     enabled: true,              // master switch: false = js/ads.js never loads, no script tag, no ad calls

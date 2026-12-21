@@ -231,7 +231,7 @@ function renderPending(panel) {
 function startReveal() {
   const q = queuedReveal; queuedReveal = null;
   const c = q && S.creatures[q.id];
-  if (c) playFusionReveal(c, { isNew: q.isNew }).then(closed => { if (closed) breakPoint('fusion'); }); // ADR 0019: a natural break
+  if (c) playFusionReveal(c, { isNew: q.isNew }).then(closed => { if (closed) breakPoint('fusion'); }); // ADR 0020: a natural break
 }
 
 /** Called from the main loop when a fusion resolves, so any tab can toast it. */

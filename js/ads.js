@@ -1,5 +1,5 @@
 // ============================================================================
-// ads.js: the only code that talks to an ad provider (ADR 0019; design store-and-ads section 5; Eugene 21 Dec 2026).
+// ads.js: the only code that talks to an ad provider (ADR 0020; design store-and-ads section 5; Eugene 21 Dec 2026).
 // Loaded after first paint by ui_ads.js, never by game logic (fusion.js never sees an ad). Three providers behind one
 // small interface (rewardedReady, showRewarded, breakPoint):
 //   web         our own site: Google H5 Games Ads (Ad Placement API, adBreak/adConfig). Needs CONFIG.ads.web.client.
@@ -22,7 +22,7 @@ import { dayMayTurn } from './limits.js';
 import { devHost } from './devflags.js';
 import { portalName, portalSdk, gameplayStart, gameplayStop } from './portal.js';
 
-const WEB_SCRIPT = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'; // ADR 0019: the one allowed script
+const WEB_SCRIPT = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'; // ADR 0020: the one allowed script
 export const PLACEMENTS = ['essence', 'tapCharge'];
 
 let provider = 'none';

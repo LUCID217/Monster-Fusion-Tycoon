@@ -26,7 +26,7 @@ import { allowanceText, refillsInMs, spanText, clockBehind, CLOCK_MOVED_BACK } f
 /** When the next paid win comes (brief 076: the 4-hour clock); while the clock guard holds, that it moved back (brief 079). */
 const refillText = () => (clockBehind() ? `on hold, ${CLOCK_MOVED_BACK}` : `in ${spanText(refillsInMs('paidWins'))}`);
 import { saveGame } from './save.js';
-import { adButtonHtml, onAdButton, breakPoint } from './ui_ads.js'; // ADR 0019
+import { adButtonHtml, onAdButton, breakPoint } from './ui_ads.js'; // ADR 0020
 import { displayName } from './creature.js';
 import { xpFightsLeft } from './growth.js';
 
@@ -216,7 +216,7 @@ function startFight(fighter) {
     root.querySelector('#specials').remove();
     root.querySelector('#fight-hint').closest('.row').remove(); // the banner carries the buttons now
     root.insertAdjacentHTML('beforeend', won ? winBanner(b, res) : closeBanner(b, res));
-    // Closing the result is a natural break (ADR 0019): an interstitial may show there, never during the fight.
+    // Closing the result is a natural break (ADR 0020): an interstitial may show there, never during the fight.
     root.querySelector('#fight-leave').addEventListener('click', () => { closeModal(); breakPoint('ring'); });
     root.querySelector('#fight-again').addEventListener('click', () => {
       closeModal();

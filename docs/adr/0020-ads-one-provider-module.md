@@ -1,6 +1,6 @@
-# 0019: Ads through one module, and the ad provider script as the one exception to "no external scripts"
+# 0020: Ads through one module, and the ad provider script as the one exception to "no external scripts"
 
-**Date:** 2026-12-21 · **Status:** Accepted (Eugene, 21 Dec 2026: "Monster Fusion needs a way of making money, build in
+**Date:** 2026-12-21 · **Status:** Accepted (numbered 0020: 0019 is the studio-store ADR on another branch; Eugene, 21 Dec 2026: "Monster Fusion needs a way of making money, build in
 the ads now"; design `docs/design/store-and-ads.md` section 5).
 
 **Decision:** `js/ads.js` is the only code that talks to an ad provider. `js/ui_ads.js` loads it after first paint
