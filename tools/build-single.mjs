@@ -52,6 +52,10 @@ const PORTAL_SDK = { crazygames: 'https://sdk.crazygames.com/crazygames-sdk-v3.j
 // account and Store modules (main.js never opens them on a portal), and the second copy of the page.
 const PORTAL_THUMBS = { crazygames: true, itch: false };
 if (PORTAL !== null && !(PORTAL in PORTAL_SDK)) throw new Error('--portal needs crazygames or itch');
+// `--portal crazygames --no-ads` (22 Dec 2026): the Basic Launch upload. CrazyGames runs no ads then and refuses reward
+// buttons that do nothing, so this copy has no ads module and no reward buttons; the SDK's gameplay events stay.
+const NO_ADS = process.argv.includes('--no-ads');
+if (NO_ADS && PORTAL !== 'crazygames') throw new Error('--no-ads is for --portal crazygames only');
 if (PORTAL && (OFFLINE || KILL_SW || MOVED)) throw new Error('--portal is its own build');
 const OUT_ARG = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : null;
 const MOVED_TO_ARG = process.argv.includes('--moved-to') ? process.argv[process.argv.indexOf('--moved-to') + 1] : null;
@@ -307,6 +311,7 @@ if (PORTAL) {
     [/(\n  accounts: \{\n    enabled: )(true|false),/, '$1false,'],
     [/(\n  payments: \{\n    enabled: )(true|false),/, '$1false,'],
   ];
+  if (NO_ADS) force.push([/(\n  ads: \{\n    enabled: )(true|false),/, '$1false,']);
   for (const [re, to] of force) {
     if ((sources.config.match(new RegExp(re.source, re.flags + 'g')) || []).length !== 1) throw new Error(`--portal: js/config.js switch not found once: ${re}`);
     sources.config = sources.config.replace(re, to);
@@ -320,7 +325,7 @@ const ADS_FILE = !OFFLINE && !PORTAL;
 if (!('ads' in sources)) throw new Error('js/ads.js is missing');
 for (const [name, src] of Object.entries(sources)) {
   if (!OFFLINE && LAZY.has(name)) continue;
-  if (name === 'ads' && (ADS_FILE || PORTAL === 'itch')) continue;
+  if (name === 'ads' && (ADS_FILE || PORTAL === 'itch' || NO_ADS)) continue;
   imports[name] = 'data:text/javascript;base64,' + Buffer.from(stripComments(bareify(src)), 'utf8').toString('base64');
 }
 if (!OFFLINE && !PORTAL) {

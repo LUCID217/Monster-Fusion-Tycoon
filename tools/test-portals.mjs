@@ -39,7 +39,8 @@ const SDK_STUB = `window.__cg = [];
 let failures = 0;
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
 
-async function run(browser, name, dir, size) {
+async function run(browser, copy, dir, size) {
+  const name = copy.replace('-basic', ''), ads = copy === 'crazygames'; // crazygames-basic: the SDK, but no ads
   // The portal's page lives on another site than the game's files, with the iframe sandbox both portals allow. Both
   // sites are served from the package by Playwright (Chrome blocks a loopback page inside another loopback origin).
   const GAME = 'https://game.portal.test/';
@@ -157,7 +158,7 @@ async function run(browser, name, dir, size) {
   // natural break (after the grace sessions); the game mutes while it plays and gets the keeper's sound back.
   // itch.io: no ad code, no reward buttons.
   await f.click('#tabs .tab[data-tab="shop"]'); await f.waitForTimeout(400);
-  if (name === 'crazygames') {
+  if (ads) {
     const e0 = await f.evaluate(async () => (await import('state')).S.resources.essence);
     ok(await f.$('#ad-essence button[data-ad="essence"]'), 'no rewarded button in the CrazyGames copy');
     await f.click('#ad-essence button[data-ad="essence"]'); await f.waitForTimeout(600);
@@ -172,8 +173,12 @@ async function run(browser, name, dir, size) {
     ok(ads.muted === 'true' && await muteState() === false, 'the game was not muted during the ad, or the sound did not come back: ' + JSON.stringify(ads));
     ok(/stop,start$/.test(ads.calls), 'gameplayStop/Start not sent around the ad: ' + ads.calls);
   } else {
-    ok(!(await f.$('button[data-ad]')), 'a reward button in the itch.io copy');
-    ok(await f.evaluate(() => import('ads').then(() => 'loaded', () => 'absent')) === 'absent', 'the itch.io copy carries the ads module');
+    ok(!(await f.$('button[data-ad]')), `a reward button in the ${copy} copy`);
+    ok(await f.evaluate(() => import('ads').then(() => 'loaded', () => 'absent')) === 'absent', `the ${copy} copy carries the ads module`);
+    await f.click('#tabs .tab[data-tab="ring"]'); await f.waitForTimeout(300);
+    ok(!(await f.$('button[data-ad]')), `a reward button in the Ring of the ${copy} copy`);
+    ok(await f.evaluate(async () => (await import('ui_ads')).breakPoint('ring')) === false, 'a break showed an ad');
+    if (name === 'crazygames') ok(await f.evaluate(() => window.__cgAds.length) === 0, 'the Basic Launch copy asked for an ad');
   }
   const overflow = await f.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(overflow <= 1, 'sideways overflow: ' + overflow);
@@ -250,7 +255,7 @@ const SDK_CASES = [
 ];
 
 const browser = await chromium.launch();
-for (const name of ['crazygames', 'itch']) {
+for (const name of ['crazygames-basic', 'crazygames', 'itch']) {
   const dir = join(ROOT, 'out', name);
   if (!existsSync(join(dir, 'index.html'))) { console.error(`✗ ${name}: out/${name}/index.html missing (run bash tools/build-portals.sh)`); failures++; continue; }
   for (const size of [{ width: 412, height: 915 }, { width: 1366, height: 768 }]) {

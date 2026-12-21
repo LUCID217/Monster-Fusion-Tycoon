@@ -6,8 +6,9 @@
 #
 # Writes (git-ignored, never committed):
 #   out/crazygames/   the CrazyGames copy (index.html at the root, CrazyGames SDK v3 script tag)
+#   out/crazygames-basic/   the same without ads or reward buttons (Basic Launch, where CrazyGames runs no ads)
 #   out/itch/         the itch.io copy (index.html at the root, no SDK, no 128 px thumbnails)
-#   out/monster-fusion-tycoon-crazygames.zip and out/monster-fusion-tycoon-itch.zip   the files to upload
+#   out/monster-fusion-tycoon-crazygames-basic.zip (first upload), out/monster-fusion-tycoon-crazygames.zip (Full Launch) and out/monster-fusion-tycoon-itch.zip   the files to upload
 # Each copy comes from `node tools/build-single.mjs --portal <name>`: no Store, no Add to Home Screen, no offline
 # worker; the 1024 px card pictures packed into a few files. Our own dist/ is not touched.
 # The limits below were checked on 20 Dec 2026 against the portals' docs (links in _reports/2026-12-20-portal-packages.md).
@@ -21,7 +22,7 @@ TEST=1
 [ "${1:-}" = "--no-test" ] && TEST=0
 
 #            name        max files  max total MB  max one file MB
-LIMITS=("crazygames 1500 250 250" "itch 1000 500 200")
+LIMITS=("crazygames-basic 1500 250 250" "crazygames 1500 250 250" "itch 1000 500 200")
 
 mkdir -p out
 fail=0
@@ -30,7 +31,8 @@ for row in "${LIMITS[@]}"; do
   dir="out/$name"
   zipf="out/monster-fusion-tycoon-$name.zip"
   rm -rf "$dir" "$zipf"
-  node tools/build-single.mjs --portal "$name" --out "$dir" >/dev/null
+  flags=""; [ "$name" = "crazygames-basic" ] && flags="--no-ads"
+  node tools/build-single.mjs --portal "${name%-basic}" $flags --out "$dir" >/dev/null
   (cd "$dir" && zip -qr -X "../$(basename "$zipf")" .)
   files=$(find "$dir" -type f | wc -l | tr -d ' ')
   bytes=$(find "$dir" -type f -printf '%s\n' | awk '{s+=$1} END {print s+0}')
@@ -51,7 +53,7 @@ for row in "${LIMITS[@]}"; do
   done
   if grep -q 'rel="manifest"\|apple-touch-icon' "$dir/index.html"; then echo "FAIL $name: Add to Home Screen links left in" >&2; fail=1; fi
   ext=$(grep -o '<script [^>]*src="https\?://[^"]*"' "$dir/index.html" || true)
-  if [ "$name" = "crazygames" ]; then
+  if [ "${name%-basic}" = "crazygames" ]; then
     [ "$ext" = '<script async data-portal-sdk src="https://sdk.crazygames.com/crazygames-sdk-v3.js"' ] || { echo "FAIL $name: SDK script missing or another external script: $ext" >&2; fail=1; }
   else
     [ -z "$ext" ] || { echo "FAIL $name: external script: $ext" >&2; fail=1; }
@@ -62,4 +64,4 @@ done
 if [ "$TEST" -eq 1 ]; then
   node tools/test-portals.mjs
 fi
-echo "PORTALS: OK (upload out/monster-fusion-tycoon-crazygames.zip and out/monster-fusion-tycoon-itch.zip)"
+echo "PORTALS: OK (upload out/monster-fusion-tycoon-crazygames-basic.zip for Basic Launch, out/monster-fusion-tycoon-crazygames.zip for Full Launch, and out/monster-fusion-tycoon-itch.zip)"
