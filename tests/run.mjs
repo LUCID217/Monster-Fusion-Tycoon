@@ -3212,7 +3212,7 @@ await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves
 
 await test('ring results: a win is a party with the reward; a close fight cheers you on, never "lost"', async () => {
   const { page, ctx, errors } = await openPage();
-  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.limits.allowances.newRivals.refill = 99; (await import('/js/config.js')).CONFIG.battle.stepMs = 20; (await import('/js/state.js')).S.battle.coached = true; });
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.limits.allowances.newRivals.refill = 99; (await import('/js/config.js')).CONFIG.battle.stepMs = 20; (await import('/js/state.js')).S.battle.coached = true; (await import('/js/limits.js')).refillAllowance('newRivals'); });
   await page.click('#tabs .tab[data-tab="ring"]');
   await page.click('#ring-roster button');
   await page.click('#btn-spar');
@@ -6254,6 +6254,7 @@ const ringSetup = (page, { stepMs = 1390, warningMs = 2780, coached = true } = {
   const { S } = await import('/js/state.js');
   const { CONFIG } = await import('/js/config.js');
   Object.assign(CONFIG.battle, { stepMs: o.stepMs, warningMs: o.warningMs });
+  CONFIG.limits.allowances.newRivals.refill = 99; (await import('/js/limits.js')).refillAllowance('newRivals'); // these tests ask for many rivals; ADR 0023's own test counts them
   S.battle.coached = o.coached;
   const c = Object.values(S.creatures)[0];
   Object.assign(c, { cls: 'guardian', element: 'stone', type: 'crawler' });
@@ -6826,7 +6827,7 @@ await test('brief 076 migration: the frozen v11 save boots as v12 with every fie
   assert(!('items' in s), `2 + 1 + 3 charges held become 6 ×5 charges (v12), then essence (v16): ${JSON.stringify(s.items)}`);
   assert(!('dailyWins' in s.battle), 'battle.dailyWins should be gone (paid wins are an allowance)');
   const W = (ms, sec) => Math.floor(ms / 1000 / sec);
-  const want = { buyEssence: [10, 14400], collectEssence: [2, 14400], paidWins: [1, 14400], buyRelic: [1, 43200] };
+  const want = { buyEssence: [10, 14400], collectEssence: [2, 14400], paidWins: [1, 14400], buyRelic: [1, 43200], newRivals: [5, 14400], boughtRivals: [20, 14400], rivalAds: [2, 14400] };
   assert(Object.keys(s.limits).sort().join() === Object.keys(want).sort().join(), `limits keys: ${Object.keys(s.limits)}`);
   for (const [k, [left, sec]] of Object.entries(want))
     assert(s.limits[k].left <= left && Math.abs(s.limits[k].w - W(a.now, sec)) <= 1, `limits.${k}: ${JSON.stringify(s.limits[k])} (want ${left} left, window ${W(a.now, sec)})`);
@@ -7673,7 +7674,7 @@ await test('brief 087 migration: the frozen v12 save boots as v13 with `shop` (t
     assert(canon(s[k]) === canon(v12[k]), `the step changed "${k}"`);
   }
   assert(s.resources.essence === v12.resources.essence + 10 * (v12.items?.tapX5 || 0) && s.resources.relics === v12.resources.relics, 'the step must pay or take nothing');
-  assert(canon(s.limits) === canon(v12.limits) || Object.keys(s.limits).join() === Object.keys(v12.limits).join(), 'limits changed shape');
+  assert(canon(s.limits) === canon(v12.limits) || Object.keys(v12.limits).every(k => k in s.limits), 'limits changed shape');
   assert((await backupsOf(page)).length === 1, 'the 12 -> 13 step writes no backup; the 13 -> 14 step after it writes one (economy brief A)');
   await page.reload(); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
   const c = readAsV13(await read());
@@ -11664,7 +11665,8 @@ for (const [w, h, fs] of [[360, 640, 100], [390, 700, 100], [411, 780, 100], [41
     const { page, ctx, errors } = await openPage(BASE, { width: w });
     await page.setViewportSize({ width: w, height: h });
     if (fs !== 100) await page.addStyleTag({ content: `html { font-size: ${fs}% !important; }` });
-    await page.evaluate(async () => { Object.assign((await import('/js/config.js')).CONFIG.battle, { stepMs: 15, warningMs: 30 }); (await import('/js/state.js')).S.battle.coached = true; });
+    await page.evaluate(async () => { Object.assign((await import('/js/config.js')).CONFIG.battle, { stepMs: 15, warningMs: 30 }); (await import('/js/state.js')).S.battle.coached = true;
+      (await import('/js/config.js')).CONFIG.limits.allowances.newRivals.refill = 99; (await import('/js/limits.js')).refillAllowance('newRivals'); });
     await page.click('#tabs .tab[data-tab="ring"]');
     await page.waitForTimeout(150);
     await page.click('#ring-roster button');
