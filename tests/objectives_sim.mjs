@@ -34,6 +34,22 @@ export async function playthrough(page, { minutes = 30, step = 15, trainers = fa
     const F = await import('/js/fusion.js');
     const SH = await import('/js/shop.js');
     const SP = await import('/js/sparring.js');
+    const BT = await import('/js/battle.js');
+    // An average keeper in the Ring (ADR 0021): counters every other warning, fires the element special when it can.
+    const ringTaps = spar => {
+      const b = BT.startBattle(spar.fighter, spar.rival, spar.spar.seed, { coach: spar.spar.coach });
+      let warnings = 0;
+      while (!b.over) {
+        let move = null;
+        if (b.next === 'you') {
+          const can = id => !BT.cantUse(b, 'you', id), counter = BT.counterOf(b.you.c);
+          if (b.foe.signal && can(counter) && warnings++ % 2 === 0) move = counter;
+          else if (can(b.you.moves[1])) move = b.you.moves[1];
+        }
+        BT.stepBattle(b, move);
+      }
+      return b.taps;
+    };
     const O = await import('/js/objectives.js');
     const W = await import('/js/wallet.js');
     const TR = await import('/js/trainers.js');
@@ -169,7 +185,7 @@ export async function playthrough(page, { minutes = 30, step = 15, trainers = fa
         sinceSpar = 0;
         const best = (trainers && S.creatures[favId]) || Object.values(S.creatures).sort((a, b) => b.tier - a.tier)[0];
         const b = best && SP.beginSpar(best.id);
-        if (b?.ok) { const r = SP.finishSpar(b.spar.id, {}); note(`spar ${r.winner}`); }
+        if (b?.ok) { const r = SP.finishSpar(b.spar.id, ringTaps(b)); note(`spar ${r.winner}`); }
       }
       watch();
     }

@@ -7,6 +7,9 @@ What is open and what still holds, newest first. `README.md` is the design refer
 ## 2026-12-22 · Player protection (`mft/keeper-2026-12-22`, from `60e88ac`). Save schema 16
 Favourite lock, trained-pair fusion warning, quiet hints, Bestiary goal, tap charges paid back and retired (ADR 0022), one backup (not two) removed by a restore into full slots, and no resume under an ad longer than 120 s. PR #32 with this in becomes the v16 rollback floor. **Joining with the Ring build:** delete `CONFIG.shop.tapCharges: {}` once nothing in `sparring.js` / `ui_battle.js` reads it; the fight and its result must stay in the game window (`#modal`) or be added to `keeperBusy()` in `main.js`; `S.battle.coached` is ready for the coached first fight.
 
+## 2026-12-22 · The new Sparring Ring (`mft/ring-2026-12-22`)
+ADR 0021: scout the rival, three actions, counters on warnings only, a lesson pause, result with rematch and practice, creatures facing each other. The old Ring is gone outright (bar tapping, tap charges, four buttons, "fired up"). No schema change here: `S.battle.coached` comes with save v16, and a missing flag reads as "not coached yet". Balance table in the ADR; test `ring balance`. Still open: physical phones. Pictures that keep an old key but turn round need a look at `tools/art/art_facing.json`.
+
 ## 2026-12-22 · Whole-release audit, and its fixes
 Two fresh reviewers audited a10c16f..9865ff4: safe to merge, nothing Critical or High. Report `_reports/2026-12-22-release-audit.md`. Fixed: hidden tab now uses the moved-clock guard (`awaySecondsSince`), sideways hatch window, brewing helix rests on hidden tabs, saved goal text escaped, one tap = one lesson, damaged monster no longer empties a chest, tap-through on the fusion card. Same build: the fusion reveal shows the monster big with its sharp picture and a light name.
 

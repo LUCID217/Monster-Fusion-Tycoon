@@ -82,7 +82,7 @@ export function openTrainer(el) {
       <div class="trn-pool num">✨ XP pool <b class="gold">${fmt(poolXp())}</b> <span class="dim">· Tend islands to fill it; fusions and feeding add more.</span></div>
       ${first ? `<div class="trn-free good">🎁 Your first lesson is free!</div>` : ''}
       <h3>📜 Lessons for ${ELEMENTS[el].label} monsters</h3>
-      <div class="dim trn-how">Each lesson powers up ${ELEMENTS[el].label}'s special (Ring button 4): at Lv ${T.lessons.map(l => l.level).join(', ')}. All three: ⭐ ${esc(T.masteredLabel)}.</div>
+      <div class="dim trn-how">Each lesson powers up ${ELEMENTS[el].label}'s special (its third action in the Ring): at Lv ${T.lessons.map(l => l.level).join(', ')}. All three: ⭐ ${esc(T.masteredLabel)}.</div>
       <div class="trn-list" id="trn-mine">${mine.length ? mine.map(c => rowHtml(c, el)).join('') : `<div class="dim">No ${ELEMENTS[el].label} monsters yet: hatch or fuse one.</div>`}</div>
       ${others.length ? `<details class="trn-others"><summary>✨ Give XP to your other monsters (${others.length})</summary>
         <div class="trn-list">${others.map(c => rowHtml(c, el)).join('')}</div></details>` : ''}

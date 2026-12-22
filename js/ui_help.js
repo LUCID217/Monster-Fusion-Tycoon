@@ -163,10 +163,12 @@ export function showHelp({ money = null } = {}) {
             <span class="dim">${t.desc}</span></div>`).join('')}
       </div>`)}
     ${sec('🥊 Sparring Ring', `
-      <p>Pick a creature in the <b>Ring</b> tab and fight a wild rival. Basic moves fire on their own and fill
-      the ⚡ energy bar. <b>Tap a special</b> to fire it on your next move.</p>
-      <p>Every creature has 4 moves: two from its element, two from its class (tap it to see them).
-      An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
+      <p>The <b>Ring</b> tab shows a wild rival and its big move first, then you choose who fights. Basic moves fire on
+      their own and charge your energy. Tap an action to use it on your next turn; tap it again to cancel.</p>
+      <p>Watch for the <b>warning</b>. Your class's <b>counter</b> lights up: tap it in time and it stops the big move and
+      leaves the rival exposed for extra damage. Spend spare energy on your other two actions, but keep enough for
+      the counter. An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
+      <p>Want another go at it? After a close call tap <b>Practise the counter</b>: the first warning waits for you.</p>
       <p>Wins pay ${COIN} and ${ESS} while you have a paid win: ${allowanceRefillText('paidWins')}. Losing costs nothing.
       A creature earns nothing in its habitat while it fights.</p>`)}
     ${CONFIG.ui.sharing ? sec('📤 Sharing', `

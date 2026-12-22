@@ -98,6 +98,12 @@ function tone(ctx, freq, at, len, peak, type = 'sine') {
   o.connect(g).connect(ctx.destination);
   o.start(at); o.stop(at + len + 0.05);
 }
+/** A short run of notes on the shared context (the Ring's sounds): { notes, gapS, lenS, peak, type }. */
+export function playNotes({ notes, gapS, lenS, peak, type }) {
+  const ctx = audio();
+  if (!ctx) return;
+  notes.forEach((freq, i) => tone(ctx, freq, ctx.currentTime + 0.02 + i * gapS, lenS, peak, type));
+}
 /** The reveal's ding (shared with the egg hatch, ui_hatch.js). */
 export function playRevealDing(tier = 0) { playDing(tier); }
 /** A gentle two-note ding, then a short glitter of high blips (more for rarer). */

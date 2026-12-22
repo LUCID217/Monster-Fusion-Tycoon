@@ -1,0 +1,40 @@
+{
+  "_about": "Which way each creature picture faces, judged by eye (22 Dec 2026). Only right-facing and front-facing pictures are listed, by picture key without its element; every other picture faces left. After an edit, or when new art replaces a listed picture: node tools/art/build_art_facing.mjs",
+  "right": {
+    "beast_brute_baby": "all",
+    "beast_brute_kid": "all",
+    "beast_brute_teen": "all",
+    "beast_guardian_baby": "all",
+    "beast_tender_baby": "all",
+    "beast_tender_kid": "all",
+    "beast_tender_teen": "all",
+    "construct_brute_baby": "all",
+    "construct_brute_kid": "all",
+    "construct_brute_teen": "all",
+    "crawler_brute_baby": "all",
+    "crawler_brute_kid": "all",
+    "crawler_brute_teen": "all",
+    "crawler_trickster_baby": "all",
+    "hybrid_avian_wyrm_guardian": ["frost","grove"],
+    "hybrid_beast_construct_brute": "all",
+    "hybrid_beast_construct_guardian": ["grove","tide"],
+    "hybrid_beast_construct_tender": ["ember","grove"],
+    "hybrid_beast_crawler_brute": "all",
+    "hybrid_beast_crawler_tender": ["ember","stone"],
+    "hybrid_beast_wyrm_brute": "all",
+    "hybrid_beast_wyrm_guardian": ["tide"],
+    "hybrid_construct_crawler_brute": ["ember"],
+    "hybrid_construct_wyrm_brute": "all",
+    "hybrid_construct_wyrm_guardian": ["frost","grove","stone"],
+    "hybrid_crawler_wyrm_brute": "all",
+    "wyrm_brute_baby": "all",
+    "wyrm_brute_kid": "all",
+    "wyrm_brute_teen": "all",
+    "wyrm_guardian_baby": "all",
+    "wyrm_guardian_kid": "all",
+    "wyrm_guardian_teen": "all"
+  },
+  "front": {
+    "avian_tender_teen": ["ember","frost","grove"]
+  }
+}

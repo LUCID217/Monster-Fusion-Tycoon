@@ -252,7 +252,6 @@ export const CONFIG = {
     // Radiant egg — a relic sink that guarantees a high-rarity base creature.
     // GATED: locked until the player has fused enough to understand upkeep —
     // early milestone relics must not buy a money-pit on day one.
-    tapCharges: {},             // retired with save v16; the Ring build removes the last readers and this line
     radiantEggRelics: 1,
     radiantEggUnlockFusions: 15,
     radiantEggWeights: { common: 0, uncommon: 0, rare: 70, epic: 25, legendary: 5, mythic: 0 },
@@ -309,8 +308,8 @@ export const CONFIG = {
 
   // --------------------------------------------------------------------------
   // BATTLE — the Sparring Ring (brief 006): 1v1 auto-battles vs seeded AI
-  // opponents. Basic (builder) moves fire on their own; the keeper taps to
-  // fire specials. Everything is simulated from a seed + the keeper's taps
+  // opponents. Basic (builder) moves fire on their own; the keeper chooses
+  // the specials. Everything is simulated from a seed + the keeper's choices
   // (battle.js), so a replay with the same taps gives the same fight.
   // --------------------------------------------------------------------------
   battle: {
@@ -319,52 +318,37 @@ export const CONFIG = {
     damagePowerRef: 50,         // damage = move power × (1 + power / this): scales with stats
     damageVariance: 0.10,       // ±10% per hit (seeded)
     maxEnergy: 100,             // energy runs 0..this, never outside it
-    startEnergy: 0,
+    startEnergy: 10,
     energyCharmRef: 200,        // builder energy gain × (1 + charm / this)...
     energyGainCap: 2,           // ...capped at ×2
     critBase: 0.05,             // crit chance = critBase + charm × critPerCharm, capped at critMax
     critPerCharm: 0.0005,
     critMax: 0.30,
     critMult: 1.5,
-    overcomeMult: 1.3,          // attacker's element overcomes the defender's (ember > frost …): bonus damage
-    resistMult: 0.8,            // defender's element overcomes the attacker's: reduced damage
+    overcomeMult: 1.2,          // attacker's element overcomes the defender's (ember > frost …): bonus damage
+    resistMult: 0.85,           // defender's element overcomes the attacker's: reduced damage
     maxActions: 80,             // fight stops after this many actions; higher HP share wins (tie → rival)
-    opponentStatMult: 0.65,     // rivals copy the fighter's stats × this (brief 073: 0.88 → 0.65, its big move now hits harder)...
+    opponentStatMult: 0.77,     // rivals copy the fighter's stats × this...
     opponentStatVariance: 0.10, // ...±10% per stat (seeded)
     aiSpecialChance: 0.6,       // rival fires a useful special it can afford with this chance per action
     healBelowHp: 0.6,           // rival only heals below this HP share
-    stepMs: 750,                // UI pacing: one action every this many ms (not balance)
-    fireMs: 250,                // UI pacing (brief 073): a special queued for your turn fires within this (or stepMs)
-    signalSteps: 2,             // UI pacing (brief 073): after the rival signals, your turn waits this many stepMs
+    stepMs: 1390,               // UI pacing: one action every this many ms (not balance)
+    warningMs: 2780,            // UI pacing: on a warning, how long the keeper has to answer before the fighter acts
     closeCallHp: 0.35,          // UI: a fight ending with the rival at or below this HP share gets a "So close!" banner
     rewards: {                  // paid once per WIN, while a paid win is left (CONFIG.limits.allowances.paidWins)
       coinsBase: 25,            // coins per win at tier 1...
       coinsPerTier: 10,         // ...+ this per tier above 1
       essence: 3,               // essence per win
     },                          // losing costs nothing; with no paid win left, sparring is just for fun
-    // Tap to fill (brief 067, design ring-and-growth 4, Eugene's E6 A): the fighter's builders give
-    // moves.<builder>.gain (10) on their own; tapping the energy bar adds the rest. The rival never taps and its
-    // builders give rivalBuilderGain. Taps are recorded per fighter action (taps.charge), so a fight replays exactly.
-    rivalBuilderGain: 25,       // energy a rival's builder gives (before charm and chill)
-    // Counter-moves (brief 073, Eugene's E8): the rival picks each move one action ahead and signals its element
-    // special ("Winding up"). A class move with an `answer` (below, in moves) beats the signalled move when used
-    // in between: block (part of the hit), breaks (lands first: the move is lost, and this share of its cost
-    // with it), reveal (foresight dodges it and shows the rival's next moves), ward (no after-effect), fizzle
-    // (drain takes the energy it needs).
+    rivalBuilderGain: 25,       // energy a rival's builder gives (before charm and chill); the fighter's: moves.<builder>.gain
+    // Counters (ADR 0021): the rival picks each move one action ahead and warns before its element special. The class
+    // move with an `answer` (below, in moves) can be used only on a warning and beats the warned move: block (part of
+    // the hit), breaks (lands first: the move is lost, and this share of its cost with it), reveal (foresight dodges it
+    // and shows the rival's next moves), ward (no after-effect), fizzle (drain takes the energy it needs).
     windup: {
-      chance: 0.75,             // when the rival can pay for its big move, it picks (and signals) it with this chance
-      powerMult: 2.3,           // a signalled big move hits this much harder than the same move unsignalled
-      exposed: { mult: 2, turns: 3 }, // a countered rival takes this much more damage for this many of its actions
-      // Brief 081 (Fable's option A, Eugene's pick): timing the answer move matters, so pressing it whenever it's
-      // affordable is worse than waiting for the wind-up.
-      timedBonus: 1.5,          // an answer move used on the signal hits or heals this much more ("Perfect timing!")
-      firedUp: 0.7,             // an answer move used with no signal: the rival gains this share of the move's cost as energy
-    },
-    tap: {
-      energy: 4,                // energy one counted tap adds, × the fight's sealed charge multiplier
-      perActionCap: 4,          // only the first this many taps of a fighter action count
-      energyCapPerAction: 25,   // taps add at most this much energy in one action
-      multipliers: { tapX5: 5 }, // a charge's multiplier (bought: CONFIG.shop.tapCharges; one charge since brief 076)
+      chance: 0.75,             // when the rival can pay for its big move, it picks (and warns of) it with this chance
+      powerMult: 1.2,           // a warned big move hits this much harder than the same move unwarned
+      exposed: { mult: 1.65, turns: 3 }, // a countered rival takes this much more damage for this many of its actions
     },
     xp: {                       // brief 058 (design ring-and-growth 2b): XP a settled fight gives the fighter
       win: 30,
@@ -404,36 +388,35 @@ export const CONFIG = {
     },
     moves: {
       // Element builders: fire automatically, build energy (the fighter's gain; a rival's is rivalBuilderGain).
-      cinderSnap:  { name: 'Cinder Snap',  icon: '🔥', builder: true, power: 10, gain: 10 },
-      pebbleToss:  { name: 'Pebble Toss',  icon: '🪨', builder: true, power: 10, gain: 10 },
-      frostNip:    { name: 'Frost Nip',    icon: '❄️', builder: true, power: 10, gain: 10 },
-      sprayJab:    { name: 'Spray Jab',    icon: '💧', builder: true, power: 10, gain: 10 },
-      thornLash:   { name: 'Thorn Lash',   icon: '🌿', builder: true, power: 10, gain: 10 },
-      // Element specials: tap to fire, spend energy. Brief 073: costs ×1.5 (50/60/45 before), so button 4 alone
-      // stops being the only right answer.
-      flareBurst:  { name: 'Flare Burst',  icon: '💥', cost: 75, power: 26, burn: { dmg: 5, turns: 3 } },
-      rockslide:   { name: 'Rockslide',    icon: '⛰️', cost: 90, power: 40 },
-      hailstorm:   { name: 'Hailstorm',    icon: '🌨️', cost: 75, power: 24, chill: { mult: 0.5, turns: 3 } },
-      undertow:    { name: 'Undertow',     icon: '🌊', cost: 75, power: 26, lifesteal: 0.5 },
-      brambleWall: { name: 'Bramble Wall', icon: '🌵', cost: 68, power: 18, thorns: { reflect: 0.4, turns: 3 } },
+      cinderSnap:  { name: 'Cinder Snap',  icon: '🔥', builder: true, power: 9, gain: 15 },
+      pebbleToss:  { name: 'Pebble Toss',  icon: '🪨', builder: true, power: 9, gain: 15 },
+      frostNip:    { name: 'Frost Nip',    icon: '❄️', builder: true, power: 9, gain: 15 },
+      sprayJab:    { name: 'Spray Jab',    icon: '💧', builder: true, power: 9, gain: 15 },
+      thornLash:   { name: 'Thorn Lash',   icon: '🌿', builder: true, power: 9, gain: 15 },
+      // Element specials: the keeper chooses when; they spend most of the bar, so one now may mean no counter later.
+      flareBurst:  { name: 'Flare Burst',  icon: '💥', cost: 75, power: 29, burn: { dmg: 5, turns: 3 } },
+      rockslide:   { name: 'Rockslide',    icon: '⛰️', cost: 90, power: 44 },
+      hailstorm:   { name: 'Hailstorm',    icon: '🌨️', cost: 75, power: 27, chill: { mult: 0.5, turns: 3 } },
+      undertow:    { name: 'Undertow',     icon: '🌊', cost: 75, power: 29, lifesteal: 0.5 },
+      brambleWall: { name: 'Bramble Wall', icon: '🌵', cost: 68, power: 20, thorns: { reflect: 0.4, turns: 3 } },
       // Class specials.
-      heavySlam:   { name: 'Heavy Slam',   icon: '🪓', cost: 65, power: 44, answer: { breaks: 1 } },
-      armourBreak: { name: 'Armour Break', icon: '🔨', cost: 35, power: 12, vulnerable: { mult: 1.3, turns: 3 } },
-      bulwark:     { name: 'Bulwark',      icon: '🛡️', cost: 40, power: 0, shieldPct: 0.25, answer: { block: 0.8 } },
-      taunt:       { name: 'Taunt',        icon: '📣', cost: 30, power: 6, taunted: { turns: 2 } },
-      mend:        { name: 'Mend',         icon: '💚', cost: 45, power: 0, healPct: 0.30 },
-      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 0, healPct: 0.20, cleanse: true, answer: { ward: true } }, // brief 081: heals 35% → 20%
-      weaken:      { name: 'Weaken',       icon: '🌀', cost: 35, power: 8, weakened: { mult: 0.7, turns: 3 } },
-      foresight:   { name: 'Foresight',    icon: '👁️', cost: 30, power: 0, foresight: { turns: 4 }, answer: { reveal: 2 } },
-      energyDrain: { name: 'Energy Drain', icon: '🔋', cost: 20, power: 6, drain: 35, answer: { fizzle: true } },
-      switcheroo:  { name: 'Switcheroo',   icon: '🔀', cost: 30, power: 10, swap: true },
+      heavySlam:   { name: 'Heavy Slam',   icon: '🪓', cost: 40, power: 22, answer: { breaks: 1 } },
+      armourBreak: { name: 'Armour Break', icon: '🔨', cost: 30, power: 18, vulnerable: { mult: 1.3, turns: 3 } },
+      bulwark:     { name: 'Bulwark',      icon: '🛡️', cost: 35, power: 0, shieldPct: 0.28, answer: { block: 0.8 } },
+      taunt:       { name: 'Taunt',        icon: '📣', cost: 25, power: 9, taunted: { turns: 2 } },
+      mend:        { name: 'Mend',         icon: '💚', cost: 36, power: 0, healPct: 0.30 },
+      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 8, healPct: 0.35, cleanse: true, answer: { ward: true } },
+      weaken:      { name: 'Weaken',       icon: '🌀', cost: 25, power: 15, weakened: { mult: 0.7, turns: 3 } },
+      foresight:   { name: 'Foresight',    icon: '👁️', cost: 25, power: 0, foresight: { turns: 4 }, answer: { reveal: 2 } },
+      energyDrain: { name: 'Energy Drain', icon: '🔋', cost: 35, power: 6, drain: 35, answer: { fizzle: true } },
+      switcheroo:  { name: 'Switcheroo',   icon: '🔀', cost: 25, power: 15, swap: true },
     },
   },
 
   // --------------------------------------------------------------------------
   // TRAINERS (Eugene, 20 Dec 2026): one trainer per element island (no Meadow trainer). A trainer stands on its island
   // once any habitat there has a Keeper (economy.keeper >= 1). It teaches a monster of its element three lessons on
-  // its element special (Ring button 4), each at a level: the special stays usable from the start as it always was
+  // its element special (the Ring's third action), each at a level: the special stays usable from the start as it always was
   // (nobody loses a move); lessons make it stronger, and the third turns it into the element's signature move.
   // A monster with all three is Mastered. The player's first lesson ever is free. The trainers' XP pool (S.xpPool:
   // Tend, fusion and feeding refunds) is spent at any trainer on any monster, one level at a time.
@@ -458,14 +441,14 @@ export const CONFIG = {
       { level: 15, coins: 5000, essence: 80, signature: true },
     ],
     firstLessonFree: true,      // the player's first lesson ever costs nothing (S.trainers.taught === 0)
-    // Signature moves: the element special after lesson 3 (same Ring button, same move id in a fight's replay).
+    // Signature moves: the element special after lesson 3 (same action, same move id in a fight's replay).
     // Each is about ×1.45 the base power at ~×0.85 the cost, with a stronger after-effect.
     signature: {
-      ember: { name: 'Inferno Burst', icon: '🔥', cost: 64, power: 38, burn: { dmg: 8, turns: 3 } },
-      stone: { name: 'Landslide',     icon: '⛰️', cost: 77, power: 58 },
-      frost: { name: 'Blizzard',      icon: '❄️', cost: 64, power: 35, chill: { mult: 0.4, turns: 4 } },
-      tide:  { name: 'Riptide',       icon: '🌀', cost: 64, power: 38, lifesteal: 0.7 },
-      grove: { name: 'Thorn Citadel', icon: '🌳', cost: 58, power: 26, thorns: { reflect: 0.55, turns: 4 } },
+      ember: { name: 'Inferno Burst', icon: '🔥', cost: 64, power: 42, burn: { dmg: 8, turns: 3 } },
+      stone: { name: 'Landslide',     icon: '⛰️', cost: 77, power: 64 },
+      frost: { name: 'Blizzard',      icon: '❄️', cost: 64, power: 39, chill: { mult: 0.4, turns: 4 } },
+      tide:  { name: 'Riptide',       icon: '🌀', cost: 64, power: 42, lifesteal: 0.7 },
+      grove: { name: 'Thorn Citadel', icon: '🌳', cost: 58, power: 29, thorns: { reflect: 0.55, turns: 4 } },
     },
     lessonLabels: ['Trained', 'Empowered', 'Signature'], // what each rank is called on the move line
     masteredLabel: 'Mastered',
@@ -623,6 +606,22 @@ export const CONFIG = {
     // Faux 3D menus (brief 091, docs/design/faux-3d.md): raised panels, windows, tab bar, currency bar, shop and Ring
     // frame, and primary buttons that press down. Presentation, not balance. `false` puts the flat look back everywhere.
     faux3d: true,
+    // The Sparring Ring's fight screen (ADR 0021): motion and sound only, never balance (that is CONFIG.battle).
+    ring: {
+      resumeMinMs: 300,         // after a pause the next action never lands sooner than this
+      lungePct: 26, lungeScale: 1.07, lungeMs: 420,           // the attacker leans toward its rival
+      flinchPct: 8, flinchMs: 320, flinchDelayMs: 140,        // the one that's hit is knocked back
+      floatMs: 1100, floatStaggerMs: 90, floatTopPct: 6, floatRowPct: 18, floatRows: 3, // damage and heal numbers
+      confetti: 14,
+      sounds: {                 // notes in Hz, through the game's one audio context (mute and hidden tab included)
+        hit:     { notes: [185, 92], gapS: 0.035, lenS: 0.16, peak: 0.05, type: 'triangle' },
+        warning: { notes: [518, 395], gapS: 0.09, lenS: 0.23, peak: 0.06, type: 'sine' },
+        skill:   { notes: [330, 660, 880], gapS: 0.07, lenS: 0.23, peak: 0.05, type: 'sine' },
+        counter: { notes: [660, 880, 1320], gapS: 0.08, lenS: 0.28, peak: 0.06, type: 'sine' },
+        win:     { notes: [392, 494, 587, 784], gapS: 0.1, lenS: 0.35, peak: 0.06, type: 'sine' },
+        close:   { notes: [392, 440, 494], gapS: 0.12, lenS: 0.3, peak: 0.045, type: 'sine' },
+      },
+    },
     // Habitat islands (brief 092): the Habitats tab shows each habitat as a faux 3D floating island (swipe between
     // them, tap one for its detail). Presentation, not balance. `false` brings back the old list of habitats.
     islands: true,

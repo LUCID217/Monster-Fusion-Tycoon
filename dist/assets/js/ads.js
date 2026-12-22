@@ -2,13 +2,12 @@ import { CONFIG } from 'config';
 import { storeGet, storeSet, saveGame } from 'save';
 import { muted, setMuted, onMuteChange } from 'sound';
 import { grant } from 'wallet';
-import { giftTapCharge } from 'sparring';
 import { todayStr } from 'objectives';
 import { dayMayTurn } from 'limits';
 import { devHost } from 'devflags';
 import { portalName, portalSdk, gameplayStart, gameplayStop } from 'portal';
 const WEB_SCRIPT = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
-export const PLACEMENTS = ['essence', 'tapCharge'];
+export const PLACEMENTS = ['essence'];
 let provider = 'none';
 let fakeMode = '';
 let hooks = { busy: () => true, pause() {}, resume() {}, changed() {} };
@@ -22,13 +21,13 @@ function readRec() {
   if (!r || typeof r !== 'object' || Array.isArray(r)) r = {};
   const used = r.used && typeof r.used === 'object' ? r.used : {};
   const n = v => (Number.isInteger(v) && v > 0 ? v : 0);
-  return { day: typeof r.day === 'string' ? r.day : '', used: { essence: n(used.essence), tapCharge: n(used.tapCharge) },
+  return { day: typeof r.day === 'string' ? r.day : '', used: { essence: n(used.essence) },
     sessions: n(r.sessions), lastAt: Number.isFinite(r.lastAt) ? r.lastAt : 0 };
 }
 function writeRec(r) { storeSet(CONFIG.ads.storageKey, JSON.stringify(r)); }
 function todayRec() {
   const r = readRec(), today = todayStr();
-  if (r.day !== today && dayMayTurn(r.day, today)) { r.day = today; r.used = { essence: 0, tapCharge: 0 }; writeRec(r); }
+  if (r.day !== today && dayMayTurn(r.day, today)) { r.day = today; r.used = { essence: 0 }; writeRec(r); }
   return r;
 }
 export function rewardLeft(placement) {
@@ -63,18 +62,20 @@ export function startAds(h) {
   if (provider === 'crazygames') cgInit();
   return provider;
 }
-let ownMute = null;
-function beforeAd() {
+let ownMute = null, adKind = null;
+function beforeAd(kind) {
   if (adOpen) return;
   adOpen = true;
+  adKind = kind;
   ownMute = muted();
   setMuted(true, { device: false });
   try { hooks.pause(); } catch {   }
   gameplayStop();
 }
-function afterAd() {
-  if (!adOpen) return;
+function afterAd(kind) {
+  if (!adOpen || adKind !== kind) return;
   adOpen = false;
+  adKind = null;
   setMuted(ownMute, { device: false });
   ownMute = null;
   try { hooks.resume(); } catch {   }
@@ -92,8 +93,7 @@ export function rewardedReady(placement) {
 function payReward(placement) {
   const r = todayRec();
   if (r.used[placement] >= CONFIG.ads.rewarded[placement].perDay) return false;
-  if (placement === 'essence') { if (!grant('essence', CONFIG.ads.rewarded.essence.amount, 'rewarded ad')) return false; }
-  else if (!giftTapCharge(CONFIG.ads.rewarded.tapCharge.key).ok) return false;
+  if (!grant(placement, CONFIG.ads.rewarded[placement].amount, 'rewarded ad')) return false;
   r.used[placement] += 1;
   writeRec(r);
   saveGame();
@@ -109,7 +109,7 @@ export function showRewarded(placement) {
   else if (provider === 'crazygames') run = cgRun('rewarded');
   else return Promise.resolve({ ok: false, why: NO_AD });
   return run.then(status => {
-    afterAd();
+    afterAd('reward');
     let res;
     if (status === 'viewed') res = payReward(placement) ? { ok: true } : { ok: false, why: NO_AD };
     else if (status === 'dismissed') res = { ok: false, why: 'The ad was closed early, so no reward this time. Nothing was spent.' };
@@ -138,14 +138,16 @@ export function breakPoint(name) {
     run = provider === 'fake' ? fakeRun(false) : webNext(name);
   }
   let timeout;
-  const capped = Promise.race([run, new Promise(res => { timeout = setTimeout(() => res('timeout'), CONFIG.ads.breakTimeoutSec * 1000); })]);
-  return capped.then(status => {
+  const breakAdUp = () => adOpen && adKind === 'break';
+  const ended = run.then(status => {
     clearTimeout(timeout);
-    const shown = adOpen || status === 'viewed';
-    afterAd();
+    const shown = breakAdUp() || status === 'viewed';
+    afterAd('break');
     changed();
     return shown;
   });
+  const neverOpened = new Promise(res => { timeout = setTimeout(() => { if (!breakAdUp()) res(false); }, CONFIG.ads.breakTimeoutSec * 1000); });
+  return Promise.race([ended, neverOpened]);
 }
 function countShown() {
   breaks = 0;
@@ -191,7 +193,7 @@ function webOffer() {
   try {
     window.adBreak({
       type: 'reward', name: 'reward',
-      beforeAd: beforeAd,
+      beforeAd: () => beforeAd('reward'),
       afterAd: () => {},
       beforeReward: showAdFn => { if (id !== web.offerId) return; web.showAdFn = showAdFn; changed(); },
       adDismissed: () => { if (web.pending) web.pending.status = 'dismissed'; },
@@ -227,7 +229,7 @@ function webNext(name) {
     try {
       window.adBreak({
         type: 'next', name: `${name}-break`,
-        beforeAd: () => { beforeAd(); countShown(); },
+        beforeAd: () => { beforeAd('break'); countShown(); },
         afterAd: () => {},
         adBreakDone: info => {
           web.nextOpen = false;
@@ -257,7 +259,7 @@ function cgRun(type) {
   return new Promise(resolve => {
     try {
       p.sdk.ad.requestAd(type, {
-        adStarted: () => { beforeAd(); if (type === 'midgame') countShown(); },
+        adStarted: () => { beforeAd(type === 'midgame' ? 'break' : 'reward'); if (type === 'midgame') countShown(); },
         adFinished: () => resolve('viewed'),
         adError: () => resolve('error'),
       });
@@ -267,7 +269,7 @@ function cgRun(type) {
 function fakeRun(rewarded) {
   if (fakeMode === 'fake-error' || (rewarded && fakeMode === 'fake-nofill')) return Promise.resolve('error');
   return new Promise(resolve => {
-    beforeAd();
+    beforeAd(rewarded ? 'reward' : 'break');
     if (!rewarded) countShown();
     const secs = CONFIG.ads.fakeSeconds;
     const ov = document.createElement('div');
