@@ -1,0 +1,716 @@
+--- a/art.js
++++ b/art.js
+@@ -30,5 +30,5 @@
+   const e = CREATURE_ART[key];
+   if (!e) return null;
+-  if (size === 1024) return CREATURE_ART_INLINE ? null : `${CREATURE_ART_DIR}/1024/${key}.webp?v=${e[1]}`;
++  if (size === 1024) return CREATURE_ART_INLINE ? CREATURE_ART_INLINE[key] : `${CREATURE_ART_DIR}/1024/${key}.webp?v=${e[1]}`;
+   const thumb = size === 128 && PORTAL_ART?.thumbs !== false;
+   return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${thumb ? 128 : 256}/${key}.webp?v=${e[1]}`;
+--- a/battle.js
++++ b/battle.js
+@@ -41,5 +41,5 @@
+   const bits = [];
+   if (m.power) bits.push(`${m.power} power`);
+-  if (m.builder) bits.push(`+${m.gain} energy`);
++  if (m.builder) bits.push(`+${energyGainOf(c || {stats:{charm:0}},id)+4} energy`);
+   if (m.burn) bits.push(`burns ${m.burn.dmg}/turn for ${m.burn.turns}`);
+   if (m.chill) bits.push(m.chill.mult === 0.5 ? `halves rival energy gain for ${m.chill.turns}` : `cuts rival energy gain to ${Math.round(m.chill.mult * 100)}% for ${m.chill.turns}`);
+@@ -151,5 +151,5 @@
+ }
+ function clampEnergy(e) { return Math.max(0, Math.min(B.maxEnergy, Math.round(e))); }
+-export function startBattle(fighter, rival, seed, boost = null) {
++export function startBattle(fighter, rival, seed, boost = null, coach = false) {
+   const rng = mulberry32(seed >>> 0);
+   const you = makeSide(fighter, 'you');
+@@ -160,5 +160,5 @@
+   const b = { seed: seed >>> 0, rng, you, foe, next: first, actions: 0, over: false, winner: null, log: [],
+     taps: { charge: {} }, tapMult: tapMultOf(boost) };
+-  planRival(b, []);
++  b.coach = coach; b.taught = false; planRival(b, []);
+   return b;
+ }
+@@ -166,4 +166,12 @@
+   const f = b.foe, o = b.you;
+   f.plan = chooseRivalMove(b, f, o);
++  if (!b.firstTell) {
++    const special=f.moves[1], ready=!cantUse(b,'foe',special);
++    if(ready){
++      if(b.coach)o.energy=Math.max(o.energy,moveCostOf(o.c,o.moves.find(isAnswer)));
++      f.plan=special;
++    } else f.plan=f.moves[0];
++    if(f.plan===special) b.firstTell=true;
++  }
+   f.signal = f.plan === f.moves[1] ? f.plan : null;
+   f.shown = null;
+@@ -232,5 +240,5 @@
+     const block = def.status.braced.block;
+     delete def.status.braced;
+-    events.push({ kind: 'counter', side: def.side, how: 'block', text: `${displayName(def.c)} braces and blocks ${Math.round(block * 100)}%!` });
++    events.push({ kind: 'counter', side: def.side, how: 'block', prevented:Math.max(1,Math.round(dmg))-Math.max(1,Math.round(dmg*(1-block))), text: `${displayName(def.c)} braces and blocks ${Math.round(block * 100)}%!` });
+     dmg *= 1 - block;
+     exposeRival(atk, events);
+@@ -275,11 +283,4 @@
+       id = tap && !cantUse(b, 'you', tap) && !B.moves[tap].builder ? tap : f.moves[0];
+       if (tap && id !== tap) events.push({ kind: 'fizzle', side: 'you', text: `${B.moves[tap]?.name || 'That move'} fizzles (${cantUse(b, 'you', tap)}).` });
+-      if (B.moves[id].builder) {
+-        const filled = tapEnergy(barTaps, b.tapMult);
+-        if (filled.counted) {
+-          b.taps.charge[f.actions] = filled.counted;
+-          f.energy = clampEnergy(f.energy + filled.energy);
+-        }
+-      }
+     } else {
+       id = f.plan ?? f.moves[0];
+@@ -307,5 +308,5 @@
+       const base = f.side === 'you' ? m.gain : CONFIG.battle.rivalBuilderGain;
+       const gain = Math.round(energyGainOf(f.c, id, base) * (f.status.chill?.mult ?? 1));
+-      f.energy = clampEnergy(f.energy + gain);
++      f.energy = clampEnergy(f.energy + gain + (f.side==='you'?4:0));
+     }
+     if (m.lifesteal && dealt && effects) {
+@@ -400,6 +401,6 @@
+   if (why) cancelSignal(o, events, 'fizzle', `${displayName(o.c)}'s ${sm.name} fizzles (${why})!`);
+ }
+-export function simulateBattle(fighter, rival, seed, taps = {}, boost = null) {
+-  const b = startBattle(fighter, rival, seed, boost);
++export function simulateBattle(fighter, rival, seed, taps = {}, boost = null, coach=false) {
++  const b = startBattle(fighter, rival, seed, boost, coach);
+   const charge = taps && typeof taps.charge === 'object' && taps.charge ? taps.charge : {};
+   while (!b.over) {
+--- a/config.js
++++ b/config.js
+@@ -199,5 +199,5 @@
+     damageVariance: 0.10,
+     maxEnergy: 100,
+-    startEnergy: 0,
++    startEnergy: 10,
+     energyCharmRef: 200,
+     energyGainCap: 2,
+@@ -206,13 +206,13 @@
+     critMax: 0.30,
+     critMult: 1.5,
+-    overcomeMult: 1.3,
+-    resistMult: 0.8,
++    overcomeMult: 1.2,
++    resistMult: 0.85,
+     maxActions: 80,
+-    opponentStatMult: 0.65,
++    opponentStatMult: 0.84,
+     opponentStatVariance: 0.10,
+     aiSpecialChance: 0.6,
+     healBelowHp: 0.6,
+-    stepMs: 750,
+-    fireMs: 250,
++    stepMs: 1390,
++    fireMs: 1320,
+     signalSteps: 2,
+     closeCallHp: 0.35,
+@@ -225,5 +225,5 @@
+     windup: {
+       chance: 0.75,
+-      powerMult: 2.3,
++      powerMult: 1.72,
+       exposed: { mult: 2, turns: 3 },
+       timedBonus: 1.5,
+@@ -278,13 +278,13 @@
+       undertow:    { name: 'Undertow',     icon: '🌊', cost: 75, power: 26, lifesteal: 0.5 },
+       brambleWall: { name: 'Bramble Wall', icon: '🌵', cost: 68, power: 18, thorns: { reflect: 0.4, turns: 3 } },
+-      heavySlam:   { name: 'Heavy Slam',   icon: '🪓', cost: 65, power: 44, answer: { breaks: 1 } },
++      heavySlam:   { name: 'Heavy Slam',   icon: '🪓', cost: 40, power: 16, answer: { breaks: 1 } },
+       armourBreak: { name: 'Armour Break', icon: '🔨', cost: 35, power: 12, vulnerable: { mult: 1.3, turns: 3 } },
+       bulwark:     { name: 'Bulwark',      icon: '🛡️', cost: 40, power: 0, shieldPct: 0.25, answer: { block: 0.8 } },
+       taunt:       { name: 'Taunt',        icon: '📣', cost: 30, power: 6, taunted: { turns: 2 } },
+       mend:        { name: 'Mend',         icon: '💚', cost: 45, power: 0, healPct: 0.30 },
+-      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 0, healPct: 0.20, cleanse: true, answer: { ward: true } },
++      cleanse:     { name: 'Cleanse',      icon: '🫧', cost: 25, power: 5, healPct: 0.25, cleanse: true, answer: { ward: true } },
+       weaken:      { name: 'Weaken',       icon: '🌀', cost: 35, power: 8, weakened: { mult: 0.7, turns: 3 } },
+       foresight:   { name: 'Foresight',    icon: '👁️', cost: 30, power: 0, foresight: { turns: 4 }, answer: { reveal: 2 } },
+-      energyDrain: { name: 'Energy Drain', icon: '🔋', cost: 20, power: 6, drain: 35, answer: { fizzle: true } },
++      energyDrain: { name: 'Energy Drain', icon: '🔋', cost: 40, power: 6, drain: 35, answer: { fizzle: true } },
+       switcheroo:  { name: 'Switcheroo',   icon: '🔀', cost: 30, power: 10, swap: true },
+     },
+@@ -345,5 +345,5 @@
+   },
+   save: {
+-    key: 'mft_save',
++    key: 'mft_sbx_rc_sandbox_save',
+     schemaVersion: 15,
+     autosaveSeconds: 20,
+@@ -365,6 +365,6 @@
+   },
+   ads: {
+-    enabled: true,
+-    storageKey: 'mft_ads',
++    enabled: false,
++    storageKey: 'sandbox_ads',
+     web: {
+       enabled: true,
+@@ -494,5 +494,5 @@
+     ],
+   },
+-  portal: { muteKey: 'mft_muted' },
++  portal: { muteKey: 'mft_sbx_muted' },
+   artDelivery: {
+     thumbMaxDevicePx: 128,
+@@ -507,7 +507,7 @@
+   },
+   devkit: {
+-    saveKey: 'mft_dev_save',
+-    flagKey: 'mft_dev',
+-    slotKey: 'mft_dev_slot',
++    saveKey: 'mft_sbx_dev_save',
++    flagKey: 'mft_sbx_dev',
++    slotKey: 'mft_sbx_dev_slot',
+     fastForwardSec: [3600, 86400],
+     addCoins: [1000, 100000],
+--- a/devflags.js
++++ b/devflags.js
+@@ -26,4 +26,4 @@
+ }
+ export function setDevSlot(slot) { writeStore(D.slotKey, slot === 'real' ? 'real' : 'dev'); }
+-export function saveKey() { return devSlot() === 'dev' ? D.saveKey : CONFIG.save.key; }
++export function saveKey() { return 'mft_offline_review_20261222'; }
+ export const devRuntime = { upkeepPaused: false };
+--- a/economy.js
++++ b/economy.js
+@@ -111,4 +111,5 @@
+ }
+ export function sellCreature(c) {
++  if (S.creatures[c.id]?.favourite) return {ok:false,why:'Unlock your favourite before selling it.'};
+   if (!S.creatures[c.id]) return { ok: false, why: 'Already gone.' };
+   if (ownedCreatureCount() <= CONFIG.shop.mercyMinCreatures) {
+--- a/feeding.js
++++ b/feeding.js
+@@ -32,4 +32,5 @@
+   if (why) return why;
+   if (!food || !S.creatures[food.id]) return 'That duplicate is gone.';
++  if (S.creatures[food.id].favourite) return 'This favourite is protected.';
+   if (food.id === target.id) return 'A creature can\'t eat itself.';
+   if (speciesSignature(food, hybridPairOf(food)) !== speciesSignature(target, hybridPairOf(target))) return 'Only the same species can be fed.';
+--- a/fusion.js
++++ b/fusion.js
+@@ -28,4 +28,5 @@
+ export function canFuse(a, b) {
+   if (!a || !b || a.id === b.id) return { ok: false, why: 'Pick two different creatures.' };
++  if(a.favourite || b.favourite) return {ok:false,why:'This favourite is protected. Unlock it on its card first.'};
+   if (a.tier >= F.maxTier || b.tier >= F.maxTier) return { ok: false, why: `Tier ${F.maxTier} creatures are beyond fusion.` };
+   if (S.pendingFusion) return { ok: false, why: 'The Fusion Chamber is already glowing — one fusion at a time.' };
+@@ -179,4 +180,5 @@
+   const seed = childSeedFor(a, b);
+   S.counters.fusions++;
++  globalThis.noteMFT?.(S.tutorial.done?'fusion_chosen':'fusion_guided');
+   S.pendingFusion = {
+     parentSnapshotA: a, parentSnapshotB: b,
+@@ -198,5 +200,5 @@
+   recordFusion(child, p.parentSnapshotA, p.parentSnapshotB);
+   S.pendingFusion = null;
+-  registerDiscovery(child);
++  registerDiscovery(child); globalThis.noteMFT?.('fusion_reveal');
+   return child;
+ }
+@@ -222,4 +224,5 @@
+   };
+   if (pair) S.discovered[sig].pair = pair;
++  if(S.target && speciesSignature(S.target,S.target.pair||null)===sig)globalThis.noteMFT?.('target_found');
+   if (bounty) grant('essence', CONFIG.economy.discoveryEssenceBonus, 'new species');
+   S.counters.discoveries++;
+--- a/main.js
++++ b/main.js
+@@ -1,2 +1,3 @@
++import {setupReview} from 'review';
+ import { CONFIG, ART_ALLOW_PROVISIONAL } from 'config';
+ import { S } from 'state';
+@@ -104,5 +105,7 @@
+   const isFresh = Object.keys(S.creatures).length === 0 && S.counters.fusions === 0;
+   ensureStarterHabitat();
+-  if (isFresh) setupFreshGame();
++  if (isFresh) {setupFreshGame(); S.habitats[S.habitatOrder[0]].pool=5}
++  if (S.items?.tapX5>0){S.resources.essence+=S.items.tapX5*10;S.items.tapX5=0}
++  setupReview();
+   if (ART_ALLOW_PROVISIONAL && !document.getElementById('test-art-badge')) {
+     const badge = document.createElement('div');
+@@ -231,6 +234,5 @@
+     renderActiveTab({ tick: true });
+     updateBadge();
+-    checkMoneyHints();
+-    checkTrainerHint();
++    if(!adBusy()&&document.querySelector('#tab-menagerie.active')&&!document.querySelector('.money-hint')){checkMoneyHints();if(!document.querySelector('.money-hint'))checkTrainerHint()}
+   }, CONFIG.economy.tickSeconds * 1000);
+ }
+--- a/save.js
++++ b/save.js
+@@ -288,5 +288,5 @@
+   });
+ }
+-const RELOADED_FOR_OTHER_TAB = 'mft_reloaded_for_other_tab';
++const RELOADED_FOR_OTHER_TAB = 'mft_sbx_reloaded_for_other_tab';
+ export function markReloadForOtherTab() {
+   try { sessionStorage.setItem(RELOADED_FOR_OTHER_TAB, '1'); } catch {   }
+@@ -559,5 +559,5 @@
+   return { ok: true, backupKey };
+ }
+-const TRANSFER_DONE = 'mft_transfer_done';
++const TRANSFER_DONE = 'mft_sbx_transfer_done';
+ export function noteTransferDone(kind) {
+   try { sessionStorage.setItem(TRANSFER_DONE, kind); } catch {   }
+--- a/sparring.js
++++ b/sparring.js
+@@ -44,5 +44,5 @@
+   return { ok: true };
+ }
+-export function beginSpar(creatureId, seed = freshSeed(), charge = null) {
++export function beginSpar(creatureId, seed = freshSeed(), charge = null, coach=false, opponent=null) {
+   const rec = record();
+   if (rec.active) return { ok: false, why: 'A fight is already on.' };
+@@ -53,7 +53,8 @@
+   if (charge !== null) S.items[charge] = tapChargesOwned(charge) - 1;
+   const boost = charge !== null ? { charge } : null;
+-  rec.active = { id: `b${seed.toString(36)}_${Date.now().toString(36)}`, creatureId, seed: seed >>> 0, startedAt: Date.now(), boost };
++  rec.active = { id: `b${seed.toString(36)}_${Date.now().toString(36)}`, creatureId, seed: seed >>> 0, startedAt: Date.now(), boost, coach };
+   const you = grown(fighter);
+-  return { ok: true, spar: rec.active, fighter: you, rival: makeOpponent(you, rec.active.seed) };
++  rec.active.rival=opponent||makeOpponent(you,rec.active.seed);
++  return { ok: true, spar: rec.active, fighter: you, rival: rec.active.rival };
+ }
+ export function finishSpar(sparId, taps = {}) {
+@@ -65,5 +66,5 @@
+   if (!fighter) return { ok: false, why: 'The fighter is gone.' };
+   const you = grown(fighter);
+-  const { winner } = simulateBattle(you, makeOpponent(you, spar.seed), spar.seed, taps, spar.boost ?? null);
++  const { winner } = simulateBattle(you, spar.rival || makeOpponent(you, spar.seed), spar.seed, taps, spar.boost ?? null, spar.coach);
+   let reward = null, capped = false;
+   if (winner === 'you') {
+--- a/ui.js
++++ b/ui.js
+@@ -21,4 +21,6 @@
+ export function switchTab(name) {
+   if (name !== activeTab) tabScroll[activeTab] = window.scrollY;
++  if(activeTab!==name)document.querySelectorAll('#toasts .toast').forEach(x=>x.remove());
++  if(activeTab!==name)globalThis.noteMFT?.('visit_'+name);
+   activeTab = name;
+   document.querySelectorAll('#tabs .tab').forEach(b =>
+@@ -142,5 +144,5 @@
+ export function cardsKey(list) {
+   return list.filter(Boolean).map(c => JSON.stringify([c.id, displayName(c), c.element, c.type, c.cls, c.rarity, c.tier,
+-    levelText(c), intendedArtKey(c), grownStats(c), c.traits, c.skills, perMin(incomeBreakdown(c).net)])).join('|');
++    levelText(c), intendedArtKey(c), grownStats(c), c.traits, c.skills, c.favourite, perMin(incomeBreakdown(c).net)])).join('|');
+ }
+ export function tabUnchanged(pairs) {
+@@ -507,5 +509,6 @@
+ export function creatureCard(c, opts = {}) {
+   const card = document.createElement('div');
+-  card.className = 'creature-card' + (opts.selected ? ' selected' : '');
++  card.classList.toggle('protected',!!c.favourite);
++  card.className = (c.favourite ? 'protected ' : '') + 'creature-card' + (opts.selected ? ' selected' : '');
+   card.style.setProperty('--rarity', rarityColor(c));
+   card.dataset.rarity = CONFIG.rarity.colors[c.rarity] ? c.rarity : 'common';
+@@ -572,5 +575,5 @@
+   return `<div class="section" style="margin-bottom:10px" id="moves-panel">
+     <div class="row spread"><b>🥊 Sparring moves</b>
+-      <span class="dim" style="font-size:.76rem">❤️ ${maxHpOf(g)} HP · ⚡ 0–${CONFIG.battle.maxEnergy}, +${energyGainOf(g)} per basic · ${Math.round(critChanceOf(g) * 100)}% crit</span></div>
++      <span class="dim" style="font-size:.76rem">❤️ ${maxHpOf(g)} HP · ⚡ 0–${CONFIG.battle.maxEnergy}, +${energyGainOf(g)+4} per basic · ${Math.round(critChanceOf(g) * 100)}% crit</span></div>
+     ${movesHtml(c)}
+     ${p.list.length ? `<div class="dim" style="font-size:.74rem;margin-top:4px">In the ring: ${p.list.map(t => esc(t.desc)).join(' · ')}</div>` : ''}
+@@ -580,4 +583,5 @@
+ const modalEl = () => document.getElementById('modal');
+ export function openModal(html) {
++  document.querySelectorAll('#toasts .toast').forEach(x=>x.remove());
+   modalEl().innerHTML = html;
+   backdrop().classList.remove('hidden');
+@@ -633,4 +637,5 @@
+   const m = openModal(`
+     <div style="text-align:center">
++    ${S.creatures[c.id]===c?'<div class="favline"><button id="favourite"></button><button id="postcard">Save card</button></div><div class="favnote"></div>':''}
+       <div class="showcase-host" id="creature-showcase"></div>
+       <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
+@@ -650,4 +655,5 @@
+       ${lineageOpener ? `<div style="margin-top:6px"><button id="btn-lineage" class="ghost">🌳 Lineage</button></div>` : ''}
+     </div>
++
+     ${growthHtml(c)}
+     ${CONFIG.cards.enabled ? '' : `<div style="margin:12px 0">
+@@ -690,4 +696,5 @@
+   m.querySelector('#btn-lineage')?.addEventListener('click', () => lineageOpener(c));
+   if (wireExtra) wireExtra(m);
++  if(m.querySelector('#favourite')) import('review').then(x=>x.favourite(m,c));
+   return m;
+ }
+--- a/ui_collection.js
++++ b/ui_collection.js
+@@ -48,7 +48,8 @@
+   const found = Object.keys(disc).length;
+   if (!dexEl) dexEl = bookElement();
+-  const key = [found, Object.values(disc).reduce((n, e) => n + (e.count || 0), 0), Object.values(disc).reduce((n, e) => n + bestLevelOf(e), 0), dexEl].join('|');
++  const key = [!!S.pendingFusion,Object.values(S.creatures).map(c=>c.id+String(!!c.favourite)).join(','),found, Object.values(disc).reduce((n, e) => n + (e.count || 0), 0), Object.values(disc).reduce((n, e) => n + bestLevelOf(e), 0), dexEl].join('|');
+   if (key === bookKey && panel.querySelector('#dex-strip')) return;
+   bookKey = key;
++  const nextGoal=globalThis.suggestMFT?.();
+   const E = ELEMENTS[dexEl];
+   const foundIn = (el, page) => pageSpecies(el, page).filter(sp => disc[dexKey(sp)]).length;
+@@ -68,5 +69,5 @@
+         grid += e
+           ? `<div class="dex-cell found${asCard}" role="button" tabindex="0" data-key="${dexKey(sp)}" style="--rarity:${CONFIG.rarity.colors[e.rarity]}" title="${esc(name)}" aria-label="${esc(name)}"></div>`
+-          : `<div class="dex-cell${asCard}" title="${esc(name)}">?</div>`;
++          : `<button class="dex-cell mysterycell${asCard}" data-wish="${dexKey(sp)}" aria-label="${esc(name)}" title="${esc(name)}">?</button>`;
+       }
+     }
+@@ -81,4 +82,5 @@
+       <div class="dex-progress"><div style="width:${(100 * found / DEX_TOTAL).toFixed(1)}%"></div></div>
+     </div>
++    ${nextGoal?`<button id="suggest" class="mktline"><div><small>Possible with your monsters</small><b>${esc(nextGoal.label)}</b></div><span>See pair ›</span></button>`:'<p class="dim">Tap a ? to find your next species.</p>'}
+     <div class="dex-tabs">
+       ${ELEMENT_CYCLE.map(el => `<button class="dex-tab ${el === dexEl ? 'active' : ''}" data-el="${el}" style="--el:${ELEMENTS[el].color}">
+@@ -96,5 +98,5 @@
+       <div class="dex-dots">${DEX_PAGES.map((p, i) =>
+         `<button class="dex-dot" data-page="${i}" aria-label="Page ${i + 1}: ${p.title}"></button>`).join('')}</div>
+-      <div class="dim dex-hint">Swipe or tap the arrows to turn the page.</div>
++      <div class="dim dex-hint">Tap ? to track a species. Swipe to turn the page.</div>
+     </div>
+     ${CONFIG.ui.sharing ? `<details class="section">
+@@ -105,4 +107,5 @@
+       </div>
+     </details>` : ''}`, true, JSON.stringify(disc))) return;
++  if(nextGoal)panel.querySelector('#suggest').onclick=nextGoal.open;
+   panel.querySelectorAll('.dex-tab').forEach(b =>
+     b.addEventListener('click', () => { dexEl = b.dataset.el; renderBook(panel); }));
+@@ -125,4 +128,5 @@
+     cell.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
+   });
++  panel.querySelectorAll('[data-wish]').forEach(el=>el.onclick=()=>import('review').then(x=>x.wish(keySpecies(el.dataset.wish))));
+   showPage(bookPage, { animate: false });
+ }
+--- a/ui_den.js
++++ b/ui_den.js
+@@ -4,5 +4,5 @@
+ import { classRecipeTableHtml, elementCycleHtml } from 'ui_help';
+ import {
+-  registerTab, tabHTML, cardsKey, creatureCard, showCreatureModal, fmt, esc, toast, renderResources, warmSoon, currentTab, COIN, ESS, REL } from 'ui';
++  confirmModal, registerTab, tabHTML, cardsKey, creatureCard, showCreatureModal, fmt, esc, toast, renderResources, warmSoon, currentTab, COIN, ESS, REL } from 'ui';
+ import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf, speciesName } from 'creature';
+ import { saveGame } from 'save';
+@@ -11,4 +11,5 @@
+ registerTab('den', render);
+ let pickA = null, pickB = null;
++export function planPair(a,b){pickA=a;pickB=b;filterEl=''}
+ let queuedReveal = null;
+ let sortBy = 'newest';
+@@ -91,4 +92,5 @@
+       onInfo: cc => showCreatureModal(cc),
+       onClick: cc => {
++        if(cc.favourite){ showCreatureModal(cc);return; }
+         if (cc.id === pickA) pickA = null;
+         else if (cc.id === pickB) pickB = null;
+@@ -103,4 +105,7 @@
+   panel.querySelector('#den-filter').addEventListener('change', e => { filterEl = e.target.value; render(panel); });
+   panel.querySelector('#btn-fuse')?.addEventListener('click', () => {
++    if(a.xpTotal||b.xpTotal||a.skills?.length||b.skills?.length)return confirmModal(eConfirm(a,b),applyFusion,'Fuse both');
++    applyFusion();
++    function applyFusion(){
+     prewarmReveal([a?.element, b?.element].filter(Boolean));
+     const res = startFusion(pickA, pickB);
+@@ -110,4 +115,5 @@
+     saveGame(); renderResources(); render(panel);
+     openFusionHelix([a?.element, b?.element].filter(Boolean));
++    }
+   });
+ }
+@@ -133,5 +139,5 @@
+     <div class="do-els">${els}${o.mutationChance > 0 ? ` · ✨ mutation <b class="num">${pct(o.mutationChance)}</b>` : ''}</div>
+     <div class="do-rare">Rare or better: <b class="num">${pct(rarePlus)}</b></div>
+-    <div class="do-warn">⚠️ Both parents are consumed.</div>
++    <div class="do-warn">⚠️ Both parents are consumed. ${(a.xpTotal||b.xpTotal||a.skills?.length||b.skills?.length)?`Child starts at level 1. Lessons end. ${Math.floor(((a.xpTotal||0)+(b.xpTotal||0))*.25)} XP goes to your pool.`:""}</div>
+   </div>`;
+ }
+@@ -203,2 +209,4 @@
+     (isNewSpecies ? ' <span class="gold">✦ New species discovered!</span>' : ''), 'gold');
+ }
++
++function eConfirm(a,b){return (`Fuse ${esc(displayName(a))} and ${esc(displayName(b))}? Both parents and their lessons will be lost. The child starts at level 1. ${Math.floor(((a.xpTotal||0)+(b.xpTotal||0))*.25)} XP returns to your pool.`)}
+--- a/ui_hatch.js
++++ b/ui_hatch.js
+@@ -261,4 +261,5 @@
+ }
+ export function closeHatch() {
++  if(open)globalThis.noteMFT?.('hatch');
+   teardownRun();
+   const el = layer();
+--- a/ui_help.js
++++ b/ui_help.js
+@@ -12,5 +12,5 @@
+     line: () => 'Coins run your islands: monsters fill each island\'s chest; tap Collect or hire a Keeper.',
+     get: () => `Monsters living on an island fill its chest; tap <b>Collect</b> (or hire the island's Keeper) to bank them.
+-      A daily objective pays ${fmt(CONFIG.objectives.dailyRewardCoins)}, a paid Ring win from ${fmt(CONFIG.battle.rewards.coinsBase)},
++      A daily objective pays ${fmt(CONFIG.objectives.dailyRewardCoins)}, a bonus Ring win from ${fmt(CONFIG.battle.rewards.coinsBase)},
+       and selling a monster pays coins too.`,
+     use: () => `Running your menagerie: eggs (from ${fmt(CONFIG.shop.eggCostCoins)}, free while you own fewer than
+@@ -25,8 +25,7 @@
+     get: () => `+${CONFIG.economy.essenceTricklePerCollect} each time you tap Collect
+       (${allowanceRefillText('collectEssence')}), +${CONFIG.economy.discoveryEssenceBonus} for each new species,
+-      +${CONFIG.objectives.dailyRewardEssence} per daily objective and +${CONFIG.battle.rewards.essence} per paid Ring win.`,
++      +${CONFIG.objectives.dailyRewardEssence} per daily objective and +${CONFIG.battle.rewards.essence} per bonus Ring win.`,
+     use: () => `Fusions cost essence as well as coins: ${CONFIG.fusion.baseCostEssence} ${ESS} for two freshly hatched monsters,
+-      less with 🌱 Fertile parents, more for deeper fusions. A ⚡ tap charge for the Ring costs
+-      ${fmt(CONFIG.shop.tapCharges.tapX5.essence)} ${ESS}.`,
++      less with 🌱 Fertile parents, more for deeper fusions.`,
+     tip: () => 'New species pay essence back, so keep fusing new mixes. The Shop trades it for coins (table below).',
+   },
+@@ -136,9 +135,5 @@
+       </div>`)}
+     ${sec('🥊 Sparring Ring', `
+-      <p>Pick a creature in the <b>Ring</b> tab and fight a wild rival. Basic moves fire on their own and fill
+-      the ⚡ energy bar. <b>Tap a special</b> to fire it on your next move.</p>
+-      <p>Every creature has 4 moves: two from its element, two from its class (tap it to see them).
+-      An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
+-      <p>Wins pay ${COIN} and ${ESS} while you have a paid win: ${allowanceRefillText('paidWins')}. Losing costs nothing.
++      <p>See a rival’s element, choose a fighter and watch for an incoming special. Basics charge automatically. Spend energy on your element or class skill, or save it to counter. Each class has a different response. The first warning waits while you learn.</p><p>Each bonus win earns coins and essence. ${allowanceRefillText('paidWins')}.
+       A creature earns nothing in its habitat while it fights.</p>`)}
+     ${CONFIG.ui.sharing ? sec('📤 Sharing', `
+--- a/ui_home.js
++++ b/ui_home.js
+@@ -15,5 +15,5 @@
+ export function homeOn() { return H().enabled === true && worldOn(); }
+ export function homeShown() { return homeOn() && menagerieView() === 'home' && S.habitatOrder.length > 0; }
+-let openHid = storeGet('mft_ui_habitat');
++let openHid = storeGet('mft_sbx_ui_habitat');
+ export function homeHabitatId() {
+   if (!openHid || !S.habitatOrder.includes(openHid)) openHid = S.habitatOrder[0] || null;
+@@ -23,5 +23,5 @@
+   if (S.habitatOrder.includes(hid)) {
+     openHid = hid;
+-    storeSet('mft_ui_habitat', hid);
++    storeSet('mft_sbx_ui_habitat', hid);
+   }
+ }
+@@ -36,5 +36,5 @@
+   if (!prefs.has(hid)) {
+     let v;
+-    try { v = JSON.parse(storeGet('mft_ui_view_' + hid)); } catch {   }
++    try { v = JSON.parse(storeGet('mft_sbx_ui_view_' + hid)); } catch {   }
+     prefs.set(hid, {
+       ids: Array.isArray(v?.ids) ? [...new Set(v.ids.filter(id => typeof id === 'string'))].slice(0, H().maxCreatures) : [],
+@@ -47,5 +47,5 @@
+   if (changes.ids) changes = { ...changes, ids: changes.ids.filter(id => fits(id, hid)) };
+   const v = Object.assign(view(hid), changes);
+-  storeSet('mft_ui_view_' + hid, JSON.stringify(v));
++  storeSet('mft_sbx_ui_view_' + hid, JSON.stringify(v));
+   closeModal();
+   sig = '';
+@@ -55,5 +55,5 @@
+   const v = view(hid);
+   const keep = v.ids.filter(id => fits(id, hid));
+-  if (keep.length !== v.ids.length) { v.ids = keep; storeSet('mft_ui_view_' + hid, JSON.stringify(v)); }
++  if (keep.length !== v.ids.length) { v.ids = keep; storeSet('mft_sbx_ui_view_' + hid, JSON.stringify(v)); }
+   return keep;
+ }
+@@ -84,5 +84,5 @@
+   const face = (art, icon) => art ? `<img src="${art.lg}" alt="" decoding="async">` : `<b>${icon}</b>`;
+   const next = keeperNextCost(h);
+-  const note = lv ? `Lv ${lv}` : keeperUnlocked() ? `Hire · ${costText(next)}` : `${collectsLeft()} collects to go`;
++  const note = lv ? `Lv ${lv}` : keeperUnlocked() ? `Hire · ${costText(next)}` : `${collectsLeft()} collects · 600 🪙`;
+   const tr = TRAINER_ART[h.biome], here = tr && trainerPresent(h.biome);
+   return `<button class="hm-staff keeper${lv ? '' : ' away'}" id="hm-keeper" aria-label="Keeper: ${lv ? 'level ' + lv : 'not hired'}">
+@@ -109,5 +109,5 @@
+       ${next ? `<p>${lv ? `Level ${lv + 1}` : 'Hired'}: the chest holds <b>${fmt(E.chestByKeeper[lv + 1])}</b> ${COIN}.</p>` : '<p>Top level.</p>'}
+       ${tr && !lv ? `<p>${esc(T.names[h.biome])}, the ${esc(T.titles[h.biome])}, arrives with the first Keeper.</p>` : ''}
+-      ${open ? '' : `<p><b>${collectsLeft()} more collects</b> to unlock Keepers.</p>`}</div></div>
++      ${open ? '' : `<p><b>${collectsLeft()} more collects</b> to unlock Keepers. An elemental island’s first Keeper brings a trainer. Their first lesson is free at level 5.</p>`}</div></div>
+     <div class="tw-actions"><button class="tw-close">Close</button>
+       ${next ? `<button id="hm-hire" class="primary" ${open && canPay(next) ? '' : 'disabled'}>${lv ? 'Level up' : 'Hire'} · ${costText(next)}</button>` : ''}</div>`);
+@@ -117,5 +117,5 @@
+     if (hire.disabled) return;
+     hire.disabled = true; tapShield(e);
+-    const had = trainerPresent(h.biome), res = buyKeeper(h);
++    const had = trainerPresent(h.biome), res = buyKeeper(h);if(res.ok)globalThis.noteMFT?.('hire_keeper');
+     if (!res.ok) { hire.disabled = false; return toast(res.why, 'bad'); }
+     toast(`🧑‍🌾 ${esc(h.name)}'s Keeper is now level ${res.level}: chest holds ${fmt(chestCap(h))}.`, 'gold');
+@@ -283,5 +283,5 @@
+     </div>
+     <button class="hm-chip" id="hm-zones">Zones · ${scenes[zone]} ▾</button>
+-    <div class="hm-staffs" id="hm-staffs"></div>
++    <button id="trace" class="hm-chip" hidden></button><div class="hm-staffs" id="hm-staffs"></div>
+     <button id="btn-collect" class="primary hm-collect"></button>
+     ${many ? `<button class="hm-nav prev" id="hm-prev" aria-label="Previous habitat">‹</button><button class="hm-nav next" id="hm-next" aria-label="Next habitat">›</button>
+@@ -314,4 +314,5 @@
+   if (btn && btn.dataset.label !== label) { btn.dataset.label = label; btn.innerHTML = label; }
+   if (btn) btn.disabled = inChests < 1;
++  globalThis.traceTarget?.(host.querySelector('#trace'));
+   const staffs = host.querySelector('#hm-staffs'), sh = staffHtml(hid);
+   if (staffs && staffs.dataset.k !== sh) { staffs.dataset.k = sh; staffs.innerHTML = sh; }
+--- a/ui_islands.js
++++ b/ui_islands.js
+@@ -5,5 +5,5 @@
+ import { storeGet, storeSet } from 'save';
+ import { displayName } from 'creature';
+-export const ISLAND_VIEW_KEY = 'mft_ui.islandView';
++export const ISLAND_VIEW_KEY = 'mft_sbx_ui.islandView';
+ export const ISLAND_VIEWS = ['34', '55'];
+ const U = () => CONFIG.ui;
+--- a/ui_menagerie.js
++++ b/ui_menagerie.js
+@@ -247,5 +247,5 @@
+   }
+   toast(moved ? `🪄 Placed ${moved} creature${moved > 1 ? 's' : ''}.` : 'No open habitat slots.', moved ? '' : 'bad');
+-  if (moved) { saveGame(); render(panel); }
++  if (moved) { globalThis.noteMFT?.('auto_place');saveGame(); render(panel); }
+ }
+ function guideHtml(reserve) {
+--- a/ui_money.js
++++ b/ui_money.js
+@@ -48,4 +48,4 @@
+   box.appendChild(el);
+   shown = el;
+-  setTimeout(() => el.remove(), CONFIG.ui.moneyHintMs);
++  setTimeout(() => el.remove(), 5000);
+ }
+--- a/ui_shop.js
++++ b/ui_shop.js
+@@ -16,4 +16,5 @@
+ function render(panel) {
+   if (tabHTML(panel, `
++    ${S.tutorial.done?`<button id="market"  class="mktline">Keeper’s shop <small>Preview packs · No real money</small><b>›</b></button>`:''}
+     <div class="section">
+       <h2 style="margin-bottom:2px"><i class="tw-egg"></i> Eggs</h2>
+@@ -40,5 +41,5 @@
+       </div>
+     </div>
+-    ${adEssenceHtml()}
++    ${S.tutorial.done?globalThis.shopLine?.()||"":""}
+     ${rotatingShopHtml()}
+     <div class="section">
+@@ -73,5 +74,5 @@
+       </div>
+     </details>`, true, JSON.stringify(S.shop))) return;
+-  wireRotatingShop(panel);
++  if(S.tutorial.done)globalThis.bindShop?.(panel); wireRotatingShop(panel);
+   panel.querySelector('#ad-essence button[data-ad]')?.addEventListener('click', () => onAdButton('essence'));
+   panel.querySelector('#buy-egg').addEventListener('click', () => doEgg(null));
+--- a/ui_trainers.js
++++ b/ui_trainers.js
+@@ -119,4 +119,4 @@
+   box.appendChild(n);
+   shown = n;
+-  setTimeout(() => n.remove(), CONFIG.ui.moneyHintMs * 2);
++  setTimeout(() => n.remove(), 7000);
+ }
+--- a/ui_tutorial.js
++++ b/ui_tutorial.js
+@@ -81,5 +81,5 @@
+     id: 'gift',
+     enter: payGift,
+-    say: () => `You're a natural! I'll pop up when there's something new to show you, and ⚙️ has <b>How to play</b>.`
++    say: () => `Your new monster is home! I'll pop up when there's something new to show you, and ⚙️ has <b>How to play</b>.`
+       + (T().giftGiven && !giftPaidNow ? '' : ` Here's <b>${fmt(CONFIG.tutorial.farewellGiftCoins)} coins</b> for the road. 🎁`),
+     next: 'Thanks Cinder!',
+@@ -116,69 +116,5 @@
+ const backToStart = () => (!$('#fight') ? 'spar' : null);
+ const RING_STEPS = [
+-  {
+-    id: 'ring-hello', tab: 'ring',
+-    say: `Welcome to the <b>Sparring Ring</b>! 🥊 Here your monsters practise against wild monsters.
+-      It's a friendly game: <b>nobody gets hurt</b>, and not winning <b>costs you nothing</b>.`,
+-    next: 'Show me!',
+-  },
+-  {
+-    id: 'ring-pick', tab: 'ring', target: '#ring-roster',
+-    say: 'First, choose who fights. <b>Tap any of your monsters</b> below.',
+-    done: () => !!$('#ring-pick'),
+-  },
+-  {
+-    id: 'ring-moves', tab: 'ring', target: '#ring-pick .moves',
+-    say: `Every monster knows <b>4 moves</b>. The one marked <i>auto</i> happens all by itself.
+-      The other three are <b>specials</b>: big moves that <b>you</b> choose when to use.`,
+-    next: 'Got it',
+-  },
+-  {
+-    id: 'spar', tab: 'ring', target: '#btn-spar',
+-    say: 'Ready? Tap <b>Spar!</b> to start the fight.',
+-    done: () => !!$('#fight'),
+-  },
+-  {
+-    id: 'ring-you', target: '#fight .fighter.you', rewind: backToStart,
+-    say: `This is <b>your monster</b>. The <b style="color:var(--good)">green bar</b> is its health.
+-      The <b style="color:var(--gold)">yellow bar</b> is <b>energy ⚡</b>. <b>Tap the bar to fill it!</b>
+-      Your monster does its <b>basic move</b> on its own, and each basic turn the bar fills a bit, plus a little more
+-      for every tap. Taps only count on basic turns.`,
+-    next: 'OK',
+-  },
+-  {
+-    id: 'ring-foe', target: '#fight .fighter.foe', rewind: backToStart,
+-    say: `Up top is the <b>wild monster</b>. Empty its <b style="color:var(--good)">green bar</b> before it empties yours,
+-      and you win! The two monsters take turns, all on their own.`,
+-    next: 'OK',
+-  },
+-  {
+-    id: 'ring-elements', target: '#fight-log', rewind: backToStart,
+-    say: () => `One more thing: <b>elements</b>. ${beatsChain()}. A monster hits
+-      <b>×${CONFIG.battle.overcomeMult}</b> harder against the one it beats. This box tells you who has the edge,
+-      and shows each move as it happens.`,
+-    next: 'Got it',
+-  },
+-  {
+-    id: 'ring-specials', target: '#specials', rewind: backToStart,
+-    say: `These are your <b>four moves</b>. <b>1 Basic</b> is lit: your monster uses it on its own.
+-      <b>2 and 3</b> are your class moves, <b>4</b> your element special. A special <b>lights up</b> once your energy
+-      bar ⚡ is full enough; tap it and it fires on your turn (tap <b>1 Basic</b> to change your mind).
+-      The trick: watch the wild monster. When it's <b>winding up</b> a big move, the class move that answers it
+-      <b>glows</b>. Tap it for perfect timing! Used with nothing to answer, it fires the rival up, so keep energy
+-      for that answer and fire <b>4</b> when you have some to spare.`,
+-    next: 'Got it',
+-  },
+-  {
+-    id: 'ring-rewards', rewind: backToStart,
+-    say: () => `<b>Win</b> and you earn ${COIN} coins and ${ESS} essence (${allowanceRefillText('paidWins')}). <b>Don't win?</b> No problem at all:
+-      it costs nothing, so just tap <b>Rematch</b> and try again!`,
+-    next: 'Good to know!',
+-  },
+-  {
+-    id: 'ring-go', rewind: backToStart,
+-    say: `That's everything! When you tap <b>Let's fight!</b> the fight begins and I'll step aside.
+-      Tap the <b>⚙️ gear</b> any time to take this tour with me again. Go get 'em! 🔥`,
+-    next: "Let's fight!",
+-  },
++ {id:'ring-hello',tab:'ring',say:'Pick a fighter after checking the rival. Energy fills automatically. I’ll pause the first big attack so you can practise a counter.',next:'Choose fighter'}
+ ];
+ const MAIN_TOUR = {
+@@ -195,8 +131,5 @@
+ const RING_TOUR = { steps: RING_STEPS, state: () => S.battle.tour, getStep: () => S.battle.tour.step || 0, setStep: i => { S.battle.tour.step = i; } };
+ let tour = MAIN_TOUR;
+-setRingVisitHook(() => {
+-  if (!running && S.tutorial.done && S.battle?.tour && !S.battle.tour.done && !activeSpar()) startRingTour();
+-});
+-setFightHold(() => running && tour === RING_TOUR);
++setRingVisitHook(()=>{});
+ let running = false;
+ let interactive = true;
+@@ -218,5 +151,5 @@
+ export function startRingTour() {
+   if (running || activeSpar()) return;
+-  tour = RING_TOUR;
++  S.battle.coached=false; tour = RING_TOUR;
+   Object.assign(S.battle.tour, { done: false, step: 0, base: null });
+   running = true;
+@@ -273,4 +206,5 @@
+   if (!skipped && tour === MAIN_TOUR && S.moneyHints) S.moneyHints.coins = true;
+   Object.assign(tour.state(), { done: true, base: null });
++  if(tour===MAIN_TOUR) globalThis.noteMFT?.(skipped?'tutorial_skip':'tutorial_finish');
+   running = false;
+   clearInterval(pollId); rafId++;
+@@ -332,4 +266,8 @@
+   bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
+   loadCinder();
++  if(st.id==='hello'&&!document.querySelector('#jump-ring')){
++    const b=document.createElement('button'); b.id='jump-ring';b.textContent='Try the Ring';b.className='ghost';
++    b.onclick=()=>{finish({skipped:true});switchTab('ring')};document.querySelector('#tut-bubble').appendChild(b)
++  }else if(st.id!=='hello')document.querySelector('#jump-ring')?.remove()
+ }
+ function targetsOf(st) {
+--- a/ui_world.js
++++ b/ui_world.js
+@@ -9,5 +9,5 @@
+ export const RING = ['ember', 'stone', 'frost', 'tide', 'grove'];
+ export const ZONES = ['meadow', ...RING];
+-export const MENAGERIE_VIEW_KEY = 'mft_ui.menagerieView';
++export const MENAGERIE_VIEW_KEY = 'mft_sbx_ui.menagerieView';
+ const U = () => CONFIG.ui;
+ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
