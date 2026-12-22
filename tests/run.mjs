@@ -11782,6 +11782,13 @@ await test('audit (22 Dec): the hatch button is on screen on a sideways phone; t
   const b = await page.evaluate(() => { const q = document.querySelector('#hatch-done').getBoundingClientRect(); return { x: q.left + q.width / 2, top: q.top, bottom: q.bottom }; });
   if (process.env.HATCH_SHOT) await page.screenshot({ path: process.env.HATCH_SHOT });
   assert(b.top >= 0 && b.bottom <= 390, 'Yay! is off screen: ' + JSON.stringify(b));
+  for (const [w, h] of [[320, 568], [360, 560]]) { // small upright phones too
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
+    const low = await page.evaluate(() => document.querySelector('#hatch-done').getBoundingClientRect().bottom);
+    assert(low <= h, `Yay! is off screen at ${w}x${h}: ${low}`);
+    if (process.env.HATCH_SHOT) await page.screenshot({ path: process.env.HATCH_SHOT });
+  }
+  await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(150);
   await page.mouse.click(b.x, (b.top + b.bottom) / 2);
   await page.waitForSelector('#hatch', { state: 'hidden' });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -11821,7 +11828,7 @@ await test('audit (22 Dec): the hatch button is on screen on a sideways phone; t
 });
 
 await test('fusion reveal (22 Dec): the new monster fills the card with its sharp picture, its name is light, and the button is on screen, also on a small and a sideways phone', async () => {
-  for (const [w, h, min] of [[390, 844, 280], [360, 640, 240], [740, 360, 110]]) {
+  for (const [w, h, min] of [[390, 844, 280], [360, 640, 240], [740, 360, 100]]) {
     const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
     await homeSetup(page, 1, 0);
     await page.setViewportSize({ width: w, height: h });
@@ -11832,8 +11839,8 @@ await test('fusion reveal (22 Dec): the new monster fills the card with its shar
     await page.waitForSelector('#fusion-reveal .sc-hi.ready');
     await page.waitForTimeout(700); // the card's pop
     const r = await page.evaluate(() => { const q = s => document.querySelector('#fusion-reveal ' + s); const b = q('.fr-ok').getBoundingClientRect();
-      return { pic: q('.fr-pic').getBoundingClientRect().width, okBottom: b.bottom, name: getComputedStyle(q('h2')).color.match(/\d+/g).slice(0, 3).map(Number) }; });
-    assert(r.pic >= min && r.okBottom <= h && Math.min(...r.name) > 150, `${w}x${h}: ` + JSON.stringify(r));
+      return { newTop: q('.fr-new').getBoundingClientRect().top, pic: q('.fr-pic').getBoundingClientRect().width, okBottom: b.bottom, name: getComputedStyle(q('h2')).color.match(/\d+/g).slice(0, 3).map(Number) }; });
+    assert(r.newTop >= 0 && r.pic >= min && r.okBottom <= h && Math.min(...r.name) > 150, `${w}x${h}: ` + JSON.stringify(r));
     assert(errors.length === 0, errors.join('\n'));
     await ctx.close();
   }

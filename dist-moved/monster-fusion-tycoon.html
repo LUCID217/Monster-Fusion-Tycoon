@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="08ad0d79ce" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="c891724e6d" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -274,7 +274,7 @@ h3 { font-size: 1rem; }
 #fusion-reveal .fr-pic { position: relative; width: min(100%, 46vh); aspect-ratio: 1; margin: 4px auto; }
 #fusion-reveal .fr-art, #fusion-reveal .fr-art svg { width: 100%; height: 100%; display: block; }
 #fusion-reveal .fr-art [data-tier], .show-card [data-tier] { display: none; } /* the text below says the fusion depth */
-@media (max-height: 420px) { #fusion-reveal .fr-pic { width: 36vh; } }
+@media (max-height: 420px) { #fusion-reveal .fr-pic { width: 32vh; } }
 #fusion-reveal h2 { font-size: 1.5rem; margin: 2px 0 6px; }
 #fusion-reveal .fr-dex { margin-top: 4px; }
 #fusion-reveal .fr-ok { margin-top: 10px; }
@@ -577,6 +577,8 @@ h3 { font-size: 1rem; }
 .hatch-result { animation: reveal .45s ease; }
 .hatch-result .art-big { width: 150px; height: 150px; margin: 0 auto; }
 .hatch-result .art-big svg { width: 100%; height: 100%; }
+/* A small upright phone: the card gives up its stat bars so the button stays on screen. */
+@media (max-height: 640px) { #hatch .show-card :is(.sc-bars, .sc-blurb) { display: none; } }
 /* A phone on its side: the monster's card on the left, its name and the button beside it. */
 @media (max-height: 480px) and (orientation: landscape) {
   #hatch { padding: 6px 20px; }

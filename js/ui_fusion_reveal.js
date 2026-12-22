@@ -306,7 +306,7 @@ function mount(colA, colB, label) {
   ov.addEventListener('pointerdown', e => {
     const el = performance.now() - o.phaseAt;
     if (o.phase === 'helix' && el >= o.timing.tapCloseAfterMs) teardown(o); // the fusion keeps running
-    else if (o.phase === 'card' && el >= R().cardMinMs) { tapShield(e, R().cardMinMs); teardown(o); o.done?.(true); } // the lift of this tap must not press what is underneath
+    else if (o.phase === 'card' && el >= R().cardMinMs) { tapShield(e); teardown(o); o.done?.(true); } // the lift of this tap must not press what is underneath
   });
   o.frame = now => frame(o, now);
   open = o;
