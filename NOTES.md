@@ -4,6 +4,16 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+## Playtest 23 December 2026 (branch `mft/playtest-2026-12-23`, from `b7556d1`)
+Eugene's notes, all on the 29 Dec release. No save version change (`battle.rival` is optional and tidied on load; schema 16 has not shipped).
+- **Soundtrack:** `js/music.js` (loops per screen, crossfade, menu sounds, Music on/off in the menu), `js/audio.js` (the one context and effects bus, moved out of `ui_fusion_reveal.js`), `assets/music/`, all composed by `tools/music/make_music.py`. Eugene approved the four tracks at 09:12. Nothing is fetched before the first touch; never precached.
+- **Sharp pictures:** the 256 px creature tier is now 512 px, and the 60 KB cap (which softened busy pictures by about a third) is a budget per size with a quality floor of 75. The masters were always sharp. Eggs 704 px; the seven full-screen paintings have a 1,620 px copy (`-hi`) for dense or large screens. `tools/audit_sharpness.mjs` lists any picture drawn larger than its file.
+- **Fusion Chamber:** one full-screen place (`.den-scene`): stands, helix between them, tray of every monster.
+- **World list:** the Meadow picture was stretched (`100% 100%`); now `cover`.
+- **Ring:** ADR 0023: XP once per rival, free next rival after a win, 5 skips a window then coins, essence or an ad, Risky wins pay double coins and XP.
+- **Home:** each island shows its own chest and cap; the button says "Collect all" with more than one island.
+- **Open:** Keepers bank without limit while playing (asked 09:40); a chest per element (needs art).
+
 ## 2026-12-22 · Review of the join (`mft/next-2026-12-22`)
 Fresh review of c1c0974: merge yes, 0 Critical/High. Fixed: a stuck ad frees the game on the first real tap after `breakTimeoutSec`; only the counter beats a warning (Guardian's Taunt out-won Bulwark); the goal toast waits for the fusion reveal; the counter closes on the rival's turn; showing the tab under an ad keeps the game paused. Open Lows: `suggestedGoal()` takes about 0.4 s on a slow phone with all 125 base species owned; keyboard focus after the lesson and result.
 

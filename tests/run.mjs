@@ -488,7 +488,8 @@ await test('hard rules: static source scan (CLAUDE.md rules 1, 6, 7)', async () 
     // Brief 094 (ADR 0017): net.js is the one network module, and only accounts.js may import it (never game logic).
     // Portal packages (20 Dec 2026): art.js may fetch its own picture pack files from the game's folder (same origin,
     // CREATURE_ART_DIR, like an <img>); any other fetch there still fails.
-    const netSrc = f === 'art.js' ? src.replace(/\bfetch\(`\$\{CREATURE_ART_DIR\}\/[^`]*`\)/g, '') : src;
+    const netSrc = f === 'art.js' ? src.replace(/\bfetch\(`\$\{CREATURE_ART_DIR\}\/[^`]*`\)/g, '')
+      : f === 'music.js' ? src.replace(/\bfetch\(MUSIC_FILES\[name\]\)/g, '') : src; // the game's own loops, same origin (23 Dec 2026)
     if (f !== 'net.js' && /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(netSrc)) fails.push(`${f}: network call outside net.js`);
     // Brief 096 (ADR 0018): payments.js too (the site's own payment functions), never game logic.
     if (f !== 'accounts.js' && f !== 'payments.js' && /from\s+['"]\.\/net\.js['"]|import\(\s*['"]\.\/net\.js/.test(src)) fails.push(`${f}: imports net.js (only accounts.js and payments.js may)`);
@@ -3110,7 +3111,7 @@ await test('sparring rewards: paid once per win, daily cap, losing costs nothing
     // Seeds the idle fighter (no taps) wins / loses.
     const outcome = s => Bt.simulateBattle(grown(placed), Bt.makeOpponent(grown(placed), s), s, {}).winner;
     const winSeeds = [], loseSeeds = [];
-    for (let s = 1; s < 600 && (winSeeds.length < paidNow + 2 || !loseSeeds.length); s++) (outcome(s) === 'you' ? winSeeds : loseSeeds).push(s);
+    for (let s = 1; s < 600 && (winSeeds.length < paidNow + 2 || !loseSeeds.length); s++) if (outcome(s) !== 'you') loseSeeds.push(s); else if (Sp.riskMult(placed, Bt.makeOpponent(grown(placed), s)) === 1) winSeeds.push(s); // plain wins: a risky one pays double
     // While fighting, the fighter earns nothing.
     const r = Sp.beginSpar(placed.id, winSeeds[0]);
     if (!r.ok) fails.push('beginSpar failed');
@@ -3119,9 +3120,9 @@ await test('sparring rewards: paid once per win, daily cap, losing costs nothing
     const c0 = S.resources.coins, e0 = S.resources.essence;
     const res = Sp.finishSpar(r.spar.id, {});
     if (res.winner !== 'you' || !res.reward) fails.push('win not paid ' + JSON.stringify(res));
-    const want = Sp.winReward(placed);
+    const want = Sp.winReward(placed, r.rival);
     if (S.resources.coins - c0 !== want.coins || S.resources.essence - e0 !== want.essence) fails.push('reward amount');
-    if (want.coins !== R.coinsBase + R.coinsPerTier * (placed.tier - 1)) fails.push('reward not from CONFIG');
+    if (want.coins !== (R.coinsBase + R.coinsPerTier * (placed.tier - 1)) * Sp.riskMult(placed, r.rival)) fails.push('reward not from CONFIG');
     if (Sp.finishSpar(r.spar.id, {}).ok || S.resources.coins - c0 !== want.coins) fails.push('settling twice paid twice');
     if (!(revenuePerSec(placed) > 0)) fails.push('fighter did not go back to earning');
     // The allowance: no more paid wins in this window once it is used.
@@ -3211,7 +3212,7 @@ await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves
 
 await test('ring results: a win is a party with the reward; a close fight cheers you on, never "lost"', async () => {
   const { page, ctx, errors } = await openPage();
-  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 20; (await import('/js/state.js')).S.battle.coached = true; });
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.limits.allowances.newRivals.refill = 99; (await import('/js/config.js')).CONFIG.battle.stepMs = 20; (await import('/js/state.js')).S.battle.coached = true; });
   await page.click('#tabs .tab[data-tab="ring"]');
   await page.click('#ring-roster button');
   await page.click('#btn-spar');
@@ -3225,7 +3226,7 @@ await test('ring results: a win is a party with the reward; a close fight cheers
     });
     if (!r.again) throw new Error('banner has no fight-again button');
     // Brief 058: both banners say what the fight gave in XP (a win 30, a close call 12; none past today's XP fights).
-    if (!(r.win ? /\+30 XP/ : /\+12 XP/).test(r.text) && !/No XP/.test(r.text)) throw new Error('banner has no XP line: ' + r.text);
+    if (!(r.win ? /\+(30|60) XP/ : /\+12 XP/).test(r.text) && !/No XP/.test(r.text)) throw new Error('banner has no XP line: ' + r.text);
     if (/\blos[et]\b|\bloss\b|defeat/i.test(r.text)) throw new Error('banner says lost/defeat: ' + r.text);
     if (r.win) { seen.win = true; if (!/Victory!/.test(r.text)) throw new Error('win banner: ' + r.text); }
     else { seen.close = true; if (!/So close|Nearly|Almost|What a fight|Good scrap|Great effort/.test(r.text) || !/Rematch/.test(r.text)) throw new Error('close banner: ' + r.text); }
@@ -5503,7 +5504,8 @@ await test('brief 058: fight XP: a win gives 30 and a loss 12, once per settled 
     const expectWin = Bt.simulateBattle(Cr.grown(f), Bt.makeOpponent(Cr.grown(f), 4242), 4242, {}).winner === 'you';
     const res = Sp.finishSpar(r.spar.id, {});
     if ((res.winner === 'you') !== expectWin) fails.push('settling should replay the grown fight');
-    const want = res.winner === 'you' ? X.win : X.loss;
+    const winXp = rv => X.win * Sp.riskMult(f, rv);
+    const want = res.winner === 'you' ? winXp(r.rival) : X.loss;
     if (res.xp.gained !== want || f.xpTotal !== want || S.battle.xpFights !== 1 || S.counters.xpEarned !== want) fails.push('first fight XP ' + JSON.stringify(res.xp));
     if (Sp.finishSpar(r.spar.id, {}).ok || f.xpTotal !== want) fails.push('settling twice paid XP twice');
     // Walking away gives nothing.
@@ -5514,7 +5516,7 @@ await test('brief 058: fight XP: a win gives 30 and a loss 12, once per settled 
     for (let s = 1; s <= 14; s++) {
       const g = Sp.beginSpar(f.id, 5000 + s); const x = Sp.finishSpar(g.spar.id, {});
       total += x.xp.gained; if (x.winner === 'you') wins++; else losses++;
-      if (x.xp.gained !== (x.winner === 'you' ? X.win : X.loss)) fails.push('fight ' + s + ' XP ' + x.xp.gained);
+      if (x.xp.gained !== (x.winner === 'you' ? winXp(g.rival) : X.loss)) fails.push('fight ' + s + ' XP ' + x.xp.gained);
     }
     if (S.battle.xpFights !== X.fullFightsPerDay || f.xpTotal !== total) fails.push(`after 15 fights: ${S.battle.xpFights} fights, xpTotal ${f.xpTotal} vs ${total}`);
     const g16 = Sp.beginSpar(f.id, 6001); const x16 = Sp.finishSpar(g16.spar.id, {});
@@ -5604,7 +5606,7 @@ await test('brief 058: cards show "Lv · rarity" (no tier); the creature window 
   const ring = (await page.textContent('#ring-pick')).replace(/\s+/g, ' ');
   const xpNote = (await page.textContent('#ring-xp')).replace(/\s+/g, ' ');
   assert(/Lv \d+/.test(ring) && !/\bT\d/.test(ring), `the Ring pick should show the level: ${ring.slice(0, 80)}`);
-  assert(/15\/15/.test(xpNote) && /\+30 XP/.test(xpNote) && /\+12/.test(xpNote), `the Ring should say how many XP fights are left: ${xpNote}`);
+  assert(/15\/15/.test(xpNote) && /\+(30|60) XP/.test(xpNote) && /\+12/.test(xpNote), `the Ring should say how many XP fights are left: ${xpNote}`);
   const lin = await page.evaluate(async () => {
     const { S, spend } = await import('/js/state.js');
     const { startFusion, tryResolveFusion } = await import('/js/fusion.js');
@@ -6263,18 +6265,19 @@ await test('ring lobby: the rival, its element and its big move show before the 
     const wrong = [...document.querySelectorAll('#ring-roster button')].filter(t => {
       const c = S.creatures[t.dataset.id];
       const want = C.overcomesTarget(c.element) === rival ? 'Advantage' : C.overcomesTarget(rival) === c.element ? 'Risky' : 'Even';
-      return t.querySelector('em').textContent !== want;
+      return t.querySelector('em').textContent.split(' ')[0] !== want;
     }).length;
     return { scout, rival, threat: C.CONFIG.battle.moves[C.CONFIG.battle.elementMoves[rival][1]].name, wrong, tiles: document.querySelectorAll('#ring-roster button').length,
       picked: document.querySelector('#ring-roster [aria-pressed="true"]').dataset.id, pick: document.getElementById('ring-pick').textContent.replace(/\s+/g, ' ') };
   });
   const a = await read();
   assert(a.rival && a.scout.includes(a.threat) && a.wrong === 0 && a.tiles >= 2, 'the lobby before a choice: ' + JSON.stringify(a));
-  assert(/Bulwark is the counter/.test(a.pick) && /Win: \d+/.test(a.pick) && /\+30 XP/.test(a.pick), 'the picked fighter: ' + a.pick);
+  assert(/Bulwark is the counter/.test(a.pick) && /Win: \d+/.test(a.pick) && /\+(30|60) XP/.test(a.pick), 'the picked fighter: ' + a.pick);
   await page.focus('#ring-roster button:nth-child(2)');
   await page.keyboard.press('Enter');
   const b = await read();
   assert(b.picked !== a.picked && b.scout.slice(0, 20) === a.scout.slice(0, 20) && b.rival === a.rival, 'choosing another fighter must keep the rival: ' + JSON.stringify(b));
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.limits.allowances.newRivals.refill = 99; (await import('/js/limits.js')).refillAllowance('newRivals'); });
   const seen = new Set([a.scout]);
   for (let i = 0; i < 6; i++) { await page.click('#ring-new-rival'); const r = await read(); seen.add(r.scout); assert(r.picked === b.picked && r.wrong === 0, 'New rival changed the fighter or left stale matchups'); }
   assert(seen.size > 2, 'New rival should change the draw');
@@ -12665,6 +12668,74 @@ await test('Fusion Chamber (23 Dec 2026): tap a stand then a monster, swap one p
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the chamber must not overflow sideways');
   const h = () => page.$eval('.den-stage', e => e.offsetHeight), h0 = await h(); await page.waitForTimeout(500);
   assert(await h() === h0, 'the helix must not stretch the stage');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('every rival teaches once (Eugene, 23 Dec 2026, ADR 0023): XP per rival, free next rival after a win, 5 skips, then coins, essence or an ad; a reload keeps the rival', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'), Sp = await import('/js/sparring.js'), L = await import('/js/limits.js'), G = await import('/js/growth.js'), { CONFIG } = await import('/js/config.js');
+    const fails = [], X = CONFIG.battle.xp, ids = Object.keys(S.creatures), f = S.creatures[ids[0]];
+    const fight = (seed, id = f.id) => { const b = Sp.beginSpar(id, seed); return Sp.finishSpar(b.spar.id, {}); };
+    const find = win => { for (let s = 1; s < 400; s++) { S.battle.xpFights = 0; f.level = 1; f.xp = 0; const r = fight(s); if ((r.winner === 'you') === win) return s; } return 0; };
+    // A win, then the same rival again: no XP, no XP fight used, still counted as a win.
+    const w = find(true); S.battle.rival = null; S.battle.xpFights = 0; f.level = 15;
+    const a = fight(w), used = S.battle.xpFights, wins = S.battle.wins, b = fight(w);
+    if (a.xp.gained + a.xp.toPool < X.win) fails.push('first win ' + JSON.stringify(a.xp));
+    if (b.winner === 'you' && (b.xp.gained || b.xp.toPool || !b.xp.spent || S.battle.xpFights !== used || S.battle.wins !== wins + 1)) fails.push('rematch ' + JSON.stringify(b.xp));
+    // Loss, loss, win: 12, 0, then the other 18.
+    // Risky (the rival's element beats the fighter's) pays double coins and XP on a win; losing and the rest don't change.
+    const ice = { id: 'z', element: 'frost', tier: 1 }, plain = Sp.winReward(ice, { element: 'tide' });
+    const E = (await import('/js/config.js')).ELEMENT_CYCLE, beats = E.find(e => Sp.riskMult(ice, { element: e }) > 1);
+    if (E.filter(e => Sp.riskMult(ice, { element: e }) > 1).length !== 1 || beats !== 'ember') fails.push('risky against ' + beats);
+    if (Sp.winReward(ice, { element: 'ember' }).coins !== plain.coins * 2 || Sp.winReward(ice, { element: 'ember' }).essence !== plain.essence || Sp.winReward(ice, { element: 'grove' }).coins !== plain.coins) fails.push('risky coins');
+    if (G.fightXpDue(true, 0, 2) !== X.win * 2 || G.fightXpDue(true, X.loss, 2) !== X.win * 2 - X.loss || G.fightXpDue(false, 0, 2) !== X.loss) fails.push('risky XP');
+    if (G.fightXpDue(false, 0) !== X.loss || G.fightXpDue(false, X.loss) !== 0 || G.fightXpDue(true, X.loss) !== X.win - X.loss || G.fightXpDue(true, X.win) !== 0) fails.push('due');
+    // Beaten: the next is free. Not beaten: five skips, then a price that rises, never charged when it can't be paid.
+    if (!Sp.newRivalOffer().free) fails.push('a beaten rival should free the next');
+    const left0 = L.allowanceLeft('newRivals'); Sp.nextRival();
+    if (L.allowanceLeft('newRivals') !== left0) fails.push('the free next rival used a skip');
+    let n = 0; while (Sp.newRivalOffer().left && n < 50) { Sp.nextRival(); n++; }
+    if (n !== 5) fails.push('skips ' + n);
+    const seed = Sp.currentRival().seed;
+    if (Sp.nextRival().ok || Sp.nextRival('relics').ok || Sp.currentRival().seed !== seed) fails.push('a skip with nothing to pay');
+    S.resources.coins = 100; if (Sp.nextRival('coins').ok || S.resources.coins !== 100) fails.push('too few coins');
+    S.resources.coins = 1000; S.resources.essence = 10;
+    if (!Sp.nextRival('coins').ok || Math.round(S.resources.coins) !== 800) fails.push('first price ' + S.resources.coins);
+    if (!Sp.nextRival('essence').ok || S.resources.essence !== 6) fails.push('second price ' + S.resources.essence);
+    L.refillAllowance('newRivals'); if (Sp.newRivalOffer().left !== 5) fails.push('an ad should refill all five');
+    fight(w); (await import('/js/save.js')).saveGame();
+    return { fails, rival: JSON.stringify(S.battle.rival) };
+  });
+  assert(!out.fails.length, out.fails.join(' | '));
+  await page.reload(); await page.waitForSelector('#tabs .tab');
+  assert(await page.evaluate(async () => JSON.stringify((await import('/js/state.js')).S.battle.rival)) === out.rival, 'a reload should keep the rival and what it has paid');
+  // The lobby says so: beaten, then skips left, then the ways to pay.
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.battle.tour.done = true; S.limits.newRivals.left = 1; Object.assign(S.resources, { coins: 9999, essence: 99 }); });
+  await page.click('#tabs .tab[data-tab="ring"]');
+  const label = () => page.$eval('#ring-scout', e => e.textContent.replace(/\s+/g, ' '));
+  assert(/Next rival/.test(await label()), 'after a win: ' + await label());
+  await page.click('#ring-new-rival'); assert(/New rival · 1 left/.test(await label()), await label());
+  await page.click('#ring-new-rival'); assert(await page.locator('[data-rival]').count() === 2 && /free ones in/.test(await label()), await label());
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the Ring overflows');
+  // A hand-made record is no rival.
+  const tidy = await page.evaluate(async () => { const Sv = await import('/js/save.js'); const { S } = await import('/js/state.js'); S.battle.rival = { seed: 'x', xp: 5 }; Sv.saveGame(); return true; });
+  await page.reload(); await page.waitForSelector('#tabs .tab');
+  assert(tidy && await page.evaluate(async () => { const r = (await import('/js/state.js')).S.battle.rival; return r === null || Number.isInteger(r.seed); }), 'a broken rival should be dropped');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('Ring ad (ADR 0023): the refill placement pays the skips back to full, twice a window, and nothing else', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const A = await import('/js/ads.js'), L = await import('/js/limits.js'), { S } = await import('/js/state.js');
+    const before = JSON.stringify(S.resources);
+    while (L.useAllowance('newRivals')) { /* spend them */ }
+    return { left: A.rewardLeft('rivals'), none: A.rewardedReady('rivals'), same: before === JSON.stringify(S.resources), essence: A.rewardLeft('essence') };
+  });
+  assert(out.left === 2 && out.none === false && out.same && out.essence === 3, JSON.stringify(out));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

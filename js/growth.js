@@ -56,15 +56,24 @@ export function xpFightsLeft() {
 }
 
 /**
- * XP for a settled fight, paid once from finishSpar() (which settles once). Uses one of today's full-XP fights;
- * after those, a fight gives no XP. Returns addXp()'s result plus { capped }, or { gained: 0, capped: true }.
+ * XP for a settled fight, paid once from finishSpar() (which settles once). `mult`: riskMult(). `had`: what this rival has already paid this
+ * fighter (ADR 0023): only the rest is paid, so a rematch after a win gives nothing and a win after a loss tops it up.
+ * A fight that pays uses one of today's full-XP fights; after those, a fight gives no XP. Returns addXp()'s result
+ * plus { capped, spent }: spent = this rival has no more XP for this fighter.
  */
-export function payFightXp(c, won) {
-  if (S.battle.xpFights >= CONFIG.battle.xp.fullFightsPerDay) return { gained: 0, toPool: 0, capped: true };
+export function payFightXp(c, won, had = 0, mult = 1) {
+  const due = fightXpDue(won, had, mult);
+  if (due <= 0) return { gained: 0, toPool: 0, capped: false, spent: true };
+  if (S.battle.xpFights >= CONFIG.battle.xp.fullFightsPerDay) return { gained: 0, toPool: 0, capped: true, spent: false };
   S.battle.xpFights++;
-  const amount = won ? CONFIG.battle.xp.win : CONFIG.battle.xp.loss;
+  const amount = due;
   S.counters.xpEarned += amount;
-  return { ...addXp(c, amount), capped: false };
+  return { ...addXp(c, amount), capped: false, spent: false };
+}
+
+/** XP a win (or a loss) still gives against a rival that has already paid `had`. `mult`: the win's risk bonus. */
+export function fightXpDue(won, had = 0, mult = 1) {
+  return Math.max(0, (won ? Math.round(CONFIG.battle.xp.win * mult) : CONFIG.battle.xp.loss) - had);
 }
 
 /** A fused child's share of its parents' lifetime XP, paid into the XP pool when the fusion resolves. */

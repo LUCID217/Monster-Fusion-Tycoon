@@ -3,7 +3,7 @@ import { storeGet, storeSet, saveGame } from 'save';
 import { muted, setMuted, onMuteChange } from 'sound';
 import { grant } from 'wallet';
 import { todayStr } from 'objectives';
-import { dayMayTurn } from 'limits';
+import { dayMayTurn, allowanceLeft, useAllowance, refillAllowance } from 'limits';
 import { devHost } from 'devflags';
 import { portalName, portalSdk, gameplayStart, gameplayStop } from 'portal';
 const WEB_SCRIPT = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
@@ -33,6 +33,7 @@ function todayRec() {
 export function rewardLeft(placement) {
   const spec = CONFIG.ads.rewarded[placement];
   if (!spec) return 0;
+  if (spec.allowance) return allowanceLeft(spec.allowance);
   return Math.max(0, spec.perDay - todayRec().used[placement]);
 }
 export function adFree() { return false; }
@@ -99,6 +100,13 @@ export function rewardedReady(placement) {
   return false;
 }
 function payReward(placement) {
+  const spec = CONFIG.ads.rewarded[placement];
+  if (spec.allowance) {
+    if (!useAllowance(spec.allowance)) return false;
+    refillAllowance(spec.refills);
+    saveGame();
+    return true;
+  }
   const r = todayRec();
   if (r.used[placement] >= CONFIG.ads.rewarded[placement].perDay) return false;
   if (!grant(placement, CONFIG.ads.rewarded[placement].amount, 'rewarded ad')) return false;

@@ -682,6 +682,11 @@ function cleanKeeperFields(state) {
   for (const c of Object.values(state.creatures)) c.favourite = c.favourite === true;
   if (!isDexKey(state.target) || Object.prototype.hasOwnProperty.call(state.discovered, state.target)) state.target = null;
   state.battle.coached = state.battle.coached === true;
+  // The Ring's rival (ADR 0023): anything but a whole record is no rival, and the next visit meets a new one.
+  const r = state.battle.rival;
+  const whole = isPlainObject(r) && Number.isInteger(r.seed) && r.seed >= 0 && r.seed <= 0xffffffff && isPlainObject(r.xp);
+  state.battle.rival = !whole ? null : { seed: r.seed, beaten: r.beaten === true,
+    xp: Object.fromEntries(Object.entries(r.xp).filter(([id, n]) => state.creatures[id] && Number.isInteger(n) && n > 0)) };
   delete state.items;
 }
 

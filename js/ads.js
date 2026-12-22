@@ -17,7 +17,7 @@ import { storeGet, storeSet, saveGame } from './save.js';
 import { muted, setMuted, onMuteChange } from './sound.js';
 import { grant } from './wallet.js';
 import { todayStr } from './objectives.js';
-import { dayMayTurn } from './limits.js';
+import { dayMayTurn, allowanceLeft, useAllowance, refillAllowance } from './limits.js';
 import { devHost } from './devflags.js';
 import { portalName, portalSdk, gameplayStart, gameplayStop } from './portal.js';
 
@@ -51,10 +51,11 @@ function todayRec() {
   return r;
 }
 
-/** Rewarded ads of `placement` the keeper may still watch today. */
+/** Rewarded ads of `placement` the keeper may still watch today (or, for one tied to an allowance, in this window: ADR 0023). */
 export function rewardLeft(placement) {
   const spec = CONFIG.ads.rewarded[placement];
   if (!spec) return 0;
+  if (spec.allowance) return allowanceLeft(spec.allowance);
   return Math.max(0, spec.perDay - todayRec().used[placement]);
 }
 
@@ -146,6 +147,13 @@ export function rewardedReady(placement) {
 }
 
 function payReward(placement) {
+  const spec = CONFIG.ads.rewarded[placement];
+  if (spec.allowance) {
+    if (!useAllowance(spec.allowance)) return false;
+    refillAllowance(spec.refills);
+    saveGame();
+    return true;
+  }
   const r = todayRec();
   if (r.used[placement] >= CONFIG.ads.rewarded[placement].perDay) return false;
   if (!grant(placement, CONFIG.ads.rewarded[placement].amount, 'rewarded ad')) return false; // a placement is the currency it pays

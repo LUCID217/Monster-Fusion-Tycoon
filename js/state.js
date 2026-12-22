@@ -68,6 +68,7 @@ export function freshState() {
       xpFights: 0,        // v11: fights today that gave XP (capped by CONFIG.battle.xp.fullFightsPerDay)
       active: null,       // { id, creatureId, seed, startedAt } while a fight is on; that creature earns nothing
       coached: false,     // v16: the Ring's coached first fight has been had
+      rival: null,        // { seed, beaten, xp: { creatureId: XP already paid } }: the rival in the lobby (ADR 0023; tidied on load)
       tour: { done: false, step: 0, base: null }, // Cinder's Ring tour (v9+): shown on the first Ring visit
     },
     moneyHints: {         // brief 053: Cinder's one-time "what is this currency?" hint, shown once each (ui_money.js).

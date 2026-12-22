@@ -170,6 +170,8 @@ export function showHelp({ money = null } = {}) {
       the counter. An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
       <p>Want another go at it? After a close call tap <b>Practise the counter</b>: the first warning waits for you.</p>
       <p>Wins pay ${COIN} and ${ESS} while you have a paid win: ${allowanceRefillText('paidWins')}. Losing costs nothing.
+      Each rival teaches a fighter one win's XP, so keep meeting new ones: beat a rival and the next is free, or skip one
+      (${allowanceRefillText('newRivals')}).
       A creature earns nothing in its habitat while it fights.</p>`)}
     ${CONFIG.ui.sharing ? sec('📤 Sharing', `
       <p>Tap a creature, then 📤 Share, to send it to a friend. Import a friend's creature at the bottom of the Bestiary.</p>`) : ''}

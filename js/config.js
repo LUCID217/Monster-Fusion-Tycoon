@@ -354,7 +354,13 @@ export const CONFIG = {
       win: 30,
       loss: 12,                 // taking part counts; walking away gives nothing
       fullFightsPerDay: 15,     // fights a day (all creatures together) that give XP; after that, fights are for fun
-    },
+    },                          // One rival never pays a fighter more than one win's XP (Eugene, 23 Dec 2026; ADR 0023)
+    // A win against a rival whose element beats the fighter's pays more coins and XP (Eugene, 23 Dec 2026). Simulated win
+    // rates, level 1 to 12: Advantage 95-99%, Even 65-94%, Risky 14-71%. Losing still pays the plain `xp.loss`.
+    riskyWinMult: 2,
+    // New rivals (ADR 0023): beating a rival brings the next one free. Skipping one uses CONFIG.limits.allowances.newRivals;
+    // with none left a skip costs coins or essence, each one dearer than the last until the 4-hour window turns.
+    newRival: { coins: 200, essence: 2 }, // price of the first bought skip; the nth costs n times this
     // Traits as battle passives. Boons help, burdens hurt (biome traits stay habitat-only).
     traitPassives: {
       prodigy:    { damageMult: 1.10, desc: '+10% damage' },
@@ -496,6 +502,9 @@ export const CONFIG = {
       buyEssence:     { refill: 10, periodSeconds: 14400, maxStoredRefills: 2 }, // coins → essence per window (holds 20)
       collectEssence: { refill: 2,  periodSeconds: 14400, maxStoredRefills: 2 }, // Collect's essence, 1 a press (holds 4)
       paidWins:       { refill: 1,  periodSeconds: 14400, maxStoredRefills: 2 }, // Ring wins that pay (holds 2; was 5 a day)
+      newRivals:      { refill: 5,  periodSeconds: 14400, maxStoredRefills: 1 }, // free skips of a rival you haven't beaten
+      boughtRivals:   { refill: 20, periodSeconds: 14400, maxStoredRefills: 1 }, // skips bought this window (sets the price)
+      rivalAds:       { refill: 2,  periodSeconds: 14400, maxStoredRefills: 1 }, // ads that refill newRivals
       buyRelic:       { refill: 1,  periodSeconds: 43200, maxStoredRefills: 1 }, // coins → relic: 1 per 12 hours, holds 1
     },
   },
@@ -575,6 +584,7 @@ export const CONFIG = {
     },
     rewarded: {                 // fixed rewards only: never eggs, fusion rolls, radiant eggs or relics from an ad
       essence: { amount: 10, perDay: 3 },
+      rivals: { allowance: 'rivalAds', refills: 'newRivals' }, // watch an ad: the free skips back to full (ADR 0023)
     },
     interstitial: {
       everyNthBreak: 3,         // at most every 3rd natural break (a closed Ring result or fusion reveal)

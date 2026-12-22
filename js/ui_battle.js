@@ -21,14 +21,14 @@ import {
   movesOf, makeOpponent, matchupMult,
 } from './battle.js';
 import {
-  beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, isCoached, setCoached,
+  beginSpar, currentRival, newRivalOffer, nextRival, rivalXpFor, riskMult, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, isCoached, setCoached,
 } from './sparring.js';
 import { allowanceText, refillsInMs, spanText, clockBehind, CLOCK_MOVED_BACK } from './limits.js';
 import { saveGame } from './save.js';
-import { breakPoint } from './ui_ads.js'; // ADR 0020
+import { canAfford } from './wallet.js';
+import { breakPoint, adButtonHtml, onAdButton } from './ui_ads.js'; // ADR 0020
 import { displayName, grown, levelOf, xpToNext } from './creature.js';
 import { xpFightsLeft } from './growth.js';
-import { freshSeed } from './rng.js';
 import { resolveCreatureArt } from './art.js';
 import { mirrorInRing } from './art_facing.js';
 import { reducedMotion, playNotes } from './ui_fusion_reveal.js';
@@ -37,7 +37,6 @@ registerTab('ring', renderLobby);
 
 // What the lobby shows (never saved): the picked fighter and the seed of the rival on offer.
 let pickedId = null;
-let rivalSeed = freshSeed();
 
 // Cinder's Ring tour registers itself here (ui_tutorial.js; this module never imports it).
 let ringVisitHook = null; // called whenever the Ring tab renders
@@ -61,7 +60,7 @@ function renderLobby(panel) {
   }
   const fighter = S.creatures[pickedId] || creatures[0];
   pickedId = fighter.id;
-  const rival = makeOpponent(grown(fighter), rivalSeed);
+  const rivalSeed = currentRival().seed, rival = makeOpponent(grown(fighter), rivalSeed);
   const railAt = panel.querySelector('#ring-roster')?.scrollLeft;
   const key = `${cardsKey(creatures)}|${pickedId}|${rivalSeed}`;
   if (tabHTML(panel, lobbyHtml(creatures, fighter, rival), true, key)) return; // a tick keeps unchanged markup
@@ -78,13 +77,32 @@ function renderLobby(panel) {
     panel.querySelector('#ring-roster [aria-pressed="true"]')?.focus({ preventScroll: true });
   });
   panel.querySelector('#ring-card').addEventListener('click', () => showCreatureModal(fighter));
-  panel.querySelector('#ring-new-rival').addEventListener('click', () => {
-    rivalSeed = freshSeed();
-    renderLobby(panel);
-    panel.querySelector('#ring-new-rival').focus({ preventScroll: true });
-  });
+  panel.querySelectorAll('[data-rival]').forEach(b => b.addEventListener('click', () => { bringRival(b.dataset.rival || null); document.querySelector('#ring-new-rival')?.focus({ preventScroll: true }); }));
+  panel.querySelector('#ring-rival-more [data-ad]')?.addEventListener('click', () => onAdButton('rivals'));
   panel.querySelector('#btn-spar').addEventListener('click', () => startFight(fighter.id, { coach: !isCoached() }));
   panel.querySelector('#btn-practise').addEventListener('click', () => startFight(fighter.id, { coach: true }));
+}
+
+/** Bring the next rival into the lobby (free after a win, else a skip or `pay`). True when a new one is there. */
+function bringRival(pay = null) {
+  const res = nextRival(pay);
+  if (!res.ok) { toast(res.why, 'bad'); return false; }
+  saveGame();
+  renderResources();
+  renderActiveTab();
+  return true;
+}
+
+/** The new-rival button, with what it costs; with no free skip left, every way to get another (ADR 0023). */
+function newRivalHtml() {
+  const o = newRivalOffer();
+  if (o.free) return `<button id="ring-new-rival" class="primary" data-rival="">Next rival · beaten!</button>`;
+  if (o.left) return `<button id="ring-new-rival" class="ghost" data-rival="">New rival · ${o.left} left</button>`;
+  const when = clockBehind() ? `on hold, ${CLOCK_MOVED_BACK}` : `in ${spanText(refillsInMs('newRivals'))}`;
+  const buy = (k, icon) => `<button ${k === 'coins' ? 'id="ring-new-rival" ' : ''}class="ghost" data-rival="${k}" ${canAfford({ [k]: o.price[k] }) ? '' : 'disabled'}>${fmt(o.price[k])} ${icon}</button>`;
+  return `<div id="ring-rival-more"><small>Beat this rival and the next one is free. Or bring a new one:</small>
+    <div class="row">${o.price ? buy('coins', COIN) + buy('essence', ESS) : ''}</div>
+    ${adButtonHtml('rivals')}<small class="dim">${CONFIG.limits.allowances.newRivals.refill} free ones ${when}</small></div>`;
 }
 
 function lobbyHead() {
@@ -105,7 +123,7 @@ function lobbyHtml(creatures, fighter, rival) {
         <span class="rg-label">Wild rival · ${elementLabel(rival)}</span>
         <b class="rg-name">${nameOf(rival)}</b>
         <span>Big move: ${threat.icon} <b>${threat.name}</b> <span class="dim">(${moveTag(threat.id)})</span></span>
-        <button id="ring-new-rival" class="ghost">New rival</button>
+        ${newRivalHtml()}
       </div>
     </div>
     <h3>Choose your fighter</h3>
@@ -116,7 +134,7 @@ function lobbyHtml(creatures, fighter, rival) {
       <p><b class="gold">${moveInfoFor(fighter, counter).name}</b> is the counter: it ${answerText(counter)}.
         ${isCoached() ? `Keep ${cost} energy ready for it.` : 'The first warning waits for you, so you can try it.'}</p>
       <button id="btn-spar" class="primary">Start sparring</button>
-      <div class="rg-rewards" id="ring-rewards">${rewardsLine(fighter)}</div>
+      <div class="rg-rewards" id="ring-rewards">${rewardsLine(fighter, rival)}</div>
     </div>
     <details class="rg-rules"><summary>Rules and rewards</summary>${rulesHtml()}</details>
   </div>`;
@@ -124,16 +142,22 @@ function lobbyHtml(creatures, fighter, rival) {
 
 function tileHtml(c, on, rival) {
   const edge = matchupMult(c.element, rival.element);
-  const [cls, word] = edge > 1 ? ['good', 'Advantage'] : edge < 1 ? ['bad', 'Risky'] : ['dim', 'Even'];
+  const [cls, word] = edge > 1 ? ['good', 'Advantage'] : edge < 1 ? ['bad', `Risky ×${CONFIG.battle.riskyWinMult}`] : ['dim', 'Even'];
   return `<button data-id="${esc(c.id)}" aria-pressed="${on}"><span class="rg-art"></span>
     <b>${nameOf(c)}</b><small>${elementLabel(c)} · ${levelText(c)}</small><em class="${cls}">${word}</em></button>`;
 }
 
-function rewardsLine(fighter) {
-  const X = CONFIG.battle.xp;
-  const pay = winReward(fighter);
+/** What this fighter can still learn from this rival. */
+function xpLine(fighter, rival) {
+  if (xpFightsLeft() <= 0) return 'today\'s XP is all earned';
+  const { win, loss } = rivalXpFor(fighter, rival);
+  return win <= 0 ? 'no more XP from this rival: meet a new one' : loss > 0 ? `+${win} XP (or +${loss} for trying)` : `+${win} XP if you win this time`;
+}
+
+function rewardsLine(fighter, rival) {
+  const pay = winReward(fighter, rival), risky = riskMult(fighter, rival) > 1;
   const coins = paidWinsLeft() > 0 ? `Win: ${fmt(pay.coins)} ${COIN} + ${pay.essence} ${ESS}` : `Next paid win ${refillText()}`;
-  return `${coins} · ${xpFightsLeft() > 0 ? `+${X.win} XP (or +${X.loss} for trying)` : 'today\'s XP is all earned'}`;
+  return `${risky ? `<b class="gold">Risky: a win pays ×${CONFIG.battle.riskyWinMult}</b><br>` : ''}${coins} · ${xpLine(fighter, rival)}`;
 }
 
 function rulesHtml() {
@@ -141,12 +165,14 @@ function rulesHtml() {
   return `<p>Basic moves fire on their own and charge your energy. Tap an action to use it on your next turn; tap it
       again to change your mind. When the rival glows with a warning, your counter lights up: used in time, it stops the
       big move and leaves the rival exposed for extra damage.</p>
-    <p>An element that beats the other hits ×${CONFIG.battle.overcomeMult}. The rival always matches your fighter's level.
+    <p>An element that beats the other hits ×${CONFIG.battle.overcomeMult}. Win a Risky fight and it pays ×${CONFIG.battle.riskyWinMult} coins and XP. The rival always matches your fighter's level.
       While it spars, your fighter earns nothing on its island. Not winning costs nothing.</p>
     <p id="ring-paid">Paid wins: <b>${allowanceText('paidWins')}</b></p>
     <p id="ring-xp">${xpFightsLeft() > 0
       ? `Fights that give XP today: <b>${xpFightsLeft()}/${X.fullFightsPerDay}</b> (a win +${X.win} XP, a close call +${X.loss})`
       : `All ${X.fullFightsPerDay} XP fights used today. XP comes back tomorrow.`}</p>
+    <p>Each rival has one win's XP to teach each fighter. Beat it and the next rival is free; to skip one you haven't beaten
+      you have ${CONFIG.limits.allowances.newRivals.refill} free goes every 4 hours.</p>
     <button id="btn-practise" class="ghost">Spar with a practice pause</button>`;
 }
 
@@ -167,7 +193,7 @@ export function actionsOf(c) {
  * Open a fight. `rival` (with its `seed`) is a rematch against the same rival; `coach` makes the first warning a lesson.
  * One view object `v` holds what the screen is doing; the fight itself is v.b (battle.js).
  */
-function startFight(creatureId, { seed = rivalSeed, rival = null, coach = false } = {}) {
+function startFight(creatureId, { seed = currentRival().seed, rival = null, coach = false } = {}) {
   const started = beginSpar(creatureId, seed, { rival, coach });
   if (!started.ok) { toast(started.why, 'bad'); return; }
   saveGame();
@@ -480,6 +506,7 @@ function settle(v) {
   mountArt(part(v, '.rg-art'), S.creatures[v.creatureId]);
   const again = coach => startFight(v.creatureId, { seed: v.seed, rival: v.rival, coach });
   part(v, '#fight-again').addEventListener('click', () => again(!isCoached()));
+  part(v, '#fight-next')?.addEventListener('click', () => { if (bringRival()) closeModal(); });
   part(v, '#fight-practise')?.addEventListener('click', () => again(true));
   // Closing the result is a natural break (ADR 0020): an interstitial may show there, never before a rematch or practice.
   part(v, '#fight-leave').addEventListener('click', () => { closeModal(); breakPoint('ring'); });
@@ -502,9 +529,10 @@ function resultHtml(v, res, won) {
       <p id="fight-tip">${won ? winLine(b) : tipHtml(v, close)}</p>
     </div>
     <div class="rg-result-actions">
-      <button id="fight-again" class="primary">Rematch</button>
+      ${won ? '<button id="fight-next" class="primary">Next rival</button>' : ''}
+      <button id="fight-again" ${won ? '' : 'class="primary"'}>Rematch${won && !res.xp.capped ? ' (no XP)' : ''}</button>
       ${won ? '' : '<button id="fight-practise">Practise the counter</button>'}
-      <button id="fight-leave">Change fighter or rival</button>
+      <button id="fight-leave">Back to the Ring</button>
     </div>
   </div>`;
 }
@@ -525,6 +553,7 @@ function tipHtml(v, close) {
 /** What the fight's XP did (brief 058): XP gained, the bar to the next level, a level-up, a new stage. */
 function xpHtml(c, xp) {
   const X = CONFIG.battle.xp;
+  if (xp.spent) return '<div class="rg-xp" id="fight-xp">No more XP from this rival. Meet a new one!</div>';
   if (xp.capped) return `<div class="rg-xp" id="fight-xp">No XP: today's ${X.fullFightsPerDay} XP fights are used.</div>`;
   const level = levelOf(c) ?? 1, need = xpToNext(level);
   const up = xp.to > xp.from ? ` · <b class="gold">Level up! Lv ${xp.to}</b>${xp.stageUp ? ` <b class="gold">Now a ${xp.stageUp}!</b>` : ''}` : '';

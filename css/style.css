@@ -1664,7 +1664,7 @@ h2, .hatch-title { color:#fff1c6; font-family:var(--font-display); font-size:1.3
 .hm-top .hm-name b { font-size:clamp(1.18rem,5.8vw,1.85rem); color:#fff2c7; text-shadow:0 2px #98501c,0 4px 5px #001431; }
 .hm-top .hm-rate:not(.bad) { color:#fff5da; margin-top:4px; font-size:.95rem; }
 .hm-chip, .hm-nav { background:linear-gradient(#335284e6,#102954ee); border:1px solid #b9daf37a; padding:4px; box-shadow:inset 0 1px #fff3,0 3px 8px #01163459; }
-#hm-zones { position:absolute; left:50%; transform:translateX(-50%); top:calc(3% + 59px); padding:6px 15px; z-index:250; }
+#hm-zones { position:absolute; left:50%; transform:translateX(-50%); top:calc(3% + 74px); padding:6px 15px; z-index:250; }
 .hm-nav { top:66%; height:48px; margin-top:-24px; }
 #btn-collect.hm-collect { top:auto; bottom:5%; width:max-content; min-width:64%; max-width:88%; padding:10px 16px 10px 42px; border-radius:22px; font:700 clamp(1.25rem,6vw,1.65rem) var(--font-display); transform:translateX(-50%); }
 #btn-collect.hm-collect::before { position:absolute; left:-16px; top:50%; transform:translateY(-50%); width:64px; height:64px; background-position:100% 100%; filter:drop-shadow(0 3px 3px #78310088); }
@@ -1782,9 +1782,9 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 .dex-cell.unfound { cursor:pointer; }
 .dex-cell.unfound:focus-visible { outline:3px solid var(--brass); outline-offset:1px; }
 .dex-cell.goal { border:2px solid #ffdf92; color:#ffdf92; box-shadow:0 0 10px #ffb43e80; }
-#hm-goal { position:absolute; left:50%; transform:translateX(-50%); top:calc(3% + 110px); max-width:72%; padding:6px 15px; z-index:250; border-color:#ffdb8eaa; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#hm-goal { position:absolute; left:50%; transform:translateX(-50%); top:calc(3% + 125px); max-width:72%; padding:6px 15px; z-index:250; border-color:#ffdb8eaa; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #hm-goal small { color:#ffe2a0; }
-@media (max-height:480px) { #hm-goal { left:0; transform:none; max-width:31%; top:calc(3% + 59px); } }
+@media (max-height:480px) { #hm-goal { left:0; transform:none; max-width:31%; top:calc(3% + 74px); } }
 
 /* The Fusion Chamber (Eugene 23 Dec 2026: "physically inside of the fusion chamber"). One full-screen painting, the parents
    standing either side of the rune circle, the helix alive between them, and every monster in one tray to flick through. */
@@ -1836,3 +1836,10 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
     --zone-ember:url(../assets/ui/zone-ember-hi.webp); --zone-stone:url(../assets/ui/zone-stone-hi.webp); --zone-frost:url(../assets/ui/zone-frost-hi.webp); --zone-tide:url(../assets/ui/zone-tide-hi.webp); --zone-grove:url(../assets/ui/zone-grove-hi.webp); }
 }
 .den-tray { padding:8px 10px 0; border-radius:16px; background:#0a214799; }
+
+/* The Ring's new-rival options once the free skips are gone (ADR 0023). */
+#ring-rival-more { display:grid; gap:6px; width:100%; }
+#ring-rival-more .row { gap:6px; flex-wrap:wrap; }
+#ring-rival-more button { min-height:44px; }
+.hm-rate small { display:block; font-size:.74rem; color:#ffe2a0; }
+.hm-rate small.full { color:#ffb9a6; font-weight:700; }

@@ -161,3 +161,8 @@ export function allowanceRefillText(key) {
   const every = `${a.refill} every ${a.periodSeconds / 3600} hours`;
   return a.maxStoredRefills > 1 ? `${every}, up to ${allowanceCap(key)} saved up` : every;
 }
+
+/** Fill allowance `key` back up to its cap (a rewarded ad, ADR 0023). */
+export function refillAllowance(key, now = Date.now()) {
+  slot(key, now).left = allowanceCap(key);
+}

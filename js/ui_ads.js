@@ -32,6 +32,7 @@ export function breakPoint(name) { return api ? api.breakPoint(name) : Promise.r
 
 /** The reward first, then the ad, then how many are left today. */
 function rewardText(placement) {
+  if (placement === 'rivals') return `${CONFIG.limits.allowances.newRivals.refill} new rivals`;
   return `+${fmt(CONFIG.ads.rewarded[placement].amount)} ${ESS}`;
 }
 
@@ -40,7 +41,7 @@ export function adButtonHtml(placement, extraClass = '') {
   if (!rewardedReady(placement)) return '';
   const left = api.rewardLeft(placement);
   const how = adFree() ? 'free with your pass' : 'watch an ad';
-  return `<button class="ad-reward ${extraClass}" data-ad="${placement}">${rewardText(placement)} · ${how} <span class="dim">(${left} left today)</span></button>`;
+  return `<button class="ad-reward ${extraClass}" data-ad="${placement}">${rewardText(placement)} · ${how} <span class="dim">(${left} left${CONFIG.ads.rewarded[placement].allowance ? '' : ' today'})</span></button>`;
 }
 
 /** The keeper tapped a reward button (data-ad). */

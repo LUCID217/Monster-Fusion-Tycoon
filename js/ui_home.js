@@ -355,7 +355,7 @@ function upgradePicture(box, c) {
 function patch(hid) {
   const btn = host.querySelector('#btn-collect');
   const inChests = Math.floor(chestsTotal());
-  const label = `Collect ${COIN} ${fmt(inChests)}`;
+  const label = `${S.habitatOrder.length > 1 ? 'Collect all' : 'Collect'} ${COIN} ${fmt(inChests)}`;
   if (btn && btn.dataset.label !== label) { btn.dataset.label = label; btn.innerHTML = label; }
   if (btn) btn.disabled = inChests < 1;
   const staffs = host.querySelector('#hm-staffs'), sh = staffHtml(hid);
@@ -364,7 +364,8 @@ function patch(hid) {
   if (up) hire.disabled = !(keeperUnlocked() && canPay(up));
   const { net } = habitatPerSec(S.habitats[hid]);
   const rate = host.querySelector('#hm-rate');
-  const r = `${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))} ${COIN}/min`;
+  const pool = Math.floor(S.habitats[hid].pool || 0), cap = chestCap(S.habitats[hid]);
+  const r = `${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))} ${COIN}/min<small class="${pool >= cap ? 'full' : ''}">Chest ${fmt(pool)} / ${fmt(cap)}${pool >= cap ? ' · full' : ''}</small>`;
   if (rate && rate.dataset.r !== r) { rate.dataset.r = r; rate.innerHTML = r; rate.classList.toggle('bad', net < 0); }
 }
 
