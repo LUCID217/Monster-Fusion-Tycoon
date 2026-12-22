@@ -37,6 +37,7 @@ import './ui_card.js';    // registers the showcase card into ui.js (briefs 047,
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js';
+import { wireMusic } from './music.js';   // the soundtrack and the menu sounds
 import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
 import { startEtsao } from './etsao.js';  // ETSAO core: frame-time tiers, idle capping
 import { initPortal, gameplayStart, portalName } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
@@ -232,6 +233,7 @@ function boot() {
 
   mountCurrencyIcons();
   wireMute();
+  wireMusic();
   initDevKit();
   registerOfflineCache();
   renderResources();

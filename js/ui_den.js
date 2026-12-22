@@ -12,16 +12,19 @@ import { isTrained } from './goal.js';
 import { isFavourite, FAVOURITE_WHY } from './favourite.js';
 import { classRecipeTableHtml, elementCycleHtml } from './ui_help.js';
 import {
-  registerTab, tabHTML, cardsKey, creatureCard, showCreatureModal, fmt, esc, toast, confirmModal, renderResources, renderActiveTab, warmSoon, currentTab, COIN, ESS, REL } from './ui.js';
+  registerTab, tabHTML, cardsKey, creatureCard, mountArt, levelText, showCreatureModal, fmt, esc, toast, confirmModal, renderResources, renderActiveTab, warmSoon, currentTab, COIN, ESS, REL } from './ui.js';
 import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf, speciesName } from './creature.js';
 import { saveGame } from './save.js';
 import { breakPoint } from './ui_ads.js';
+import { sfx } from './music.js';
 import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix, reducedMotion } from './ui_fusion_reveal.js';
 
 registerTab('den', render);
 
 // Den-local selection state (not saved — it's just UI).
 let pickA = null, pickB = null;
+let slotAt = 'a';        // the stand the next tapped monster goes to (tap a stand to choose it)
+let trayAt = 0;          // how far along the tray is scrolled, kept when the chamber redraws
 let queuedReveal = null; // { id, isNew }: a fusion that resolved off the den plays its reveal when the den opens
 let sortBy = 'newest';   // roster sort: newest | level | tier | rarity | power
 let filterEl = '';       // roster element filter ('' = all)
@@ -61,8 +64,8 @@ function render(panel) {
   const a = pickA ? S.creatures[pickA] : null;
   const b = pickB ? S.creatures[pickB] : null;
 
-  let costHtml = `<span class="dim">${!a && !b ? 'Tap two creatures below to pick the parents.'
-    : 'Now pick a second creature.'} Tap a parent again to remove it.</span>`;
+  if (a && !b) slotAt = 'b'; else if (b && !a) slotAt = 'a';
+  let costHtml = `<span class="dim">${!a && !b ? 'Tap two monsters below to pick the parents.' : 'Now pick a second monster.'}</span>`;
   let fuseBtn = '';
   if (a && b) {
     const check = canFuse(a, b);
@@ -77,28 +80,26 @@ function render(panel) {
     }
   }
 
+  const oldTray = panel.querySelector('#den-roster');
+  if (oldTray) trayAt = oldTray.scrollLeft;
+  const stand = (id, c, n) => `<div class="den-slot ${c ? 'filled' : ''} ${slotAt === id ? 'active' : ''}" id="den-${id}" role="button" tabindex="0" aria-label="${c ? `Parent ${n}: ${esc(displayName(c))}. Tap to send it back` : `Parent ${n}: empty`}">
+          ${c ? `<div class="den-mon"></div><div class="den-plate"><b>${esc(displayName(c))}</b><small>${levelText(c)}</small></div>`
+    : `<span class="tw-egg"></span><span class="den-plate">Parent ${n}</span>`}</div>`;
   if (tabHTML(panel, `
-    <div class="section">
-      <h2><i class="tw-icon" data-tab="den"></i> Fusion Chamber</h2>
-      <div class="den-stage">
-        <div class="den-slot ${a ? 'filled' : ''}" id="den-a">${a ? '' : '<span class="tw-egg"></span>Parent 1'}</div>
-        <div class="den-x">+</div>
-        <div class="den-slot ${b ? 'filled' : ''}" id="den-b">${b ? '' : '<span class="tw-egg"></span>Parent 2'}</div>
+    <div class="den-scene">
+      <h2 class="den-title"><i class="tw-icon" data-tab="den"></i> Fusion Chamber</h2>
+      <div class="den-stage ${a && b ? 'ready' : ''}">
+        ${stand('a', a, 1)}
+        <div class="den-x" aria-hidden="true"><canvas class="den-core"></canvas></div>
+        ${stand('b', b, 2)}
       </div>
       <div class="den-result">${costHtml}${fuseBtn ? `<div style="margin-top:10px">${fuseBtn}</div>` : ''}</div>
-      ${a && b ? '' : `<details class="den-rules" style="margin-top:10px">
-        <summary class="dim" style="cursor:pointer">📜 How fusion decides element, body and class</summary>
-        ${elementCycleHtml()}
-        ${classRecipeTableHtml()}
-      </details>`}
-    </div>
-    <div class="section">
-      <div class="row spread">
-        <h3 style="margin:0">Your creatures <span class="dim">(${roster.length})</span></h3>
-        <div class="row">
+      <div class="den-tray">
+        <div class="den-tray-head">
+          <h3>Monsters <span class="dim">${roster.length}</span></h3>
           <select id="den-sort" title="Sort roster">
             ${['newest', 'level', 'tier', 'rarity', 'power'].map(k =>
-              `<option value="${k}" ${sortBy === k ? 'selected' : ''}>Sort: ${k === 'tier' ? 'fusion depth' : k}</option>`).join('')}
+              `<option value="${k}" ${sortBy === k ? 'selected' : ''}>${{ newest: 'Newest', level: 'Level', tier: 'Fusion depth', rarity: 'Rarity', power: 'Power' }[k]}</option>`).join('')}
           </select>
           <select id="den-filter" title="Filter by element">
             <option value="">All elements</option>
@@ -106,17 +107,33 @@ function render(panel) {
               `<option value="${k}" ${filterEl === k ? 'selected' : ''}>${e.icon} ${e.label}</option>`).join('')}
           </select>
         </div>
+        <div class="card-grid" id="den-roster">
+          ${roster.length < 2 ? '<div class="dim">You need at least two creatures. Hatch eggs in the Shop.</div>' : ''}
+        </div>
       </div>
-      <div class="card-grid" id="den-roster" style="margin-top:10px">
-        ${roster.length < 2 ? '<div class="dim">You need at least two creatures. Hatch eggs in the Shop.</div>' : ''}
-      </div>
-    </div>`, true, `${cardsKey(roster)}|${pickA}|${pickB}`)) return; // launch fixes M3: a tick keeps unchanged markup and cards
+      ${a && b ? '' : `<details class="den-rules">
+        <summary>📜 How fusion decides element, body and class</summary>
+        ${elementCycleHtml()}
+        ${classRecipeTableHtml()}
+      </details>`}
+    </div>`, true, `${cardsKey(roster)}|${pickA}|${pickB}|${slotAt}`)) return; // launch fixes M3: a tick keeps unchanged markup and cards
 
-  // Selected parents in the stage slots.
-  if (a) panel.querySelector('#den-a').appendChild(creatureCard(a, { onClick: () => { pickA = null; render(panel); }, onInfo: cc => showCreatureModal(cc) }));
-  if (b) panel.querySelector('#den-b').appendChild(creatureCard(b, { onClick: () => { pickB = null; render(panel); }, onInfo: cc => showCreatureModal(cc) }));
+  // The two stands: a monster stands on its side of the rune circle; a tap sends it back to the tray.
+  for (const [id, c] of [['a', a], ['b', b]]) {
+    const el = panel.querySelector(`#den-${id}`);
+    if (c) mountArt(el.querySelector('.den-mon'), c);
+    const tap = () => {
+      slotAt = id;
+      if (c) { if (id === 'a') pickA = null; else pickB = null; sfx('unpick'); } else sfx('tap');
+      render(panel);
+    };
+    el.addEventListener('click', tap);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } });
+  }
+  // The core between them: the helix, in the colours of whoever is standing there.
+  runMiniHelix(panel.querySelector('.den-core'), [a?.element, b?.element], { power: a && b ? 0.75 : a || b ? 0.35 : 0.12 });
 
-  // Roster picker.
+  // The tray: every monster, side by side.
   const grid = panel.querySelector('#den-roster');
   for (const c of roster) {
     grid.appendChild(creatureCard(c, {
@@ -124,15 +141,25 @@ function render(panel) {
       onInfo: cc => showCreatureModal(cc),
       onClick: cc => {
         if (isFavourite(cc)) return toast(FAVOURITE_WHY, 'bad');
-        if (cc.id === pickA) pickA = null;
-        else if (cc.id === pickB) pickB = null;
-        else if (!pickA) pickA = cc.id;
-        else if (!pickB) pickB = cc.id;
-        else pickB = cc.id; // both full: replace B
+        if (cc.id === pickA) { pickA = null; slotAt = 'a'; sfx('unpick'); }
+        else if (cc.id === pickB) { pickB = null; slotAt = 'b'; sfx('unpick'); }
+        else {
+          const second = slotAt === 'a' ? !!pickB : !!pickA; // the pair is made: the hook's next note
+          if (slotAt === 'a') pickA = cc.id; else pickB = cc.id;
+          sfx(second ? 'parentB' : 'parentA');
+        }
         render(panel);
       },
     }));
   }
+  grid.scrollLeft = trayAt;
+  grid.addEventListener('wheel', e => { // a mouse wheel moves along the tray
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || grid.scrollWidth <= grid.clientWidth) return;
+    const to = grid.scrollLeft + e.deltaY;
+    if (to < 0 && grid.scrollLeft <= 0 || to > grid.scrollWidth - grid.clientWidth && grid.scrollLeft >= grid.scrollWidth - grid.clientWidth - 1) return; // at its end: the page scrolls
+    e.preventDefault();
+    grid.scrollLeft = to;
+  }, { passive: false });
 
   panel.querySelector('#den-sort').addEventListener('change', e => { sortBy = e.target.value; render(panel); });
   panel.querySelector('#den-filter').addEventListener('change', e => { filterEl = e.target.value; render(panel); });
@@ -151,7 +178,8 @@ function fuse(aId, bId) {
   prewarmReveal(elements); // the tap wakes audio and draws the glow sprites
   const res = startFusion(aId, bId);
   if (!res.ok) { toast(res.why, 'bad'); return renderActiveTab(); }
-  pickA = pickB = null;
+  pickA = pickB = null; slotAt = 'a'; trayAt = 0;
+  sfx('fuse');
   toast('The Fusion Chamber begins to glow… 🔮', '', { low: true });
   saveGame(); renderResources(); renderActiveTab();
   openFusionHelix(elements); // full-screen helix; a tap after 2.5 s returns here
@@ -251,13 +279,13 @@ function renderPending(panel) {
     return;
   }
   panel.innerHTML = `
-    <div class="section fusion-progress" data-seed="${esc(String(p.childSeed))}">
+    <div class="den-scene fusing"><div class="section fusion-progress" data-seed="${esc(String(p.childSeed))}">
       <h2>🔮 Fusion in progress…</h2>
       <div class="dim">${esc(displayName(p.parentSnapshotA))} × ${esc(displayName(p.parentSnapshotB))}</div>
       ${revealEnabled() ? '<canvas class="fusion-helix-mini" aria-hidden="true"></canvas>' : ''}
       <div class="fusion-bar"><div style="width:${pct.toFixed(1)}%"></div></div>
       <div class="num dim fusion-left">${Math.ceil(remaining / 1000)}s remaining</div>
-    </div>`;
+    </div></div>`;
   const cv = panel.querySelector('.fusion-helix-mini');
   if (cv) runMiniHelix(cv, [p.parentSnapshotA.element, p.parentSnapshotB.element]);
   // main.js's tick calls tryResolveFusion(); reveal happens on next render.

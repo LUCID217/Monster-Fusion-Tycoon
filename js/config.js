@@ -622,6 +622,21 @@ export const CONFIG = {
         close:   { notes: [392, 440, 494], gapS: 0.12, lenS: 0.3, peak: 0.045, type: 'sine' },
       },
     },
+    // Menu sounds (js/music.js sfx()): short, soft, all inside the theme's key so they never clash with it. Picking the
+    // parents plays the theme's hook a piece at a time: Mon-ster (first parent), FU- (second), -sion (Fuse).
+    sfx: {
+      tap:     { notes: [784], gapS: 0, lenS: 0.09, peak: 0.028, type: 'triangle' },
+      tab:     { notes: [523, 784], gapS: 0.045, lenS: 0.12, peak: 0.032, type: 'triangle' },
+      confirm: { notes: [659, 988], gapS: 0.06, lenS: 0.18, peak: 0.038, type: 'sine' },
+      back:    { notes: [659, 494], gapS: 0.05, lenS: 0.12, peak: 0.026, type: 'triangle' },
+      open:    { notes: [392, 587, 784], gapS: 0.035, lenS: 0.16, peak: 0.022, type: 'sine' },
+      bad:     { notes: [262, 220], gapS: 0.09, lenS: 0.2, peak: 0.045, type: 'triangle' },
+      good:    { notes: [784, 988, 1175], gapS: 0.07, lenS: 0.3, peak: 0.032, type: 'sine' },
+      parentA: { notes: [523.3, 659.3], gapS: 0.16, lenS: 0.42, peak: 0.055, type: 'sine' },
+      parentB: { notes: [880], gapS: 0, lenS: 0.8, peak: 0.06, type: 'sine' },
+      unpick:  { notes: [659, 523], gapS: 0.07, lenS: 0.16, peak: 0.03, type: 'sine' },
+      fuse:    { notes: [784, 1568, 2349], gapS: 0.05, lenS: 1.1, peak: 0.055, type: 'sine' },
+    },
     // Habitat islands (brief 092): the Habitats tab shows each habitat as a faux 3D floating island (swipe between
     // them, tap one for its detail). Presentation, not balance. `false` brings back the old list of habitats.
     islands: true,
@@ -761,9 +776,19 @@ export const CONFIG = {
   // `node tools/build-single.mjs --portal crazygames` (into dist-portal/, not committed) loads it. js/portal.js
   // does nothing when the SDK is absent. muteKey: the mute switch is a device setting kept beside the save, not in it.
   portal: { muteKey: 'mft_muted' },
+  // SOUNDTRACK (js/music.js; loops made by tools/music/make_music.py, which prints each loop's length). Not balance.
+  music: {
+    key: 'mft_music',           // device setting beside the save: '0' = music off (the 🔊 switch silences everything)
+    volume: 0.5,                // under the game's own sounds
+    fadeS: 1.4,                 // crossfade when the screen changes the loop
+    rollS: 0.25,                // make_music.py ROLL
+    loopS: { theme: 88.88889, fusion: 45.71429, ring: 28.23529 },
+    duck: 0.25, fanfareVolume: 0.75, // the fanfare plays over the loop dipped to this share
+    keepLoops: 2,               // decoded loops kept in memory (the theme is about 34 MB decoded)
+  },
   // ART DELIVERY (brief 028): creature pictures are files loaded when their box nears the screen. Not balance.
   artDelivery: {
-    thumbMaxDevicePx: 128,      // boxes up to this many device pixels wide get the 128px thumbnail, else 256px
+    thumbMaxDevicePx: 128,      // boxes up to this many device pixels wide get the 128px thumbnail, else 512px
     rootMargin: '300px',        // start loading this far before a box scrolls into view; release beyond it
     sweepAt: 300,               // forget boxes that left the page once this many are being watched
     nodePool: 80,               // drawn art nodes kept for reuse when a tab re-renders (one per creature card)

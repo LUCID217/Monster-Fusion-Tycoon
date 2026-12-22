@@ -28,7 +28,7 @@ const artCache = new Map(); // identity key -> resolved ArtResult (art is determ
 
 /** Cache key = everything the art depends on (incl. which per-creature image it resolves to, and the size).
  *  ui.js keys its reusable art nodes by creature id + this, so a re-render reuses a picture that has not changed. */
-export function artKey(c, size = 256) {
+export function artKey(c, size = 512) {
   return `${size}|${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}|${c.accentElement || ""}|${resolveCreatureArt(c)?.key || ""}`;
 }
 
@@ -69,14 +69,14 @@ export function hybridPairOf(c) {
 /** Starts from the config flag; tests flip it to check the approved-only path. Not saved. */
 export const artOptions = { allowProvisional: ART_ALLOW_PROVISIONAL, creatureImages: true };
 
-/** Where an image key's picture lives: a file loaded on demand (brief 028), sized 256 (game) or 128
+/** Where an image key's picture lives: a file loaded on demand (brief 028), sized 512 (game) or 128
  *  (thumbnails); the content hash busts caches. The full offline build inlines data URIs instead. */
-export function creatureArtUrl(key, size = 256) {
+export function creatureArtUrl(key, size = 512) {
   const e = CREATURE_ART[key];
   if (!e) return null;
   if (size === 1024) return CREATURE_ART_INLINE ? null : `${CREATURE_ART_DIR}/1024/${key}.webp?v=${e[1]}`;
   const thumb = size === 128 && PORTAL_ART?.thumbs !== false;
-  return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${thumb ? 128 : 256}/${key}.webp?v=${e[1]}`;
+  return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${thumb ? 128 : 512}/${key}.webp?v=${e[1]}`;
 }
 
 /** Ship item 5: the full card's 1024 px picture (build_creature_art_hi.py), or null. */
@@ -87,7 +87,7 @@ export function creatureHiUrl(c) {
 
 // Portal packages (20 Dec 2026, tools/build-portals.sh): the portals cap the file count (itch.io 1,000, CrazyGames
 // 1,500), so a portal copy (`build-single.mjs --portal`) ships the 1024 px tier as a few pack files (pictures end to
-// end, with this index) and itch.io's copy draws thumbnails from the 256 px tier. The build fills this in for a
+// end, with this index) and itch.io's copy draws thumbnails from the 512 px tier. The build fills this in for a
 // portal copy only; on our own site it stays null and nothing below runs.
 export const PORTAL_ART = null;
 const hiPacks = new Map(); // pack index -> Promise<ArrayBuffer>, newest last (a few kept, oldest let go)
@@ -117,7 +117,7 @@ export async function creatureHiSrc(c) {
 function artEntry(key) {
   const e = CREATURE_ART[key];
   if (!e || (e[0] !== 'a' && !artOptions.allowProvisional)) return null;
-  return { key, uri: creatureArtUrl(key, 256), thumb: creatureArtUrl(key, 128), approved: e[0] === 'a' };
+  return { key, uri: creatureArtUrl(key, 512), thumb: creatureArtUrl(key, 128), approved: e[0] === 'a' };
 }
 
 /** The per-creature image for this creature, or null (then the older art is drawn).
@@ -153,7 +153,7 @@ export function artStatus(key) {
  * the next microtask. Only the drawn fallback keeps the small artificial delay from the first art stub
  * (stage 2, 529cf10), which guarded nothing but that pending state.
  */
-export function generateCreatureArt(creature, { size = 256 } = {}) {
+export function generateCreatureArt(creature, { size = 512 } = {}) {
   const key = artKey(creature, size);
   if (artCache.has(key)) return Promise.resolve(artCache.get(key));
   const work = () => {
@@ -172,7 +172,7 @@ export function generateCreatureArt(creature, { size = 256 } = {}) {
 
 /** Brief 034 fix 3: the art result already worked out for this creature and size, or null. A read of the
  *  cache only: it never draws anything, so generateCreatureArt() stays the single async art boundary. */
-export function peekCreatureArt(creature, { size = 256 } = {}) {
+export function peekCreatureArt(creature, { size = 512 } = {}) {
   return artCache.get(artKey(creature, size)) || null;
 }
 
@@ -454,7 +454,7 @@ function fxOf(c) {
 
 /** Brief 025: the creature's own full-colour image with the element FX behind it, the
  *  sparkles (rarity shows in the card's rim) and tier notches. No element filter or accent markings: the image is already coloured. */
-function drawCreatureImageSVG(c, size = 256) {
+function drawCreatureImageSVG(c, size = 512) {
   const art = resolveCreatureArt(c);
   const pal = ELEMENT_PALETTES[c.element];
   if (!art || !pal) return null;

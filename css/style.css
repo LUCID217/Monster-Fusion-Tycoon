@@ -1651,13 +1651,13 @@ h2, .hatch-title { color:#fff1c6; font-family:var(--font-display); font-size:1.3
 #hatch .juice .hatch-cracks .fork.lip { stroke-width:1.55; }
 #hatch .hatch-dots span { transform:rotate(45deg); border-radius:3px; }
 #hatch .hatch-dots { gap:12px; }
-#home-host.hm-stage, .tw-scene { background:var(--tw-meadow) center /100% 100% no-repeat; }
+#home-host.hm-stage, .tw-scene { background:var(--tw-meadow) center /cover no-repeat; }
 #home-host.hm-stage { height:calc(100vh - 138px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); height:calc(100dvh - 138px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
-[data-zone=ember] { --scene:url(../assets/ui/zone-ember.webp); }
-[data-zone=stone] { --scene:url(../assets/ui/zone-stone.webp); }
-[data-zone=frost] { --scene:url(../assets/ui/zone-frost.webp); }
-[data-zone=tide] { --scene:url(../assets/ui/zone-tide.webp); }
-[data-zone=grove] { --scene:url(../assets/ui/zone-grove.webp); }
+[data-zone=ember] { --scene:var(--zone-ember); }
+[data-zone=stone] { --scene:var(--zone-stone); }
+[data-zone=frost] { --scene:var(--zone-frost); }
+[data-zone=tide] { --scene:var(--zone-tide); }
+[data-zone=grove] { --scene:var(--zone-grove); }
 @media(min-width:540px) { #home-host.hm-stage { max-width:max(410px,61vh); margin-left:auto; margin-right:auto; } }
 #hm-ground { left:0; top:42%; width:100%; height:36%; background:none; mask:none; animation:none; box-shadow:none; }
 .hm-top { display:grid; grid-template-columns:22% 1fr 22%; text-align:center; top:3%; gap:4px; }
@@ -1714,7 +1714,7 @@ h2, .hatch-title { color:#fff1c6; font-family:var(--font-display); font-size:1.3
 html:not(.faux3d) #tabs, html:not(.faux3d) #topbar { box-shadow:none; }
 html:not(.faux3d) #tabs .tab.active { transform:none; }
 .habitat.has-art[data-zone] { background:linear-gradient(#051b3beb,#09254888 48%,#071836ac),var(--scene,var(--tw-meadow)) center /cover; }
-.habitat.has-art[data-zone=meadow] { background:linear-gradient(#051b3beb,#09254888 48%,#071836ac),var(--tw-meadow) center /100% 100%; }
+.habitat.has-art[data-zone=meadow] { background:linear-gradient(#051b3beb,#09254888 48%,#071836ac),var(--tw-meadow) center 62% /cover; } /* cover, never 100% 100%: the wide list squashed the island (Eugene 23 Dec 2026) */
 /* Eugene 22 Dec 2026: the home stage runs to the bottom of the screen, so the habitat list under it never shows beside the tab bar. */
 #home-host.hm-stage { --hm-tabs:calc(88px + env(safe-area-inset-bottom)); height:calc(100vh - 59px - env(safe-area-inset-top)); height:calc(100dvh - 59px - env(safe-area-inset-top)); background-size:cover; }
 #home-host.hm-stage { background-image:none; background-color:#1b2a6b; }
@@ -1785,3 +1785,54 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 #hm-goal { position:absolute; left:50%; transform:translateX(-50%); top:calc(3% + 110px); max-width:72%; padding:6px 15px; z-index:250; border-color:#ffdb8eaa; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #hm-goal small { color:#ffe2a0; }
 @media (max-height:480px) { #hm-goal { left:0; transform:none; max-width:31%; top:calc(3% + 59px); } }
+
+/* The Fusion Chamber (Eugene 23 Dec 2026: "physically inside of the fusion chamber"). One full-screen painting, the parents
+   standing either side of the rune circle, the helix alive between them, and every monster in one tray to flick through. */
+#tab-den .den-scene { --hm-tabs:calc(88px + env(safe-area-inset-bottom)); position:relative; isolation:isolate; display:flex; flex-direction:column; gap:10px;
+  margin:-14px calc(50% - 50vw) calc(-84px - env(safe-area-inset-bottom)); padding:12px max(12px,calc(50vw - 440px)) calc(var(--hm-tabs) + 10px);
+  min-height:calc(100vh - 59px - env(safe-area-inset-top)); min-height:calc(100dvh - 59px - env(safe-area-inset-top)); }
+/* The painting hangs on the stage, so its rune circle is always under the parents' feet, whatever the screen's shape. */
+#tab-den .den-scene { overflow:hidden; overflow:clip; background:linear-gradient(#0a1b4e00 60%,#0b1b4c); }
+#tab-den .den-stage::before { --h:max(min(200vw,1840px),880px); content:''; position:absolute; z-index:-1; left:50%; width:calc(var(--h) / 2); height:var(--h); bottom:calc(var(--h) * -.502 + 26px); transform:translateX(-50%);
+  background:var(--tw-zone-fusion) center /cover; -webkit-mask-image:linear-gradient(#000 74%,transparent 98%); mask-image:linear-gradient(#000 74%,transparent 98%); pointer-events:none; }
+@media(min-width:940px) { #tab-den .den-stage::before { -webkit-mask-image:linear-gradient(to right,transparent,#000 14% 86%,transparent); mask-image:linear-gradient(to right,transparent,#000 14% 86%,transparent); } }
+.den-title { margin:0; text-align:center; font-size:1.35rem; color:#fff4db; text-shadow:0 2px 8px #061430,0 0 2px #061430; }
+#tab-den .den-stage { position:relative; flex:1 0 auto; margin-bottom:34px; display:grid; grid-template-columns:1fr clamp(64px,18vw,150px) 1fr; align-items:end; gap:0; padding:0; border-radius:0; background:none; min-height:clamp(210px,36vh,420px); }
+#tab-den .den-stage.ready { margin-bottom:12px; }
+#tab-den .den-slot, #tab-den .den-slot.filled, #tab-den .den-slot:not(.filled) { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:0; min-height:0; align-self:stretch; width:100%; padding:0; border:none; background:none; color:#fff7d7; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.den-slot::before { content:''; position:absolute; left:50%; bottom:30px; width:min(92%,250px); aspect-ratio:3.4; transform:translateX(-50%); border-radius:50%; background:radial-gradient(closest-side,#7ff3e6b0,#3fd2d24d 55%,transparent); opacity:.4; }
+.den-slot.active:not(.filled)::before { animation:den-glow 1.6s ease-in-out infinite alternate; }
+.den-slot.filled::before { opacity:.95; }
+@keyframes den-glow { from { opacity:.35; } to { opacity:1; } }
+.den-mon { position:relative; width:min(100%,280px); max-height:100%; aspect-ratio:1; filter:drop-shadow(0 10px 10px #04122c99); animation:den-in .32s cubic-bezier(.2,1.5,.4,1) both; }
+.den-mon svg > rect { display:none; } /* the card's element pip */
+.den-mon img, .den-mon svg { width:100%; height:100%; display:block; }
+@keyframes den-in { from { transform:translateY(26px) scale(.7); opacity:0; } }
+.den-slot .tw-egg { position:relative; width:clamp(64px,20vw,110px); height:clamp(64px,20vw,110px); margin:0 0 14px; opacity:.85; }
+.den-plate { position:relative; max-width:100%; padding:4px 12px; border-radius:12px; text-align:center; font-size:.84rem; line-height:1.2; background:#0a2147e0; border:1px solid #ffdb8e80; box-shadow:0 3px 8px #04102c88; }
+.den-plate b { display:block; overflow-wrap:anywhere; }
+.den-plate small { color:#ffe2a0; }
+.den-slot.active .den-plate { border-color:#ffe9b0; box-shadow:0 0 12px #ffcf77aa; }
+#tab-den .den-x { align-self:stretch; position:relative; }
+.den-core { position:absolute; inset:0 0 14px; width:100%; height:calc(100% - 14px); opacity:.55; transition:opacity .3s; }
+.den-stage.ready .den-core { opacity:1; }
+#tab-den .den-result { background:linear-gradient(#143362e8,#0a2147ee); border:1px solid #ffdb8e80; border-radius:16px; padding:10px 12px; color:#fff4db; }
+.den-tray { min-width:0; padding:8px 0 0; }
+.den-tray-head { display:flex; align-items:center; gap:8px; }
+.den-tray-head h3 { margin:0 auto 0 0; font-size:.95rem; color:#fff4db; text-shadow:0 1px 4px #061430; white-space:nowrap; }
+.den-tray-head select { min-width:0; flex:0 1 auto; font-size:.8rem; padding:6px 8px; min-height:38px; }
+#tab-den #den-roster { display:flex; gap:8px; margin-top:8px; padding:4px 4px 10px; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scrollbar-width:thin; scrollbar-color:#ffdb8e80 transparent; }
+#den-roster .creature-card { flex:0 0 clamp(104px,28vw,138px); }
+.den-rules { padding:2px 10px; border-radius:12px; background:#0a2147d0; }
+.den-rules > summary { cursor:pointer; min-height:44px; line-height:44px; font-size:.84rem; color:#cfe0f6; }
+#tab-den .den-scene.fusing { justify-content:center; }
+@media(max-width:640px) { #tab-den .den-scene { margin:-10px -10px calc(-84px - env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .den-mon, .den-slot.active:not(.filled)::before { animation:none; } }
+
+/* Sharper paintings for dense or large screens (tools/art/upscale_scenes.py): a 3x phone draws them about 1,370 px wide, more than
+   the originals have. Every use reads these variables, so one switch covers the islands, the World list, the Ring and the chamber. */
+@media (-webkit-min-device-pixel-ratio:2.5), (min-resolution:2.5dppx), (min-width:900px) and (-webkit-min-device-pixel-ratio:1.2), (min-width:900px) and (min-resolution:1.2dppx), (min-width:1500px) {
+  :root, html.ff { --tw-meadow:url(../assets/ui/meadow-hi.webp); --zone-meadow:url(../assets/ui/meadow-hi.webp); --tw-zone-fusion:url(../assets/ui/zone-fusion-hi.webp); --tw-zone-stone:url(../assets/ui/zone-stone-hi.webp);
+    --zone-ember:url(../assets/ui/zone-ember-hi.webp); --zone-stone:url(../assets/ui/zone-stone-hi.webp); --zone-frost:url(../assets/ui/zone-frost-hi.webp); --zone-tide:url(../assets/ui/zone-tide-hi.webp); --zone-grove:url(../assets/ui/zone-grove-hi.webp); }
+}
+.den-tray { padding:8px 10px 0; border-radius:16px; background:#0a214799; }

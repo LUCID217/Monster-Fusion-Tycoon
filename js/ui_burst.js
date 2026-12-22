@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { gameAudio, reducedMotion } from './ui_fusion_reveal.js';
+import { gameAudio, gameOut, reducedMotion } from './ui_fusion_reveal.js';
 
 const B = () => CONFIG.ui.coinBurst;
 
@@ -116,12 +116,12 @@ export function playChestSound(amount, { big = false } = {}) {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * 1.6, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.2);
+    o.connect(g).connect(gameOut(ctx)); o.start(t); o.stop(t + 0.2);
     const len = Math.floor(ctx.sampleRate * 0.05), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = (((i * 7919) % 2003) / 1001.5 - 1) * (1 - i / len); // fixed noise, no Math.random
     const ns = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain();
     ns.buffer = buf; nf.type = 'bandpass'; nf.frequency.value = 1800; ng.gain.value = v * 0.9;
-    ns.connect(nf).connect(ng).connect(ctx.destination); ns.start(t + 0.1);
+    ns.connect(nf).connect(ng).connect(gameOut(ctx)); ns.start(t + 0.1);
     // The shower: metallic chinks (two close partials each), spread over ~0.6 s, rising a little.
     const n = Math.max(b.chinksMin, Math.min(b.chinksMax, Math.round(b.chinksMin + 3 * Math.log10(Math.max(1, amount)) * (big ? 1.4 : 1))));
     const notes = [2349, 2637, 2960, 3136, 3520, 3951];
@@ -131,7 +131,7 @@ export function playChestSound(amount, { big = false } = {}) {
         const co = ctx.createOscillator(), cg = ctx.createGain();
         co.type = 'triangle'; co.frequency.value = f * mul;
         cg.gain.setValueAtTime(0.0001, at); cg.gain.exponentialRampToValueAtTime(v * lvl, at + 0.004); cg.gain.exponentialRampToValueAtTime(0.0001, at + 0.14);
-        co.connect(cg).connect(ctx.destination); co.start(at); co.stop(at + 0.18);
+        co.connect(cg).connect(gameOut(ctx)); co.start(at); co.stop(at + 0.18);
       }
     }
     return true;

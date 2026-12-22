@@ -14,7 +14,9 @@
 // ============================================================================
 
 import { CONFIG, ELEMENTS } from './config.js';
-import { muted, onMuteChange } from './sound.js';
+import { gameAudio, gameOut, playNotes, tone } from './audio.js';
+export { gameAudio, gameOut, playNotes };
+import { playFanfare, warmFanfare } from './music.js';
 import { effectDpr, dense, wake, frame as paced } from './etsao.js';
 import { clearLowToasts, mountArt, esc, levelText, depthText } from './ui.js';
 import { tapShield } from './ui_burst.js';
@@ -73,42 +75,11 @@ function glowSprite(color) {
 }
 
 // --- sound (WebAudio, synthesised: no asset, no download) ------------------------------------------------------
-let actx = null;
-/** The one shared WebAudio context (null when CONFIG.ui.fusionReveal.sound is off or audio is missing). Also used by
- *  the chest burst (ui_burst.js), so the game keeps one context and one sound switch. */
-export function gameAudio() { return audio(); }
-function audio() {
-  if (!R().sound || muted() || document.visibilityState === 'hidden') return null;
-  try {
-    if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; actx = new A(); }
-    if (actx.state === 'suspended') actx.resume().catch(() => {});
-    return actx;
-  } catch { return null; }
-}
-// Mute and a hidden tab both suspend the context, so nothing already playing keeps sounding.
-const quiet = () => { if (actx && (muted() || document.visibilityState === 'hidden')) actx.suspend().catch(() => {}); };
-onMuteChange(quiet);
-document.addEventListener('visibilitychange', quiet);
-function tone(ctx, freq, at, len, peak, type = 'sine') {
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type; o.frequency.value = freq;
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(peak, at + 0.008);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-  o.connect(g).connect(ctx.destination);
-  o.start(at); o.stop(at + len + 0.05);
-}
-/** A short run of notes on the shared context (the Ring's sounds): { notes, gapS, lenS, peak, type }. */
-export function playNotes({ notes, gapS, lenS, peak, type }) {
-  const ctx = audio();
-  if (!ctx) return;
-  notes.forEach((freq, i) => tone(ctx, freq, ctx.currentTime + 0.02 + i * gapS, lenS, peak, type));
-}
 /** The reveal's ding (shared with the egg hatch, ui_hatch.js). */
 export function playRevealDing(tier = 0) { playDing(tier); }
 /** A gentle two-note ding, then a short glitter of high blips (more for rarer). */
 function playDing(tier) {
-  const ctx = audio();
+  const ctx = gameAudio();
   if (!ctx) return;
   const v = R().volume, t = ctx.currentTime + 0.02;
   tone(ctx, 1318.5, t, 1.2, v);          // E6
@@ -122,7 +93,7 @@ function playDing(tier) {
 export function prewarmReveal(elements = []) {
   for (const k of [...elements, 'ember', 'stone', 'frost', 'tide', 'grove']) glowSprite(ELEMENTS[k]?.color || '#ffd36b');
   glowSprite('#ffffff'); glowSprite('#ffd36b');
-  audio();
+  gameAudio();
 }
 
 // --- the helix -----------------------------------------------------------------------------------------------
@@ -236,7 +207,7 @@ function sizeCanvas(cv) {
 // --- the small helix on the brewing screen --------------------------------------------------------------------
 /** Start the brewing helix on a canvas already in the den; it stops itself once the canvas leaves the page or its
  *  tab is hidden (the den starts it again), and runs at ETSAO's pace. */
-export function runMiniHelix(cv, elements) {
+export function runMiniHelix(cv, elements, { power = 0.2 } = {}) {
   if (cv.dataset.running) return;
   cv.dataset.running = '1';
   const [colA, colB] = elements.map(k => ELEMENTS[k]?.color || '#ffd36b');
@@ -246,7 +217,7 @@ export function runMiniHelix(cv, elements) {
     if (!cv.isConnected || !cv.clientWidth) { delete cv.dataset.running; return; } // gone, or on a tab nobody is looking at
     const { g, w, h } = sizeCanvas(cv);
     g.clearRect(0, 0, w, h);
-    drawHelix(g, w, h, now - t0, { colA, colB: colB2, power: 0.2, pulse: 0.6, still });
+    drawHelix(g, w, h, now - t0, { colA, colB: colB2, power, pulse: 0.6, still });
     if (!still) paced(draw);
   };
   paced(draw);
@@ -349,6 +320,7 @@ function showCard(o) {
     o.fx = document.createElement('canvas'); o.fx.className = 'fr-fx'; o.ov.appendChild(o.fx);
   }
   playDing(o.tier);
+  playFanfare(); // the theme's whole hook, over the dipped music
 }
 
 function frame(o, now) {
@@ -400,6 +372,7 @@ export function openFusionHelix(elements) {
   if (open || !revealEnabled()) return false;
   const [colA, colB] = elementColors(elements);
   prewarmReveal(elements);
+  warmFanfare();
   setPhase(mount(colA, colB, 'Your creatures are fusing'), 'helix');
   return true;
 }

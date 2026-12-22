@@ -4,6 +4,7 @@
 // themselves via registerTab(), so tabs can ship incrementally.
 // ============================================================================
 
+import { setMusicScene, sfx } from './music.js';
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
 import {
@@ -41,9 +42,12 @@ export function registerTab(name, renderFn) { tabRenderers[name] = renderFn; }
 // (a first visit opens at the top); tapping the tab you are already on goes back to its top. Not saved.
 const tabScroll = {};
 
+const TAB_MUSIC = { den: 'fusion', ring: 'ring' }; // every other screen plays the theme (js/music.js)
+
 export function switchTab(name) {
   if (name !== activeTab) { tabScroll[activeTab] = window.scrollY; clearLowToasts(); }
   activeTab = name;
+  setMusicScene(TAB_MUSIC[name] || 'theme');
   document.querySelectorAll('#tabs .tab').forEach(b =>
     b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('#main .panel').forEach(p =>
@@ -333,7 +337,7 @@ export function renderResources() {
 
 // Brief 028: art is drawn only once its box is near the screen, and released again when it scrolls far
 // away, so a long list (Dex, Den, Menagerie) holds only the pictures in view. Boxes up to 128 device pixels
-// wide get the 128px thumbnail, bigger ones the 256px image (CONFIG.artDelivery); thumbnail lists (the Dex) always 128px.
+// wide get the 128px thumbnail, bigger ones the 512px image (CONFIG.artDelivery); thumbnail lists (the Dex) always 128px.
 //
 // Tabs rebuild their HTML on every income tick. So that a rebuild never redraws a picture (no new <image>,
 // no new decode, no loading-shape frame), each drawn art node is kept in a small pool keyed by creature id +
@@ -393,11 +397,11 @@ function decodeImage(url) {
   return p;
 }
 
-/** The picture size a box needs (128 or 256), or null while the box has no width yet (built off-page). */
+/** The picture size a box needs (128 or 512), or null while the box has no width yet (built off-page). */
 function boxSize(el, thumb) {
   if (thumb) return 128;
   const px = (el.clientWidth || 0) * (window.devicePixelRatio || 1);
-  return px ? (px <= CONFIG.artDelivery.thumbMaxDevicePx ? 128 : 256) : null;
+  return px ? (px <= CONFIG.artDelivery.thumbMaxDevicePx ? 128 : 512) : null;
 }
 const artMarkup = result => result.kind === 'url' ? `<img src="${esc(result.url)}" alt="" style="width:100%;height:100%">` : result.svg;
 const markupUrls = svg => [...svg.matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
@@ -492,7 +496,7 @@ function showArt(el, creature, thumb, size, svg) {
 }
 
 function paintArt(el, creature, thumb = false) {
-  const size = boxSize(el, thumb) ?? 256;
+  const size = boxSize(el, thumb) ?? 512;
   el.dataset.artSize = size;
   generateCreatureArt(creature, { size }).then(async result => {
     const svg = artMarkup(result);
@@ -608,7 +612,7 @@ export function mountArt(el, creature, { thumb = false } = {}) {
 // pictures decoded at the size their cards use, and that size is remembered (lastSize), so a card drawn later,
 // on screen or off, finds everything ready and drawIfReady() puts the picture in before the first frame.
 
-/** The picture size (128 or 256) a creature card's art box needs here, measured on a hidden probe card so it
+/** The picture size (128 or 512) a creature card's art box needs here, measured on a hidden probe card so it
  *  follows the CSS and the screen's pixel ratio; one layout per warm, never per card. */
 function cardArtSize() {
   const card = document.createElement('div');
@@ -618,7 +622,7 @@ function cardArtSize() {
   document.body.appendChild(card);
   const size = boxSize(card.firstElementChild, false);
   card.remove();
-  return size ?? 256;
+  return size ?? 512;
 }
 
 /**
@@ -829,6 +833,7 @@ const modalEl = () => document.getElementById('modal');
 export function openModal(html) {
   clearLowToasts({ hints: true }); // nothing low-priority sits over a window (a fight and its result are windows)
   modalEl().innerHTML = html;
+  if (backdrop().classList.contains('hidden')) sfx('open');
   backdrop().classList.remove('hidden');
   modalEl().scrollTop = 0; // a new window opens at its top, with its card in view
   return modalEl();
@@ -1008,6 +1013,7 @@ export function toast(msg, cls = '', { low = false, still = null } = {}) {
   t.className = `toast ${cls}${low ? ' low' : ''}`;
   t.innerHTML = msg;
   box.appendChild(t);
+  if (cls === 'bad') sfx('bad'); else if (cls === 'gold') sfx('good');
   setTimeout(() => t.remove(), 4200);
 }
 

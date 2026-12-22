@@ -37,7 +37,7 @@ const { chromium } = require('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // --- tiny static server ------------------------------------------------------
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 const server = createServer(async (req, res) => {
   const path = join(ROOT, decodeURIComponent(req.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html'));
   if (!path.startsWith(ROOT) || !existsSync(path) || !statSync(path).isFile()) { res.writeHead(404); return res.end(); } // a folder (the shipped worker's './') is a 404
@@ -1877,7 +1877,7 @@ await test('creature images (brief 025): every body/class/element/stage and hybr
   await ctx.close();
 });
 
-await test('art delivery (brief 028): every catalogue code has a shipped 256px and 128px picture under 60 KB, loaded by path', async () => {
+await test('art delivery (brief 028): every catalogue code has a shipped 512px, 128px and 1024px picture inside its budget, loaded by path', async () => {
   const { stat } = await import('node:fs/promises');
   const { CREATURE_ART, CREATURE_ART_INLINE } = await import(pathToFileURL(join(ROOT, 'js', 'art_creatures.js')).href);
   const C = await import(pathToFileURL(join(ROOT, 'js', 'config.js')).href);
@@ -1889,9 +1889,9 @@ await test('art delivery (brief 028): every catalogue code has a shipped 256px a
   const fails = [];
   for (const k of codes) {
     if (!CREATURE_ART[k]) { fails.push('no picture for ' + k); continue; }
-    for (const base of ['assets', 'dist/assets']) for (const size of [256, 128]) {
+    for (const base of ['assets', 'dist/assets']) for (const [size, kb] of [[512, 100], [128, 60], [1024, 260]]) {
       const f = join(ROOT, base, 'creatures', String(size), `${k}.webp`);
-      try { const { size: b } = await stat(f); if (b > 60 * 1024) fails.push(`${base} ${size}px ${k}: ${b} bytes`); }
+      try { const { size: b } = await stat(f); if (b > kb * 1024) fails.push(`${base} ${size}px ${k}: ${b} bytes`); }
       catch { fails.push(`missing ${base}/creatures/${size}/${k}.webp`); }
     }
   }
@@ -1930,7 +1930,7 @@ await test('art delivery (brief 028): cards draw only when near the screen, pick
     return { first, total: boxes.length, sizes, releasedTop, bottom };
   });
   assert(out.first > 0 && out.first < out.total / 2, `drew ${out.first} of ${out.total} boxes before scrolling (want only those near view)`);
-  assert(/\/256\//.test(out.sizes[0]) && /\/128\//.test(out.sizes[1]), 'box sizes should pick 256px and 128px pictures: ' + out.sizes.join(' , '));
+  assert(/\/512\//.test(out.sizes[0]) && /\/128\//.test(out.sizes[1]), 'box sizes should pick 512px and 128px pictures: ' + out.sizes.join(' , '));
   assert(/\/128\//.test(out.sizes[2]), 'a thumbnail list (Dex) box should always get the 128px picture: ' + out.sizes[2]);
   assert(out.releasedTop, 'the top box should be released after scrolling far away');
   assert(out.bottom, 'the bottom box should draw once scrolled into view');
@@ -2364,7 +2364,7 @@ await test('brief 054 N14 (report 063 F3): with the host down for 40 s, one on-s
     const el = document.createElement('div'); el.id = 'pace-box'; el.style.cssText = 'width:150px;height:150px';
     document.getElementById('main').prepend(el); mountArt(el, c);
     await new Promise(r => setTimeout(r, 300));
-    const r = await generateCreatureArt(c, { size: Number(el.dataset.artSize) || 256 });
+    const r = await generateCreatureArt(c, { size: Number(el.dataset.artSize) || 512 });
     const h = r.kind === 'url' ? r.url : (/(?:href|src)="([^"]*assets\/creatures\/[^"]*)"/.exec(r.svg) || [])[1];
     return h ? new URL(h.replace(/&amp;/g, '&'), location.href).href : null;
   });
@@ -4625,7 +4625,7 @@ await test('brief 044: check_deploy.sh passes on dist/, warns on a stale build, 
     let r = await checkDeploy(base);
     assert(r.code === 0 && /DEPLOY HEADERS: OK/.test(r.out), 'should pass on dist/ as built:\n' + r.out);
     assert(!/WARN/.test(r.out), 'same build: no warning expected:\n' + r.out);
-    assert(/ok +missing +\/assets\/creatures\/256\/zz_nope/.test(r.out) && /ok +missing +\/assets\/game\/zz-nope/.test(r.out), 'both missing-file probes should run and pass:\n' + r.out);
+    assert(/ok +missing +\/assets\/creatures\/512\/zz_nope/.test(r.out) && /ok +missing +\/assets\/game\/zz-nope/.test(r.out), 'both missing-file probes should run and pass:\n' + r.out);
     // Report 059 F8: a deploy that is not the local build (a second build laid over dist/) → warning, still passes.
     st.layers = [shippedBuild('stale044'), DIST];
     r = await checkDeploy(base);
@@ -5106,10 +5106,10 @@ await test('shipped build over http (9): manifest hashes match the picture bytes
   const bad = [];
   for (const [key, [, hash]] of Object.entries(CREATURE_ART)) {
     const h = createHash('sha1');
-    for (const size of [256, 128]) h.update(readFileSync(join(DIST, 'assets', 'creatures', String(size), `${key}.webp`)));
+    for (const size of [512, 128]) h.update(readFileSync(join(DIST, 'assets', 'creatures', String(size), `${key}.webp`)));
     if (h.digest('hex').slice(0, 8) !== hash) bad.push(key);
   }
-  assert(bad.length === 0, `${bad.length} manifest hashes don't match the 256+128 bytes: ${bad.slice(0, 5).join(', ')}`);
+  assert(bad.length === 0, `${bad.length} manifest hashes don't match the 512+128 bytes: ${bad.slice(0, 5).join(', ')}`);
   const versions = JSON.parse(/const ART_VERSIONS = (\{.*?\});/s.exec(SW_SRC)[1]);
   const vMismatch = Object.keys(CREATURE_ART).filter(k => versions[k] !== CREATURE_ART[k][1]);
   assert(vMismatch.length === 0 && Object.keys(versions).length === Object.keys(CREATURE_ART).length, 'sw.js ART_VERSIONS differ from the manifest: ' + vMismatch.slice(0, 5).join(', '));
@@ -5127,7 +5127,7 @@ await test('shipped build over http (9): manifest hashes match the picture bytes
     const wrong = [];
     for (const u of assets) {
       const url = new URL(u, base), v = url.searchParams.get('v'), p = decodeURIComponent(url.pathname);
-      const m = /^\/assets\/creatures\/(?:256|128|1024)\/(.+)\.webp$/.exec(p); // 1024 (ship item 5) carries the manifest version too; the home screen (17) asks for it
+      const m = /^\/assets\/creatures\/(?:512|128|1024)\/(.+)\.webp$/.exec(p); // 1024 (ship item 5) carries the manifest version too; the home screen (17) asks for it
       const want = m ? CREATURE_ART[m[1]]?.[1] : existsSync(join(DIST, p)) ? sha1(readFileSync(join(DIST, p))) : null;
       if (!v || v !== want) wrong.push(`${u} (want v=${want})`);
     }
@@ -12588,6 +12588,83 @@ await test('Bestiary goal: reaching it on another tab says nothing until the fus
     return { waiting: D.revealWaiting(), said: document.querySelectorAll('.goal-found').length, kept: !!session.goalFound };
   });
   assert(canon(out) === canon({ waiting: true, said: 0, kept: true }), JSON.stringify(out));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+// --- Playtest 23 Dec 2026: the soundtrack, the sharp pictures and the Fusion Chamber ------------------------------
+await test('soundtrack (23 Dec 2026): nothing before the first touch, a loop per screen, the 🔊 switch and Music: off silence it, the choice is kept beside the save', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } }), page = await ctx.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  const asked = [];
+  const listen = r => { if (/\.mp3/.test(r.url())) asked.push(r.url()); };
+  page.on('request', listen);
+  try {
+    await page.goto(BASE); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(700);
+    assert(asked.length === 0, 'music was fetched before any touch: ' + asked.join(', '));
+    for (const sel of ['#help-close', '#tut-skip']) { const b = await page.$(sel); if (b) { await b.click(); await page.waitForTimeout(150); } }
+    const st = () => page.evaluate(async () => (await import('/js/music.js')).musicState());
+    const plays = async want => { for (let i = 0; i < 60; i++) { if ((await st()).playing === want) return true; await page.waitForTimeout(100); } return false; };
+    await page.click('#tabs .tab[data-tab="shop"]');
+    assert(await plays('theme'), 'the theme should play after a touch: ' + JSON.stringify(await st()));
+    await page.click('#tabs .tab[data-tab="den"]'); assert(await plays('fusion'), 'the Fusion Chamber should have its own loop');
+    await page.click('#tabs .tab[data-tab="ring"]'); assert(await plays('ring'), 'the Ring should have its own loop');
+    assert((await st()).loaded.filter(n => n !== 'reveal').length <= 2, 'decoded loops should be let go: ' + (await st()).loaded);
+    await page.click('#btn-mute');
+    assert(await page.evaluate(async () => (await import('/js/audio.js')).gameAudio() === null), 'mute should silence the shared context');
+    await page.click('#btn-mute');
+    await page.evaluate(async () => (await import('/js/music.js')).setMusicOn(false));
+    assert(await plays(null), 'Music: off should stop the loop');
+    assert(await page.evaluate(() => localStorage.getItem('mft_music')) === '0' && /off/.test(await page.$eval('#btn-music', b => b.textContent)), 'the choice should be stored and shown');
+    await page.evaluate(async () => (await import('/js/music.js')).setMusicOn(true));
+    assert(await plays('ring'), 'Music: on should start this screen\'s loop again');
+    const len = await page.evaluate(async () => { // each loop fits inside its file with room either side
+      const { CONFIG } = await import('/js/config.js'), { MUSIC_FILES } = await import('/js/music.js'), { gameAudio } = await import('/js/audio.js'), bad = [];
+      for (const [n, s] of Object.entries(CONFIG.music.loopS)) { const b = await gameAudio().decodeAudioData(await (await fetch(MUSIC_FILES[n])).arrayBuffer()); if (b.duration < s + CONFIG.music.rollS || b.duration > s + CONFIG.music.rollS * 2 + 0.2) bad.push(`${n} ${b.duration}`); }
+      return bad;
+    });
+    assert(!len.length, 'loop lengths and files differ: ' + len);
+  } finally { page.off('request', listen); await page.evaluate(() => localStorage.removeItem('mft_music')); }
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('sharp pictures (23 Dec 2026): a card on a 3x phone gets a picture at least as big as its box, and no island is stretched in the World list', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 3 }), p = await ctx.newPage();
+  try {
+    await p.goto(BASE); await p.waitForSelector('#tabs .tab'); await p.waitForTimeout(400);
+    for (const sel of ['#help-close', '#tut-skip']) { const b = await p.$(sel); if (b) { await b.click(); await p.waitForTimeout(150); } }
+    await p.click('#tabs .tab[data-tab="den"]'); await p.waitForTimeout(700);
+    const soft = await p.$$eval('#den-roster .art', els => els.filter(e => Number(e.dataset.artSize) < e.clientWidth * devicePixelRatio * 0.95).length);
+    assert(soft === 0, `${soft} card pictures are smaller than their box`);
+    const size = await p.evaluate(() => { const h = document.createElement('div'); h.className = 'habitat has-art'; h.dataset.zone = 'meadow'; document.body.append(h); const s = getComputedStyle(h).backgroundSize; h.remove(); return s; });
+    assert(/cover$/.test(size), 'the Meadow list picture must keep its shape: ' + size);
+  } finally { await ctx.close(); }
+});
+
+await test('Fusion Chamber (23 Dec 2026): tap a stand then a monster, swap one parent, send one back; the tray keeps its place', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } }), page = await ctx.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(BASE); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
+  for (const sel of ['#help-close', '#tut-skip']) { const b = await page.$(sel); if (b) { await b.click(); await page.waitForTimeout(150); } }
+  const ids = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'), C = await import('/js/creature.js');
+    for (let i = 0; i < 12; i++) { const c = C.makeBaseCreature({ element: ['ember', 'tide', 'grove'][i % 3], rarity: 'common', seed: 5100 + i }); S.creatures[c.id] = c; }
+    return Object.keys(S.creatures).length;
+  });
+  await page.click('#tabs .tab[data-tab="den"]'); await page.waitForTimeout(200);
+  const names = () => page.$$eval('.den-slot', els => els.map(e => e.querySelector('.den-plate b')?.textContent || null));
+  const card = n => page.locator('#den-roster .creature-card').nth(n);
+  assert(await page.locator('#den-roster .creature-card').count() === ids, 'every monster should be in the tray');
+  await page.click('#den-b'); await card(0).click();
+  let n = await names(); assert(n[0] === null && n[1], 'the chosen stand should fill first: ' + n);
+  await card(1).click(); n = await names(); assert(n[0] && n[1] && await page.$('#btn-fuse'), 'then the other: ' + n);
+  await page.$eval('#den-roster', e => { e.scrollLeft = 300; });
+  await page.click('#den-a'); n = await names(); assert(n[0] === null && n[1], 'a tap on a parent sends it back: ' + n);
+  assert(await page.$eval('#den-roster', e => e.scrollLeft) > 250, 'the tray should keep its place');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the chamber must not overflow sideways');
+  const h = () => page.$eval('.den-stage', e => e.offsetHeight), h0 = await h(); await page.waitForTimeout(500);
+  assert(await h() === h0, 'the helix must not stretch the stage');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });

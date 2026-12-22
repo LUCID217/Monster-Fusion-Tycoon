@@ -18,7 +18,7 @@ import { effectDpr, dense, wake } from './etsao.js';
 import { rarityColor, displayName } from './creature.js';
 import { artImage } from './art.js';
 import { clearLowToasts, esc, mountShowcase, warmSoon, levelText } from './ui.js';
-import { gameAudio, reducedMotion, glowSpriteFor, playRevealDing } from './ui_fusion_reveal.js';
+import { gameAudio, gameOut, reducedMotion, glowSpriteFor, playRevealDing } from './ui_fusion_reveal.js';
 
 const J = () => CONFIG.ui.hatchJuice;
 let open = false;
@@ -74,12 +74,12 @@ function playCrack(step) {
     for (let i = 0; i < len; i++) d[i] = (((i * 7919 + step * 131) % 2003) / 1001.5 - 1) * Math.pow(1 - i / len, 2);
     const ns = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain();
     ns.buffer = buf; nf.type = 'bandpass'; nf.frequency.value = hz * 4; nf.Q.value = 1.4; ng.gain.value = v * 2.2;
-    ns.connect(nf).connect(ng).connect(ctx.destination); ns.start(t);
+    ns.connect(nf).connect(ng).connect(gameOut(ctx)); ns.start(t);
     // The tock: a quick shell-like knock that drops a little.
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'triangle'; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(hz * 0.7, t + 0.08);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.12);
+    o.connect(g).connect(gameOut(ctx)); o.start(t); o.stop(t + 0.12);
   } catch { /* sound is a nicety */ }
 }
 
