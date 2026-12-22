@@ -471,7 +471,7 @@ function drawCreatureImageSVG(c, size = 256) {
     }
   }
   for (let i = 0; i < Math.min(c.tier || 1, 12); i++) {
-    parts.push(`<rect x="${(20 + i * 5.2).toFixed(1)}" y="96" width="3.4" height="3.4" rx="1" fill="${pal[1]}" stroke="${PLUM}" stroke-width="0.6"/>`);
+    parts.push(`<rect data-tier x="${(20 + i * 5.2).toFixed(1)}" y="96" width="3.4" height="3.4" rx="1" fill="${pal[1]}" stroke="${PLUM}" stroke-width="0.6"/>`);
   }
   return `<svg viewBox="-2 -2 104 104" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
 }

@@ -82,7 +82,7 @@ function showcaseCard(c, opts = {}) {
 }
 
 // Ship item 5: the 1024 px picture over the 256 one (outside the art pool), shown once decoded; on failure removed.
-function addHiPicture(card, c) {
+export function addHiPicture(card, c) {
   if (PORTAL_ART?.hi) { // portal copy: the picture comes out of a pack (art.js creatureHiSrc), then shows the same way
     creatureHiSrc(c).then(url => { if (url) showHi(card, url, () => URL.revokeObjectURL(url)); });
     return;
@@ -93,7 +93,7 @@ function addHiPicture(card, c) {
 }
 
 function showHi(card, url, done) {
-  const layer = card.querySelector('.sc-layer');
+  const layer = card.querySelector('.sc-layer, .fr-pic'); // .fr-pic: the fusion reveal
   if (!layer) { done?.(); return; }
   const img = new Image();
   img.className = 'sc-hi';

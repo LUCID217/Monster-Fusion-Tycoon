@@ -17,6 +17,7 @@ import { CONFIG, ELEMENTS } from './config.js';
 import { muted, onMuteChange } from './sound.js';
 import { effectDpr, dense, wake } from './etsao.js';
 import { mountArt, esc, levelText, depthText } from './ui.js';
+import { addHiPicture } from './ui_card.js';
 import { rarityColor, displayName } from './creature.js';
 import { lineageRecord } from './lineage.js';
 
@@ -320,13 +321,14 @@ function showCard(o) {
   card.style.borderColor = color;
   card.innerHTML = `${o.isNew ? '<div class="fr-new">NEW!</div>' : ''}
     <div class="dim">A new creature emerges!</div>
-    <div class="art-big fr-art" style="width:150px;height:150px;margin:6px auto"></div>
-    <h2 style="color:${color}">${esc(displayName(child))}</h2>
-    <div class="dim">${levelText(child)} · <span style="color:${color}">${esc(child.rarity)}</span> · ${depthText(child)}</div>
+    <div class="fr-pic"><div class="fr-art"></div></div>
+    <h2>${esc(displayName(child))}</h2>
+    <div class="dim">${levelText(child)} · <span class="rarity-tag" style="--rarity:${color}">${esc(child.rarity)}</span> · ${depthText(child)}</div>
     ${o.isNew ? '<div class="gold fr-dex">✦ New species! Added to your Bestiary.</div>' : ''}
     <button class="primary fr-ok">Wonderful!</button>`;
   o.ov.appendChild(card);
   mountArt(card.querySelector('.fr-art'), child);
+  addHiPicture(card, child); // the sharp picture on top, as on the creature card
   card.querySelector('.fr-ok').addEventListener('click', e => {
     e.stopPropagation();
     if (o.phase === 'card' && performance.now() - o.phaseAt >= R().cardMinMs) { teardown(o); o.done?.(true); }

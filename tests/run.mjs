@@ -11732,6 +11732,25 @@ await test('home (Eugene 22 Dec): the next and previous islands and their monste
   await ctx.close();
 });
 
+await test('fusion reveal (22 Dec): the new monster fills the card with its sharp picture, its name is light, and the button is on screen, also on a small and a sideways phone', async () => {
+  for (const [w, h, min] of [[390, 844, 280], [360, 640, 240], [740, 360, 110]]) {
+    const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
+    await homeSetup(page, 1, 0);
+    await page.setViewportSize({ width: w, height: h });
+    await page.evaluate(async () => {
+      const { S } = await import('/js/state.js');
+      (await import('/js/ui_fusion_reveal.js')).playFusionReveal(Object.values(S.creatures)[0], { isNew: true });
+    });
+    await page.waitForSelector('#fusion-reveal .sc-hi.ready');
+    await page.waitForTimeout(700); // the card's pop
+    const r = await page.evaluate(() => { const q = s => document.querySelector('#fusion-reveal ' + s); const b = q('.fr-ok').getBoundingClientRect();
+      return { pic: q('.fr-pic').getBoundingClientRect().width, okBottom: b.bottom, name: getComputedStyle(q('h2')).color.match(/\d+/g).slice(0, 3).map(Number) }; });
+    assert(r.pic >= min && r.okBottom <= h && Math.min(...r.name) > 150, `${w}x${h}: ` + JSON.stringify(r));
+    assert(errors.length === 0, errors.join('\n'));
+    await ctx.close();
+  }
+});
+
 await test('element effects (Eugene 22 Dec): every monster has the new effect of its own element behind it, three arrangements, the same one each time; the big picture lands on the small one', async () => {
   const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
   await homeSetup(page, 3, 2);

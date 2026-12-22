@@ -251,11 +251,17 @@ h3 { font-size: 1rem; }
 #fusion-reveal .fr-fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; } /* sparkles in front of the card */
 #fusion-reveal .fr-hint { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; color: #cfc4e8; opacity: 0; font-size: .85rem; transition: opacity .4s; pointer-events: none; }
 #fusion-reveal.fr-can-close .fr-hint { opacity: .75; } /* shows once a tap may close the helix (tapCloseAfterMs) */
-#fusion-reveal .fr-card { position: relative; width: min(320px, calc(100% - 40px)); text-align: center; margin: 0;
+#fusion-reveal .fr-card { position: relative; width: min(360px, calc(100% - 28px)); text-align: center; margin: 0;
   animation: fr-pop .45s cubic-bezier(.2,1.5,.4,1) both; box-shadow: 0 0 0 3px rgba(255,255,255,.08), 0 18px 50px rgba(0,0,0,.5); }
 #fusion-reveal .fr-new { position: absolute; top: -14px; left: 50%; transform: translateX(-50%) rotate(-4deg);
   background: #ffd36b; color: #2A2238; font-weight: 800; padding: 3px 14px; border-radius: 999px; border: 2px solid #2A2238; letter-spacing: .06em; }
 #fusion-reveal .fr-new + .dim { margin-top: 12px; }
+/* 22 Dec 2026: the new monster is the moment, so it fills the card (short screens: less) and its name is light. */
+#fusion-reveal .fr-pic { position: relative; width: min(100%, 46vh); aspect-ratio: 1; margin: 4px auto; }
+#fusion-reveal .fr-art, #fusion-reveal .fr-art svg { width: 100%; height: 100%; display: block; }
+#fusion-reveal .fr-art [data-tier], .show-card [data-tier] { display: none; } /* the text below says the fusion depth */
+@media (max-height: 420px) { #fusion-reveal .fr-pic { width: 36vh; } }
+#fusion-reveal h2 { font-size: 1.5rem; margin: 2px 0 6px; }
 #fusion-reveal .fr-dex { margin-top: 4px; }
 #fusion-reveal .fr-ok { margin-top: 10px; }
 @keyframes fr-pop { from { transform: scale(.3) rotate(-6deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
@@ -1330,8 +1336,8 @@ a { color: var(--crystal); }
 .isl-views button { min-height: 34px; padding: 3px 10px; }
 .rot-look { min-height: 44px; padding: 3px 12px; }
 .show-card.full{width:min(320px,84vw)}
-.show-card .sc-hi{position:absolute;left:8.65%;top:12.5%;width:82.7%;height:82.7%;opacity:0;pointer-events:none}
-.show-card .sc-hi.ready{opacity:1}
+.show-card .sc-hi,.fr-pic .sc-hi{position:absolute;left:8.65%;top:12.5%;width:82.7%;height:82.7%;opacity:0;pointer-events:none}
+.show-card .sc-hi.ready,.fr-pic .sc-hi.ready{opacity:1}
 .creature-card{position:relative}
 .creature-card .cc-info{position:absolute;top:3px;right:3px;width:28px;height:28px;min-height:0;padding:0;border-radius:50%;font:italic 700 .8rem Georgia,serif;color:var(--ink);background:rgba(20,12,60,.85);border:1px solid var(--rim)}
 
