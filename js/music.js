@@ -45,8 +45,12 @@ export function setMusicScene(name) {
   sync();
 }
 
+// No request that can only fail (it would log an error each time): a file:// copy has no music, an offline page waits.
+const canFetch = () => /^https?:$/.test(location.protocol) && navigator.onLine !== false;
+
 function load(ctx, name) {
   let p = buffers.get(name);
+  if (!p && !canFetch()) return Promise.resolve(null);
   if (p) buffers.delete(name);
   else {
     p = fetch(MUSIC_FILES[name]).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => (b ? ctx.decodeAudioData(b) : null)).catch(() => null);
@@ -143,6 +147,7 @@ export function wireMusic() {
   for (const ev of ['pointerup', 'keydown', 'click']) document.addEventListener(ev, first, { once: true, capture: true });
   onMuteChange(m => { if (!m) resume(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });
+  window.addEventListener('online', resume);
   document.getElementById('btn-music')?.addEventListener('click', () => setMusicOn(!on));
   paintButton();
 }

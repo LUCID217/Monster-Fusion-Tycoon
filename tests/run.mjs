@@ -2466,7 +2466,7 @@ await test('brief 041 5b: with a seeded save, after idle, the first Den visit sh
   let requests = 0;
   page.on('request', r => { if (/\/assets\/creatures\//.test(r.url())) requests++; });
   const out = await page.evaluate(() => new Promise(done => {
-    const onScreen = () => [...document.querySelectorAll('#tab-den .creature-card .art')].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; });
+    const onScreen = () => [...document.querySelectorAll('#tab-den .creature-card .art')].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.left < innerWidth && r.right > 0; });
     document.querySelector('#tabs .tab[data-tab="den"]').click();
     let frames = 0, grey = 0, boxes = 0; const t0 = performance.now();
     const step = () => {
@@ -3660,7 +3660,7 @@ function asV13(save) {
   // v16 (22 Dec 2026): its own tests check the 15 -> 16 step whole; here its fields are taken out.
   if (v15 && s.version === 16) {
     delete s.target;
-    if (s.battle) delete s.battle.coached;
+    if (s.battle) { delete s.battle.coached; delete s.battle.rival; }
     for (const c of Object.values(s.creatures || {})) if (c) delete c.favourite;
   }
   if (!s || typeof s !== 'object' || (s.version !== 14 && !v15)) return s;
@@ -4697,6 +4697,21 @@ await test('shipped build over http (2): an offline reload boots with 0 console 
   } finally { await o.ctx.close(); stop(); }
 });
 
+await test('shipped build over http (sharp paintings, 23 Dec 2026): on a dense screen an island never shown before still has a backdrop offline (the precached original)', async () => {
+  const { stop, base } = await shippedServer();
+  const o = await shippedInstalled(base);
+  try {
+    await o.ctx.setOffline(true);
+    const out = await o.page.evaluate(async () => {
+      const css = [...document.querySelectorAll('style')].map(s => s.textContent).join('');
+      const urls = [...new Set([...css.matchAll(/url\(["']?([^)"']+-hi\.webp[^)"']*)/g)].map(m => m[1]))];
+      const got = await Promise.all(urls.map(u => fetch(u).then(async r => r.ok && (await r.blob()).size > 1000, () => false)));
+      return { n: urls.length, bad: urls.filter((_, i) => !got[i]) };
+    });
+    assert(out.n >= 7 && !out.bad.length, `offline, no backdrop for: ${out.bad.join(', ')} (of ${out.n})`);
+  } finally { await o.ctx.close(); stop(); }
+});
+
 await test('shipped build over http (3): a new build with a changed picture takes over on the first reload and cleans up', async () => {
   const { st, stop, base } = await shippedServer();
   const o = await shippedInstalled(base);
@@ -4743,7 +4758,7 @@ await test('shipped build over http (4): a precache entry that 404s keeps the ol
     assert(settled, `the new worker's install never asked for ${missing} and settled`);
     const c = await swState(o.page);
     assert(c.marker === 'buildC', 'the game should load the new page even though its precache failed');
-    assert(c.shells[SHELL_A] === SW_PRECACHE.length, `the old worker's shell cache should be intact: ${JSON.stringify(c.shells)}`);
+    assert(c.shells[SHELL_A] >= SW_PRECACHE.length, `the old worker's shell cache should be intact: ${JSON.stringify(c.shells)}`); // more: the sharp paintings shown so far are kept there too
     assert(!c.waiting, 'the broken build should not be waiting to take over');
     assert(await o.page.$('#tabs .tab'), 'the game is not on screen');
     st.layers = [shippedBuild('buildD'), DIST];
@@ -5808,7 +5823,7 @@ await test('tap charges are retired (save v16): nothing sells or gives one, the 
     return { items: 'items' in S, prices: Object.keys(CONFIG.shop.tapCharges || {}), ads: Object.keys(CONFIG.ads.rewarded), placements: A.PLACEMENTS,
       left: A.rewardLeft('tapCharge'), text: /tap charge/i.test(shop + document.getElementById('modal').textContent) };
   });
-  assert(canon(out) === canon({ items: false, prices: [], ads: ['essence'], placements: ['essence'], left: 0, text: false }), JSON.stringify(out));
+  assert(canon(out) === canon({ items: false, prices: [], ads: ['essence', 'rivals'], placements: ['essence'], left: 0, text: false }), JSON.stringify(out));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -6481,7 +6496,8 @@ await test('brief 076: the 4-hour clock: 500 collects in one window give at most
   // Pinned from brief 076's table (Eugene's yes, 10 Dec): change these only with a new decision.
   assert(out.cfg.L.windowSeconds === 14400 && out.cfg.L.maxStoredRefills === 2 && out.cfg.clock.backwardsToleranceSec === 600, `clock knobs: ${JSON.stringify([out.cfg.L, out.cfg.clock])}`);
   assert(canon(A) === canon({ buyEssence: { refill: 10, periodSeconds: 14400, maxStoredRefills: 2 }, collectEssence: { refill: 2, periodSeconds: 14400, maxStoredRefills: 2 },
-    paidWins: { refill: 1, periodSeconds: 14400, maxStoredRefills: 2 }, buyRelic: { refill: 1, periodSeconds: 43200, maxStoredRefills: 1 } }), `allowances: ${JSON.stringify(A)}`);
+    paidWins: { refill: 1, periodSeconds: 14400, maxStoredRefills: 2 }, buyRelic: { refill: 1, periodSeconds: 43200, maxStoredRefills: 1 },
+    newRivals: { refill: 5, periodSeconds: 14400, maxStoredRefills: 1 }, boughtRivals: { refill: 20, periodSeconds: 14400, maxStoredRefills: 1 }, rivalAds: { refill: 2, periodSeconds: 14400, maxStoredRefills: 1 } }), `allowances: ${JSON.stringify(A)}`);
   assert(out.cfg.shop.essenceCostCoins === 100 && out.cfg.shop.coinsPerEssence === 25 && out.cfg.shop.relicCostEssence === 120 && out.cfg.shop.essencePerRelic === 40 && out.cfg.shop.relicCostCoins === 12000,
     `rates: ${JSON.stringify(out.cfg.shop)}`);
   assert(canon(out.cfg.shop.tapCharges ?? {}) === canon({}), `tap charges are retired: ${JSON.stringify(out.cfg.shop.tapCharges)}`);

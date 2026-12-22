@@ -90,5 +90,22 @@ self.addEventListener('fetch', event => {
     })());
     return;
   }
+  if (url.pathname.endsWith('-hi.webp')) {
+    // The sharp copy of an island painting: kept the first time it is shown (it goes with this build's page cache).
+    // Offline before that, the precached original stands in, so an island is never left without its backdrop.
+    event.respondWith((async () => {
+      const hit = await caches.match(req);
+      if (hit) return hit;
+      const original = () => caches.match(url.pathname.replace('-hi.webp', '.webp'), { ignoreSearch: true });
+      try {
+        const res = await fetch(req);
+        if (!res.ok) return (await original()) || res;
+        const copy = res.clone();
+        event.waitUntil(caches.open(SHELL).then(c => c.put(req, copy)).catch(() => {}));
+        return res;
+      } catch { return (await original()) || Response.error(); }
+    })());
+    return;
+  }
   event.respondWith(caches.match(req).then(hit => hit || fetch(req)));
 });

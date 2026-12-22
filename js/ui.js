@@ -556,7 +556,8 @@ function observer() {
       // picture, so switching back to that screen shows it at once instead of the loading shape.
       else if (!isIntersecting && el.dataset.artState === 'shown' && (box.width > 0 || box.height > 0)) release(el);
     }
-  }, { rootMargin: CONFIG.artDelivery.rootMargin });
+  // scrollMargin: the same head start inside a sideways tray (the Fusion Chamber); a browser without it draws on arrival.
+  }, { rootMargin: CONFIG.artDelivery.rootMargin, scrollMargin: CONFIG.artDelivery.rootMargin });
   return artObserver;
 }
 
