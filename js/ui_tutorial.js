@@ -15,7 +15,7 @@ import { S, reserveCreatures, creaturesInHabitat, habitatCapacity, tutorialFreeE
 import { payFarewellGift } from './wallet.js';
 import { allowanceRefillText } from './limits.js';
 import { saveGame } from './save.js';
-import { switchTab, renderResources, renderActiveTab, toast, fmt, mountArt, COIN, ESS, REL } from './ui.js';
+import { clearLowToasts, switchTab, renderResources, renderActiveTab, toast, fmt, mountArt, COIN, ESS, REL } from './ui.js';
 import { isHatchOpen } from './ui_hatch.js';
 import { setRingVisitHook, setFightHold } from './ui_battle.js';
 import { activeSpar } from './sparring.js';
@@ -288,6 +288,7 @@ export function startRingTour() {
 
 function begin(isInteractive, { resume }) {
   running = true;
+  clearLowToasts({ hints: true });
   interactive = isInteractive;
   ensureLayer();
   loadCinder();
@@ -484,7 +485,7 @@ function guardClick(e) {
     if (menu.dataset.tab === 'ring') return;
     finish();
     switchTab(menu.dataset.tab);
-    toast('🔥 Cinder: "See you in the Ring! Tap the gear to take my Ring tour again."');
+    toast('🔥 Cinder: "See you in the Ring! Tap the gear to take my Ring tour again."', '', { low: true });
     return;
   }
   if (menu) document.getElementById('tut-hint').textContent = 'The menu opens after this short tour. Do this step, or tap Skip tutorial.';

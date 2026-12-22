@@ -8,7 +8,7 @@
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
-import { openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, mountArt, levelText, COIN, ESS } from './ui.js';
+import { openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, mountArt, levelText, COIN, ESS, screenBusy } from './ui.js';
 import { saveGame } from './save.js';
 import { tapShield } from './ui_burst.js';
 import { displayName, levelOf, xpToNext } from './creature.js';
@@ -16,8 +16,6 @@ import { moveOf, lessonRank, isMastered } from './battle.js';
 import { TRAINER_ART } from './world_art.js';
 import { setTrainerOpener } from './ui_world.js';
 import { nextLesson, lessonBlock, learnLesson, giveTrainerXp, xpOffer, xpBlock, poolXp, firstLessonFree, presentTrainers, trainerRecord, trainerPresent } from './trainers.js';
-import { tutorialRunning } from './ui_tutorial.js';
-import { isHatchOpen } from './ui_hatch.js';
 
 const T = CONFIG.trainers;
 setTrainerOpener(el => openTrainer(el));
@@ -116,13 +114,17 @@ export function openTrainer(el) {
 }
 
 // --- Cinder's trainer hint (once per save, S.trainers.hinted) -------------------------------------------------------
-let shown = null;
-/** Call once a tick: the first time a trainer is on the island, Cinder says so (never during a tour or a hatch). */
+let shown = null, repeated = false; // the hint on screen { el, read }; whether it has come back once
+/** Call once a tick: the first time a trainer is on the island, Cinder says so (never while the screen is busy, ui.js).
+ *  Taken off the screen before it was read, it comes back once, this session. */
 export function checkTrainerHint() {
   const rec = S.trainers;
-  if (!rec || rec.hinted === true || shown?.isConnected) return;
+  if (shown?.el.isConnected) return;
+  const again = !!shown && !shown.read && !repeated;
+  if (!rec || (rec.hinted === true && !again)) return;
   const here = presentTrainers();
-  if (!here.length || tutorialRunning() || !S.tutorial?.done || isHatchOpen()) return;
+  if (!here.length || screenBusy() || document.querySelector('#toasts .money-hint')) return;
+  if (again) repeated = true;
   trainerRecord().hinted = true;
   saveGame();
   const el = here[0];
@@ -135,9 +137,11 @@ export function checkTrainerHint() {
     <div class="money-hint-text"><b>${esc(T.names[el])}</b> has come to your island! Trainers teach your ${ELEMENTS[el].label} monsters
       a stronger special from level ${T.lessons[0].level}, and spend your XP pool on any monster. Your first lesson is free!</div>
     <div class="money-hint-actions"><button class="ghost money-ok">Got it</button><button class="primary money-more">Meet ${esc(T.names[el])}</button></div>`;
-  n.querySelector('.money-ok').addEventListener('click', () => n.remove());
-  n.querySelector('.money-more').addEventListener('click', () => { n.remove(); openTrainer(el); });
+  const hint = { el: n, read: false };
+  const done = () => { hint.read = true; n.remove(); };
+  n.querySelector('.money-ok').addEventListener('click', done);
+  n.querySelector('.money-more').addEventListener('click', () => { done(); openTrainer(el); });
   box.appendChild(n);
-  shown = n;
-  setTimeout(() => n.remove(), CONFIG.ui.moneyHintMs * 2);
+  shown = hint;
+  setTimeout(() => { if (n.isConnected) done(); }, CONFIG.ui.moneyHintMs * 2);
 }

@@ -25,7 +25,7 @@ import { chestBurst, tapShield } from './ui_burst.js';
 import { artImage } from './art.js';
 import { showShareModal } from './ui_share.js';
 import { displayName } from './creature.js';
-import { feedCandidates, feedDuplicate, feedProgress, cantFeed, canStillClimb, nextRarity } from './feeding.js';
+import { feedCandidates, safeDuplicates, feedDuplicate, feedProgress, cantFeed, canStillClimb, nextRarity } from './feeding.js';
 import { homeShown, homeOn, mountHome, homeHabitatId, setHomeHabitat } from './ui_home.js';
 import { islandsOn, mountIslands, currentHabitatId, setCurrentHabitat, showIslandDetail } from './ui_islands.js';
 import {
@@ -197,7 +197,7 @@ function render(panel) {
     if (btn.disabled) return;
     btn.disabled = true; tapShield(e); // pays once; a quick second tap lands nowhere
     const got = collectRevenue();
-    if (got > 0) { chestBurst(btn, got, { big: true }); toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}`, 'gold'); }
+    if (got > 0) { chestBurst(btn, got, { big: true }); toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}`, 'gold', { low: true }); }
     awayReport = null; renderResources(); render(panel);
   });
 
@@ -239,7 +239,7 @@ function collectTap(e, panel) {
   const got = collectRevenue();
   if (got > 0) chestBurst(btn, got, { big: true });
   const ess = S.resources.essence - ess0; // 0 once the 4-hour collectEssence allowance is used (brief 076)
-  if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}${ess > 0 ? ` (+${ess} ${ESS})` : ''}`, 'gold');
+  if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}${ess > 0 ? ` (+${ess} ${ESS})` : ''}`, 'gold', { low: true });
   renderResources(); render(panel);
 }
 
@@ -308,7 +308,7 @@ function autoPlace(panel) {
     const target = match || open[0];
     if (target && placeCreature(c, target.id).ok) moved++;
   }
-  toast(moved ? `🪄 Placed ${moved} creature${moved > 1 ? 's' : ''}.` : 'No open habitat slots.', moved ? '' : 'bad');
+  toast(moved ? `🪄 Placed ${moved} creature${moved > 1 ? 's' : ''}.` : 'No open habitat slots.', moved ? '' : 'bad', { low: moved > 0 });
   if (moved) { saveGame(); render(panel); }
 }
 
@@ -401,13 +401,13 @@ function wireHabitat(panel, h) {
     const got = collectHabitat(h);
     if (got > 0) chestBurst(btn, got, { fill });
     const ess = S.resources.essence - ess0;
-    if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}${ess > 0 ? ` (+${ess} ${ESS})` : ''}`, 'gold');
+    if (got > 0) toast(`Collected <b class="gold">${fmt(got)}</b> ${COIN}${ess > 0 ? ` (+${ess} ${ESS})` : ''}`, 'gold', { low: true });
     renderResources(); render(panel);
   });
   root.querySelector('.hb-tend')?.addEventListener('click', () => {
     const res = tendHabitat(h);
     if (!res.ok) return toast(res.why, 'bad');
-    toast(`🤲 Tended ${esc(h.name)}: +${res.happiness} happiness until the next 4-hour window, +${res.xp} XP to the trainers' XP pool.`);
+    toast(`🤲 Tended ${esc(h.name)}: +${res.happiness} happiness until the next 4-hour window, +${res.xp} XP to the trainers' XP pool.`, '', { low: true });
     saveGame(); render(panel);
   });
   root.querySelector('.hb-keeper[data-h]')?.addEventListener('click', () => {
@@ -415,7 +415,7 @@ function wireHabitat(panel, h) {
     const res = buyKeeper(h);
     if (!res.ok) return toast(res.why, 'bad');
     toast(`🧑‍🌾 ${esc(h.name)}'s Keeper is now level ${res.level}: chest holds ${fmt(chestCap(h))}.`, 'gold');
-    if (!had && trainerPresent(h.biome)) { const T = CONFIG.trainers; toast(`📜 ${esc(T.names[h.biome])}, the ${esc(T.titles[h.biome])}, has arrived on your island! Tap them for lessons.`, 'gold'); }
+    if (!had && trainerPresent(h.biome)) { const T = CONFIG.trainers; toast(`📜 ${esc(T.names[h.biome])}, the ${esc(T.titles[h.biome])}, has arrived on your island! Tap them for lessons.`, 'gold', { low: true, still: () => true }); }
     saveGame(); renderResources(); render(panel);
   });
   const slots = root.querySelector('.habitat-slots');
@@ -541,6 +541,7 @@ function openFeed(c) {
   const why = cantFeed(c);
   const list = why ? [] : feedCandidates(c);
   const { copies, need } = feedProgress(c);
+  const safe = why ? 0 : safeDuplicates(c);
   const m = openModal(`
     <h3 style="margin-top:0">🍖 Feed a duplicate</h3>
     <div class="dim" style="font-size:.8rem">Feed <b>${esc(displayName(c))}</b> another of its species (not rarer than it).
@@ -549,7 +550,8 @@ function openFeed(c) {
     <div id="feed-list" style="margin:10px 0">${why
       ? `<div class="bad" id="feed-why">${esc(why)}</div>`
       : list.length ? '<div class="card-grid" id="feed-grid"></div>'
-        : '<div class="dim" id="feed-why">No duplicates of this species to feed yet. Hatch or fuse another one!</div>'}</div>
+        : '<div class="dim" id="feed-why">No duplicates of this species to feed yet. Hatch or fuse another one!</div>'}
+      ${safe ? `<div class="dim" id="feed-safe">${safe === 1 ? 'One favourite is' : `${safe} favourites are`} kept safe and not listed.</div>` : ''}</div>
     <div class="row" style="justify-content:flex-end"><button id="feed-close">Close</button></div>`);
   const grid = m.querySelector('#feed-grid');
   if (grid) for (const food of list) grid.appendChild(creatureCard(food, { onClick: () => confirmFeed(c, food) }));

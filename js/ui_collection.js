@@ -5,7 +5,7 @@
 // seed. 375 species: per element 25 base + 50 hybrid, on three pages
 // (DEX_PAGES in dex.js): Base, Hybrids I, Hybrids II. The keeper turns the page
 // by swipe (touch), drag (mouse), the arrow buttons, the dots or the arrow keys.
-// Undiscovered species show as "?" cells.
+// Undiscovered species show as "?" cells: a tap opens the goal window (ui_goal.js).
 // (Secret recipes, a later pass, will add hidden "???" slots beyond these.)
 // ============================================================================
 
@@ -14,7 +14,9 @@ import { S } from './state.js';
 import { registerTab, tabHTML, mountArt, mountShowcase, mountListCard, listCardsOn, esc, openModal, closeModal, setDexWarmList, currentTab, openCardView } from './ui.js';
 import { tryImportString } from './ui_share.js';
 import { displayName, bodyLabel, hybridFamily } from './creature.js';
-import { DEX_PAGES, DEX_PER_ELEMENT, DEX_TOTAL, dexKey } from './dex.js';
+import { DEX_PAGES, DEX_PER_ELEMENT, DEX_TOTAL, dexKey, speciesOfKey } from './dex.js';
+import { currentGoal } from './goal.js';
+import { openGoal, goalBarHtml } from './ui_goal.js';
 
 registerTab('collection', renderBook);
 
@@ -82,7 +84,8 @@ function renderBook(panel) {
   const disc = S.discovered;
   const found = Object.keys(disc).length;
   if (!dexEl) dexEl = bookElement();
-  const key = [found, Object.values(disc).reduce((n, e) => n + (e.count || 0), 0), Object.values(disc).reduce((n, e) => n + bestLevelOf(e), 0), dexEl].join('|');
+  const goal = currentGoal(), goalBar = goalBarHtml(); // kept answers: nothing is worked out unless the roster changed
+  const key = [goalBar, found, Object.values(disc).reduce((n, e) => n + (e.count || 0), 0), Object.values(disc).reduce((n, e) => n + bestLevelOf(e), 0), dexEl].join('|');
   if (key === bookKey && panel.querySelector('#dex-strip')) return;
   bookKey = key;
 
@@ -104,7 +107,7 @@ function renderBook(panel) {
           : `Undiscovered ${E.label} ${row.pair ? hybridFamily(row.pair) : TYPES[row.type].label} ${CLASSES[sp.cls].label}`;
         grid += e
           ? `<div class="dex-cell found${asCard}" role="button" tabindex="0" data-key="${dexKey(sp)}" style="--rarity:${CONFIG.rarity.colors[e.rarity]}" title="${esc(name)}" aria-label="${esc(name)}"></div>`
-          : `<div class="dex-cell${asCard}" title="${esc(name)}">?</div>`;
+          : `<div class="dex-cell unfound${asCard}${dexKey(sp) === goal ? ' goal' : ''}" role="button" tabindex="0" data-key="${dexKey(sp)}" title="${esc(name)}" aria-label="${esc(name)}${dexKey(sp) === goal ? ', your goal' : ''}">?</div>`;
       }
     }
     return `<div class="dex-page" data-page="${i}"><div class="dex-grid${i ? ' dex-hybrids' : ''}">${grid}</div></div>`;
@@ -117,6 +120,7 @@ function renderBook(panel) {
         <span><b class="num">${found}</b> <span class="dim">/ ${DEX_TOTAL} species</span></span>
       </div>
       <div class="dex-progress"><div style="width:${(100 * found / DEX_TOTAL).toFixed(1)}%"></div></div>
+      ${goalBar}
     </div>
     <div class="dex-tabs">
       ${ELEMENT_CYCLE.map(el => `<button class="dex-tab ${el === dexEl ? 'active' : ''}" data-el="${el}" style="--el:${ELEMENTS[el].color}">
@@ -156,9 +160,18 @@ function renderBook(panel) {
   panel.querySelectorAll('.dex-dot').forEach(d => d.addEventListener('click', () => showPage(+d.dataset.page)));
   wireDrag(panel.querySelector('#dex-viewport'), panel.querySelector('#dex-strip'));
 
+  panel.querySelectorAll('.goal-row').forEach(b => b.addEventListener('click', () => openGoal(b.dataset.goal)));
+  const strip = panel.querySelector('#dex-strip');
+  const unfoundAt = ev => ev.target.closest('.dex-cell.unfound');
+  strip.addEventListener('click', ev => { const cell = unfoundAt(ev); if (cell) openGoal(cell.dataset.key); });
+  strip.addEventListener('keydown', ev => {
+    const cell = unfoundAt(ev);
+    if (cell && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openGoal(cell.dataset.key); }
+  });
+
   // Mount art in found cells; a tap (or Enter / Space) shows the species window.
   panel.querySelectorAll('.dex-cell.found').forEach(cell => {
-    const sp = keySpecies(cell.dataset.key), e = disc[cell.dataset.key];
+    const sp = speciesOfKey(cell.dataset.key), e = disc[cell.dataset.key];
     const bc = bookCreature(sp, e);
     if (asCard) mountListCard(cell, bc, { thumb: true, meta: '', artClass: 'dex-art', className: 'dex-mini' }); // frame, rarity edge, name
     else mountArt(cell, bc, { thumb: true });
@@ -167,12 +180,6 @@ function renderBook(panel) {
     cell.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
   });
   showPage(bookPage, { animate: false });
-}
-
-/** A species from its Dex key (the reverse of dexKey). */
-function keySpecies(key) {
-  for (const el of ELEMENT_CYCLE) for (const p of DEX_PAGES) for (const sp of pageSpecies(el, p)) if (dexKey(sp) === key) return sp;
-  return null;
 }
 
 /** Put page i on screen: slide the strip, and bring the title, count, dots and arrows in line. No re-render. */

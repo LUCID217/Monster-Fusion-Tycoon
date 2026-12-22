@@ -12,7 +12,9 @@ import {
 import { rarityColor, displayName, freshName, bodyLabel, levelOf, xpToNext, grown, grownStats, growthMult } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic, perMin, bandOf, BAND_LABEL } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
-import { iconize, stripEmoji } from './ui_icons.js'; // launch fixes M3: a patched text gets its icons at once
+import { isFavourite, setFavourite } from './favourite.js';
+import { saveGame } from './save.js';
+import { iconize, stripEmoji, icon } from './ui_icons.js'; // launch fixes M3: a patched text gets its icons at once
 const HAS_EMOJI = /\p{Extended_Pictographic}/u;
 
 // ui_lineage.js registers its modal here on import (mirrors the tab
@@ -40,7 +42,7 @@ export function registerTab(name, renderFn) { tabRenderers[name] = renderFn; }
 const tabScroll = {};
 
 export function switchTab(name) {
-  if (name !== activeTab) tabScroll[activeTab] = window.scrollY;
+  if (name !== activeTab) { tabScroll[activeTab] = window.scrollY; clearLowToasts(); }
   activeTab = name;
   document.querySelectorAll('#tabs .tab').forEach(b =>
     b.classList.toggle('active', b.dataset.tab === name));
@@ -194,7 +196,7 @@ export function tabHTML(el, html, mayPatch = true, key = '') {
  *  card shows, like happiness or XP inside a level). */
 export function cardsKey(list) {
   return list.filter(Boolean).map(c => JSON.stringify([c.id, displayName(c), c.element, c.type, c.cls, c.rarity, c.tier,
-    levelText(c), intendedArtKey(c), grownStats(c), c.traits, c.skills, perMin(incomeBreakdown(c).net)])).join('|');
+    levelText(c), intendedArtKey(c), grownStats(c), c.traits, c.skills, isFavourite(c), perMin(incomeBreakdown(c).net)])).join('|');
 }
 
 /** True when, on a tick, every [el, html] pair already shows (or was patched to) its markup; nothing is set otherwise
@@ -732,12 +734,15 @@ export function creatureCard(c, opts = {}) {
   card.style.setProperty('--rarity', rarityColor(c));
   card.dataset.rarity = CONFIG.rarity.colors[c.rarity] ? c.rarity : 'common'; // the journal tile's rim metal (style.css)
   card.dataset.code = shownCode(intendedArtKey(c)); // shown under the card only with the dev kit's "show codes" switch
+  if (isFavourite(c)) card.classList.add('is-fav');
+  const favHtml = isFavourite(c) ? `<span class="cc-fav" role="img" aria-label="Favourite">${icon('star')}</span>` : '';
   const { net } = incomeBreakdown(c);
   const netHtml = opts.showNet
     ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}/min</div>` : '';
   if (opts.list && listCardsOn()) {
     card.classList.add('list-card');
     mountListCard(card, c, { artClass: 'art', foot: netHtml });
+    card.insertAdjacentHTML('beforeend', favHtml);
     if (opts.onClick) card.addEventListener('click', () => opts.onClick(c));
     return card;
   }
@@ -746,7 +751,7 @@ export function creatureCard(c, opts = {}) {
     <div class="cname">${esc(displayName(c))}</div>
     ${pipsHtml(card.dataset.rarity)}
     <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> ${traitChips(c)}</div>
-    ${netHtml}`;
+    ${netHtml}${favHtml}`;
   mountArt(card.querySelector('.art'), c);
   if (opts.onClick) card.addEventListener('click', () => opts.onClick(c));
   if (opts.onInfo) {
@@ -822,6 +827,7 @@ const backdrop = () => document.getElementById('modal-backdrop');
 const modalEl = () => document.getElementById('modal');
 
 export function openModal(html) {
+  clearLowToasts({ hints: true }); // nothing low-priority sits over a window (a fight and its result are windows)
   modalEl().innerHTML = html;
   backdrop().classList.remove('hidden');
   modalEl().scrollTop = 0; // a new window opens at its top, with its card in view
@@ -891,9 +897,12 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
     <div class="statbar"><span class="label">${label}</span>
       <div class="track"><div style="width:${Math.min(100, v / 2)}%"></div></div>
       <span class="num">${v}</span></div>`;
+  const owned = S.creatures[c.id] === c;
   const m = openModal(`
-    <div style="text-align:center">
+    <div style="text-align:center;position:relative">
+      ${owned ? `<button id="btn-fav" class="fav-star" aria-label="Favourite">${icon('star')}</button>` : ''}
       <div class="showcase-host" id="creature-showcase"></div>
+      ${owned ? '<div class="dim fav-note" id="fav-note" aria-live="polite"></div>' : ''}
       <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
       <div class="cmeta dim">${elementIcons(c)} ${levelText(c)} ·
         <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> · ${depthText(c)}
@@ -952,16 +961,64 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
   m.querySelector('#modal-close').addEventListener('click', closeModal);
   m.querySelector('#btn-lineage')?.addEventListener('click', () => lineageOpener(c));
   if (wireExtra) wireExtra(m);
+  if (owned) wireFavourite(m, c);
   return m;
+}
+
+/** The star in the creature window: lock or unlock a favourite, and Sell follows it. */
+function wireFavourite(m, c) {
+  const star = m.querySelector('#btn-fav'), sell = m.querySelector('#btn-release');
+  const show = () => {
+    const on = isFavourite(c);
+    star.setAttribute('aria-pressed', String(on));
+    m.querySelector('#fav-note').textContent = on ? 'Favourite: safe from selling, fusion and being fed.' : 'Tap the star to keep it safe.';
+    if (sell) sell.disabled = on;
+  };
+  show();
+  star.addEventListener('click', () => {
+    const res = setFavourite(c.id, !isFavourite(c));
+    if (!res.ok) return toast(res.why, 'bad');
+    show(); saveGame(); renderActiveTab();
+  });
 }
 
 // --- Toasts ------------------------------------------------------------------
 
-export function toast(msg, cls = '') {
+// Low-priority toasts and Cinder's hints never sit over her tour, a hatch, a fusion, a fight or its result (22 Dec 2026).
+// main.js says when one of those is on screen. Everything else (refusals, purchases, save and storage warnings) always
+// shows at once and is never cleared early.
+let busyScreen = () => false;
+export function setBusyScreen(fn) { busyScreen = fn; }
+/** Whether something is on screen that hints and low-priority toasts must not cover. */
+export function screenBusy() { return busyScreen(); }
+
+const waiting = []; // low-priority toasts held until the screen is free: { msg, cls, still, until }
+
+/**
+ * Show a message. opts.low: low priority, dropped while the screen is busy and cleared by a tab change.
+ * opts.still (with low): hold it instead of dropping it, and show it later if still() is true then.
+ */
+export function toast(msg, cls = '', { low = false, still = null } = {}) {
+  if (low && screenBusy()) {
+    if (still) waiting.push({ msg, cls, still, until: Date.now() + CONFIG.ui.lowToastWaitMs });
+    return;
+  }
   const box = document.getElementById('toasts');
   const t = document.createElement('div');
-  t.className = 'toast ' + cls;
+  t.className = `toast ${cls}${low ? ' low' : ''}`;
   t.innerHTML = msg;
   box.appendChild(t);
   setTimeout(() => t.remove(), 4200);
+}
+
+/** Call once a tick: show the next held toast once the screen is free. */
+export function showHeldToast() {
+  if (!waiting.length || screenBusy()) return;
+  const w = waiting.shift();
+  if (Date.now() < w.until && w.still()) toast(w.msg, w.cls, { low: true });
+}
+
+/** Take low-priority toasts off the screen; with `hints`, Cinder's hints too (each comes back later, ui_money.js). */
+export function clearLowToasts({ hints = false } = {}) {
+  document.querySelectorAll(hints ? '#toasts .toast.low, #toasts .money-hint' : '#toasts .toast.low').forEach(t => t.remove());
 }

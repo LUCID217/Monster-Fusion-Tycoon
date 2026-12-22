@@ -12,6 +12,8 @@ import { storeGet, storeSet, saveGame } from './save.js';
 import { zoneOfBiome, menagerieView, worldOn } from './ui_world.js';
 import { dense } from './etsao.js';
 import { tapShield } from './ui_burst.js';
+import { currentGoal, goalName } from './goal.js';
+import { openGoal } from './ui_goal.js';
 
 const H = () => CONFIG.ui.home;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -139,7 +141,7 @@ function keeperWindow(hid) {
     const had = trainerPresent(h.biome), res = buyKeeper(h);
     if (!res.ok) { hire.disabled = false; return toast(res.why, 'bad'); }
     toast(`🧑‍🌾 ${esc(h.name)}'s Keeper is now level ${res.level}: chest holds ${fmt(chestCap(h))}.`, 'gold');
-    if (!had && trainerPresent(h.biome) && S.trainers?.hinted) toast(`📜 ${esc(T.names[h.biome])}, the ${esc(T.titles[h.biome])}, has arrived on your island!`, 'gold');
+    if (!had && trainerPresent(h.biome) && S.trainers?.hinted) toast(`📜 ${esc(T.names[h.biome])}, the ${esc(T.titles[h.biome])}, has arrived on your island!`, 'gold', { low: true, still: () => true });
     saveGame(); renderResources(); closeModal(); sig = ''; cb.onChange?.();
   };
 }
@@ -277,7 +279,7 @@ async function warmAround(hid) {
 }
 
 function signature(hid, w, h) {
-  return [hid, w, h, S.habitatOrder.join(','), S.habitats[hid]?.biome, S.habitats[hid]?.keeper | 0, trainerPresent(S.habitats[hid]?.biome), residentsOf(hid).map(c => `${c.id}:${c.rarity}:${c.level}:${c.type}`).join(',')].join('|');
+  return [hid, w, h, S.habitatOrder.join(','), S.habitats[hid]?.biome, S.habitats[hid]?.keeper | 0, trainerPresent(S.habitats[hid]?.biome), currentGoal(), residentsOf(hid).map(c => `${c.id}:${c.rarity}:${c.level}:${c.type}`).join(',')].join('|');
 }
 
 function seeded(seed) { let x = (seed * 2654435761) >>> 0 || 1; return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 10000) / 10000; }; }
@@ -300,6 +302,7 @@ function build(hid) {
   }).join('');
   const many = S.habitatOrder.length > 1;
   const at = S.habitatOrder.indexOf(hid);
+  const goal = currentGoal();
   bodyEl.innerHTML = `
     <div class="hm-sky" aria-hidden="true">${sparks}</div>
     <button class="hm-ground" id="hm-ground" aria-label="Manage ${esc(h.name)}"></button>
@@ -318,6 +321,7 @@ function build(hid) {
       <button class="hm-chip" id="hm-display">Display</button>
     </div>
     <button class="hm-chip" id="hm-zones">Zones · ${scenes[zone]} ▾</button>
+    ${goal ? `<button class="hm-chip" id="hm-goal" aria-label="Bestiary goal: ${esc(goalName(goal))}"><small>Goal</small> ${esc(goalName(goal))}</button>` : ''}
     <div class="hm-staffs" id="hm-staffs"></div>
     <button id="btn-collect" class="primary hm-collect"></button>
     ${many ? `<button class="hm-nav prev" id="hm-prev" aria-label="Previous habitat">‹</button><button class="hm-nav next" id="hm-next" aria-label="Next habitat">›</button>
@@ -378,6 +382,8 @@ function wire() {
     if (e.target.closest('#hm-keeper')) keeperWindow(hid);
     else if (e.target.closest('#hm-trainer')) { if (trainerPresent(el)) cb.onTrainer?.(el); else trainerWindow(hid); }
   };
+  const goal = host.querySelector('#hm-goal');
+  if (goal) goal.onclick = () => openGoal(currentGoal());
   host.querySelector('#hm-display').onclick = () => display(homeHabitatId());
   host.querySelector('#hm-world').addEventListener('click', () => cb.onWorld?.());
   host.querySelector('#btn-collect').addEventListener('click', e => cb.onCollect?.(e));
