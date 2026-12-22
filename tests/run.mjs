@@ -12536,8 +12536,60 @@ await test('ads: a break whose ad is on screen past the safety timeout never bri
     return out;
   });
   assert(canon(late) === canon({ letGo: false, openAfterLetGo: false, lateOpen: true, back: true }), 'late provider: ' + JSON.stringify(late));
+  // Review 22 Dec M1: an ad that opens and never reports back. A real tap after the limit brings the game back, once.
+  const stuck = await g.page.evaluate(async () => {
+    const A = await import('/js/ads.js'); localStorage.setItem('mft_ads', JSON.stringify({ ...A.adsState().rec, lastAt: 0 }));
+    A.breakPoint('ring'); await new Promise(x => setTimeout(x, 50)); window.__held.beforeAd();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' })); await new Promise(x => setTimeout(x, 500));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' })); // a scripted key is not the keeper
+    return A.adsState().adOpen;
+  });
+  await g.page.keyboard.press('Shift');
+  const freed = await g.page.evaluate(async () => { const A = await import('/js/ads.js'); const open = A.adsState().adOpen; window.__held.adBreakDone({ breakStatus: 'viewed' }); return { open, late: A.adsState().adOpen }; });
+  assert(stuck === true && freed.open === false && freed.late === false, 'a stuck ad: ' + JSON.stringify({ stuck, freed }));
   assert(g.errors.length === 0, 'console errors: ' + g.errors.join(' | '));
   await g.ctx.close();
+});
+
+// Review 22 Dec M2 and Low 1.
+await test('ring rules: a class\'s second skill used only on warnings never beats its counter; a silenced big move is not a counter and not a miss', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    const Bt = await import('/js/battle.js'); const { makeBaseCreature, grown } = await import('/js/creature.js');
+    const rates = {};
+    for (const cls of ['brute', 'guardian', 'tender', 'seer', 'trickster']) {
+      const wins = { counter: 0, second: 0 }; let counted = 0;
+      for (let s = 1; s <= 300; s++) for (const mode of ['counter', 'second']) {
+        const you = grown(makeBaseCreature({ element: ['ember', 'grove', 'tide'][s % 3], cls, rarity: 'common', seed: s * 97 }));
+        const b = Bt.startBattle(you, Bt.makeOpponent(you, s), s);
+        const counter = Bt.counterOf(you), second = Bt.movesOf(you).slice(2).find(m => m !== counter), id = mode === 'counter' ? counter : second;
+        while (!b.over) Bt.stepBattle(b, b.next === 'you' && b.foe.signal && !Bt.cantUse(b, 'you', id) ? id : null);
+        if (b.winner === 'you') wins[mode]++;
+        if (mode === 'second') counted += b.counters;
+      }
+      rates[cls] = { ...wins, counted };
+    }
+    return rates;
+  });
+  for (const [cls, r] of Object.entries(out)) assert(r.second < r.counter && r.counted === 0, `${cls}: ${JSON.stringify(r)}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+// Review 22 Dec M3.
+await test('Bestiary goal: reaching it on another tab says nothing until the fusion reveal has been seen', async () => {
+  const { page, ctx, errors } = await openPage();
+  const out = await page.evaluate(async () => {
+    window.__mftFusionReveal = true;
+    const { session, S } = await import('/js/state.js'); const G = await import('/js/ui_goal.js'); const D = await import('/js/ui_den.js'); const ui = await import('/js/ui.js');
+    ui.switchTab('shop');
+    session.goalFound = 'ember|beast|brute';
+    D.onFusionResolved(Object.values(S.creatures)[0], true);
+    G.celebrateGoal();
+    return { waiting: D.revealWaiting(), said: document.querySelectorAll('.goal-found').length, kept: !!session.goalFound };
+  });
+  assert(canon(out) === canon({ waiting: true, said: 0, kept: true }), JSON.stringify(out));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
 });
 
 await browser.close();

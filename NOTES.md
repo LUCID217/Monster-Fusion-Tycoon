@@ -4,6 +4,9 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+## 2026-12-22 · Review of the join (`mft/next-2026-12-22`)
+Fresh review of c1c0974: merge yes, 0 Critical/High. Fixed: a stuck ad frees the game on the first real tap after `breakTimeoutSec`; only the counter beats a warning (Guardian's Taunt out-won Bulwark); the goal toast waits for the fusion reveal; the counter closes on the rival's turn; showing the tab under an ad keeps the game paused. Open Lows: `suggestedGoal()` takes about 0.4 s on a slow phone with all 125 base species owned; keyboard focus after the lesson and result.
+
 ## 2026-12-22 · Player protection (`mft/keeper-2026-12-22`, from `60e88ac`). Save schema 16
 Favourite lock, trained-pair fusion warning, quiet hints, Bestiary goal, tap charges paid back and retired (ADR 0022), one backup (not two) removed by a restore into full slots, and no resume under an ad longer than 120 s. PR #32 with this in becomes the v16 rollback floor. **Joining with the Ring build:** delete `CONFIG.shop.tapCharges: {}` once nothing in `sparring.js` / `ui_battle.js` reads it; the fight and its result must stay in the game window (`#modal`) or be added to `keeperBusy()` in `main.js`; `S.battle.coached` is ready for the coached first fight.
 

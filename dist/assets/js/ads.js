@@ -62,20 +62,28 @@ export function startAds(h) {
   if (provider === 'crazygames') cgInit();
   return provider;
 }
-let ownMute = null, adKind = null;
+let ownMute = null, adKind = null, stopEscape = null;
 function beforeAd(kind) {
   if (adOpen) return;
   adOpen = true;
   adKind = kind;
+  stopEscape = escapeStuckAd(kind);
   ownMute = muted();
   setMuted(true, { device: false });
   try { hooks.pause(); } catch {   }
   gameplayStop();
 }
+function escapeStuckAd(kind) {
+  const back = e => { if (e.isTrusted) { afterAd(kind); changed(); } };
+  const kinds = ['pointerdown', 'keydown'];
+  const timer = setTimeout(() => kinds.forEach(k => document.addEventListener(k, back, true)), CONFIG.ads.breakTimeoutSec * 1000);
+  return () => { clearTimeout(timer); kinds.forEach(k => document.removeEventListener(k, back, true)); };
+}
 function afterAd(kind) {
   if (!adOpen || adKind !== kind) return;
   adOpen = false;
   adKind = null;
+  stopEscape();
   setMuted(ownMute, { device: false });
   ownMute = null;
   try { hooks.resume(); } catch {   }

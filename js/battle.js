@@ -487,7 +487,7 @@ export function stepBattle(b, tap = null) {
 function answerSignal(b, f, o, m, dealt, dodged, events) {
   const a = m.answer;
   if (a?.reveal) o.reveal = a.reveal;
-  if (!o.signal) return;
+  if (!a || !o.signal) return; // only the class's counter beats a warning (ADR 0021): a silence stops the move, without the exposed rival or the count
   const sm = B.moves[o.signal];
   if (a?.block) {
     f.status.braced = { block: a.block };

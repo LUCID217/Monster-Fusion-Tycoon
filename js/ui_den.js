@@ -263,6 +263,9 @@ function renderPending(panel) {
   // main.js's tick calls tryResolveFusion(); reveal happens on next render.
 }
 
+/** True while a newborn waits for its reveal: nothing else may say who it is yet. */
+export function revealWaiting() { return queuedReveal !== null; }
+
 /** The payoff for the queued newborn (the child already exists and is saved). */
 function startReveal() {
   const q = queuedReveal; queuedReveal = null;

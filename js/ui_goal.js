@@ -12,7 +12,7 @@ import { displayName } from './creature.js';
 import { canAfford } from './wallet.js';
 import { fusionCost } from './fusion.js';
 import { goalPlan, goalName, currentGoal, setGoal, suggestedGoal } from './goal.js';
-import { planPair } from './ui_den.js';
+import { planPair, revealWaiting } from './ui_den.js';
 import { sparkleOver } from './ui_burst.js';
 import { playRevealDing } from './ui_fusion_reveal.js';
 
@@ -82,9 +82,9 @@ export function goalBarHtml() {
   return `<div class="goal-bar">${rows}${goal ? '' : '<div class="dim goal-tip">Tap a ? to make it your goal.</div>'}</div>`;
 }
 
-/** Call once a tick: a small celebration for a goal just reached, once its hatch or reveal is off the screen. */
+/** Call once a tick: a small celebration for a goal just reached, once its hatch or reveal has been seen and closed. */
 export function celebrateGoal() {
-  if (!session.goalFound || screenBusy()) return;
+  if (!session.goalFound || revealWaiting() || screenBusy()) return;
   const name = goalName(session.goalFound);
   session.goalFound = null;
   toast(`Goal reached! <b>${esc(name)}</b> is in your Bestiary.`, 'gold goal-found');

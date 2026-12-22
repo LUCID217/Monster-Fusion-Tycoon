@@ -99,20 +99,33 @@ export function startAds(h) {
 // --- Pause and mute while an ad is up --------------------------------------------------------------------------
 
 // `kind` ('reward' or 'break') says whose ad is up, so a break that reports back late never ends a rewarded ad.
-let ownMute = null, adKind = null;
+let ownMute = null, adKind = null, stopEscape = null;
 function beforeAd(kind) {
   if (adOpen) return;
   adOpen = true;
   adKind = kind;
+  stopEscape = escapeStuckAd(kind);
   ownMute = muted();
   setMuted(true, { device: false }); // the keeper's stored choice is untouched
   try { hooks.pause(); } catch { /* the game never breaks on an ad */ }
   gameplayStop();
 }
+/**
+ * A provider that opens an ad and never says it ended would leave the game paused and muted for good. Once the ad has
+ * been up for breakTimeoutSec, a real tap or key that reaches the game's own page means the ad is gone (an ad covers the
+ * page or sits in its own frame), so the game comes back. Returns the function that calls this off.
+ */
+function escapeStuckAd(kind) {
+  const back = e => { if (e.isTrusted) { afterAd(kind); changed(); } };
+  const kinds = ['pointerdown', 'keydown'];
+  const timer = setTimeout(() => kinds.forEach(k => document.addEventListener(k, back, true)), CONFIG.ads.breakTimeoutSec * 1000);
+  return () => { clearTimeout(timer); kinds.forEach(k => document.removeEventListener(k, back, true)); };
+}
 function afterAd(kind) {
   if (!adOpen || adKind !== kind) return;
   adOpen = false;
   adKind = null;
+  stopEscape();
   setMuted(ownMute, { device: false }); // exactly the keeper's own setting comes back
   ownMute = null;
   try { hooks.resume(); } catch { /* the game never breaks on an ad */ }

@@ -267,7 +267,8 @@ function walkAway(v) {
 // --- Time: one action, then a wait, then the next ----------------------------------
 
 const warned = v => v.b.next === 'you' && !!v.b.foe.signal;
-const canUse = (v, id) => !cantUse(v.b, 'you', id);
+/** The counter is open only on the keeper's own warned turn, never while the rival's big move is landing. */
+const canUse = (v, id) => !cantUse(v.b, 'you', id) && (id !== v.counter || warned(v));
 
 /** Set up the wait before the next action. A warning gets longer; the lesson's warning waits for the keeper. */
 function nextTurn(v) {
@@ -327,9 +328,10 @@ function act(v) {
   const mine = b.next === 'you';
   const choice = mine ? v.queued : null;
   if (mine) v.queued = null;
-  if (warned(v) && choice !== v.counter) { if (canUse(v, v.counter)) v.missed++; else v.broke++; }
+  const letThrough = !warned(v) || choice === v.counter ? null : canUse(v, v.counter) ? 'missed' : 'broke';
   const before = b.counters;
   const events = stepBattle(b, choice);
+  if (letThrough && b.foe.signal && !b.foe.status.taunted) v[letThrough]++; // a big move stopped some other way wasn't let through
   showAction(v, events, b.counters > before);
   if (b.over) settle(v);
   else nextTurn(v);

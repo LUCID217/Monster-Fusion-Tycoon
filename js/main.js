@@ -261,14 +261,17 @@ function keeperBusy() {
 }
 /** While an ad is up the game is paused: the tick stops and the time isn't counted (no away report for an ad). */
 setBusyScreen(keeperBusy);
-let adPaused = false;
+let adPaused = false, adUp = false;
 function pauseForAd() {
+  adUp = true;
   if (loopId === null) return;
   clearInterval(loopId); loopId = null; adPaused = true;
 }
 function resumeAfterAd() {
+  adUp = false;
   if (!adPaused) return;
   adPaused = false;
+  if (hiddenAt && document.visibilityState !== 'hidden') { resumeFromHidden(); return; } // the tab was hidden under the ad
   if (loopId === null && !hiddenAt && document.visibilityState !== 'hidden') { startLoop(); renderResources(); renderActiveTab(); }
 }
 
@@ -321,6 +324,7 @@ document.addEventListener('visibilitychange', () => {
     saveGame();
     if (loopId !== null || adPaused) { clearInterval(loopId); loopId = null; hiddenAt = Date.now(); adPaused = false; }
   } else if (otherTabSaved() && document.hasFocus()) reloadForOtherTab(); // brief 072: a stale tab reloads when shown
+  else if (adUp) adPaused = true; // shown again with the ad still up: the game waits for resumeAfterAd()
   else if (loopId === null && hiddenAt) resumeFromHidden();
 });
 
