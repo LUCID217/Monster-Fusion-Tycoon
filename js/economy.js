@@ -19,6 +19,7 @@ import { earnCoins, grant, spendCost } from './wallet.js';
 import { useAllowance, windowNo, clockBehind, noteClock } from './limits.js';
 import { baseRevenuePerSec, maintenancePerSec, grownStats } from './creature.js';
 import { ownMults, auraOn } from './traits.js';
+import { isFavourite, FAVOURITE_WHY } from './favourite.js';
 const CL = CONFIG.classes;
 
 const E = CONFIG.economy;
@@ -175,6 +176,7 @@ export function sellValue(c) {
 
 export function sellCreature(c) {
   if (!S.creatures[c.id]) return { ok: false, why: 'Already gone.' };
+  if (isFavourite(S.creatures[c.id])) return { ok: false, why: FAVOURITE_WHY };
   // Mercy-rule guard: selling down to the free-egg threshold would let a
   // keeper farm free eggs for coins, so the last creatures can't be sold.
   if (ownedCreatureCount() <= CONFIG.shop.mercyMinCreatures) {

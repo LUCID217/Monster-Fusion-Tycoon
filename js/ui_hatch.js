@@ -17,7 +17,7 @@ import { CONFIG, ELEMENTS } from './config.js';
 import { effectDpr, dense, wake } from './etsao.js';
 import { rarityColor, displayName } from './creature.js';
 import { artImage } from './art.js';
-import { esc, mountShowcase, warmSoon, levelText } from './ui.js';
+import { clearLowToasts, esc, mountShowcase, warmSoon, levelText } from './ui.js';
 import { gameAudio, reducedMotion, glowSpriteFor, playRevealDing } from './ui_fusion_reveal.js';
 
 const J = () => CONFIG.ui.hatchJuice;
@@ -194,6 +194,7 @@ export function showHatch(creature, { eggKey = 'mystery', isNew = false } = {}) 
   const color = rarityColor(creature);
   let count = 0;
   open = true;
+  clearLowToasts({ hints: true });
   warmSoon(); // brief 041: its card in the Reserve pen is ready by the time the egg is tapped open
   // Use the same vertices as the final split. The small wedge where a
   // branch breaks away exposes a bright inner face beneath the amber lip.

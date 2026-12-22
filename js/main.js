@@ -18,6 +18,7 @@ import { noteClock, awaySecondsSince } from './limits.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
   applyLook, wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
+  setBusyScreen, showHeldToast,
 } from './ui.js';
 
 // Tab modules self-register with the ui.js registry on import.
@@ -41,7 +42,8 @@ import { startEtsao } from './etsao.js';  // ETSAO core: frame-time tiers, idle 
 import { initPortal, gameplayStart, portalName } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
 import { startAdsSoon } from './ui_ads.js'; // ADR 0020: ads load after first paint; js/ads.js is the only provider code
 import { isHatchOpen } from './ui_hatch.js';
-import { revealOpen } from './ui_fusion_reveal.js';
+import { revealPhase } from './ui_fusion_reveal.js';
+import { celebrateGoal } from './ui_goal.js';
 import { startIcons } from './ui_icons.js'; // UI finishing pass: every emoji drawn as a journal icon
 
 startIcons();
@@ -248,16 +250,17 @@ function boot() {
   startEtsao();
   initPortal();
   if (document.visibilityState !== 'hidden') gameplayStart(); // the first playable screen is up
-  startAdsSoon({ busy: adBusy, pause: pauseForAd, resume: resumeAfterAd });
+  startAdsSoon({ busy: keeperBusy, pause: pauseForAd, resume: resumeAfterAd });
 }
 
-/** No interstitial now (ADR 0020): the tutorial (or a keeper who hasn't finished it), a fight, a hatch, a fusion reveal
- *  or any window open. */
-function adBusy() {
+/** No interstitial (ADR 0020), hint or low-priority toast now: the tutorial (or a keeper who hasn't finished it), a
+ *  fight, a hatch, a fusion's helix or reveal, or any window open (a fight's result is one). */
+function keeperBusy() {
   const modalOpen = !document.getElementById('modal-backdrop')?.classList.contains('hidden');
-  return tutorialRunning() || !(S.tutorial && S.tutorial.done) || !!activeSpar() || isHatchOpen() || revealOpen() || modalOpen;
+  return tutorialRunning() || !(S.tutorial && S.tutorial.done) || !!activeSpar() || isHatchOpen() || revealPhase() !== null || modalOpen;
 }
 /** While an ad is up the game is paused: the tick stops and the time isn't counted (no away report for an ad). */
+setBusyScreen(keeperBusy);
 let adPaused = false;
 function pauseForAd() {
   if (loopId === null) return;
@@ -303,6 +306,8 @@ function startLoop() {
     renderResources();
     renderActiveTab({ tick: true }); // launch fixes M3: unchanged markup is kept, numbers are patched in place
     updateBadge();
+    showHeldToast();
+    celebrateGoal(); // a reached Bestiary goal, once its reveal is closed
     checkMoneyHints(); // brief 053: Cinder explains a currency the first time the keeper gains it
     checkTrainerHint(); // trainers brief: the first trainer on the island
   }, CONFIG.economy.tickSeconds * 1000);

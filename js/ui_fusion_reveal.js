@@ -16,7 +16,7 @@
 import { CONFIG, ELEMENTS } from './config.js';
 import { muted, onMuteChange } from './sound.js';
 import { effectDpr, dense, wake, frame as paced } from './etsao.js';
-import { mountArt, esc, levelText, depthText } from './ui.js';
+import { clearLowToasts, mountArt, esc, levelText, depthText } from './ui.js';
 import { tapShield } from './ui_burst.js';
 import { addHiPicture } from './ui_card.js';
 import { rarityColor, displayName } from './creature.js';
@@ -310,6 +310,7 @@ function mount(colA, colB, label) {
   });
   o.frame = now => frame(o, now);
   open = o;
+  clearLowToasts({ hints: true });
   return o;
 }
 

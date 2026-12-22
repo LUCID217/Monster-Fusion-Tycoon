@@ -111,6 +111,13 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   rotation. It lists the next 6 rotations and answers "when is my species
   next?". The clock guard holds: a clock moved back sells nothing new. Habitats can be upgraded, decorated, re-biomed,
   and expanded; creatures can be sold/retired for coins.
+- **Bestiary goal** (22 Dec 2026, `goal.js`, `ui_goal.js`): tapping a "?" shows the owned pair with the best real
+  chance of that species (every chance from `fusionOdds()`), or why no pair can make it yet, and pins it as the one
+  goal. "Review this pair" only fills the Fusion Chamber's slots. The Bestiary also suggests one new species within
+  reach; the home screen shows the goal; finding it clears it with a small celebration.
+- **Favourites** (`favourite.js`): free. A favourite can't be sold, used as a fusion parent or fed to another; it can
+  be fed, trained, moved and spar. Refused in the logic (`sellCreature`, `canFuse`, `cantFeedWith`), not the screens.
+- **Trained parents**: fusing one asks first, naming what is lost and the exact XP that reaches the pool.
 - **Collection** — the storybook Dex: 375 species, 75 an element. Each
   element is a book of three pages (Base, Hybrids I, Hybrids II; five rows of
   five classes) turned by swipe, drag, the arrows, the dots or the arrow keys.
@@ -122,7 +129,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   essence or sell one for `relicCostCoins` coins (1 every 12 hours).
 - **The economy floor** (brief 076, save v12; Eugene 10 Dec). Each currency
   has one job: **coins run the menagerie** (eggs, fusions, habitats, upkeep),
-  **essence is time and fusions** (fusions, the tap charge), **relics are
+  **essence is time and fusions** (fusions, trainer lessons), **relics are
   rare** (staff, radiant eggs). Every coin, essence and relic change goes
   through `grant()` / `spend()` in `wallet.js` with a reason; they refuse a
   negative, zero, fractional or NaN amount, and a test fails if any other
@@ -144,7 +151,6 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   | Coins → relic | 12,000 coins (`relicCostCoins`) | 1 per 12 hours, holds 1 |
   | Collect essence | 1 a press (`essenceTricklePerCollect`) | 2 per window, holds 4 |
   | Ring paid wins | as before | 1 per window, holds 2 |
-  | Tap charge | one charge, ×5, 10 essence | none |
 
   Every round trip loses value (tests). The Shop, the Ring and the
   Menagerie show each limit as "7 of 20 left · refills in 2h 14m"; Help's
@@ -341,6 +347,9 @@ monster-fusion-tycoon/
     ui_den.js        — Breeding Den tab
     ui_battle.js     — Sparring Ring tab + the fight screen (tap specials)
     ui_shop.js       — Shop tab
+    favourite.js     — the favourite lock (22 Dec 2026)
+    goal.js          — the Bestiary goal: best owned pair, why not, suggestion (22 Dec 2026)
+    ui_goal.js       — the goal window, Bestiary goal line and celebration
     ui_collection.js — Collection tab: the storybook Dex (+ import box)
     dex.js           — storybook Dex (brief 046): the 375-species list and pages, and the Dex rebuild the save's 9 → 10 step runs once (ADR 0013)
     ui_objectives.js — Objectives tab (+ claimable badge)
@@ -382,7 +391,7 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
-| `CONFIG.shop` | egg price (+50 an egg, capped at 1,000), element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence), `rotating` (brief 087: the monster shop's slots, rarity, `copyCoins` 4,000, `copyEssence` 40, `copiesPerRotation` 5, `scheduleRotations` 6) |
+| `CONFIG.shop` | egg price (+50 an egg, capped at 1,000), element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `rotating` (brief 087: the monster shop's slots, rarity, `copyCoins` 4,000, `copyEssence` 40, `copiesPerRotation` 5, `scheduleRotations` 6) |
 | `CONFIG.limits` | the 4-hour clock (brief 076): `windowSeconds` 14,400, `maxStoredRefills` 2, and `allowances` (each `refill`, `periodSeconds`, `maxStoredRefills`): `buyEssence` 10, `collectEssence` 2, `paidWins` 1, `buyRelic` 1 per 43,200 s holding 1 |
 | `CONFIG.clock` | the moved-clock guard: `backwardsToleranceSec` 600, `holdMaxSec` 86400 (the longest it holds) |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
@@ -444,7 +453,7 @@ source sheets are kept in `assets/_reference/`.
 - The save is the whole state object from `state.js` (resources, creatures,
   habitats, pending fusion, discovery log, upgrades, counters, objectives,
   `lastSeen` for offline progress).
-- Key: `mft_save`; current **schemaVersion: 15**.
+- Key: `mft_save`; current **schemaVersion: 16**.
 - Migrations live in `save.js` (`MIGRATIONS[fromVersion]`), run forward one
   version at a time on load. v1→v2 backfilled creature `traits` (rolled
   deterministically from each creature's seed, so migrated saves match fresh
@@ -479,6 +488,11 @@ source sheets are kept in `assets/_reference/`.
   carries `xpPool` as the trainers' XP pool (a broken value becomes 0). Lessons
   are kept in `creature.skills` as `{ id: <element special>, rank: 1..3 }`, so
   no creature changes in the step. It backs up first.
+- **v15→v16: player protection** (22 Dec 2026, ADR 0022). Every creature gains `favourite` (false), `target` (the
+  Bestiary goal: a Dex key or null) and `battle.coached` (false) are added, and tap charges are retired: each one held,
+  and the one an active fight had used, is paid back once as 10 essence, `items` is removed and that fight is closed
+  unscored. Backed up first. On every load and import a `favourite` that isn't exactly `true` is false, a `target` that
+  isn't an unfound species is null, and stray `items` are dropped without paying.
 - **v9→v10: the Dex rebuild** (brief 046, ADR 0013). The Dex (`discovered`) is
   keyed by `speciesSignature()`: `element|type|cls` for a base species,
   `element|hybrid:<pair>|cls` for a hybrid species (the pair is the two body

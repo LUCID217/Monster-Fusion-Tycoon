@@ -64,6 +64,11 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | --- | --- | --- |
 | **Lineage** | Append-only ancestry ledger, childId → parent snapshots | `S.lineage`, `lineage.js` |
 | **Dex / Collection** | The species list: 375 slots, 75 an element | `ui_collection.js`, `S.discovered` |
+| **Favourite** | A creature the keeper has locked with its star, free: it can't be sold, fused or fed to another | `creature.favourite`, `setFavourite()`, `isFavourite()` (`favourite.js`) |
+| **Bestiary goal** | The one unfound species the keeper has pinned, with the best owned pair's real chance or why there is none | `S.target`, `goalPlan()`, `setGoal()` (`goal.js`), `openGoal()` (`ui_goal.js`) |
+| **Suggestion ("Try next")** | One new species the keeper can make now: the likeliest from any owned pair | `suggestedGoal()` |
+| **Trained** | A creature with XP, a level above 1 or lessons; fusing one asks first | `isTrained()` (`goal.js`) |
+| **Busy screen** | A tour, hatch, fusion, fight or open window; hints and low-priority toasts wait or are dropped | `screenBusy()`, `toast(…, { low: true })` (`ui.js`) |
 | **Stage cards** | A Dex species window's baby, kid and teen pictures, an unreached stage blacked out; a hybrid shows its one picture with stage chips instead (brief 058, E7). Opened by the species' `bestLevel`. With showcase cards on they are small showcase cards, a blacked-out one with its unlock hint (brief 090) | `stageCardsHtml()` (`ui_collection.js`), `bestLevel` |
 | **Faux 3D** | Depth drawn on flat 2D art: one light from the top left, an edge below, a soft shadow down and right, made from gradients, edges and shadows only and moved only by `transform`/`opacity`. The showcase card and the menus (panels, windows, tab bar, currency bar, shop, Ring frame, primary buttons that press down) share its tokens; still under `prefers-reduced-motion` (briefs 090, 091) | `--depth-*` / `--light-*` in `css/style.css`, `html.faux3d`, `CONFIG.ui.faux3d`, docs/design/faux-3d.md |
 | **Habitat island** | A habitat drawn as a faux 3D floating island on the Habitats tab: its art on the top surface, a rocky underside, a soft shadow and a gentle bob, its residents standing on it (empty places show a pad). Swipe, the arrows or the dots move between islands; tapping the middle island opens its **detail** (the habitat with Manage and the residents' cards) below it. Views: **3/4** (from above at an angle, default) and **5/5** (straight on), a UI setting outside the save. Placeholder island art until the island art exists (brief 092) | `ui_islands.js`, `islandArt()`, `CONFIG.ui.islands` |
@@ -97,7 +102,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Energy** | 0..`maxEnergy` bar; builders fill it (charm speeds it up), specials spend it | `energy`, `energyGainOf()` |
 | **Tap** | The keeper firing a special; recorded per fighter action so a fight replays exactly | `taps` |
 | **Bar tap / tap to fill** | The keeper tapping the energy bar (brief 067): the first 4 taps of a fighter action add 4 × the charge multiplier each, at most 25 an action (brief 070; was 40); recorded per action next to the specials. Basic turns only (brief 069): on an action where a special fires they add nothing and aren't recorded | `taps.charge`, `tapGain()`, `tapEnergy()`, `CONFIG.battle.tap` |
-| **Tap charge** | A one-fight ×5 multiplier on bar taps, bought for 10 essence (one charge since brief 076; was ×3 / ×5 / ×10), sealed into the fight's boost at the start and used up | `S.items`, `buyTapCharge()`, `S.battle.active.boost`, `tapMultOf()` |
+| **Tap charge** | Retired with save v16 (22 Dec 2026): was a one-fight multiplier on bar taps; every one held was paid back as 10 essence | `MIGRATIONS[15]` (`save.js`) |
 | **Feed / duplicate** | Feeding a creature of the same species (not rarer) into another; it is used up, and enough of them move the target one rarity step up, to legendary (brief 067) | `feeding.js` (`feedDuplicate()`), `creature.copies`, `CONFIG.rarityUp` |
 | **Paid win** | A win that pays coins + essence, while the `paidWins` allowance lasts (1 every 4 hours, up to 2; brief 076) | `paidWinsLeft()`, `S.limits.paidWins` |
 
@@ -119,6 +124,6 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | Term | Meaning | In code |
 | --- | --- | --- |
 | **Ad provider** | Who serves the ads on this copy: `web` (Google H5 Games Ads on our own site, needs the publisher id), `crazygames` (the CrazyGames SDK in that portal copy), `none` (itch.io, switches off, blocked script, unknown host) or `fake` (preview only, `?ads=fake` on localhost or a deploy preview) | `adProvider()` (`ads.js`) |
-| **Rewarded ad** | An ad the keeper chooses with a button that names a fixed reward first (+10 essence, 3 a day; a free ×5 tap charge, 2 a day); paid once, only when watched to the end; the button is hidden when no ad can be delivered | `rewardedReady()`, `showRewarded()`, `adButtonHtml()` (`ui_ads.js`), `CONFIG.ads.rewarded` |
+| **Rewarded ad** | An ad the keeper chooses with a button that names a fixed reward first (+10 essence, 3 a day); paid once, only when watched to the end; the button is hidden when no ad can be delivered | `rewardedReady()`, `showRewarded()`, `adButtonHtml()` (`ui_ads.js`), `CONFIG.ads.rewarded` |
 | **Natural break / interstitial** | Closing a Ring result or a fusion reveal; an interstitial may show there under the pacing rules (every 3rd break, 180 s apart, 6 a session, not in the first 3 sessions, never while busy) | `breakPoint()`, `CONFIG.ads.interstitial` |
 | **Ad-free pass** | Hook for a paid pass (none exists): rewards without the ad, no breaks | `adFree()` |

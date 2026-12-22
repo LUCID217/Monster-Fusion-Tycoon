@@ -16,14 +16,13 @@ import { CONFIG } from './config.js';
 import { storeGet, storeSet, saveGame } from './save.js';
 import { muted, setMuted, onMuteChange } from './sound.js';
 import { grant } from './wallet.js';
-import { giftTapCharge } from './sparring.js';
 import { todayStr } from './objectives.js';
 import { dayMayTurn } from './limits.js';
 import { devHost } from './devflags.js';
 import { portalName, portalSdk, gameplayStart, gameplayStop } from './portal.js';
 
 const WEB_SCRIPT = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'; // ADR 0020: the one allowed script
-export const PLACEMENTS = ['essence', 'tapCharge'];
+export const PLACEMENTS = ['essence'];
 
 let provider = 'none';
 let fakeMode = '';         // 'fake', 'fake-quick' (every break shows), 'fake-nofill', 'fake-error'
@@ -41,14 +40,14 @@ function readRec() {
   if (!r || typeof r !== 'object' || Array.isArray(r)) r = {};
   const used = r.used && typeof r.used === 'object' ? r.used : {};
   const n = v => (Number.isInteger(v) && v > 0 ? v : 0);
-  return { day: typeof r.day === 'string' ? r.day : '', used: { essence: n(used.essence), tapCharge: n(used.tapCharge) },
+  return { day: typeof r.day === 'string' ? r.day : '', used: { essence: n(used.essence) },
     sessions: n(r.sessions), lastAt: Number.isFinite(r.lastAt) ? r.lastAt : 0 };
 }
 function writeRec(r) { storeSet(CONFIG.ads.storageKey, JSON.stringify(r)); }
 /** Today's record: a new day (the same rule as the dailies: only forward, held while the clock is behind) clears it. */
 function todayRec() {
   const r = readRec(), today = todayStr();
-  if (r.day !== today && dayMayTurn(r.day, today)) { r.day = today; r.used = { essence: 0, tapCharge: 0 }; writeRec(r); }
+  if (r.day !== today && dayMayTurn(r.day, today)) { r.day = today; r.used = { essence: 0 }; writeRec(r); }
   return r;
 }
 
@@ -99,18 +98,21 @@ export function startAds(h) {
 
 // --- Pause and mute while an ad is up --------------------------------------------------------------------------
 
-let ownMute = null;
-function beforeAd() {
+// `kind` ('reward' or 'break') says whose ad is up, so a break that reports back late never ends a rewarded ad.
+let ownMute = null, adKind = null;
+function beforeAd(kind) {
   if (adOpen) return;
   adOpen = true;
+  adKind = kind;
   ownMute = muted();
   setMuted(true, { device: false }); // the keeper's stored choice is untouched
   try { hooks.pause(); } catch { /* the game never breaks on an ad */ }
   gameplayStop();
 }
-function afterAd() {
-  if (!adOpen) return;
+function afterAd(kind) {
+  if (!adOpen || adKind !== kind) return;
   adOpen = false;
+  adKind = null;
   setMuted(ownMute, { device: false }); // exactly the keeper's own setting comes back
   ownMute = null;
   try { hooks.resume(); } catch { /* the game never breaks on an ad */ }
@@ -133,8 +135,7 @@ export function rewardedReady(placement) {
 function payReward(placement) {
   const r = todayRec();
   if (r.used[placement] >= CONFIG.ads.rewarded[placement].perDay) return false;
-  if (placement === 'essence') { if (!grant('essence', CONFIG.ads.rewarded.essence.amount, 'rewarded ad')) return false; }
-  else if (!giftTapCharge(CONFIG.ads.rewarded.tapCharge.key).ok) return false;
+  if (!grant(placement, CONFIG.ads.rewarded[placement].amount, 'rewarded ad')) return false; // a placement is the currency it pays
   r.used[placement] += 1;
   writeRec(r);
   saveGame();
@@ -155,7 +156,7 @@ export function showRewarded(placement) {
   else if (provider === 'crazygames') run = cgRun('rewarded');
   else return Promise.resolve({ ok: false, why: NO_AD });
   return run.then(status => {
-    afterAd(); // whatever the provider said, the game is back
+    afterAd('reward'); // whatever the provider said, the game is back
     let res;
     if (status === 'viewed') res = payReward(placement) ? { ok: true } : { ok: false, why: NO_AD };
     else if (status === 'dismissed') res = { ok: false, why: 'The ad was closed early, so no reward this time. Nothing was spent.' };
@@ -191,14 +192,20 @@ export function breakPoint(name) {
     run = provider === 'fake' ? fakeRun(false) : webNext(name);
   }
   let timeout;
-  const capped = Promise.race([run, new Promise(res => { timeout = setTimeout(() => res('timeout'), CONFIG.ads.breakTimeoutSec * 1000); })]);
-  return capped.then(status => {
+  const breakAdUp = () => adOpen && adKind === 'break';
+  // However late the provider reports back, its ad ends here: one that only opens after the wait below still pauses the
+  // game and gives it back.
+  const ended = run.then(status => {
     clearTimeout(timeout);
-    const shown = adOpen || status === 'viewed';
-    afterAd();
+    const shown = breakAdUp() || status === 'viewed';
+    afterAd('break');
     changed();
     return shown;
   });
+  // A provider that never opens an ad lets go after breakTimeoutSec. An ad on screen is waited for, however long it is:
+  // the game never comes back underneath it.
+  const neverOpened = new Promise(res => { timeout = setTimeout(() => { if (!breakAdUp()) res(false); }, CONFIG.ads.breakTimeoutSec * 1000); });
+  return Promise.race([ended, neverOpened]);
 }
 
 /** An interstitial actually started: it counts toward the pacing (across reloads for the gap). */
@@ -256,7 +263,7 @@ function webOffer() {
   try {
     window.adBreak({
       type: 'reward', name: 'reward',
-      beforeAd: beforeAd,
+      beforeAd: () => beforeAd('reward'),
       afterAd: () => {},  // the game comes back once the outcome is settled (showRewarded)
       beforeReward: showAdFn => { if (id !== web.offerId) return; web.showAdFn = showAdFn; changed(); },
       adDismissed: () => { if (web.pending) web.pending.status = 'dismissed'; },
@@ -294,7 +301,7 @@ function webNext(name) {
     try {
       window.adBreak({
         type: 'next', name: `${name}-break`,
-        beforeAd: () => { beforeAd(); countShown(); },
+        beforeAd: () => { beforeAd('break'); countShown(); },
         afterAd: () => {},
         adBreakDone: info => {
           web.nextOpen = false;
@@ -329,7 +336,7 @@ function cgRun(type) {
   return new Promise(resolve => {
     try {
       p.sdk.ad.requestAd(type, {
-        adStarted: () => { beforeAd(); if (type === 'midgame') countShown(); },
+        adStarted: () => { beforeAd(type === 'midgame' ? 'break' : 'reward'); if (type === 'midgame') countShown(); },
         adFinished: () => resolve('viewed'),
         adError: () => resolve('error'), // also no fill: nothing paid, nothing spent
       });
@@ -342,7 +349,7 @@ function cgRun(type) {
 function fakeRun(rewarded) {
   if (fakeMode === 'fake-error' || (rewarded && fakeMode === 'fake-nofill')) return Promise.resolve('error');
   return new Promise(resolve => {
-    beforeAd();
+    beforeAd(rewarded ? 'reward' : 'break');
     if (!rewarded) countShown();
     const secs = CONFIG.ads.fakeSeconds;
     const ov = document.createElement('div');

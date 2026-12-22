@@ -21,7 +21,7 @@ the provider address only in `ads.js`. The service worker ignores other origins,
 ad script.
 
 **Rules (all numbers in `CONFIG.ads`):**
-- Rewarded: fixed rewards only (+10 essence, 3 a day; one free ×5 tap charge, 2 a day). Started only by the keeper's
+- Rewarded: fixed rewards only (+10 essence, 3 a day; the free tap charge went with tap charges, 22 Dec 2026, ADR 0022). Started only by the keeper's
   tap on a button that names the reward first and shows how many are left today; the button is hidden whenever no ad
   can be delivered. Paid exactly once, only after the ad was watched to the end; closed early or failed pays and costs
   nothing. Never eggs, fusion rolls, radiant eggs or relics.
@@ -34,6 +34,8 @@ ad script.
 - Consent (web): as Orbit Rush. Nothing is configured or requested until Google's consent message (AdSense > Privacy
   & messaging) reports `CONSENT_DATA_READY`; with no message after `consentWaitSec`, test mode goes on and live mode
   requests nothing.
+- A break whose ad never opens lets go after `breakTimeoutSec`; an ad on screen is waited for however long it is, so the
+  game never runs underneath it (22 Dec 2026).
 - `adFree()` is the hook for a paid ad-free pass (none exists): true means rewards without the ad and no breaks.
 
 **Counters** (rewards used today, sessions, last interstitial time) live under `CONFIG.ads.storageKey` (`mft_ads`)

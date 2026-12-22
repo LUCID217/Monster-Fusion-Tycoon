@@ -30,6 +30,29 @@ function part(cls, x, y) {
   return el;
 }
 
+/** Gold stars that spray out of a point, twinkle and fade where they are. */
+function sparkle(x0, y0, m, grow) {
+  const b = B();
+  for (let i = 0; i < m; i++) {
+    const el = part('spark-burst', x0, y0 - 10);
+    const ang = -Math.PI / 2 + (((i * 0.618) % 1) - 0.5) * Math.PI * 1.7;
+    const r = b.spreadPx * grow * (0.8 + ((i * 53) % 10) / 12);
+    const sx = Math.cos(ang) * r, sy = Math.sin(ang) * r, s = 0.7 + ((i * 29) % 10) / 14;
+    const anim = el.animate([
+      { transform: 'translate(-50%, -50%) scale(.2) rotate(0deg)', opacity: 0 },
+      { transform: `translate(calc(-50% + ${sx * 0.6}px), calc(-50% + ${sy * 0.6}px)) scale(${s * 1.3}) rotate(45deg)`, opacity: 1, offset: 0.3 },
+      { transform: `translate(calc(-50% + ${sx}px), calc(-50% + ${sy + 14}px)) scale(${s * 0.4}) rotate(90deg)`, opacity: 0 },
+    ], { duration: b.durationMs + 200, delay: 100 + (i % 6) * 40, easing: 'ease-out', fill: 'backwards' });
+    anim.onfinish = anim.oncancel = () => el.remove();
+  }
+}
+/** A small spray of gold stars over element `from` (a reached Bestiary goal). None under reduced motion. */
+export function sparkleOver(from) {
+  if (!from || reducedMotion() || typeof document.body.animate !== 'function') return;
+  const r = from.getBoundingClientRect();
+  sparkle(r.left + r.width / 2, r.top + r.height / 2, B().max, 1);
+}
+
 /**
  * Pop a chest open over element `from`, shower coins and sparkles out of it and fly the coins to the coin counter.
  * `fill` (0-1) is how full the chest was. Returns the number of coins drawn (0 under reduced motion).
@@ -74,20 +97,7 @@ export function chestBurst(from, amount, { big = false, fill = 0 } = {}) {
     ], { duration: b.durationMs, delay: 120 + ((i * 7) % n) * b.staggerMs, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' });
     anim.onfinish = anim.oncancel = () => el.remove();
   }
-  // The sparkles: gold stars that spray out of the chest, twinkle and fade where they are.
-  const m = Math.round(n * b.sparkleRatio);
-  for (let i = 0; i < m; i++) {
-    const el = part('spark-burst', x0, y0 - 10);
-    const ang = -Math.PI / 2 + (((i * 0.618) % 1) - 0.5) * Math.PI * 1.7;
-    const r = b.spreadPx * grow * (0.8 + ((i * 53) % 10) / 12);
-    const sx = Math.cos(ang) * r, sy = Math.sin(ang) * r, s = 0.7 + ((i * 29) % 10) / 14;
-    const anim = el.animate([
-      { transform: 'translate(-50%, -50%) scale(.2) rotate(0deg)', opacity: 0 },
-      { transform: `translate(calc(-50% + ${sx * 0.6}px), calc(-50% + ${sy * 0.6}px)) scale(${s * 1.3}) rotate(45deg)`, opacity: 1, offset: 0.3 },
-      { transform: `translate(calc(-50% + ${sx}px), calc(-50% + ${sy + 14}px)) scale(${s * 0.4}) rotate(90deg)`, opacity: 0 },
-    ], { duration: b.durationMs + 200, delay: 100 + (i % 6) * 40, easing: 'ease-out', fill: 'backwards' });
-    anim.onfinish = anim.oncancel = () => el.remove();
-  }
+  sparkle(x0, y0, Math.round(n * b.sparkleRatio), grow);
   to.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 260, delay: b.durationMs + 140 });
   return n;
 }
