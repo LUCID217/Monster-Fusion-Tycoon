@@ -1,7 +1,7 @@
 // ============================================================================
 // trainers.js — the five element trainers (trainers brief, Eugene 20 Dec 2026; CONFIG.trainers, save v15).
 // A trainer stands on its element's island once any habitat of that element has a Keeper. It teaches a monster of
-// its element three lessons on the element special (Ring button 4), at monster levels 5, 10 and 15; the third makes
+// its element three lessons on the element special (the Ring's third action), at monster levels 5, 10 and 15; the third makes
 // it the element's signature move and the monster Mastered. Lessons are kept in creature.skills (battle.js
 // lessonRank). The player's first lesson ever is free (S.trainers.taught). The trainers' XP pool (S.xpPool) is
 // spent at any trainer on any monster, up to its next level at a time.

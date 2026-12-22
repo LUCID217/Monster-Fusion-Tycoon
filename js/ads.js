@@ -16,14 +16,13 @@ import { CONFIG } from './config.js';
 import { storeGet, storeSet, saveGame } from './save.js';
 import { muted, setMuted, onMuteChange } from './sound.js';
 import { grant } from './wallet.js';
-import { giftTapCharge } from './sparring.js';
 import { todayStr } from './objectives.js';
 import { dayMayTurn } from './limits.js';
 import { devHost } from './devflags.js';
 import { portalName, portalSdk, gameplayStart, gameplayStop } from './portal.js';
 
 const WEB_SCRIPT = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'; // ADR 0020: the one allowed script
-export const PLACEMENTS = ['essence', 'tapCharge'];
+export const PLACEMENTS = ['essence'];
 
 let provider = 'none';
 let fakeMode = '';         // 'fake', 'fake-quick' (every break shows), 'fake-nofill', 'fake-error'
@@ -41,14 +40,14 @@ function readRec() {
   if (!r || typeof r !== 'object' || Array.isArray(r)) r = {};
   const used = r.used && typeof r.used === 'object' ? r.used : {};
   const n = v => (Number.isInteger(v) && v > 0 ? v : 0);
-  return { day: typeof r.day === 'string' ? r.day : '', used: { essence: n(used.essence), tapCharge: n(used.tapCharge) },
+  return { day: typeof r.day === 'string' ? r.day : '', used: { essence: n(used.essence) },
     sessions: n(r.sessions), lastAt: Number.isFinite(r.lastAt) ? r.lastAt : 0 };
 }
 function writeRec(r) { storeSet(CONFIG.ads.storageKey, JSON.stringify(r)); }
 /** Today's record: a new day (the same rule as the dailies: only forward, held while the clock is behind) clears it. */
 function todayRec() {
   const r = readRec(), today = todayStr();
-  if (r.day !== today && dayMayTurn(r.day, today)) { r.day = today; r.used = { essence: 0, tapCharge: 0 }; writeRec(r); }
+  if (r.day !== today && dayMayTurn(r.day, today)) { r.day = today; r.used = { essence: 0 }; writeRec(r); }
   return r;
 }
 
@@ -133,8 +132,7 @@ export function rewardedReady(placement) {
 function payReward(placement) {
   const r = todayRec();
   if (r.used[placement] >= CONFIG.ads.rewarded[placement].perDay) return false;
-  if (placement === 'essence') { if (!grant('essence', CONFIG.ads.rewarded.essence.amount, 'rewarded ad')) return false; }
-  else if (!giftTapCharge(CONFIG.ads.rewarded.tapCharge.key).ok) return false;
+  if (!grant(placement, CONFIG.ads.rewarded[placement].amount, 'rewarded ad')) return false; // a placement is the currency it pays
   r.used[placement] += 1;
   writeRec(r);
   saveGame();

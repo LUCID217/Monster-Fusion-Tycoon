@@ -1,29 +1,20 @@
 // ============================================================================
-// battle.js — the Sparring Ring simulation (brief 006). Pure: no DOM, no S,
-// no Math.random, no async. Two creatures + a seed + the keeper's taps + the
-// fight's sealed boost in, an event log and a winner out. Same seed + same taps
-// + same boost = same fight (ADR 0009).
+// battle.js: the Sparring Ring simulation (brief 006; rules of ADR 0021). Pure: no DOM, no S, no Math.random,
+// no async. Two creatures + a seed + the keeper's choices + whether the fight is coached in, an event log and a
+// winner out. Same inputs = same fight (ADR 0009).
 //
-//   const b = startBattle(fighter, rival, seed, boost);
-//   while (!b.over) stepBattle(b, tapOrNull, barTaps);   // one action per call
-//   // or, in one go: simulateBattle(fighter, rival, seed, taps, boost)
+//   const b = startBattle(fighter, rival, seed, { coach });
+//   while (!b.over) stepBattle(b, moveIdOrNull);          // one action per call
+//   // or, in one go: simulateBattle(fighter, rival, seed, taps, { coach })
 //
-// `taps` maps the fighter's action index (0, 1, 2 …) to the special move id
-// the keeper tapped for that action, and `taps.charge` maps it to how many
-// times the keeper tapped the energy bar for it (brief 067), e.g.
-// { 3: 'flareBurst', charge: { 4: 4, 5: 2 } }. Bar taps count only on basic
-// turns (brief 069): the move is chosen from the energy before the taps; if the
-// builder fires (a queued special that fizzles included) the counted taps add
-// their energy and are recorded, and if a special fires they are ignored and
-// nothing goes into `taps.charge` for that action. `boost` is what was sealed in
-// S.battle.active.boost when the fight began ({ charge: 'tapX5' } or null): the
-// tap multiplier comes only from there. Rival choices come from the seed.
-// Counter-moves (brief 073, Eugene's E8): the rival picks each move one action
-// ahead (foe.plan). When that move is its element special, its big move, it
-// signals it ('windup' event, foe.signal) and the signalled hit lands
-// CONFIG.battle.windup.powerMult harder. Each class move with an `answer` in
-// CONFIG.battle.moves beats it when used in between (block, break, dodge,
-// ward, fizzle). A rival only signals a move it can afford.
+// `taps` maps the fighter's action index (0, 1, 2 ...) to the special the keeper chose for that action, e.g.
+// { 3: 'flareBurst' }. Every other action is the basic, which charges energy on its own. Rival choices come from
+// the seed. The rival picks each move one action ahead (foe.plan). When that move is its element special, its big
+// move, it warns first ('windup' event, foe.signal) and the warned hit lands CONFIG.battle.windup.powerMult harder.
+// Each class has one counter, the move with an `answer` in CONFIG.battle.moves: usable only against a warning, it
+// blocks, breaks, dodges, wards or drains the big move and leaves the rival exposed. The rival's first special of a
+// fight is always warned, so every fight teaches the counter; in a coached fight that first warning also tops the
+// fighter's energy up to the counter's cost.
 // All numbers live in CONFIG.battle.
 // ============================================================================
 
@@ -52,7 +43,7 @@ export function moveInfo(id) {
 
 // --- Trainer lessons (trainers brief, 20 Dec 2026; CONFIG.trainers) ----------
 // A lesson is kept in creature.skills as { id: <its element special>, rank: 1..3 }. The special is the same move
-// id from start to finish (button 4, replays), so a fight with no lessons is exactly what it always was; a rank
+// id from start to finish (replays), so a fight with no lessons is exactly what it always was; a rank
 // scales it (1-2) or swaps in the element's signature move (3). Rivals carry no lessons.
 
 /** Lessons a creature has taken on its element special: 0..CONFIG.trainers.lessons.length. Pure (reads c only). */
@@ -106,25 +97,45 @@ export function moveDesc(id, c = null) {
   if (m.drain) bits.push(`steals ${m.drain} energy`);
   if (m.swap) bits.push('swaps your debuffs for the rival\'s buffs');
   const line = answerText(id);
-  if (line) bits.push(`answer to a wind-up: ${line}, ×${B.windup.timedBonus} power and healing`,
-    'used with no wind-up, it fires the rival up');
+  if (line) bits.push(`counter: ${line}`,
+    'can only be used on a warning');
   return bits.join(', ');
 }
 
-/** What a move does as an answer to a signalled big move (brief 073), from its CONFIG answer, or ''. */
+/** One or two words for a move's button, from its CONFIG entry. */
+export function moveTag(id, c = null) {
+  const m = c ? moveOf(c, id) : B.moves[id];
+  if (!m) return '';
+  const pct = share => `${Math.round(share * 100)}%`;
+  if (m.answer?.block) return `Block ${pct(m.answer.block)}`;
+  if (m.answer?.breaks) return 'Interrupt';
+  if (m.answer?.reveal) return 'Dodge';
+  if (m.answer?.ward) return 'Heal & ward';
+  if (m.answer?.fizzle) return 'Drain';
+  if (m.healPct) return `Heal ${pct(m.healPct)}`;
+  if (m.lifesteal) return 'Hit & heal';
+  const effects = { taunted: 'Silence', vulnerable: 'Expose', weakened: 'Weaken', swap: 'Swap', burn: 'Burn', chill: 'Slow', thorns: 'Reflect' };
+  const key = Object.keys(effects).find(k => m[k]);
+  return key ? effects[key] : 'Big hit';
+}
+
+/** What a move does as an answer to a signalled big move from its CONFIG answer, or ''. */
 export function answerText(id) {
   const a = B.moves[id]?.answer;
   if (!a) return '';
-  if (a.block) return `blocks ${Math.round(a.block * 100)}% of the hit`;
-  if (a.breaks) return 'breaks it if it lands first';
-  if (a.reveal) return `dodges it and shows the rival's next ${a.reveal} moves`;
-  if (a.ward) return 'stops the effect it would leave';
-  if (a.fizzle) return 'steals the energy it needs, so it fizzles';
+  if (a.block) return `blocks ${Math.round(a.block * 100)}% of the big move`;
+  if (a.breaks) return 'hits first and interrupts the big move';
+  if (a.reveal) return `dodges the big move and shows the rival's next ${a.reveal} moves`;
+  if (a.ward) return 'heals and stops the big move\'s after-effect';
+  if (a.fizzle) return 'drains the rival so the big move fizzles';
   return '';
 }
 
-/** Does move `id` answer a signalled big move? (The button that glows while the rival winds up.) */
+/** Is move `id` a counter: the class move that beats a warned big move? */
 export function isAnswer(id) { return !!B.moves[id]?.answer; }
+
+/** A creature's counter: the one of its two class moves that has an answer in CONFIG. */
+export function counterOf(c) { return movesOf(c).find(isAnswer); }
 
 // --- Fighter stats (shown on cards outside the ring too) ---------------------
 
@@ -151,33 +162,10 @@ export function maxHpOf(c) {
 }
 
 /** Energy a builder move adds (before chill). `base` is the move's gain for the keeper's fighter; a rival's
- *  builders give CONFIG.battle.rivalBuilderGain (brief 067: the fighter tops up by tapping, the rival can't). */
+ *  builders give CONFIG.battle.rivalBuilderGain. */
 export function energyGainOf(c, builderId = movesOf(c)[0], base = B.moves[builderId].gain) {
   const charmMult = Math.min(B.energyGainCap, 1 + c.stats.charm / B.energyCharmRef);
   return Math.round(base * charmMult * battlePassives(c).energyMult);
-}
-
-// --- Tap to fill (brief 067, design ring-and-growth 4) ------------------------
-
-/** The tap multiplier a fight's sealed boost gives: its charge's CONFIG.battle.tap.multipliers entry, 1 with none. */
-export function tapMultOf(boost) {
-  const mults = CONFIG.battle.tap.multipliers;
-  return boost && Object.prototype.hasOwnProperty.call(mults, boost.charge) ? mults[boost.charge] : 1;
-}
-
-/** Energy the keeper's `n`th tap on the bar in one action adds (n from 1), with multiplier `mult`: 0 once the tap
- *  doesn't count (past CONFIG.battle.tap.perActionCap taps, or past energyCapPerAction energy). */
-export function tapGain(n, mult) {
-  const T = CONFIG.battle.tap;
-  if (!(n >= 1) || n > T.perActionCap) return 0;
-  return Math.max(0, Math.min(T.energy * mult, T.energyCapPerAction - T.energy * mult * (n - 1)));
-}
-
-/** The taps of one action that count, and the energy they add together: min(counted × energy × mult, the cap). */
-export function tapEnergy(taps, mult) {
-  const T = CONFIG.battle.tap;
-  const counted = Math.max(0, Math.min(T.perActionCap, Math.floor(Number(taps) || 0)));
-  return { counted, energy: Math.min(counted * T.energy * mult, T.energyCapPerAction) };
 }
 
 /** Energy a special costs this creature (after Frugal / Hoarder). */
@@ -239,26 +227,34 @@ function makeSide(c, side) {
 
 function clampEnergy(e) { return Math.max(0, Math.min(B.maxEnergy, Math.round(e))); }
 
-/** New battle. `fighter` is the keeper's creature, `rival` the AI's, `boost` the fight's sealed boost (or null). */
-export function startBattle(fighter, rival, seed, boost = null) {
+/** New battle. `fighter` is the keeper's creature, `rival` the AI's; `coach` = the first warning is a lesson. */
+export function startBattle(fighter, rival, seed, { coach = false } = {}) {
   const rng = mulberry32(seed >>> 0);
   const you = makeSide(fighter, 'you');
   const foe = makeSide(rival, 'foe');
   const first = fighter.stats.charm > rival.stats.charm ? 'you'
     : fighter.stats.charm < rival.stats.charm ? 'foe'
     : rng() < 0.5 ? 'you' : 'foe';
-  const b = { seed: seed >>> 0, rng, you, foe, next: first, actions: 0, over: false, winner: null, log: [],
-    taps: { charge: {} }, tapMult: tapMultOf(boost) };
-  planRival(b, []); // with the start energy: a signal only if the rival can already afford its big move
+  const b = { seed: seed >>> 0, rng, you, foe, next: first, actions: 0, over: false, winner: null, log: [], taps: {},
+    coach: !!coach, warned: false, counters: 0 }; // counters: big moves the keeper really stopped, softened or dodged
+  planRival(b, b.log); // a warning at once only if the rival can already afford its big move
   return b;
 }
 
-/** The rival picks its next move now (brief 073). Its element special, its big move, is signalled one action
- *  ahead; a revealed plan (Seer foresight) is shown whatever it is. Only moves it can afford are picked. */
+/** The rival picks its next move now. Its element special, its big move, is warned one action ahead; a revealed plan
+ *  (Seer foresight) is shown whatever it is. Only moves it can afford are picked. Until its first warning a rival
+ *  keeps to basics and saves up for the big move, so every fight has a warning early on. */
 function planRival(b, events) {
   const f = b.foe, o = b.you;
-  f.plan = chooseRivalMove(b, f, o);
-  f.signal = f.plan === f.moves[1] ? f.plan : null;
+  const big = f.moves[1];
+  if (b.warned) f.plan = chooseRivalMove(b, f, o);
+  else if (cantUse(b, 'foe', big)) f.plan = f.moves[0];
+  else {
+    f.plan = big;
+    b.warned = true;
+    if (b.coach) o.energy = Math.max(o.energy, moveCostOf(o.c, counterOf(o.c)));
+  }
+  f.signal = f.plan === big ? big : null;
   f.shown = null;
   if (f.signal) {
     const m = B.moves[f.signal];
@@ -272,16 +268,18 @@ function planRival(b, events) {
 }
 
 /** The rival's signal is called off (its move broken, or it can no longer pay for it): it uses its basic. */
-function cancelSignal(f, events, how, text) {
+function cancelSignal(b, f, events, how, text) {
   f.plan = f.moves[0];
   f.signal = null;
   f.shown = null;
   events.push({ kind: 'counter', side: f.side, how, text });
-  exposeRival(f, events);
+  exposeRival(b, f, events);
 }
 
-/** A countered rival is left exposed: it takes windup.exposed.mult damage for windup.exposed.turns of its actions. */
-function exposeRival(f, events) {
+/** The one place a counter is counted: it took effect. The rival is left exposed: it takes windup.exposed.mult damage
+ *  for windup.exposed.turns of its actions. */
+function exposeRival(b, f, events) {
+  b.counters++;
   f.status.vulnerable = { ...B.windup.exposed };
   events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} is left exposed!` });
 }
@@ -292,6 +290,7 @@ export function cantUse(b, side, id) {
   const m = B.moves[id];
   if (!m || !f.moves.includes(id)) return 'not its move';
   if (m.builder) return null;
+  if (side === 'you' && m.answer && !b.foe.signal) return 'nothing to counter';
   if (f.status.taunted) return 'taunted';
   if (f.energy < moveCostOf(f.c, id)) return 'not enough energy';
   return null;
@@ -319,27 +318,28 @@ function chooseRivalMove(b, f, o) {
 
 /** One move's hit. `signalled` = the rival's signalled big move landing (brief 073). Returns the damage dealt,
  *  or -1 when the hit was dodged (nothing lands: no damage and no effect on the defender). */
-function hit(b, atk, def, m, events, signalled = false, bonus = 1) {
+function hit(b, atk, def, m, events, signalled = false) {
   const variance = 1 + (b.rng() * 2 - 1) * B.damageVariance;
   const crit = b.rng() < critChanceOf(atk.c);
   if (!m.power) return 0;
   if (!m.builder && def.status.foresight) {
     delete def.status.foresight;
     events.push({ kind: 'dodge', side: def.side, text: `${displayName(def.c)} saw it coming and dodged!` });
-    if (signalled) exposeRival(atk, events);
+    if (signalled) exposeRival(b, atk, events);
     return -1;
   }
   const matchup = matchupMult(atk.c.element, def.c.element);
   let dmg = m.power * (1 + atk.c.stats.power / B.damagePowerRef) * variance * matchup
     * (crit ? B.critMult : 1) * atk.passives.damageMult
     * (atk.status.weakened?.mult ?? 1) * (def.status.vulnerable?.mult ?? 1)
-    * (signalled ? B.windup.powerMult : 1) * bonus;
+    * (signalled ? B.windup.powerMult : 1);
   if (signalled && def.status.braced) {
     const block = def.status.braced.block;
     delete def.status.braced;
-    events.push({ kind: 'counter', side: def.side, how: 'block', text: `${displayName(def.c)} braces and blocks ${Math.round(block * 100)}%!` });
+    const saved = Math.round(dmg * block);
+    events.push({ kind: 'counter', side: def.side, how: 'block', amount: saved, text: `${displayName(def.c)} braces and blocks ${saved} damage!` });
     dmg *= 1 - block;
-    exposeRival(atk, events);
+    exposeRival(b, atk, events);
   }
   dmg = Math.max(1, Math.round(dmg));
   let toHp = dmg;
@@ -360,16 +360,10 @@ function hit(b, atk, def, m, events, signalled = false, bonus = 1) {
 }
 
 /**
- * Advance one action. `tap` is the special the keeper tapped (used only when
- * it's the fighter's turn and the move is usable; otherwise the builder fires).
- * `barTaps` is how many times the keeper tapped the energy bar for this action
- * (fighter's turn only). They count on basic turns only (brief 069): the move is
- * decided from the energy before the taps; if it's the builder (a fizzled special
- * included) the counted taps add their energy before the move and go into
- * b.taps.charge, and if a special fires they add nothing and aren't recorded.
- * Returns this action's events (also appended to b.log).
+ * Advance one action. `tap` is the special the keeper chose (read only on the fighter's turn; one it can't use
+ * fizzles into the basic). Returns this action's events (also appended to b.log).
  */
-export function stepBattle(b, tap = null, barTaps = 0) {
+export function stepBattle(b, tap = null) {
   if (b.over) return [];
   const f = b[b.next];
   const o = b[b.next === 'you' ? 'foe' : 'you'];
@@ -392,16 +386,8 @@ export function stepBattle(b, tap = null, barTaps = 0) {
     let id;
     if (f.side === 'you') {
       if (tap && f.moves.includes(tap)) b.taps[f.actions] = tap;
-      // The move is decided from the energy before this action's bar taps (brief 069: taps never pay for a special).
       id = tap && !cantUse(b, 'you', tap) && !B.moves[tap].builder ? tap : f.moves[0];
       if (tap && id !== tap) events.push({ kind: 'fizzle', side: 'you', text: `${B.moves[tap]?.name || 'That move'} fizzles (${cantUse(b, 'you', tap)}).` });
-      if (B.moves[id].builder) { // a basic turn: the bar taps count
-        const filled = tapEnergy(barTaps, b.tapMult);
-        if (filled.counted) {
-          b.taps.charge[f.actions] = filled.counted;
-          f.energy = clampEnergy(f.energy + filled.energy);
-        }
-      }
     } else {
       // The move it planned last action (brief 073); one it can no longer use (taunted, drained) fizzles.
       id = f.plan ?? f.moves[0];
@@ -417,15 +403,9 @@ export function stepBattle(b, tap = null, barTaps = 0) {
     if (!m.builder) f.energy = clampEnergy(f.energy - moveCostOf(f.c, id));
     // Tender's cleanse answer: the signalled move leaves no effect (statuses, lifesteal, its own buffs).
     const warded = signalled && !!o.status.ward;
-    if (warded) { events.push({ kind: 'counter', side: o.side, how: 'ward', text: `${displayName(o.c)}'s cleanse wards off the after-effect!` }); exposeRival(f, events); }
+    if (warded) { events.push({ kind: 'counter', side: o.side, how: 'ward', text: `${displayName(o.c)}'s cleanse wards off the after-effect!` }); exposeRival(b, f, events); }
 
-    // The keeper's answer move on the signal: its hit or heal is windup.timedBonus bigger.
-    const answering = f.side === 'you' && !!m.answer;
-    const bonus = answering && o.signal ? B.windup.timedBonus : 1;
-    if (bonus !== 1 && (m.power || m.healPct)) events.push({ kind: 'counter', side: f.side, how: 'timed', text: `Perfect timing! ${m.name} is ×${bonus}.` });
-    // Off the signal the rival is fired up: it gains windup.firedUp of the move's cost as energy (after the move's effects).
-    const firedUp = answering && !o.signal ? Math.round(moveCostOf(f.c, id) * B.windup.firedUp) : 0;
-    const dealtRaw = hit(b, f, o, m, events, signalled, bonus);
+    const dealtRaw = hit(b, f, o, m, events, signalled);
     const dodged = dealtRaw < 0;
     const dealt = Math.max(0, dealtRaw);
     const effects = !warded;
@@ -439,7 +419,7 @@ export function stepBattle(b, tap = null, barTaps = 0) {
       if (h > 0) { f.hp += h; events.push({ kind: 'heal', side: f.side, amount: h, text: `${displayName(f.c)} drinks back ${h} HP.` }); }
     }
     if (m.healPct) {
-      const h = Math.min(f.maxHp - f.hp, Math.round(f.maxHp * m.healPct * bonus));
+      const h = Math.min(f.maxHp - f.hp, Math.round(f.maxHp * m.healPct));
       f.hp += h;
       events.push({ kind: 'heal', side: f.side, amount: h, text: `${displayName(f.c)} heals ${h} HP.` });
     }
@@ -475,10 +455,6 @@ export function stepBattle(b, tap = null, barTaps = 0) {
         events.push({ kind: 'status', side: f.side, text: `${displayName(f.c)} swaps fortunes!` });
       }
     }
-    if (firedUp && o.hp > 0) {
-      o.energy = clampEnergy(o.energy + firedUp);
-      events.push({ kind: 'status', side: o.side, text: `No wind-up to answer: ${displayName(o.c)} is fired up (+${firedUp} energy)!` });
-    }
     if (f.side === 'you' && o.hp > 0) answerSignal(b, f, o, m, dealt, dodged, events);
   }
 
@@ -510,11 +486,7 @@ export function stepBattle(b, tap = null, barTaps = 0) {
  *  rival's next moves whenever it is used. A signal the rival can no longer pay for (drained, taunted) is called off. */
 function answerSignal(b, f, o, m, dealt, dodged, events) {
   const a = m.answer;
-  if (a?.reveal) {
-    o.reveal = a.reveal;
-    if (o.plan && !o.signal) { o.reveal--; o.shown = o.plan; const pm = B.moves[o.plan];
-      events.push({ kind: 'intent', side: 'foe', move: o.plan, text: `👁️ Next: ${pm.icon} ${pm.name}.` }); }
-  }
+  if (a?.reveal) o.reveal = a.reveal;
   if (!o.signal) return;
   const sm = B.moves[o.signal];
   if (a?.block) {
@@ -527,21 +499,16 @@ function answerSignal(b, f, o, m, dealt, dodged, events) {
   }
   if (a?.breaks && dealt > 0 && !dodged) {
     o.energy = clampEnergy(o.energy - Math.round(moveCostOf(o.c, o.signal) * a.breaks));
-    cancelSignal(o, events, 'break', `${displayName(f.c)} breaks the wind-up! ${sm.name} is lost.`);
+    cancelSignal(b, o, events, 'break', `${displayName(f.c)} breaks the wind-up! ${sm.name} is lost.`);
     return;
   }
   const why = cantUse(b, o.side, o.signal);
-  if (why) cancelSignal(o, events, 'fizzle', `${displayName(o.c)}'s ${sm.name} fizzles (${why})!`);
+  if (why) cancelSignal(b, o, events, 'fizzle', `${displayName(o.c)}'s ${sm.name} fizzles (${why})!`);
 }
 
-/** Run a whole fight. taps: { fighterActionIndex: moveId, charge: { fighterActionIndex: barTaps } }; boost: the
- *  fight's sealed boost (S.battle.active.boost), the only source of the tap multiplier. */
-export function simulateBattle(fighter, rival, seed, taps = {}, boost = null) {
-  const b = startBattle(fighter, rival, seed, boost);
-  const charge = taps && typeof taps.charge === 'object' && taps.charge ? taps.charge : {};
-  while (!b.over) {
-    const i = b.you.actions;
-    stepBattle(b, b.next === 'you' ? (taps[i] ?? null) : null, b.next === 'you' ? (charge[i] ?? 0) : 0);
-  }
-  return { winner: b.winner, actions: b.actions, log: b.log, you: b.you, foe: b.foe, taps: b.taps };
+/** Run a whole fight. taps: { fighterActionIndex: moveId }. */
+export function simulateBattle(fighter, rival, seed, taps = {}, { coach = false } = {}) {
+  const b = startBattle(fighter, rival, seed, { coach });
+  while (!b.over) stepBattle(b, b.next === 'you' ? (taps?.[b.you.actions] ?? null) : null);
+  return { winner: b.winner, actions: b.actions, log: b.log, you: b.you, foe: b.foe, taps: b.taps, counters: b.counters };
 }
