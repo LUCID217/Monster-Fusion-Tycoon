@@ -8,7 +8,7 @@ import {
   ensureDailies, dailyProgress, claimDaily, milestoneList, claimMilestone, claimableCount,
 } from './objectives.js';
 import { S } from './state.js';
-import { registerTab, tabHTML, fmt, toast, renderResources, renderActiveTab, COIN, ESS, REL } from './ui.js';
+import { registerTab, tabHTML, fmt, toast, renderResources, renderActiveTab, COIN, ESS, REL, esc } from './ui.js';
 import { saveGame } from './save.js';
 import { presentTrainers, lessonReady } from './trainers.js';
 
@@ -31,7 +31,7 @@ function render(panel) {
     const done = prog >= d.target;
     return `
       <div class="objective ${done ? 'done' : ''}">
-        <span>${d.label}</span>
+        <span>${esc(d.label)}</span>
         <div class="obar"><div style="width:${(100 * prog / d.target).toFixed(0)}%"></div></div>
         <span class="num dim">${fmt(prog)}/${fmt(d.target)}</span>
         ${d.claimed

@@ -12,7 +12,7 @@ import {
 import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf, speciesName } from './creature.js';
 import { saveGame } from './save.js';
 import { breakPoint } from './ui_ads.js';
-import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix } from './ui_fusion_reveal.js';
+import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix, reducedMotion } from './ui_fusion_reveal.js';
 
 registerTab('den', render);
 
@@ -212,6 +212,8 @@ function renderPending(panel) {
   if (live && live.dataset.seed === String(p.childSeed)) {
     live.querySelector('.fusion-bar > div').style.width = `${pct.toFixed(1)}%`;
     live.querySelector('.fusion-left').textContent = `${Math.ceil(remaining / 1000)}s remaining`;
+    const mini = live.querySelector('.fusion-helix-mini');
+    if (mini && !mini.dataset.running && !reducedMotion()) runMiniHelix(mini, [p.parentSnapshotA.element, p.parentSnapshotB.element]); // back on this tab
     return;
   }
   panel.innerHTML = `

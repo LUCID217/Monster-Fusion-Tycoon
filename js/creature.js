@@ -176,7 +176,7 @@ export function baseRevenuePerSec(c) {
  *  lowers upkeep (brief 058, no double effect). Rates are per minute in CONFIG (economy v14). */
 export function maintenancePerSec(c) {
   const base = (CONFIG.economy.upkeepPerMinByRarity[c.rarity] ?? 0) / 60;
-  const discount = 1 - CONFIG.economy.vitalityMaintDiscount * Math.min(c.stats.vitality, 100) / 100;
+  const discount = 1 - CONFIG.economy.vitalityMaintDiscount * Math.min(c.stats.vitality || 0, 100) / 100;
   const classMult = CONFIG.classes[c.cls]?.maintMult ?? 1; // ...and eat big
   return base * discount * classMult;
 }

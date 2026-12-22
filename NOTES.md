@@ -3,6 +3,10 @@
 What is open and what still holds, newest first. `README.md` is the design reference; history lives in git and `_reports/` (brief 072 cut this file to open items). Each run updates it.
 
 
+
+## 2026-12-22 · Whole-release audit, and its fixes
+Two fresh reviewers audited a10c16f..9865ff4: safe to merge, nothing Critical or High. Report `_reports/2026-12-22-release-audit.md`. Fixed: hidden tab now uses the moved-clock guard (`awaySecondsSince`), sideways hatch window, brewing helix rests on hidden tabs, saved goal text escaped, one tap = one lesson, damaged monster no longer empties a chest, tap-through on the fusion card. Same build: the fusion reveal shows the monster big with its sharp picture and a light name.
+
 ## 2026-12-22 · New element effects behind every monster (Eugene)
 His Grok effect catalogues of 18 Dec had never been put in the game. Now 15 backdrops (3 per element, 480 px) replace the 5 old ones: `tools/art/build_element_fx.py` from `_final_art/fx/cells/`, then `build_game_art.py`. The monster is drawn a little smaller so the effect frames it; `.sc-hi` and `.hm-art` in style.css follow that spot. The old flat disc is gone. Old pictures: `_archive/fx-2026-12-22/`. No save change.
 

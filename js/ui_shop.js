@@ -29,7 +29,7 @@ function render(panel) {
       <div class="dim" style="font-size:.8rem;margin-bottom:10px">Mystery picks a random element. Hatchlings join your reserve.</div>
       <button id="buy-egg" class="primary" style="width:100%;padding:12px;font-size:1rem;border-radius:12px">
         ${eggIcon('mystery', 62)} Mystery egg · ${eggPrice() === 0 ? 'FREE' : fmt(eggPrice()) + ` ${COIN}`}</button>
-      <div class="dim" style="font-size:.78rem;margin:8px 0 4px">Or pick its element: ${eggPrice('ember') === 0 ? 'FREE' : fmt(eggPrice('ember')) + ` ${COIN}`} (+${Math.round(SH.elementEggSurcharge * 100)}%)</div>
+      <div class="dim" style="font-size:.78rem;margin:8px 0 4px">Or pick its element: ${eggPrice('ember') === 0 ? 'FREE' : fmt(eggPrice('ember')) + ` ${COIN}` + ` (+${Math.round(SH.elementEggSurcharge * 100)}%)`}</div>
       <div class="biome-pick" style="grid-template-columns:repeat(5,1fr);margin-top:0" id="element-eggs">
         ${Object.entries(ELEMENTS).map(([k, e]) =>
           `<button data-el="${k}" title="Guaranteed ${e.label} egg: ${fmt(eggPrice(k))} coins">${eggIcon(k, 56) || e.icon}<span>${e.label}</span></button>`).join('')}

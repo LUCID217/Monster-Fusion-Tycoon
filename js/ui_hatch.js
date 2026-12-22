@@ -219,8 +219,8 @@ export function showHatch(creature, { eggKey = 'mystery', isNew = false } = {}) 
       <div class="hatch-result hidden" id="hatch-result">
         ${isNew && juice ? '<div class="hatch-new">NEW!</div>' : ''}
         <div class="hatch-art" id="hatch-art"></div>
-        <h2 style="color:${color};margin:4px 0">${esc(displayName(creature))}</h2>
-        <div class="dim">${levelText(creature)} · ${esc(creature.rarity)}${isNew ? ' · <span class="gold">✦ New species!</span>' : ''}</div>
+        <h2 style="margin:4px 0">${esc(displayName(creature))}</h2>
+        <div class="dim">${levelText(creature)} · <span class="rarity-tag" style="--rarity:${color}">${esc(creature.rarity)}</span>${isNew ? ' · <span class="gold">✦ New species!</span>' : ''}</div>
         <div class="dim" style="font-size:.82rem;margin-top:4px">It's waiting in your Reserve pen.</div>
         <button id="hatch-done" class="primary" style="margin-top:12px;padding:10px 34px">Yay!</button>
       </div>

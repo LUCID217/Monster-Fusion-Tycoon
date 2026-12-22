@@ -37,6 +37,14 @@ export function clockBehind(now = Date.now()) {
   return Number.isFinite(seen) && now < seen - CONFIG.clock.backwardsToleranceSec * 1000;
 }
 
+/** Seconds away since `last` (ms), for offline progress: 0 while the clock reads behind the latest time seen, and counted
+ *  from the later of the two, so moving the clock back and forth pays a stretch of time once. One rule for a reload
+ *  (save.js) and a hidden tab (main.js); the audit of 22 Dec 2026 found the hidden tab without it. */
+export function awaySecondsSince(last, maxSeen, now = Date.now()) {
+  if (clockBehind(now)) return 0;
+  return Math.max(0, (now - Math.max(last, Number.isFinite(maxSeen) ? maxSeen : 0)) / 1000);
+}
+
 /** The window number of `now` for a period of `periodSec` seconds (the 4-hour window by default), from UTC. */
 export function windowNo(now = Date.now(), periodSec = CONFIG.limits.windowSeconds) {
   return Math.floor(now / 1000 / periodSec);

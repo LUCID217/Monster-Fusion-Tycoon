@@ -456,7 +456,7 @@ export function economyTick(dt, { keepers = true, now = Date.now() } = {}) {
     chestFields(h);
     const before = h.pool;
     const cap = chestCap(h);
-    const { net } = habitatPerSec(h);
+    const perSec = habitatPerSec(h).net, net = isNum(perSec) ? perSec : 0; // a damaged monster never empties a chest
     // A chest already over its cap (a Joyful island turned Content) keeps what it holds but gains no more.
     h.pool = Math.max(0, net >= 0 ? Math.max(before, Math.min(cap, before + net * dt)) : before + net * dt);
     gained += h.pool - before;

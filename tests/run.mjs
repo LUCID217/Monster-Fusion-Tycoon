@@ -10943,6 +10943,7 @@ for (const [w, h] of [[412, 915], [360, 740]]) {
     for (let i = 0; i < 3; i++) {
       await page.click(`#modal .trn-learn[data-cid="${ids[2]}"]`);
       await page.waitForSelector('#modal .trn', { timeout: 3000 });
+      await page.waitForTimeout(450); // tapShield (audit 22 Dec): a quick second tap takes no second lesson
     }
     const after = await page.evaluate(async id => { const { S } = await import('/js/state.js'); const B = await import('/js/battle.js');
       return { rank: B.lessonRank(S.creatures[id]), taught: S.trainers.taught, mark: !!document.querySelector(`#modal .trn-row[data-cid="${id}"] .trn-mastered`) }; }, ids[2]);
@@ -11729,6 +11730,93 @@ await test('home (Eugene 22 Dec): the next and previous islands and their monste
   for (let i = 0; i < 6; i++) { await page.click('#hm-next'); await page.waitForTimeout(400); }
   assert((await page.$$('.hm-scenes img')).length <= 4, 'too many full scenes kept');
   assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('audit (22 Dec): moving the clock while the tab is hidden pays once; a damaged monster never empties a chest; markup in a saved goal is shown as text', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
+  await homeSetup(page, 2, 1);
+  const r = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const E = await import('/js/economy.js');
+    const real = Date.now, t0 = real(); let off = 0; Date.now = () => t0 + off;
+    let vis = 'visible'; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => vis });
+    const flip = v => { vis = v; document.dispatchEvent(new Event('visibilitychange')); };
+    const pools = () => S.habitatOrder.reduce((n, h) => n + (S.habitats[h].pool || 0), 0);
+    const empty = () => { for (const h of S.habitatOrder) S.habitats[h].pool = 0; };
+    const paid = [];
+    for (let i = 0; i < 4; i++) {
+      off = 0; if (i) { flip('hidden'); flip('visible'); }
+      empty(); flip('hidden'); off = 4 * 3600e3; flip('visible'); paid.push(Math.round(pools()));
+    }
+    off = 0; Date.now = real; delete document.visibilityState; S.clock.maxSeen = real();
+    const c = Object.values(S.creatures).find(x => x.habitatId), h = S.habitats[c.habitatId];
+    h.pool = 5; delete c.stats.vitality; E.economyTick(1); const vit = h.pool;
+    c.stats = { power: NaN, charm: NaN, vitality: NaN }; E.economyTick(1);
+    const U = await import('/js/ui.js'); U.switchTab('objectives'); U.switchTab('shop');
+    S.objectives.daily[0].label = '<img src=x onerror="window.__ran=1">';
+    U.switchTab('objectives');
+    await new Promise(z => setTimeout(z, 300));
+    return { paid, vit, pool: h.pool, ran: !!window.__ran, img: !!document.querySelector('.objective img[src="x"]') };
+  });
+  assert(r.paid[0] > 0 && r.paid.slice(1).every(x => x <= 1), 'hidden tab and clock: ' + JSON.stringify(r));
+  assert(Number.isFinite(r.vit) && Number.isFinite(r.pool), 'chest: ' + JSON.stringify(r));
+  assert(!r.ran && !r.img, 'markup ran: ' + JSON.stringify(r));
+  assert(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+
+await test('audit (22 Dec): the hatch button is on screen on a sideways phone; the brewing helix rests on a hidden tab and starts again; a double tap takes one lesson', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
+  await homeSetup(page, 2, 2);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    S.resources.coins = 1e6; (await import('/js/ui.js')).switchTab('shop');
+  });
+  const shopEgg = page.locator('#tab-shop button', { hasText: 'Mystery egg' }).first();
+  await shopEgg.click();
+  await page.waitForSelector('#hatch:not(.hidden)');
+  for (let i = 0; i < 3; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(150); }
+  await page.waitForSelector('#hatch-done', { state: 'visible', timeout: 4000 });
+  await page.waitForTimeout(600);
+  const b = await page.evaluate(() => { const q = document.querySelector('#hatch-done').getBoundingClientRect(); return { x: q.left + q.width / 2, top: q.top, bottom: q.bottom }; });
+  if (process.env.HATCH_SHOT) await page.screenshot({ path: process.env.HATCH_SHOT });
+  assert(b.top >= 0 && b.bottom <= 390, 'Yay! is off screen: ' + JSON.stringify(b));
+  await page.mouse.click(b.x, (b.top + b.bottom) / 2);
+  await page.waitForSelector('#hatch', { state: 'hidden' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const strokes = await page.evaluate(async () => {
+    const wait = ms => new Promise(z => setTimeout(z, ms));
+    const { S } = await import('/js/state.js'); const U = await import('/js/ui.js'); const F = await import('/js/fusion.js');
+    window.__mftFusionReveal = true;
+    const [a, b] = Object.values(S.creatures).slice(0, 2); S.resources.essence = 1e5;
+    const f = F.startFusion(a.id, b.id); if (S.pendingFusion) S.pendingFusion.resolveAt = Date.now() + 60000;
+    let n = 0; const P = CanvasRenderingContext2D.prototype, real = P.stroke, img = P.drawImage;
+    P.stroke = function (...x) { if (this.canvas.classList.contains('fusion-helix-mini')) n++; return real.apply(this, x); };
+    P.drawImage = function (...x) { if (this.canvas.classList.contains('fusion-helix-mini')) n++; return img.apply(this, x); };
+    U.switchTab('den'); await wait(700); const on = n;
+    U.switchTab('objectives'); await wait(300); n = 0; await wait(700); const off = n;
+    U.switchTab('den'); await wait(1600); n = 0; await wait(500); const again = n;
+    P.stroke = real; P.drawImage = img; S.pendingFusion = null;
+    return { f, on, off, again };
+  });
+  assert(strokes.on > 0 && strokes.off === 0 && strokes.again > 0, 'helix: ' + JSON.stringify(strokes));
+  const ids = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'); const Cr = await import('/js/creature.js'); const { CONFIG } = await import('/js/config.js');
+    const h = Object.values(S.habitats).find(x => x.biome === 'ember'); if (!h) return null; h.keeper = 1;
+    const c = Cr.makeBaseCreature({ element: 'ember', rarity: 'rare', seed: 5 }); S.creatures[c.id] = c;
+    c.level = 16;
+    S.resources.coins = 1e6; S.resources.essence = 1e5; S.resources.relics = 100;
+    (await import('/js/ui_trainers.js')).openTrainer('ember');
+    return { id: c.id, lv: Cr.levelOf(c), coins: S.resources.coins };
+  });
+  assert(ids && ids.lv >= 10, 'set-up: ' + JSON.stringify(ids));
+  const at = await page.locator(`#modal .trn-learn[data-cid="${ids.id}"]`).boundingBox();
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await page.waitForTimeout(130);
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await page.waitForTimeout(200);
+  const rank = await page.evaluate(async id => { const { S } = await import('/js/state.js'); return (await import('/js/battle.js')).lessonRank(S.creatures[id]); }, ids.id);
+  assert(rank === 1, 'a double tap took ' + rank + ' lessons');
+  assert(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });
 

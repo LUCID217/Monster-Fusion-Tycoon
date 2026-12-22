@@ -338,7 +338,7 @@ function habitatHtml(h, detail = false) {
   const biomeCol = ELEMENTS[h.biome]?.color || '#7a8a5a';
   const themed = themedExhibitElement(h.id);
   return `
-    <div class="habitat${detail ? ' isl-detail' : ''}${artImage('habitat', h.biome) ? ' has-art' : ''}" style="--biome:${biomeCol}${artImage('habitat', h.biome) ? `;--habitat-art:url('${artImage('habitat', h.biome)}')` : ''}" data-habitat="${h.id}" data-zone="${zoneOfBiome(h.biome)}">
+    <div class="habitat${detail ? ' isl-detail' : ''}${artImage('habitat', h.biome) ? ' has-art' : ''}" style="--biome:${biomeCol}${artImage('habitat', h.biome) ? `;--habitat-art:url('${artImage('habitat', h.biome)}')` : ''}" data-habitat="${esc(h.id)}" data-zone="${zoneOfBiome(h.biome)}">
       <div class="habitat-head">
         <span class="hname">${ELEMENTS[h.biome]?.icon || '🌾'} ${esc(h.name)}</span>
         <span class="htag num">${residents.length}/${cap}</span>
@@ -347,7 +347,7 @@ function habitatHtml(h, detail = false) {
           ? `<span class="htag good" title="Sanctuary: residents cost no upkeep. Rare+ creatures earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% here.">🕊️ no upkeep</span>` : ''}
         ${themed
           ? `<span class="htag gold" title="All residents share an element: +${Math.round(CONFIG.habitats.themedExhibitBonus * 100)}% revenue">${ELEMENTS[themed]?.icon || ''} themed +${Math.round(CONFIG.habitats.themedExhibitBonus * 100)}%</span>` : ''}
-        <button class="hb-manage ghost" data-h="${h.id}" title="Upgrade, decorate or change biome">… Manage</button>
+        <button class="hb-manage ghost" data-h="${esc(h.id)}" title="Upgrade, decorate or change biome">… Manage</button>
       </div>
       ${chestHtml(h)}
       <div class="habitat-slots"></div>
@@ -374,7 +374,7 @@ function chestHtml(h) {
     : '🧑‍🌾 No Keeper: tap Collect to bank this chest';
   const keeperBtn = !next ? '<span class="htag gold">Keeper max</span>'
     : !keeperUnlocked() ? `<button class="hb-keeper ghost" disabled title="Collect ${E.keeperUnlock.at} times to unlock">🔒 Keeper (collect ${E.keeperUnlock.at}×)</button>`
-      : `<button class="hb-keeper" data-h="${h.id}" ${affordable(next) ? '' : 'disabled'}>${h.keeper ? `⬆️ Keeper Lv ${h.keeper + 1}` : '🧑‍🌾 Hire Keeper'} · ${costText(next)}</button>`;
+      : `<button class="hb-keeper" data-h="${esc(h.id)}" ${affordable(next) ? '' : 'disabled'}>${h.keeper ? `⬆️ Keeper Lv ${h.keeper + 1}` : '🧑‍🌾 Hire Keeper'} · ${costText(next)}</button>`;
   const tendOk = canTend(h) && residents > 0;
   return `<div class="hb-chest" data-chest="${h.id}">
     <div class="hb-econ num"><span>Earns <b class="good">${perMin(revenue)}</b>, eats <b class="bad">${perMin(maintenance)}</b>, nets <b class="${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '' : '−'}${Math.abs(perMin(net))}</b> ${COIN}/min</span>
@@ -383,15 +383,15 @@ function chestHtml(h) {
     <div class="dim hb-chest-line num">🧰 Chest ${fmt(pool)} / ${fmt(cap)}${band === 'joyful' && residents ? ` (Joyful +${Math.round(E.bands.joyfulChestBonus * 100)}%)` : ''}${pool >= cap ? ' · full' : ''}</div>
     <div class="dim hb-chest-line">${keeperLine}</div>
     <div class="hb-actions">
-      <button class="hb-collect primary" data-h="${h.id}" ${pool < 1 ? 'disabled' : ''}>${COIN} Collect ${fmt(pool)}</button>
-      <button class="hb-tend" data-h="${h.id}" ${tendOk ? '' : 'disabled'} title="Once every 4 h: +${E.tend.happiness} happiness to every resident, +${E.tend.poolXp} XP to the trainers' XP pool">${canTend(h) ? `🤲 Tend +${E.tend.happiness}` : '🤲 Tended ✔'}</button>
+      <button class="hb-collect primary" data-h="${esc(h.id)}" ${pool < 1 ? 'disabled' : ''}>${COIN} Collect ${fmt(pool)}</button>
+      <button class="hb-tend" data-h="${esc(h.id)}" ${tendOk ? '' : 'disabled'} title="Once every 4 h: +${E.tend.happiness} happiness to every resident, +${E.tend.poolXp} XP to the trainers' XP pool">${canTend(h) ? `🤲 Tend +${E.tend.happiness}` : '🤲 Tended ✔'}</button>
       ${keeperBtn}
     </div>
   </div>`;
 }
 
 function wireHabitat(panel, h) {
-  const root = panel.querySelector(`[data-habitat="${h.id}"]`);
+  const root = panel.querySelector(`[data-habitat="${esc(h.id)}"]`);
   if (!root) return;
   root.querySelector('.hb-collect')?.addEventListener('click', e => {
     const btn = e.currentTarget;

@@ -7,7 +7,7 @@
 
 import { CONFIG } from './config.js';
 import { S, setState, freshState, newDeviceId } from './state.js';
-import { noteClock, clockBehind } from './limits.js';
+import { noteClock, awaySecondsSince } from './limits.js';
 import { syncIdCounter, speciesName, speciesSignature, pairOfTypes } from './creature.js';
 import { remapCreatureShape, remapElement } from './legacy.js';
 import { biomeName } from './economy.js';
@@ -660,9 +660,7 @@ function adoptSave(save, raw) {
  */
 function offlineSeconds(lastSeen, seenAtLoad) {
   const now = Date.now();
-  if (clockBehind(now)) return 0;
-  const last = Number.isFinite(lastSeen) ? lastSeen : now;
-  return Math.max(0, (now - Math.max(last, seenAtLoad === null ? 0 : seenAtLoad)) / 1000);
+  return awaySecondsSince(Number.isFinite(lastSeen) ? lastSeen : now, seenAtLoad, now);
 }
 
 /**

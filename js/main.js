@@ -14,7 +14,7 @@ import { showExportModal, showImportModal, showRestoreModal, sayTransferDone, ha
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, holdChestsForTap } from './economy.js';
 import { setAwayReport } from './ui_menagerie.js';
-import { noteClock } from './limits.js';
+import { noteClock, awaySecondsSince } from './limits.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
   applyLook, wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
@@ -320,7 +320,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function resumeFromHidden() {
-  const now = Date.now(), awaySec = (now - hiddenAt) / 1000; // a clock moved back gives no time (as at boot)
+  const now = Date.now(), awaySec = awaySecondsSince(hiddenAt, S.clock?.maxSeen, now); // read before noteClock: the moved-clock guard, as at boot
   hiddenAt = 0;
   noteClock(now);
   if (awaySec > CONFIG.economy.offlineMinSeconds) {

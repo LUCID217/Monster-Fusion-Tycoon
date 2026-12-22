@@ -10,6 +10,7 @@ import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
 import { openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, mountArt, levelText, COIN, ESS } from './ui.js';
 import { saveGame } from './save.js';
+import { tapShield } from './ui_burst.js';
 import { displayName, levelOf, xpToNext } from './creature.js';
 import { moveOf, lessonRank, isMastered } from './battle.js';
 import { TRAINER_ART } from './world_art.js';
@@ -91,7 +92,8 @@ export function openTrainer(el) {
     </div>`);
   for (const row of m.querySelectorAll('.trn-row')) { const c = S.creatures[row.dataset.cid]; if (c) mountArt(row.querySelector('.trn-thumb'), c, { thumb: true }); }
   m.querySelector('#trn-close').addEventListener('click', closeModal);
-  m.querySelectorAll('.trn-learn').forEach(b => b.addEventListener('click', () => {
+  m.querySelectorAll('.trn-learn').forEach(b => b.addEventListener('click', e => {
+    tapShield(e); // one tap, one lesson: the redraw puts the next button under the finger
     const c = S.creatures[b.dataset.cid];
     const r = c ? learnLesson(c) : { ok: false, why: 'No such monster.' };
     if (!r.ok) return toast(esc(r.why), 'bad');
@@ -100,7 +102,8 @@ export function openTrainer(el) {
       : `📜 ${esc(displayName(c))} learned lesson ${r.rank}${r.free ? ' (free)' : ''}: ${esc(name)} hits harder.`, 'gold');
     saveGame(); renderResources(); renderActiveTab(); openTrainer(el);
   }));
-  m.querySelectorAll('.trn-xp').forEach(b => b.addEventListener('click', () => {
+  m.querySelectorAll('.trn-xp').forEach(b => b.addEventListener('click', e => {
+    tapShield(e); // one tap, one helping: the redraw puts the next button under the finger
     const c = S.creatures[b.dataset.cid];
     const r = c ? giveTrainerXp(c) : { ok: false, why: 'No such monster.' };
     if (!r.ok) return toast(esc(r.why), 'bad');

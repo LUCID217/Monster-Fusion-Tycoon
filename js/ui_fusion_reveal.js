@@ -15,8 +15,9 @@
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { muted, onMuteChange } from './sound.js';
-import { effectDpr, dense, wake } from './etsao.js';
+import { effectDpr, dense, wake, frame as paced } from './etsao.js';
 import { mountArt, esc, levelText, depthText } from './ui.js';
+import { tapShield } from './ui_burst.js';
 import { addHiPicture } from './ui_card.js';
 import { rarityColor, displayName } from './creature.js';
 import { lineageRecord } from './lineage.js';
@@ -227,21 +228,22 @@ function sizeCanvas(cv) {
 }
 
 // --- the small helix on the brewing screen --------------------------------------------------------------------
-/** Start the brewing helix on a canvas already in the den; it stops itself once the canvas leaves the page. */
+/** Start the brewing helix on a canvas already in the den; it stops itself once the canvas leaves the page or its
+ *  tab is hidden (the den starts it again), and runs at ETSAO's pace. */
 export function runMiniHelix(cv, elements) {
   if (cv.dataset.running) return;
   cv.dataset.running = '1';
   const [colA, colB] = elements.map(k => ELEMENTS[k]?.color || '#ffd36b');
   const colB2 = colB === colA ? (ELEMENTS[elements[1]]?.palette?.[2] || '#ffffff') : colB;
   const still = reducedMotion(), t0 = performance.now();
-  const frame = now => {
-    if (!cv.isConnected) return;
+  const draw = now => {
+    if (!cv.isConnected || !cv.clientWidth) { delete cv.dataset.running; return; } // gone, or on a tab nobody is looking at
     const { g, w, h } = sizeCanvas(cv);
     g.clearRect(0, 0, w, h);
     drawHelix(g, w, h, now - t0, { colA, colB: colB2, power: 0.2, pulse: 0.6, still });
-    if (!still) requestAnimationFrame(frame);
+    if (!still) paced(draw);
   };
-  requestAnimationFrame(frame);
+  paced(draw);
 }
 
 // --- the full-screen overlay: helix on Fuse, optional burst, then the card -------------------------------------
@@ -301,10 +303,10 @@ function mount(colA, colB, label) {
   document.body.appendChild(ov);
   const o = { ov, cv: ov.querySelector('.fr-canvas'), colA, colB, reduced, phase: '', phaseAt: 0, raf: 0, last: 0,
     timing: revealTiming('common', reduced), tier: 0, burst: [], child: null, isNew: false, done: null };
-  ov.addEventListener('pointerdown', () => {
+  ov.addEventListener('pointerdown', e => {
     const el = performance.now() - o.phaseAt;
     if (o.phase === 'helix' && el >= o.timing.tapCloseAfterMs) teardown(o); // the fusion keeps running
-    else if (o.phase === 'card' && el >= R().cardMinMs) { teardown(o); o.done?.(true); }
+    else if (o.phase === 'card' && el >= R().cardMinMs) { tapShield(e, R().cardMinMs); teardown(o); o.done?.(true); } // the lift of this tap must not press what is underneath
   });
   o.frame = now => frame(o, now);
   open = o;
