@@ -127,9 +127,10 @@ export function makeBaseCreature({ element = null, rarity = null, seed = null, r
 // where they are READ: revenue (power), happiness (charm) and the Ring. The stored stats never change with level,
 // and fusion reads the stored stats (fusion.js), so growth never compounds through generations.
 
-/** The v11 growth fields of a new creature (a hatched egg, a starter, a fused child): level 1 with no XP. */
+/** What every new creature (a hatched egg, a starter, a fused child) starts with: level 1, no XP (v11), not a
+ *  favourite (v16). */
 export function growthFields() {
-  return { level: 1, xp: 0, xpTotal: 0, copies: 0, skills: [] };
+  return { level: 1, xp: 0, xpTotal: 0, copies: 0, skills: [], favourite: false };
 }
 
 /** The creature's level, or null for something with no level (a pre-v11 lineage snapshot, an import). */

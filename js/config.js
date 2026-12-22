@@ -252,13 +252,7 @@ export const CONFIG = {
     // Radiant egg — a relic sink that guarantees a high-rarity base creature.
     // GATED: locked until the player has fused enough to understand upkeep —
     // early milestone relics must not buy a money-pit on day one.
-    // Tap charges (brief 067, design ring-and-growth 4, Eugene's E6 A): one-fight multipliers on tapping the
-    // Ring's energy bar, bought with essence before a fight (in the Ring until the Meadow store arrives in build C).
-    // Brief 076 (report 093 F5): one charge, ×5 for 10 essence. The ×3 / ×5 / ×10 tiers (5 / 12 / 30) won the same
-    // share of fights, so dearer ones bought nothing; charges a save held were converted one for one (save v12).
-    tapCharges: {
-      tapX5: { essence: 10 },
-    },
+    tapCharges: {},             // retired with save v16; the Ring build removes the last readers and this line
     radiantEggRelics: 1,
     radiantEggUnlockFusions: 15,
     radiantEggWeights: { common: 0, uncommon: 0, rare: 70, epic: 25, legendary: 5, mythic: 0 },
@@ -537,7 +531,7 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   save: {
     key: 'mft_save',            // localStorage key
-    schemaVersion: 15,         // bump + add a migration in save.js when shape changes
+    schemaVersion: 16,         // bump + add a migration in save.js when shape changes
                                 // v2: creatures gained `traits` (rolled from seed)
                                 // v3: counters gained discoveries/habitatUpgrades
                                 // v4: lineage ledger (childId -> parent snapshots)
@@ -559,6 +553,8 @@ export const CONFIG = {
                                 // v15: `trainers` = { taught, hinted } (lessons taken, Cinder's trainer hint shown);
                                 //      xpPool carried as the trainers' pool; lessons live in creature.skills as
                                 //      { id: <element special>, rank: 1..3 } (trainers brief, 20 Dec 2026)
+                                // v16: creature.favourite; `target` (Bestiary goal, a Dex key or null); battle.coached;
+                                //      tap charges paid back as essence and `items` gone (22 Dec 2026)
     autosaveSeconds: 20,
     maxBackups: 3,              // brief 035: unreadable saves kept as <key>.backup.<stamp>; the last this many written stay (036)
     dexReplayBudget: 50000,     // brief 048 (was 2,000,000; report 067 F3): seeds the v9 → v10 Dex rebuild may try while replaying sold hybrids (bounds boot time)
@@ -596,7 +592,6 @@ export const CONFIG = {
     },
     rewarded: {                 // fixed rewards only: never eggs, fusion rolls, radiant eggs or relics from an ad
       essence: { amount: 10, perDay: 3 },
-      tapCharge: { key: 'tapX5', perDay: 2 }, // one free tap charge (CONFIG.shop.tapCharges) a watch
     },
     interstitial: {
       everyNthBreak: 3,         // at most every 3rd natural break (a closed Ring result or fusion reveal)
@@ -605,7 +600,7 @@ export const CONFIG = {
       graceSessions: 3,         // none in a keeper's first 3 sessions (page loads with ads on)
     },
     fakeSeconds: 3,             // the preview-only fake ad (?ads=fake on localhost or a deploy preview)
-    breakTimeoutSec: 120,       // a provider that never says it is done can't keep the game paused longer than this
+    breakTimeoutSec: 120,       // a break whose ad never opens lets go after this; an ad on screen is always waited for
   },
 
   // --------------------------------------------------------------------------
@@ -700,6 +695,7 @@ export const CONFIG = {
       volume: 0.06,             // gentle; follows fusionReveal.sound
     },
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
+    lowToastWaitMs: 60000,      // a held low-priority toast is dropped if the screen stays busy this long
     moneyHintMs: 15000,         // brief 053: Cinder's one-time currency hint stays this long unless tapped away
     // Storybook Dex (brief 046): turning a page by swipe or drag.
     dexSwipeFraction: 0.18,     // a drag past this share of the page's width turns the page; less springs back

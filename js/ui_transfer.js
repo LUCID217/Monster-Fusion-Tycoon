@@ -26,9 +26,10 @@ const EXPORT_OFF_TEXT = {
   'other-tab': 'The game was saved in another tab, so this tab\'s game is out of date. Reload this tab first, then export.',
 };
 
-/** Report 105 E1: the line a confirm adds when the backup pool is full, naming the backup that will be removed. */
-function poolLine() {
-  const gone = transferWouldRemove();
+/** Report 105 E1: the line a confirm adds when the backup pool is full, naming the backup that will be removed.
+ *  `restoring`: the text of the backup being restored. */
+function poolLine(restoring = null) {
+  const gone = transferWouldRemove(restoring);
   if (!gone) return '';
   const what = Number.isInteger(gone.creatures) ? `${fmt(gone.creatures)} creatures` : 'its creatures not counted';
   return `<div id="pool-full" class="dim" style="margin:8px 0">This browser keeps a few backups, so the oldest one, from <b>${esc(when(gone.t))}</b> (${what}), will be removed to make room.</div>`;
@@ -188,7 +189,7 @@ export function showRestoreModal() {
       <h3 style="margin-top:0">Are you sure?</h3>
       <div style="margin:10px 0">Restore the backup from <b>${esc(when(b.t))}</b> (${fmt(b.read.summary.creatures)} creatures)?
         Your current save is kept as a backup first.</div>
-      ${poolLine()}
+      ${poolLine(b.text)}
       <div class="row" style="justify-content:flex-end;gap:10px">
         <button id="cfm-no">Cancel</button>
         <button id="cfm-yes" class="primary">Restore it</button>

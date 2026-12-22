@@ -35,6 +35,22 @@ export function dexKey(sp) {
 /** Whether a Dex key is a hybrid species' key. */
 export const isHybridKey = key => String(key).split('|')[1]?.startsWith(HYBRID_KEY_PREFIX) === true;
 
+// Dex key -> its species ({ element, type, cls } or { element, pair, cls }). Made at the first ask.
+let speciesByKey = null;
+function allSpecies() {
+  if (speciesByKey) return speciesByKey;
+  speciesByKey = new Map();
+  for (const element of ELEMENT_CYCLE) for (const page of DEX_PAGES) for (const row of page.rows) for (const cls of CLASS_KEYS) {
+    const sp = { element, ...row, cls };
+    speciesByKey.set(dexKey(sp), sp);
+  }
+  return speciesByKey;
+}
+/** The species a Dex key names, or null when no species has it (the reverse of dexKey). */
+export const speciesOfKey = key => allSpecies().get(key) ?? null;
+/** Whether `key` is one of the Dex's species. */
+export const isDexKey = key => typeof key === 'string' && allSpecies().has(key);
+
 const PAGE_NUMERALS = ['I', 'II', 'III', 'IV'];
 
 /**

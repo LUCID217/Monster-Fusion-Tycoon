@@ -32,8 +32,7 @@ export function breakPoint(name) { return api ? api.breakPoint(name) : Promise.r
 
 /** The reward first, then the ad, then how many are left today. */
 function rewardText(placement) {
-  if (placement === 'essence') return `+${fmt(CONFIG.ads.rewarded.essence.amount)} ${ESS}`;
-  return `Free ⚡×${CONFIG.battle.tap.multipliers[CONFIG.ads.rewarded.tapCharge.key]} tap charge`;
+  return `+${fmt(CONFIG.ads.rewarded[placement].amount)} ${ESS}`;
 }
 
 /** A reward button, or '' when no ad can be delivered right now (never a button that does nothing). */

@@ -39,8 +39,8 @@ export const MONEY = [
       (${allowanceRefillText('collectEssence')}), +${CONFIG.economy.discoveryEssenceBonus} for each new species,
       +${CONFIG.objectives.dailyRewardEssence} per daily objective and +${CONFIG.battle.rewards.essence} per paid Ring win.`,
     use: () => `Fusions cost essence as well as coins: ${CONFIG.fusion.baseCostEssence} ${ESS} for two freshly hatched monsters,
-      less with 🌱 Fertile parents, more for deeper fusions. A ⚡ tap charge for the Ring costs
-      ${fmt(CONFIG.shop.tapCharges.tapX5.essence)} ${ESS}.`,
+      less with 🌱 Fertile parents, more for deeper fusions. Trainer lessons
+      cost some too.`,
     tip: () => 'New species pay essence back, so keep fusing new mixes. The Shop trades it for coins (table below).',
   },
   {
@@ -185,6 +185,6 @@ export function wireHelpButton() {
   document.getElementById('btn-help')?.addEventListener('click', () => showHelp());
   // Economy v14 (checklist 9): tapping a currency in the top bar says in one line what it's for and how to get it.
   for (const m of MONEY) {
-    document.getElementById(`res-${m.key}`)?.addEventListener('click', () => toast(`${currencyIcon(m.icon)} ${m.line()}`));
+    document.getElementById(`res-${m.key}`)?.addEventListener('click', () => toast(`${currencyIcon(m.icon)} ${m.line()}`, '', { low: true }));
   }
 }

@@ -16,7 +16,7 @@ export function freshState() {
       essence: CONFIG.economy.startingEssence,
       relics: CONFIG.economy.startingRelics,
     },
-    creatures: {},        // id -> creature (see creature.js); v11 adds level, xp, xpTotal, copies, skills
+    creatures: {},        // id -> creature (see creature.js); v11 adds level, xp, xpTotal, copies, skills; v16 favourite
     habitats: {},         // id -> { id, biome, level, decorations, name, fixture (v11),
                           //        keeper, pool, kW, kBanked, tendW (v14: the island's chest, Keeper and Tend) }
     habitatOrder: [],     // display order of habitat ids
@@ -66,7 +66,8 @@ export function freshState() {
       bestStreak: 0,
       dailyDate: null,    // 'YYYY-MM-DD' that xpFights counts for (paid wins: limits.paidWins since v12)
       xpFights: 0,        // v11: fights today that gave XP (capped by CONFIG.battle.xp.fullFightsPerDay)
-      active: null,       // { id, creatureId, seed, startedAt, boost } while a fight is on; that creature earns nothing
+      active: null,       // { id, creatureId, seed, startedAt } while a fight is on; that creature earns nothing
+      coached: false,     // v16: the Ring's coached first fight has been had
       tour: { done: false, step: 0, base: null }, // Cinder's Ring tour (v9+): shown on the first Ring visit
     },
     moneyHints: {         // brief 053: Cinder's one-time "what is this currency?" hint, shown once each (ui_money.js).
@@ -75,7 +76,7 @@ export function freshState() {
       relics: false,
     },
     xpPool: 0,            // v11 (brief 058): the trainers' XP pool (v15); Tend, fusion and feeding refunds; spent at a trainer
-    items: { tapX5: 0 },                      // v11: tap-multiplier charges (build B); one ×5 charge since v12
+    target: null,         // v16: the Bestiary goal, a Dex key the keeper hasn't found yet (goal.js), or null
     clock: { maxSeen: Date.now() },           // v11: latest time seen (the moved-clock guard, limits.js, since v12)
     // v12 (brief 076): the 4-hour allowances, key -> { left, w } (limits.js); each starts with one refill's worth.
     limits: Object.fromEntries(Object.entries(CONFIG.limits.allowances).map(([k, a]) =>
@@ -102,8 +103,9 @@ export function newDeviceId() {
 export let S = freshState();
 /** Session-only state: lives for one page load and is never saved (no save field, report 126 E2).
  *  heldForTap: habitat id -> whole coins that were in the chest at boot (away time included); they wait for the
- *  keeper's tap, and the Keeper banks only what the chest gains while the game is open. */
-export const session = { heldForTap: new Map() };
+ *  keeper's tap, and the Keeper banks only what the chest gains while the game is open.
+ *  goalFound: the Dex key of a Bestiary goal just reached, until its small celebration has shown (ui_goal.js). */
+export const session = { heldForTap: new Map(), goalFound: null };
 
 export function setState(next) { S = next; }
 

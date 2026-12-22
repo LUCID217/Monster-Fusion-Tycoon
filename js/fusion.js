@@ -21,7 +21,7 @@
 import {
   CONFIG, ELEMENT_CYCLE, CLASS_RECIPES, feedsTarget, overcomesTarget, BODY_ENABLED, activeTypeKeys,
 } from './config.js';
-import { S, tutorialFreeFusion } from './state.js';
+import { S, session, tutorialFreeFusion } from './state.js';
 import { grant, spendCost } from './wallet.js';
 import { mulberry32, hashStr, pick } from './rng.js';
 import { nextCreatureId, creatureName, pairOfTypes, speciesSignature, growthFields, levelOf } from './creature.js';
@@ -29,6 +29,7 @@ import { rollTraits, fusionMods } from './traits.js';
 import { recordFusion } from './lineage.js';
 import { hybridPairOf } from './art.js';
 import { fusionXpRefund } from './growth.js';
+import { isFavourite, FAVOURITE_WHY } from './favourite.js';
 
 const F = CONFIG.fusion;
 const R = CONFIG.rarity;
@@ -52,9 +53,16 @@ export function fusionTimeSec(a, b) {
   return S.upgrades.fusionRitualist ? t / CONFIG.shop.fusionRitualistSpeed : t;
 }
 
+/** Why this creature can't be a fusion parent at all (a favourite, or at the deepest tier), or null when it can. */
+export function fuseBlock(c) {
+  if (isFavourite(c)) return FAVOURITE_WHY;
+  return c.tier >= F.maxTier ? `Tier ${F.maxTier} creatures are beyond fusion.` : null;
+}
+
 export function canFuse(a, b) {
   if (!a || !b || a.id === b.id) return { ok: false, why: 'Pick two different creatures.' };
-  if (a.tier >= F.maxTier || b.tier >= F.maxTier) return { ok: false, why: `Tier ${F.maxTier} creatures are beyond fusion.` };
+  const why = fuseBlock(a) || fuseBlock(b);
+  if (why) return { ok: false, why };
   if (S.pendingFusion) return { ok: false, why: 'The Fusion Chamber is already glowing — one fusion at a time.' };
   return { ok: true };
 }
@@ -156,6 +164,16 @@ export function fusionOdds(a, b) {
     rarityOdds[r] = (rarityOdds[r] || 0) + p;
   }
   return { bond, elementOdds, mutationChance, typeOdds, cls, upgradeBonus, statMult, rarityStepOdds, rarityOdds };
+}
+
+/** The child's element chances with mutation counted in: { element: p }, adding up to 1. `odds` is fusionOdds(a, b). */
+export function childElementOdds(a, b, odds = fusionOdds(a, b)) {
+  const outside = ELEMENT_CYCLE.filter(e => e !== a.element && e !== b.element);
+  const m = outside.length ? odds.mutationChance : 0;
+  const out = {};
+  for (const [e, p] of Object.entries(odds.elementOdds)) out[e] = p * (1 - m);
+  if (m > 0) for (const e of outside) out[e] = m / outside.length;
+  return out;
 }
 
 /** Rarity after moving `step` tiers from index `startIdx`, clamped to the ladder. */
@@ -335,5 +353,6 @@ export function registerDiscovery(c, { bounty = true } = {}) {
   // New species pay an essence bounty — exploration feeds the breeding loop.
   if (bounty) grant('essence', CONFIG.economy.discoveryEssenceBonus, 'new species');
   S.counters.discoveries++;
+  if (S.target === sig) { S.target = null; session.goalFound = sig; } // the Bestiary goal is reached (ui_goal.js celebrates)
   return true; // new discovery!
 }
