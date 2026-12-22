@@ -779,7 +779,7 @@ await test('brief 053: Help has "How money works" with a card per currency, its 
   for (const [n, what] of [[C.economy.essenceTricklePerCollect, 'essenceTricklePerCollect'], [C.economy.discoveryEssenceBonus, 'discoveryEssenceBonus'],
     [C.objectives.dailyRewardEssence, 'dailyRewardEssence'], [C.battle.rewards.essence, 'battle essence']])
     assert(ess.includes(`+${n}`), `essence card should show +${n} (${what}): ${ess}`);
-  has('essence', C.fusion.baseCostEssence, 'fusion.baseCostEssence'); has('essence', C.shop.tapCharges.tapX5.essence, 'shop.tapCharges.tapX5.essence');
+  has('essence', C.fusion.baseCostEssence, 'fusion.baseCostEssence');
   // Brief 076: the exchange rates moved to the exchange table under the cards (its own test); the relic's coin price stays here.
   has('relics', C.shop.relicCostCoins, 'shop.relicCostCoins');
   has('relics', C.objectives.milestoneRelics, 'milestoneRelics'); has('relics', C.shop.relicCostEssence, 'relicCostEssence');
@@ -811,8 +811,8 @@ await test('brief 053: Help has "How money works" with a card per currency, its 
     C.objectives.dailyRewardEssence, C.battle.rewards.essence, C.fusion.baseCostEssence, C.shop.essenceCostCoins, C.objectives.milestoneRelics,
     C.shop.relicCostEssence, C.shop.groundskeeperCost, C.shop.fusionRitualistCost, C.shop.radiantEggUnlockFusions, C.shop.radiantEggRelics,
     C.shop.essencePerRelic,
-    // Brief 076: the 4-hour limits in words, the tap charge, the coin relic and the radiant odds.
-    C.shop.tapCharges.tapX5.essence, C.shop.relicCostCoins, C.limits.allowances.collectEssence.refill, C.limits.allowances.collectEssence.periodSeconds / 3600,
+    // Brief 076: the 4-hour limits in words, the coin relic and the radiant odds.
+    C.shop.relicCostCoins, C.limits.allowances.collectEssence.refill, C.limits.allowances.collectEssence.periodSeconds / 3600,
     C.limits.allowances.collectEssence.refill * C.limits.allowances.collectEssence.maxStoredRefills, C.limits.allowances.buyRelic.refill,
     C.limits.allowances.buyRelic.periodSeconds / 3600, ...radiantPcts].map(String));
   for (const c of cards) for (const n of c.text.replace(/,(?=\d{3})/g, '').match(/\d+/g) || [])
@@ -3058,8 +3058,8 @@ await test('battle: element advantage, traits as passives, tapping specials wins
       return total / hits;
     };
     const vsFrost = dmgVs('frost'), vsStone = dmgVs('stone'), vsTide = dmgVs('tide');
-    if (!(vsFrost > vsStone * 1.2)) fails.push(`advantage: ${vsFrost} vs neutral ${vsStone}`);
-    if (!(vsTide < vsStone * 0.9)) fails.push(`resist: ${vsTide} vs neutral ${vsStone}`);
+    if (Math.abs(vsFrost / vsStone - B.overcomeMult) > 0.05) fails.push(`advantage: ${vsFrost} vs neutral ${vsStone}`);
+    if (Math.abs(vsTide / vsStone - B.resistMult) > 0.05) fails.push(`resist: ${vsTide} vs neutral ${vsStone}`);
     // Traits: boons help, burdens hurt.
     if (!(Bt.maxHpOf({ ...base, traits: ['fragile'] }) < Bt.maxHpOf(base))) fails.push('fragile should cut max HP');
     if (!(Bt.moveCostOf({ ...base, traits: ['frugal'] }, 'flareBurst') < Bt.moveCostOf(base, 'flareBurst'))) fails.push('frugal should cut costs');
@@ -3068,14 +3068,14 @@ await test('battle: element advantage, traits as passives, tapping specials wins
       if (!TRAITS[k]) fails.push('passive for unknown trait ' + k);
       else if (!TRAITS[k].boon && !(B.traitPassives[k].hpMult < 1 || B.traitPassives[k].costMult > 1)) fails.push(`burden ${k} should hurt in the ring`);
     }
-    // A keeper who taps (the energy bar, brief 067, and specials) clearly beats one who never taps.
+    // A keeper who uses the actions clearly beats one who never does.
     const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => B.moves[y].cost - B.moves[x].cost)[0] ?? null;
     let tapW = 0, idleW = 0;
     for (let s = 1; s <= 400; s++) {
       const f = makeBaseCreature({ rarity: 'rare', seed: s * 31 });
       const rival = Bt.makeOpponent(f, s);
       const b = Bt.startBattle(f, rival, s);
-      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null, b.next === 'you' ? B.tap.perActionCap : 0);
+      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null);
       if (b.winner === 'you') tapW++;
       if (Bt.simulateBattle(f, rival, s, {}).winner === 'you') idleW++;
     }
@@ -3156,19 +3156,18 @@ await test('sparring rewards: paid once per win, daily cap, losing costs nothing
 
 await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves on the creature card, 390px', async () => {
   const { page, ctx, errors } = await openPage();
-  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 40; });
+  await page.evaluate(async () => { Object.assign((await import('/js/config.js')).CONFIG.battle, { stepMs: 40, warningMs: 80 }); });
   await page.click('#tabs .tab[data-tab="ring"]');
   await page.waitForTimeout(200);
-  await page.click('#ring-roster .creature-card');
-  await page.waitForSelector('#ring-pick .moves .move');
-  assert((await page.$$('#ring-pick .moves .move')).length === 4, 'picked fighter should show 4 moves');
+  await page.click('#ring-roster button');
+  assert(/is the counter/.test(await page.textContent('#ring-pick')), 'the picked fighter should name its counter');
   const before = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { ess: S.resources.essence }; });
   await page.click('#btn-spar');
   await page.waitForSelector('#fight');
   const active = await page.evaluate(async () => (await import('/js/state.js')).S.battle.active);
   assert(active && active.seed >= 0, 'fight not recorded as active');
   for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
-    const btn = await page.$('#specials button:not([data-basic]):not([disabled])');
+    const btn = await page.$('#fight-actions button:not([disabled]):not(.queued)');
     if (btn) await btn.click({ timeout: 200 }).catch(() => {});
     await page.waitForTimeout(25);
   }
@@ -3182,14 +3181,13 @@ await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves
   });
   assert(st.b.active === null, 'fight not settled');
   assert(st.b.wins + st.b.losses === 1, 'fight not counted once: ' + JSON.stringify(st.b));
-  if (st.b.wins === 1) assert(st.ess - before.ess === st.perWin && /VICTORY!/.test(st.text), 'win not paid / no victory banner');
+  if (st.b.wins === 1) assert(st.ess - before.ess === st.perWin && /Victory!/.test(st.text), 'win not paid / no victory banner');
   else assert(st.ess === before.ess && /So close|Nearly|Almost|What a fight|Good scrap|Great effort/.test(st.text), 'loss changed essence / no encouraging banner');
   assert(!/\blos[et]\b|\bloss\b|defeat/i.test(st.text), 'result banner must never say lost/defeat: ' + st.text);
   await page.click('#fight-leave');
   // Leaving mid-fight settles nothing.
   await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 400; });
-  await page.waitForTimeout(1100);
-  await page.click('#ring-roster .creature-card');
+  await page.click('#ring-roster button');
   await page.click('#btn-spar');
   await page.waitForSelector('#fight');
   await page.click('#fight-leave');
@@ -3210,14 +3208,15 @@ await test('ring UI: pick, spar, tap specials, paid once, leave mid-fight, moves
   await ctx.close();
 });
 
-await test('ring banners: a big VICTORY banner with the reward; a close fight cheers you on, never "lost"', async () => {
+await test('ring results: a win is a party with the reward; a close fight cheers you on, never "lost"', async () => {
   const { page, ctx, errors } = await openPage();
-  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 20; });
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 20; (await import('/js/state.js')).S.battle.coached = true; });
   await page.click('#tabs .tab[data-tab="ring"]');
-  await page.click('#ring-roster .creature-card');
+  await page.click('#ring-roster button');
   await page.click('#btn-spar');
   const seen = { win: false, close: false };
-  for (let i = 0; i < 16 && !(seen.win && seen.close); i++) {
+  for (let i = 0; i < 40 && !(seen.win && seen.close); i++) {
+    for (let n = 0; n < 400 && !(await page.$('#fight-result')); n++) { if (i % 2) await page.evaluate(() => document.querySelector('#fight-actions button:not(:disabled):not(.queued)')?.click()); await page.waitForTimeout(15); }
     await page.waitForSelector('#fight-result', { timeout: 15000 });
     const r = await page.evaluate(() => {
       const el = document.getElementById('fight-result');
@@ -3227,14 +3226,13 @@ await test('ring banners: a big VICTORY banner with the reward; a close fight ch
     // Brief 058: both banners say what the fight gave in XP (a win 30, a close call 12; none past today's XP fights).
     if (!(r.win ? /\+30 XP/ : /\+12 XP/).test(r.text) && !/No XP/.test(r.text)) throw new Error('banner has no XP line: ' + r.text);
     if (/\blos[et]\b|\bloss\b|defeat/i.test(r.text)) throw new Error('banner says lost/defeat: ' + r.text);
-    if (r.win) { seen.win = true; if (!/VICTORY!/.test(r.text)) throw new Error('win banner: ' + r.text); }
+    if (r.win) { seen.win = true; if (!/Victory!/.test(r.text)) throw new Error('win banner: ' + r.text); }
     else { seen.close = true; if (!/So close|Nearly|Almost|What a fight|Good scrap|Great effort/.test(r.text) || !/Rematch/.test(r.text)) throw new Error('close banner: ' + r.text); }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 1) throw new Error(`banner overflows by ${overflow}px`);
-    await page.click('#fight-again'); // rematch: same creature, new rival
-    await page.waitForTimeout(50);
+    await page.click('#fight-leave'); await page.click('#ring-new-rival'); await page.click('#btn-spar');
   }
-  assert(seen.win && seen.close, 'expected to see both banners in 16 fights: ' + JSON.stringify(seen));
+  assert(seen.win && seen.close, 'expected to see both results in 40 fights: ' + JSON.stringify(seen));
   const tab = await page.evaluate(async () => { const { closeModal } = await import('/js/ui.js'); closeModal(); return 1; });
   await page.waitForTimeout(100);
   assert(!/\blost\b/.test(await page.textContent('#tab-ring')), 'ring tab still says "lost"');
@@ -3417,71 +3415,34 @@ await test('N8: no 390px overflow in the creature modal, lineage tree and den pr
 });
 
 // ---------------------------------------------------------------- brief 008 --
-await test('ring tour: Cinder walks a first-time visitor through a real fight, then never again (unless replayed from ⚙️)', async () => {
+await test('ring tour: Cinder shows a first-time visitor the rival, the choice and Start; the fight then teaches the counter; never again (unless replayed from ⚙️)', async () => {
   const { page, ctx, errors } = await openPage(BASE, { keepRingTour: true });
-  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 120; });
-  const step = () => page.evaluate(async () => { const { S } = await import('/js/state.js'); return S.battle.tour.step; });
+  await page.evaluate(async () => { Object.assign((await import('/js/config.js')).CONFIG.battle, { stepMs: 120, warningMs: 200 }); });
   const say = () => page.textContent('#tut-text');
-  const next = async () => { await page.click('#tut-next'); await page.waitForTimeout(150); };
   await page.click('#tabs .tab[data-tab="ring"]');
   await page.waitForSelector('#tut-bubble');
-  assert(/Sparring Ring/.test(await say()), 'hello line: ' + await say());
+  assert(/Sparring Ring/.test(await say()) && /costs nothing/.test(await say()), 'hello line: ' + await say());
   // Taps outside the spotlight do nothing on a guided step.
-  await next();
-  await page.click('#ring-roster .creature-card');
-  await page.waitForSelector('#ring-pick');
-  await page.waitForTimeout(300);
-  assert(/4 moves/.test(await say()), 'moves line: ' + await say());
-  await next();
+  await page.click('#btn-spar', { force: true, timeout: 500 }).catch(() => {});
+  assert(!(await page.$('#fight')), 'the fight started before the tour said so');
+  await page.click('#tut-next'); await page.waitForTimeout(150);
+  assert(/Advantage/.test(await say()), 'pick line: ' + await say());
+  await page.click('#tut-next'); await page.waitForTimeout(500);
+  assert(/counter glows/.test(await say()), 'start line: ' + await say());
   await page.click('#btn-spar');
   await page.waitForSelector('#fight');
-  await page.waitForTimeout(400);
-  assert(/your monster/.test(await say()), 'you line: ' + await say());
-  // Strict order: the fight holds still through EVERY tour step, however slowly
-  // the keeper reads and whatever they tap; it only starts when the tour ends.
-  const snap = () => page.evaluate(() => document.getElementById('fight-log').textContent + '|' +
-    [...document.querySelectorAll('#fight .num.tiny')].map(e => e.textContent).join(','));
-  const start = await snap();
-  const held = async label => {
-    await page.waitForTimeout(1000); // a slow reader: ~8 fight steps at this speed if it weren't held
-    await page.mouse.click(195, 760); // stray taps mid-tour (the specials row / leave button area)
-    await page.click('#specials button', { force: true, timeout: 500 }).catch(() => {});
-    assert(await snap() === start, `fight moved during the tour (${label})`);
-    assert(await page.$('#fight') && !(await page.$('#fight-result')), `fight left or ended during the tour (${label})`);
-  };
-  await held('your monster');
-  await page.click('#fight-leave', { force: true }).catch(() => {});
-  assert(await page.$('#fight'), 'tour should block leaving the fight');
-  await next();
-  assert(/wild monster/.test(await say()), 'foe line');
-  await held('rival');
-  await next();
-  const el = await say();
-  assert(/Ember beats .*Frost/.test(el) && /Tide beats .*Ember/.test(el), 'elements line lists the cycle: ' + el);
-  await held('elements');
-  await next();
-  assert(/lights up/.test(await say()), 'specials line');
-  await held('specials');
-  await next();
-  assert(/costs nothing/.test(await say()), 'rewards line: ' + await say());
-  await held('rewards');
-  await next();
-  assert(/gear/.test(await say()) && /Let's fight/.test(await page.textContent('#tut-next')), 'go line');
-  await held('go');
-  const order = [];
-  await next();
-  // Tour over: Cinder is gone BEFORE the fight moves; then the fight, then the result.
-  order.push(await page.$('#tut') ? 'tour' : 'no-tour');
-  for (let i = 0; i < 300 && !(await page.$('#fight-result')); i++) {
+  await page.waitForSelector('#tut', { state: 'detached', timeout: 3000 });
+  // The first warning waits for the keeper.
+  await page.waitForSelector('#fight-signal.alarm', { timeout: 15000 });
+  await page.waitForTimeout(500);
+  assert(/Take your time/.test(await page.textContent('#fight-signal')), 'the first warning should be the lesson: ' + await page.textContent('#fight-signal'));
+  for (let i = 0; i < 400 && !(await page.$('#fight-result')); i++) {
     if (await page.$('#tut')) throw new Error('Cinder came back during the fight');
-    const btn = await page.$('#specials button:not([data-basic]):not([disabled])');
-    if (btn) await btn.click().catch(() => {});
-    await page.waitForTimeout(60);
+    await page.evaluate(() => document.querySelector('#fight-actions button.answer')?.click());
+    await page.waitForTimeout(40);
   }
   await page.waitForSelector('#fight-result', { timeout: 20000 });
-  order.push((await snap()) !== start ? 'fought' : 'stuck', 'result');
-  assert(order.join(',') === 'no-tour,fought,result', 'order: ' + order.join(','));
-  assert(!(await page.$('#tut')), 'no tour over the result banner');
+  assert(!(await page.$('#tut')), 'no tour over the result');
   const st = await page.evaluate(async () => (await import('/js/state.js')).S.battle);
   assert(st.tour.done && st.wins + st.losses === 1, 'tour done + one real fight: ' + JSON.stringify(st));
   // Persists: no tour on the next visit, even after a reload.
@@ -3501,6 +3462,7 @@ await test('ring tour: Cinder walks a first-time visitor through a real fight, t
   assert(overflow <= 1, `overflow ${overflow}px`);
   await page.click('#tut-skip');
   assert(await page.evaluate(async () => (await import('/js/state.js')).S.battle.tour.done), 'skip marks it done');
+  assert(await page.evaluate(async () => (await import('/js/state.js')).S.battle.coached === false), 'a replayed tour brings the lesson back');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -4406,7 +4368,7 @@ await test('built bundle: no player-visible "wyrm" (only allowlisted internal id
     .map(([mod, uri]) => [mod, Buffer.from(uri.split(',')[1], 'base64').toString('utf8')]);
   for (const f of await readdir(join(ROOT, 'dist', 'assets', 'js'))) mods.push([f, await readFile(join(ROOT, 'dist', 'assets', 'js', f), 'utf8')]);
   for (const [mod, src] of mods) {
-    if (mod === 'art_creatures' || mod === 'art_assets') continue; // image tables: keys are lookups, never rendered
+    if (mod === 'art_creatures' || mod === 'art_assets' || mod === 'art_facing') continue; // image tables: keys are lookups, never rendered
     for (const raw of src.split(/\r?\n/)) {
       const line = raw.replace(/\/\/.*$/, '');
       if (/^\s*(\*|\/\*)/.test(line) || !/wyrm/i.test(line)) continue;
@@ -5531,7 +5493,6 @@ await test('brief 058: fight XP: a win gives 30 and a loss 12, once per settled 
     if (r.rival.level !== 6) fails.push('the rival should copy the level: ' + r.rival.level);
     const plainRival = Bt.makeOpponent(f, 4242);
     if (!(r.rival.stats.vitality > plainRival.stats.vitality)) fails.push('the rival should copy the grown stats');
-    if (r.spar.boost !== null) fails.push('a new fight has boost: null');
     const expectWin = Bt.simulateBattle(Cr.grown(f), Bt.makeOpponent(Cr.grown(f), 4242), 4242, {}).winner === 'you';
     const res = Sp.finishSpar(r.spar.id, {});
     if ((res.winner === 'you') !== expectWin) fails.push('settling should replay the grown fight');
@@ -5632,7 +5593,7 @@ await test('brief 058: cards show "Lv · rarity" (no tier); the creature window 
   });
   assert(/Fusion depth 4/.test(den) && !/Tier/.test(den), `the den preview should say "Fusion depth 4": ${den}`);
   await page.click('#tabs .tab[data-tab="ring"]');
-  await page.click('#ring-roster .creature-card');
+  await page.click('#ring-roster button');
   const ring = (await page.textContent('#ring-pick')).replace(/\s+/g, ' ');
   const xpNote = (await page.textContent('#ring-xp')).replace(/\s+/g, ' ');
   assert(/Lv \d+/.test(ring) && !/\bT\d/.test(ring), `the Ring pick should show the level: ${ring.slice(0, 80)}`);
@@ -5827,213 +5788,6 @@ await test('shipped build over http (051, 058): dist/ is a fresh build of the so
   } finally { stop(); }
 });
 
-await test('brief 067: tap to fill: the numbers, the per-action caps (an auto-clicker gets 4 taps and at most energyCapPerAction), the rival keeps 25, the same seed + specials + taps + charge replays the same fight', async () => {
-  const { page, ctx, errors } = await openPage();
-  const out = await page.evaluate(async () => {
-    const C = await import('/js/config.js');
-    const { makeBaseCreature } = await import('/js/creature.js');
-    const Bt = await import('/js/battle.js');
-    const CB = C.CONFIG.battle;
-    const fails = [];
-    // The numbers (design section 9, Eugene's E6 A).
-    for (const k of Object.keys(CB.elementMoves)) if (CB.moves[CB.elementMoves[k][0]].gain !== 10) fails.push(`builder ${k} gain should be 10`);
-    if (CB.rivalBuilderGain !== 25 || CB.tap.energy !== 4 || CB.tap.perActionCap !== 4 || CB.tap.energyCapPerAction !== 25) fails.push('tap numbers ' + JSON.stringify(CB.tap));
-    // Brief 076 (report 093 F5) pins one charge, ×5 for 10 essence (was ×3 / ×5 / ×10 for 5 / 12 / 30).
-    if (JSON.stringify(CB.tap.multipliers) !== JSON.stringify({ tapX5: 5 })) fails.push('multipliers');
-    if (JSON.stringify(C.CONFIG.shop.tapCharges) !== JSON.stringify({ tapX5: { essence: 10 } })) fails.push('charge prices');
-    // Per tap and per action.
-    // Brief 070: the expected per-tap gains come from CONFIG.battle.tap (only the pin above is a literal): the running
-    // total of counted taps × energy × mult, clipped at energyCapPerAction, tap by tap.
-    const seq = m => [1, 2, 3, 4, 5, 6].map(n => Bt.tapGain(n, m));
-    const upTo = (n, m) => Math.min(Math.min(n, CB.tap.perActionCap) * CB.tap.energy * m, CB.tap.energyCapPerAction);
-    const want = m => [1, 2, 3, 4, 5, 6].map(n => upTo(n, m) - upTo(n - 1, m));
-    for (const m of [1, 3, 5, 10]) if (seq(m).join() !== want(m).join()) fails.push(`×${m} taps ${seq(m)} (want ${want(m)})`);
-    for (const m of [1, 3, 5, 10]) {
-      const sum = seq(m).reduce((a, b) => a + b, 0);
-      const t = Bt.tapEnergy(20, m);
-      if (t.counted !== 4 || t.energy !== sum || t.energy > CB.tap.energyCapPerAction) fails.push(`×${m}: 20 taps should be 4 counted, ${sum} energy: ${JSON.stringify(t)}`);
-      if (Bt.tapEnergy(4, m).energy !== t.energy) fails.push(`×${m}: taps past the cap added energy`);
-    }
-    if (Bt.tapMultOf(null) !== 1 || Bt.tapMultOf({ charge: 'tapX5' }) !== 5 || Bt.tapMultOf({ charge: 'bogus' }) !== 1 || Bt.tapMultOf({ tapMult: 99 }) !== 1) fails.push('tapMultOf');
-    // Idle fighter: 10 a builder; the rival 25 (same charm, no traits).
-    const plain = { ...makeBaseCreature({ element: 'ember', rarity: 'common', seed: 11 }), traits: [] };
-    if (Bt.energyGainOf(plain) >= Bt.energyGainOf(plain, undefined, CB.rivalBuilderGain)) fails.push('rival builder should out-gain the idle fighter');
-    // Auto-clicker in the simulation: 20 taps an action → 4 counted, ≤ energyCapPerAction energy from taps, both ways of running.
-    for (let s = 1; s <= 40; s++) {
-      const f = { ...makeBaseCreature({ rarity: 'rare', seed: s * 53 }), traits: [] };
-      const rival = Bt.makeOpponent(f, s);
-      const b = Bt.startBattle(f, rival, s, { charge: 'tapX5' });
-      while (!b.over) {
-        const mine = b.next === 'you';
-        const e0 = b.you.energy;
-        Bt.stepBattle(b, null, mine ? 20 : 0);
-        if (mine && b.you.energy - e0 > CB.tap.energyCapPerAction + Bt.energyGainOf(f) + 1) fails.push(`seed ${s}: one action gained ${b.you.energy - e0}`);
-      }
-      if (Object.values(b.taps.charge).some(n => n !== 4)) fails.push(`seed ${s}: recorded charges ${JSON.stringify(b.taps.charge)}`);
-      const many = {}, capped = {};
-      for (let i = 0; i < 60; i++) { many[i] = 20; capped[i] = 4; }
-      const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
-      if (strip(Bt.simulateBattle(f, rival, s, { charge: many }, { charge: 'tapX5' })) !== strip(Bt.simulateBattle(f, rival, s, { charge: capped }, { charge: 'tapX5' }))) fails.push(`seed ${s}: taps past the cap changed the fight`);
-    }
-    // Replay (ADR 0009): seed + specials + taps + charge → the same fight; the recorded taps replay it; charges and taps matter.
-    const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
-    let tapsDiffer = 0;
-    const boosts = [null, { charge: 'tapX5' }]; // brief 076: one charge
-    // The replay checks keep brief 067's mix: no charge in 1 fight of 4, a charge in the rest (×3/×5/×10 then, ×5 now).
-    const replayBoosts = [null, { charge: 'tapX5' }, { charge: 'tapX5' }, { charge: 'tapX5' }];
-    for (let s = 1; s <= 120; s++) {
-      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
-      const rival = Bt.makeOpponent(f, s);
-      const taps = { charge: {} };
-      for (let i = 0; i < 60; i++) {
-        if ((i * 7 + s) % 3 === 0) taps[i] = Bt.movesOf(f)[1 + ((i + s) % 3)];
-        if ((i + s) % 2 === 0) taps.charge[i] = (i * 3 + s) % 7;
-      }
-      const boost = replayBoosts[s % replayBoosts.length];
-      const r1 = Bt.simulateBattle(f, rival, s, taps, boost), r2 = Bt.simulateBattle(f, rival, s, taps, boost);
-      if (strip(r1) !== strip(r2)) fails.push(`seed ${s}: same seed + taps + charge, different fight`);
-      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, r1.taps, boost))) fails.push(`seed ${s}: the recorded taps don't replay it`);
-      const b = Bt.startBattle(f, rival, s, boost);
-      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? (taps[b.you.actions] ?? null) : null, b.next === 'you' ? (taps.charge[b.you.actions] ?? 0) : 0);
-      if (b.winner !== r1.winner || b.actions !== r1.actions) fails.push(`seed ${s}: stepping and simulateBattle disagree`);
-      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, { ...taps, charge: {} }, boost))) tapsDiffer++;
-    }
-    // The charge changes fights (brief 070, review 090 F2). Its own pattern, so it checks the mechanic and not the cap:
-    // a keeper who fires the dearest usable special when ready and taps the bar 1-3 times on every basic turn, with the
-    // charge against the other one in the list (none / ×5 since brief 076; was none/×3/×5/×10). Run at caps 40, 30 and 25 (CONFIG changed in memory,
-    // put back after): 94, 87 and 83 of 120 at brief 070. A replay that ignores the boost gives 0, so 60 has room.
-    const smartKeeper = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
-    const keeperFight = (f, rival, s, boost) => {
-      const b = Bt.startBattle(f, rival, s, boost);
-      while (!b.over) { const me = b.next === 'you'; Bt.stepBattle(b, me ? smartKeeper(b) : null, me ? 1 + ((b.you.actions * 3 + s) % 3) : 0); }
-      return JSON.stringify({ w: b.winner, a: b.actions, log: b.log });
-    };
-    const cap0 = CB.tap.energyCapPerAction, chargeAt = {};
-    try {
-      for (const cap of [40, 30, 25]) {
-        CB.tap.energyCapPerAction = cap;
-        let n = 0;
-        for (let s = 1; s <= 120; s++) {
-          const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
-          const rival = Bt.makeOpponent(f, s);
-          if (keeperFight(f, rival, s, boosts[s % boosts.length]) !== keeperFight(f, rival, s, boosts[(s + 1) % boosts.length])) n++;
-        }
-        chargeAt[cap] = n;
-      }
-    } finally { CB.tap.energyCapPerAction = cap0; }
-    for (const [cap, n] of Object.entries(chargeAt)) if (n < 60) fails.push(`the charge should change fights at cap ${cap} (${n}/120)`);
-    if (tapsDiffer < 60) fails.push(`bar taps should change fights (${tapsDiffer}/120)`);
-    // A keeper who fires specials does better tapping the bar than not, and better still with the ×5 charge.
-    const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
-    const play = (f, rival, s, bar, boost) => {
-      const b = Bt.startBattle(f, rival, s, boost);
-      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null, b.next === 'you' ? bar : 0);
-      return b.winner === 'you' ? 1 : 0;
-    };
-    let idle = 0, tap4 = 0, x10 = 0;
-    for (let s = 1; s <= 300; s++) {
-      const f = makeBaseCreature({ rarity: 'rare', seed: s * 31 });
-      const rival = Bt.makeOpponent(f, s);
-      idle += play(f, rival, s, 0, null); tap4 += play(f, rival, s, 4, null); x10 += play(f, rival, s, 4, { charge: 'tapX5' });
-    }
-    if (!(tap4 > idle && x10 > tap4)) fails.push(`win counts should rise idle < tapping < ×5: ${idle}, ${tap4}, ${x10}`);
-    return { fails, idle, tap4, x10, chargeAt };
-  });
-  assert(out.fails.length === 0, out.fails.slice(0, 12).join('\n'));
-  console.log(`  (067 wins of 300 rare fights, specials fired when ready: no bar taps ${out.idle}, 4 taps ${out.tap4}, 4 taps ×5 ${out.x10}; the charge changes fights at caps 40/30/25: ${out.chargeAt[40]}/${out.chargeAt[30]}/${out.chargeAt[25]} of 120)`);
-  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
-  await ctx.close();
-});
-
-await test('brief 067: finishSpar replays with the sealed boost only: a page that showed a bigger multiplier, or sent extra taps, changes nothing', async () => {
-  const { page, ctx, errors } = await openPage();
-  const out = await page.evaluate(async () => {
-    const { S } = await import('/js/state.js');
-    const Sp = await import('/js/sparring.js');
-    const Bt = await import('/js/battle.js');
-    const Cr = await import('/js/creature.js');
-    const { CONFIG } = await import('/js/config.js');
-    const fails = [];
-    const f = Object.values(S.creatures).find(c => c.habitatId !== null);
-    f.level = CONFIG.growth.maxLevel; // XP to the pool: the fighter can't change between fights
-    const g = Cr.grown(f);
-    // The taps a keeper with the ×5 charge would make (4 on the bar each action, specials when ready), plus junk a
-    // page might send (a ×10 it never sold). Then a seed those taps win with the ×5 sealed and lose with no charge.
-    const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CONFIG.battle.moves[y].cost - CONFIG.battle.moves[x].cost)[0] ?? null;
-    const tapsFor = s => {
-      const b = Bt.startBattle(g, Bt.makeOpponent(g, s), s, { charge: 'tapX5' });
-      while (!b.over) Bt.stepBattle(b, b.next === 'you' ? smart(b) : null, b.next === 'you' ? 4 : 0);
-      return { ...b.taps, mult: 10, tapMult: 10, boost: { charge: 'tapX10' } };
-    };
-    const win = (s, taps, boost) => Bt.simulateBattle(g, Bt.makeOpponent(g, s), s, taps, boost).winner;
-    let seed = null, taps = null;
-    for (let s = 1; s < 3000 && seed === null; s++) {
-      const t = tapsFor(s);
-      if (win(s, t, { charge: 'tapX5' }) === 'you' && win(s, t, null) === 'foe') { seed = s; taps = t; }
-    }
-    if (seed === null) return ['no seed where the charge decides the fight'];
-    const r = Sp.beginSpar(f.id, seed);
-    if (r.spar.boost !== null) fails.push('no charge chosen: boost should be null');
-    const res = Sp.finishSpar(r.spar.id, taps);
-    if (res.winner !== 'foe') fails.push('the page\'s multiplier was used: ' + res.winner);
-    S.items.tapX5 = 1;
-    const r2 = Sp.beginSpar(f.id, seed, 'tapX5');
-    if (JSON.stringify(r2.spar.boost) !== JSON.stringify({ charge: 'tapX5' }) || JSON.stringify(S.battle.active.boost) !== JSON.stringify({ charge: 'tapX5' })) fails.push('the charge should be sealed in S.battle.active.boost');
-    const res2 = Sp.finishSpar(r2.spar.id, taps);
-    if (res2.winner !== 'you') fails.push('the sealed charge was not used in the replay');
-    return fails;
-  });
-  assert(out.length === 0, out.join('\n'));
-  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
-  await ctx.close();
-});
-
-await test('brief 067: tap charges are bought only when essence covers them, used up at beginSpar(), never refunded (walk away, lose, win)', async () => {
-  const { page, ctx, errors } = await openPage();
-  const out = await page.evaluate(async () => {
-    const { S } = await import('/js/state.js');
-    const Sp = await import('/js/sparring.js');
-    const { CONFIG } = await import('/js/config.js');
-    const fails = [];
-    const f = Object.values(S.creatures)[0];
-    for (const k of Sp.tapChargeKeys()) {
-      const cost = CONFIG.shop.tapCharges[k].essence;
-      S.items[k] = 0;
-      S.resources.essence = cost - 1;
-      if (Sp.buyTapCharge(k).ok || S.items[k] !== 0 || S.resources.essence !== cost - 1) fails.push(`${k}: bought without enough essence`);
-      S.resources.essence = cost;
-      if (!Sp.buyTapCharge(k).ok || S.items[k] !== 1 || S.resources.essence !== 0) fails.push(`${k}: buying with exactly ${cost} essence`);
-    }
-    S.resources.essence = 100;
-    if (Sp.buyTapCharge('tapX99').ok || S.resources.essence !== 100) fails.push('unknown charge bought');
-    // Choosing one you don't hold is refused and starts nothing.
-    S.items.tapX5 = 0;
-    if (Sp.beginSpar(f.id, 7, 'tapX5').ok || S.battle.active) fails.push('fight started with a charge not held');
-    if (Sp.beginSpar(f.id, 7, 'bogus').ok || S.battle.active) fails.push('fight started with an unknown charge');
-    // Used up at the start; walking away doesn't refund it.
-    S.items.tapX5 = 1;
-    const a = Sp.beginSpar(f.id, 7, 'tapX5');
-    if (!a.ok || S.items.tapX5 !== 0) fails.push('charge not used up at beginSpar');
-    Sp.abandonSpar();
-    if (S.items.tapX5 !== 0) fails.push('walking away refunded the charge');
-    // Settling (win or lose) doesn't refund it either; one charge per fight.
-    S.items.tapX5 = 2;
-    for (let s = 1; s <= 2; s++) {
-      const g = Sp.beginSpar(f.id, 100 + s, 'tapX5');
-      Sp.finishSpar(g.spar.id, {});
-      if (S.items.tapX5 !== 2 - s) fails.push(`after fight ${s}: ${S.items.tapX5} left`);
-    }
-    if (Sp.beginSpar(f.id, 9, 'tapX5').ok) fails.push('a used-up charge started a fight');
-    // Brief 076: the old ×3 and ×10 are gone: not sold, and not usable even if a save says it holds one.
-    S.items.tapX10 = 1;
-    if (Sp.buyTapCharge('tapX10').ok || Sp.beginSpar(f.id, 9, 'tapX10').ok) fails.push('an old ×10 charge was sold or used');
-    return fails;
-  });
-  assert(out.length === 0, out.join('\n'));
-  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
-  await ctx.close();
-});
-
 await test('brief 067: feeding duplicates: 2/3/4/5 a step to legendary, never mythic; refused at the sell floor, for a rarer or other species, in a fight or a pending fusion; traits re-rolled from the seed; no discovery bounty, no coins; 25% XP to the pool', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
@@ -6203,45 +5957,9 @@ await test('brief 070: feeding: commons from eggs cost more than a common → le
   await ctx.close();
 });
 
-await test('brief 067 UI: the Ring sells and seals a charge, the energy bar is a thumb-sized tap target with a "+N" only for a counted tap; the feed dialog lists duplicates and shows the new upkeep; Cinder says "tap the bar"; 390px', async () => {
+await test('brief 067 UI: the feed dialog lists duplicates and shows the new upkeep; 390px', async () => {
   const { page, ctx, errors } = await openPage();
-  const src = readFileSync(join(ROOT, 'js', 'ui_tutorial.js'), 'utf8');
-  assert(/Tap the bar to fill it/.test(src), 'Cinder\'s Ring tour should say "tap the bar to fill it"');
-  await page.evaluate(async () => {
-    const { S } = await import('/js/state.js');
-    (await import('/js/config.js')).CONFIG.battle.stepMs = 4000; // slow: the taps land before the first action
-    S.resources.essence = 100;
-  });
-  await page.click('#tabs .tab[data-tab="ring"]');
-  await page.waitForTimeout(200);
-  await page.click('#ring-roster .creature-card');
-  await page.waitForSelector('#ring-charges');
-  await page.click('#ring-charges button[data-buy="tapX5"]');
-  await page.waitForTimeout(100);
-  const bought = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX5, ess: S.resources.essence }; });
-  assert(bought.n === 1 && bought.ess === 90, 'buying the ×5 should cost 10 essence (brief 076): ' + JSON.stringify(bought));
-  assert(/×5/.test(await page.textContent('#btn-spar')), 'the bought charge should be chosen for the next fight');
-  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert(overflow <= 1, `ring with charges overflows by ${overflow}px`);
-  await page.click('#btn-spar');
-  await page.waitForSelector('#tap-energy');
-  const st = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX5, boost: S.battle.active?.boost }; });
-  assert(st.n === 0 && st.boost?.charge === 'tapX5', 'the charge should be used up and sealed: ' + JSON.stringify(st));
-  const box = await page.$eval('#tap-energy', el => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; });
-  assert(box.h >= 44 && box.w >= 120, 'the tap target should be thumb-sized: ' + JSON.stringify(box));
-  assert(/×5/.test(await page.textContent('#tap-energy')), 'the bar should show the ×5');
-  for (let i = 0; i < 6; i++) await page.click('#tap-energy');
-  const pops = await page.$$eval('#tap-energy .tap-pop', els => els.map(e => e.textContent));
-  // Brief 076: with the ×5, each counted tap pops what it adds until the action's cap; the rest show nothing.
-  const want = await page.evaluate(async () => { const Bt = await import('/js/battle.js'); const T = (await import('/js/config.js')).CONFIG.battle.tap;
-    return [1, 2, 3, 4, 5, 6].map(n => Bt.tapGain(n, T.multipliers.tapX5)).filter(g => g > 0).map(g => `+${g}`); });
-  assert(want.length >= 1 && JSON.stringify(pops) === JSON.stringify(want), `×5: the taps should pop ${JSON.stringify(want)}, the rest nothing: ` + JSON.stringify(pops));
-  overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert(overflow <= 1, `fight overflows by ${overflow}px`);
-  await page.click('#fight-leave');
-  await page.waitForTimeout(4200);
-  const after = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { n: S.items.tapX5, active: S.battle.active }; });
-  assert(after.n === 0 && after.active === null, 'walking away: no refund, nothing active');
+  let overflow;
   // The feed dialog.
   await page.evaluate(async () => {
     const { S } = await import('/js/state.js');
@@ -6287,82 +6005,108 @@ await test('brief 067 UI: the Ring sells and seals a charge, the energy bar is a
   await ctx.close();
 });
 
-await test('brief 069: bar taps count on basic turns only: a special turn ignores them and records nothing, a builder turn keeps the caps, a fizzled special lets them count; replay unchanged', async () => {
+// ---------------------------------------------------------------- the new Ring (ADR 0021) --
+// What a keeper does with a fight, used by the tests below (runs in the page): `half` answers half the warnings.
+const RING_KEEPERS = `
+  window.ringKeeper = (Bt, mulberry32, how, b, dice) => {
+    const can = id => !Bt.cantUse(b, 'you', id);
+    const counter = Bt.counterOf(b.you.c), special = b.you.moves[1];
+    if (b.foe.signal && can(counter) && how !== 'nothing' && dice() < (how === 'half' ? 0.5 : 1)) return counter;
+    return (how === 'half' || how === 'all') && can(special) ? special : null;
+  };
+  window.ringFight = (Bt, mulberry32, how, fighter, rival, seed, opts) => {
+    const b = Bt.startBattle(fighter, rival, seed, opts), dice = mulberry32(seed ^ 4938292);
+    let affordable = 0;
+    while (!b.over) {
+      const mine = b.next === 'you';
+      if (mine && b.foe.signal && !Bt.cantUse(b, 'you', Bt.counterOf(b.you.c))) affordable++;
+      Bt.stepBattle(b, mine ? window.ringKeeper(Bt, mulberry32, how, b, dice) : null);
+    }
+    return { b, affordable };
+  };`;
+
+await test('ring rules: every fight warns before the first big move; the counter works only on a warning, each class its own way (block, interrupt, dodge, ward, drain); one that takes effect is counted once and exposes the rival', async () => {
   const { page, ctx, errors } = await openPage();
+  await page.addScriptTag({ content: RING_KEEPERS });
   const out = await page.evaluate(async () => {
     const C = await import('/js/config.js');
     const { makeBaseCreature } = await import('/js/creature.js');
+    const { mulberry32 } = await import('/js/rng.js');
     const Bt = await import('/js/battle.js');
     const CB = C.CONFIG.battle;
     const fails = [];
-    const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
-    // Step to the fighter's turn with `energy`, then fire `tap` with `bar` bar taps. Returns what that action did.
-    const turn = (s, boost, energy, tap, bar) => {
-      const f = { ...makeBaseCreature({ element: 'ember', cls: 'brute', rarity: 'rare', seed: s * 41 }), traits: [] };
-      const b = Bt.startBattle(f, Bt.makeOpponent(f, s), s, boost);
-      while (b.next !== 'you') Bt.stepBattle(b);
-      b.you.energy = energy;
-      const i = b.you.actions;
-      const ev = Bt.stepBattle(b, tap, bar);
-      return { b, i, ev, energy: b.you.energy, moved: ev.find(e => e.kind === 'move')?.move };
-    };
-    for (let s = 1; s <= 30; s++) {
-      for (const boost of [null, { charge: 'tapX5' }]) { // brief 076: one charge
-        // A special fires: the taps add nothing and aren't recorded (same action as with no taps at all).
-        const cost = Bt.moveCostOf({ traits: [] }, 'flareBurst');
-        const sp = turn(s, boost, cost, 'flareBurst', 4), sp0 = turn(s, boost, cost, 'flareBurst', 0);
-        if (sp.moved !== 'flareBurst') fails.push(`seed ${s}: the special should fire`);
-        if (sp.energy !== sp0.energy || JSON.stringify(sp.ev) !== JSON.stringify(sp0.ev)) fails.push(`seed ${s}: taps on a special turn changed it (${sp.energy} vs ${sp0.energy})`);
-        if (sp.i in sp.b.taps.charge) fails.push(`seed ${s}: taps on a special turn were recorded`);
-        // Taps can't pay for the special: one short of the cost, 4 taps (×10 even) → it fizzles to the builder.
-        const short = turn(s, boost, cost - 1, 'flareBurst', 4);
-        if (short.moved !== 'cinderSnap' || !short.ev.some(e => e.kind === 'fizzle')) fails.push(`seed ${s}: taps paid for a special`);
-        // A fizzled special: the builder fires and the taps count, with the caps, and are recorded.
-        const mult = Bt.tapMultOf(boost);
-        const gain = Bt.energyGainOf(short.b.you.c);
-        const t = Bt.tapEnergy(4, mult);
-        if (short.energy !== Math.min(CB.maxEnergy, cost - 1 + t.energy + gain)) fails.push(`seed ${s} ×${mult}: fizzle turn energy ${short.energy}, expected ${cost - 1} + ${t.energy} + ${gain}`);
-        if (short.b.taps.charge[short.i] !== 4) fails.push(`seed ${s}: fizzle turn taps not recorded`);
-        // A builder turn: 20 taps → 4 counted, at most energyCapPerAction from taps.
-        const bt = turn(s, boost, 0, null, 20);
-        const want = Math.min(CB.maxEnergy, Math.min(4 * CB.tap.energy * mult, CB.tap.energyCapPerAction) + Bt.energyGainOf(bt.b.you.c));
-        if (bt.moved !== 'cinderSnap' || bt.energy !== want || bt.b.taps.charge[bt.i] !== 4) fails.push(`seed ${s} ×${mult}: builder turn ${bt.energy} (want ${want}), recorded ${bt.b.taps.charge[bt.i]}`);
-      }
+    for (const k of C.CLASS_KEYS) {
+      const answers = CB.classMoves[k].filter(Bt.isAnswer);
+      if (answers.length !== 1 || Bt.counterOf({ element: 'ember', cls: k }) !== answers[0]) fails.push(`${k}: counters ${answers}`);
+      if (!/only be used on a warning/.test(Bt.moveDesc(answers[0]))) fails.push(`${k}: the card doesn't say when the counter works`);
     }
-    // Replay (ADR 0009): same seed + specials + taps + boost = same fight; the recorded taps replay it; bar taps
-    // sent for an action where a special fired make no difference; stepping and simulateBattle agree.
-    const boosts = [null, { charge: 'tapX5' }]; // brief 076: one charge
-    const smart = b => b.you.moves.slice(1).filter(id => !Bt.cantUse(b, 'you', id)).sort((x, y) => CB.moves[y].cost - CB.moves[x].cost)[0] ?? null;
-    let ignored = 0;
-    for (let s = 1; s <= 120; s++) {
-      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
-      const rival = Bt.makeOpponent(f, s);
-      const boost = boosts[s % boosts.length];
-      const b = Bt.startBattle(f, rival, s, boost);
-      const sent = { charge: {} };
+    // Every special a rival spends before its first warning would be a surprise; a standing warning is always one it can pay for.
+    for (let s = 1; s <= 200; s++) {
+      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 53 });
+      const b = Bt.startBattle(f, Bt.makeOpponent(f, s), s);
       while (!b.over) {
-        if (b.next !== 'you') { Bt.stepBattle(b); continue; }
-        const i = b.you.actions, sp = smart(b), bar = (i + s) % 6;
-        if (sp) sent[i] = sp;
-        sent.charge[i] = bar;
-        Bt.stepBattle(b, sp, bar);
+        Bt.stepBattle(b);
+        if (b.foe.signal && Bt.cantUse(b, 'foe', b.foe.signal)) fails.push(`seed ${s}: a warning stands that the rival can't pay for`);
       }
-      const r1 = Bt.simulateBattle(f, rival, s, sent, boost), r2 = Bt.simulateBattle(f, rival, s, sent, boost);
-      if (strip(r1) !== strip(r2)) fails.push(`seed ${s}: same seed + taps + boost, different fight`);
-      if (b.winner !== r1.winner || b.actions !== r1.actions || strip(r1) !== strip({ winner: b.winner, actions: b.actions, log: b.log })) fails.push(`seed ${s}: stepping and simulateBattle disagree`);
-      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, r1.taps, boost))) fails.push(`seed ${s}: the recorded taps don't replay it`);
-      // Drop the bar taps of every action that wasn't recorded (the special turns): same fight.
-      const kept = { ...sent, charge: {} };
-      for (const [i, n] of Object.entries(sent.charge)) if (i in r1.taps.charge) kept.charge[i] = n; else if (n) ignored++;
-      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, kept, boost))) fails.push(`seed ${s}: taps on special turns changed the fight`);
-      // Every fighter action whose move was a special has no recorded taps; every recorded action used the builder.
-      const mine = r1.log.filter(e => e.kind === 'move' && e.side === 'you');
-      mine.forEach((e, i) => {
-        if (!CB.moves[e.move].builder && i in r1.taps.charge) fails.push(`seed ${s}: taps recorded on action ${i} where a special fired`);
-        if (CB.moves[e.move].builder && sent.charge[i] && !(i in r1.taps.charge)) fails.push(`seed ${s}: taps on builder action ${i} were dropped`);
-      });
+      const first = b.log.findIndex(e => e.kind === 'windup'), special = b.log.findIndex(e => e.kind === 'move' && e.side === 'foe' && !CB.moves[e.move].builder);
+      if (special >= 0 && (first < 0 || first > special)) fails.push(`seed ${s}: a special came before the first warning`);
     }
-    if (ignored < 50) fails.push(`the replay check should cover special turns with taps (${ignored})`);
+    // Off a warning the counter fizzles into the basic and costs nothing.
+    { const f = { ...makeBaseCreature({ element: 'stone', rarity: 'rare', seed: 5 }), cls: 'brute', traits: [] };
+      const b = Bt.startBattle(f, Bt.makeOpponent(f, 5), 5);
+      while (b.next !== 'you') Bt.stepBattle(b);
+      b.you.energy = 50;
+      if (Bt.cantUse(b, 'you', 'heavySlam') !== 'nothing to counter') fails.push('the counter was usable with no warning');
+      const ev = Bt.stepBattle(b, 'heavySlam');
+      if (ev.find(e => e.kind === 'move').move !== 'pebbleToss' || b.you.energy <= 50 || b.counters) fails.push('an off-warning counter should fizzle into the basic'); }
+    // Each class's counter on a warning: what it does, that it is counted once, and that the rival is exposed.
+    const seen = {};
+    for (const [cls, element, how] of [['guardian', 'ember', 'block'], ['brute', 'ember', 'break'], ['seer', 'ember', 'dodge'], ['tender', 'ember', 'ward'], ['tender', 'tide', 'ward'], ['trickster', 'frost', 'fizzle']]) {
+      for (let s = 1; s <= 60; s++) {
+        const f = { ...makeBaseCreature({ element: 'stone', rarity: 'common', seed: s * 17 }), cls, traits: [] };
+        const rival = { ...Bt.makeOpponent(f, s), element, traits: [] };
+        const run = answer => {
+          const b = Bt.startBattle(f, rival, s);
+          while (!b.over && !(b.foe.signal && b.next === 'you')) Bt.stepBattle(b);
+          if (b.over) return null;
+          b.you.energy = CB.maxEnergy;
+          b.foe.hp = b.foe.maxHp *= 5; // sturdy: the counter never ends the fight
+          const signal = b.foe.signal;
+          Bt.stepBattle(b, answer ? Bt.counterOf(f) : null);
+          const theirs = Bt.stepBattle(b);
+          return { b, signal, theirs, log: b.log };
+        };
+        const a = run(true), plain = run(false);
+        if (!a || !plain) continue;
+        seen[how] = (seen[how] || 0) + 1;
+        const at = `${cls} seed ${s}`;
+        if (a.b.counters !== 1 || plain.b.counters !== 0) fails.push(`${at}: counted ${a.b.counters} (unanswered ${plain.b.counters})`);
+        if (a.b.foe.status.vulnerable?.mult !== CB.windup.exposed.mult) fails.push(`${at}: a countered rival should be exposed`);
+        const fired = a.theirs.some(e => e.kind === 'move' && e.move === a.signal);
+        if ((how === 'break' || how === 'fizzle') === fired) fails.push(`${at}: the big move ${fired ? 'still fired' : 'never came'}`);
+        const dmg = r => r.theirs.filter(e => e.kind === 'damage' && e.side === 'you').reduce((n, e) => n + e.amount, 0);
+        if (how === 'block' && Math.abs(dmg(a) - dmg(plain) * (1 - CB.moves.bulwark.answer.block)) > 1.01) fails.push(`${at}: let ${dmg(a)} of ${dmg(plain)} through`);
+        if (how === 'dodge' && (dmg(a) || !(a.b.foe.signal || a.b.foe.shown))) fails.push(`${at}: took ${dmg(a)}, or the next move isn't shown`);
+        if ((how === 'dodge' || how === 'ward') && a.b.you.status.burn) fails.push(`${at}: still burning`);
+        if (how === 'ward' && a.theirs.some(e => e.kind === 'heal' && e.side === 'foe')) fails.push(`${at}: a warded Undertow still healed`);
+      }
+    }
+    for (const [k, n] of Object.entries(seen)) if (n < 20) fails.push(`${k} seen only ${n} times`);
+    if (Object.keys(seen).length !== 5) fails.push('counters seen: ' + Object.keys(seen));
+    // A coached fight tops the first warning's energy up to the counter's cost, and nothing else.
+    for (let s = 1; s <= 60; s++) {
+      const f = makeBaseCreature({ rarity: 'common', seed: s * 31 }), rival = Bt.makeOpponent(f, s);
+      const c = Bt.startBattle(f, rival, s, { coach: true });
+      while (!c.over && !c.foe.signal) Bt.stepBattle(c, c.next === 'you' && !Bt.cantUse(c, 'you', c.you.moves[1]) ? c.you.moves[1] : null);
+      if (!c.over && c.you.energy < Bt.moveCostOf(f, Bt.counterOf(f))) fails.push(`seed ${s}: the lesson's counter isn't affordable`);
+    }
+    // The same choices replay the same fight, coached or not (ADR 0009).
+    const strip = r => JSON.stringify([r.winner, r.actions, r.counters, r.log]);
+    for (let s = 1; s <= 120; s++) {
+      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 }), rival = Bt.makeOpponent(f, s), coach = s % 2 === 0;
+      const { b } = window.ringFight(Bt, mulberry32, 'half', f, rival, s, { coach });
+      if (strip(b) !== strip(Bt.simulateBattle(f, rival, s, b.taps, { coach }))) fails.push(`seed ${s}: the recorded choices don't replay the fight`);
+    }
     return fails;
   });
   assert(out.length === 0, out.slice(0, 12).join('\n'));
@@ -6370,408 +6114,254 @@ await test('brief 069: bar taps count on basic turns only: a special turn ignore
   await ctx.close();
 });
 
-await test('brief 069 UI: four move buttons in a fixed order (1 basic, 2-3 class, 4 element special) for every class; a queued special dims the bar and its taps pop nothing; Basic cancels it; Cinder matches; 390px', async () => {
+await test('ring balance: win rates of four kinds of keeper stay in their bands (2,000 seeded level-1 commons each), classes stay close, every starter fight has a warning the keeper can answer', async () => {
   const { page, ctx, errors } = await openPage();
-  const tut = readFileSync(join(ROOT, 'js', 'ui_tutorial.js'), 'utf8');
-  assert(/Taps only count on basic turns/.test(tut) && /four moves/.test(tut) && /1 Basic/.test(tut), 'Cinder\'s Ring tour should explain basic turns and the four moves');
-  const order = await page.evaluate(async () => {
-    const { CONFIG, CLASS_KEYS } = await import('/js/config.js');
+  await page.addScriptTag({ content: RING_KEEPERS });
+  const r = await page.evaluate(async () => {
+    const C = await import('/js/config.js');
+    const { makeBaseCreature } = await import('/js/creature.js');
+    const { mulberry32 } = await import('/js/rng.js');
     const Bt = await import('/js/battle.js');
-    const U = await import('/js/ui_battle.js');
-    const fails = [];
-    for (const cls of CLASS_KEYS) for (const element of Object.keys(CONFIG.battle.elementMoves)) {
-      const [builder, special] = CONFIG.battle.elementMoves[element];
-      const want = [builder, ...CONFIG.battle.classMoves[cls], special];
-      const got = U.buttonOrder(Bt.movesOf({ element, cls }));
-      if (got.join() !== want.join()) fails.push(`${element} ${cls}: ${got} (want ${want})`);
+    const N = 2000, wins = {}, byClass = Object.fromEntries(C.CLASS_KEYS.map(k => [k, 0]));
+    let unanswerable = 0;
+    for (const how of ['nothing', 'counterOnly', 'half', 'all']) {
+      wins[how] = 0;
+      for (let i = 0; i < N; i++) {
+        const cls = C.CLASS_KEYS[i % 5];
+        const f = makeBaseCreature({ rarity: 'common', cls, seed: i * 7919 + 13 });
+        const { b, affordable } = window.ringFight(Bt, mulberry32, how, f, Bt.makeOpponent(f, i + 1), i + 1);
+        if (b.winner === 'you') { wins[how]++; if (how === 'all') byClass[cls]++; }
+        if (how === 'all' && !affordable) unanswerable++;
+      }
+      wins[how] *= 100 / N;
     }
-    return fails;
+    return { wins, byClass: Object.fromEntries(Object.entries(byClass).map(([k, n]) => [k, 100 * n / (N / 5)])), unanswerable };
   });
-  assert(order.length === 0, order.join('\n'));
-  await page.evaluate(async () => {
-    const { CONFIG } = await import('/js/config.js');
-    // Nothing moves while the test taps. Brief 079 (report 100 R10): fireMs too, or a special queued on the fighter's
-    // turn fires within the 250 ms beat (brief 073) and a slow run's taps then land on a live bar (2 runs in 10).
-    CONFIG.battle.stepMs = 60000;
-    CONFIG.battle.fireMs = 60000;
-    CONFIG.battle.startEnergy = 100;  // every special lit from the start
-  });
-  await page.click('#tabs .tab[data-tab="ring"]');
-  await page.waitForTimeout(200);
-  const classes = await page.evaluate(async () => (await import('/js/config.js')).CLASS_KEYS);
-  for (const cls of classes) {
-    // One creature of each class: the fight shows its four buttons in order.
-    const want = await page.evaluate(async cls => {
-      const { S } = await import('/js/state.js');
-      const { CONFIG } = await import('/js/config.js');
-      const c = Object.values(S.creatures)[0];
-      c.cls = cls;
-      const [builder, special] = CONFIG.battle.elementMoves[c.element];
-      return [builder, ...CONFIG.battle.classMoves[cls], special];
-    }, cls);
-    await page.click('#tabs .tab[data-tab="menagerie"]');
-    await page.click('#tabs .tab[data-tab="ring"]');
-    await page.waitForTimeout(150);
-    await page.click('#ring-roster .creature-card');
-    await page.click('#btn-spar');
-    await page.waitForSelector('#specials button');
-    const btns = await page.$$eval('#specials button', els => els.map(e => ({ id: e.dataset.move, basic: !!e.dataset.basic, text: e.textContent.replace(/\s+/g, ' ').trim(), bolt: !!e.querySelector('.ico-bolt'), q: e.classList.contains('queued') })));
-    assert(btns.map(b => b.id).join() === want.join(), `${cls}: buttons ${btns.map(b => b.id)} (want ${want})`);
-    assert(btns.map(b => b.text[0]).join('') === '1234', `${cls}: numbered 1-4: ${btns.map(b => b.text)}`);
-    assert(btns[0].basic && /Basic · auto/.test(btns[0].text) && btns[0].q, `${cls}: 1 is the basic, lit as auto: ${JSON.stringify(btns[0])}`);
-    assert(btns.slice(1).every(b => !b.basic && /\d+/.test(b.text) && b.bolt), `${cls}: 2-4 show their cost`);
-    if (cls === classes[0]) {
-      // Queue the element special: the bar dims, the hint says basic turns only, taps pop nothing.
-      await page.click('#specials button[data-move]:nth-child(4)');
-      assert(await page.$eval('#tap-energy', el => el.classList.contains('off')), 'a queued special should dim the bar');
-      assert(/Basic turns only/.test(await page.textContent('#fight-hint')), 'hint while a special is queued');
-      assert(!(await page.$eval('#specials button[data-basic]', el => el.classList.contains('queued'))), 'Basic no longer lit while a special is queued');
-      for (let i = 0; i < 3; i++) await page.click('#tap-energy');
-      assert((await page.$$('#tap-energy .tap-pop')).length === 0, 'taps that won\'t count should pop nothing');
-      // Basic cancels it: the bar is live again and a tap pops.
-      await page.click('#specials button[data-basic]');
-      assert(!(await page.$eval('#tap-energy', el => el.classList.contains('off'))), 'Basic should cancel the queued special');
-      assert(await page.$eval('#specials button[data-basic]', el => el.classList.contains('queued')), 'Basic lit again');
-      assert(!/Basic turns only/.test(await page.textContent('#fight-hint')) && /Tap 1 Basic to cancel|tap 1 Basic to cancel/.test(await page.textContent('#fight-hint')), 'normal hint back');
-      await page.click('#tap-energy');
-      assert((await page.$$('#tap-energy .tap-pop')).length === 1, 'a tap on a basic turn pops');
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      assert(overflow <= 1, `fight with four buttons overflows by ${overflow}px`);
-      const fit = await page.$$eval('#specials button', els => els.every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= window.innerWidth));
-      assert(fit, 'all four buttons fit at 390px');
-      if (process.env.SHOT_069) await page.screenshot({ path: process.env.SHOT_069 });
-    }
-    await page.click('#fight-leave');
-    await page.evaluate(async () => { const Sp = await import('/js/sparring.js'); if (Sp.activeSpar()) Sp.abandonSpar(); });
-    await page.waitForTimeout(100);
-  }
+  console.log(`  (ring win rates: ${JSON.stringify(r)})`);
+  const w = r.wins, cls = Object.values(r.byClass);
+  assert(w.nothing <= 20, `doing nothing: ${w.nothing}% (at most 20)`);
+  assert(w.half >= 63 && w.half <= 74, `half the warnings and the special: ${w.half}% (63-74)`);
+  assert(w.all >= 86 && w.all <= 93, `every warning and the special: ${w.all}% (86-93)`);
+  assert(w.counterOnly >= 73 && w.counterOnly <= w.all - 6, `only the counter: ${w.counterOnly}% (73 to 6 under ${w.all})`);
+  assert(Math.max(...cls) - Math.min(...cls) <= 10, `classes more than 10 points apart: ${JSON.stringify(r.byClass)}`);
+  assert(r.unanswerable === 0, `${r.unanswerable} starter fights had no warning the keeper could answer`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
 
-await test('brief 073: the rival signals its big move only when it can afford it; each class answer does what it says (block, break, dodge and reveal, ward, fizzle); a countered rival is exposed; same seed + taps = same fight', async () => {
+await test('ring facing: all 625 pictures have a side; the two fighters always look at each other; unknown or drawn art is never mirrored; the module matches its data', async () => {
+  const F = await import(pathToFileURL(join(ROOT, 'js', 'art_facing.js')).href);
+  const { CREATURE_ART } = await import(pathToFileURL(join(ROOT, 'js', 'art_creatures.js')).href);
+  const keys = Object.keys(CREATURE_ART), n = { left: 0, right: 0, front: 0 };
+  assert(keys.length === 625, `${keys.length} pictures`);
+  for (const k of keys) {
+    const side = F.facingOf(k);
+    n[side]++;
+    assert(F.mirrorInRing(k, 'you') === (side === 'left') && F.mirrorInRing(k, 'foe') === (side === 'right'), `${k} (${side}) is mirrored the wrong way`);
+  }
+  assert(n.left === 484 && n.right === 138 && n.front === 3, `facings reviewed by eye on 22 Dec 2026: ${JSON.stringify(n)}`);
+  const want = { crawler_tender_baby_ember: 'left', wyrm_brute_baby_ember: 'right', avian_tender_teen_ember: 'front', avian_tender_teen_tide: 'left', hybrid_beast_crawler_tender_stone: 'right', hybrid_beast_crawler_tender_tide: 'left' };
+  for (const [k, v] of Object.entries(want)) assert(F.facingOf(k) === v, `${k}: ${F.facingOf(k)}, not ${v}`);
+  for (const side of ['you', 'foe']) assert(!F.mirrorInRing(undefined, side) && !F.mirrorInRing(null, side), 'art with no picture was mirrored');
+  assert(F.mirrorInRing('brand_new_picture_ember', 'foe') === false, 'a picture not in the list faces left, so it is never mirrored as the rival');
+  const data = JSON.parse(readFileSync(join(ROOT, 'tools', 'art', 'art_facing.json'), 'utf8'));
+  for (const side of ['right', 'front']) for (const [stem, els] of Object.entries(data[side])) for (const el of els === 'all' ? ['ember', 'stone', 'frost', 'tide', 'grove'] : els)
+    assert(F.facingOf(`${stem}_${el}`) === side, `${stem}_${el}: js/art_facing.js is stale (node tools/art/build_art_facing.mjs)`);
+});
+
+await test('ring integrity: beginSpar seals what the replay needs; finishSpar decides from its own replay; a rematch takes only a rival this fighter can really meet, across a level-up too', async () => {
   const { page, ctx, errors } = await openPage();
   const out = await page.evaluate(async () => {
-    const C = await import('/js/config.js');
-    const { makeBaseCreature } = await import('/js/creature.js');
-    const Bt = await import('/js/battle.js');
-    const CB = C.CONFIG.battle;
-    const fails = [];
-    // 1. Signals: every wind-up is the rival's element special, signalled when it can pay for it and isn't taunted.
-    let signals = 0;
-    for (let s = 1; s <= 300; s++) {
-      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 53 });
-      const b = Bt.startBattle(f, Bt.makeOpponent(f, s), s);
-      const check = evs => {
-        for (const e of evs.filter(e => e.kind === 'windup')) {
-          signals++;
-          if (e.move !== b.foe.moves[1] || b.foe.signal !== e.move) fails.push(`seed ${s}: signalled ${e.move}, not its big move`);
-          if (b.foe.energy < Bt.moveCostOf(b.foe.c, e.move) || b.foe.status.taunted) fails.push(`seed ${s}: signalled ${e.move} with ${b.foe.energy} energy`);
-        }
-        if (b.foe.signal && Bt.cantUse(b, 'foe', b.foe.signal)) fails.push(`seed ${s}: a signal stands that the rival can't use`);
-      };
-      check(b.log.length ? b.log : []);
-      while (!b.over) check(Bt.stepBattle(b, null, s % 5));
-    }
-    if (signals < 100) fails.push(`too few signals to test (${signals})`);
-    // No signal at the start with no energy; one at the start when it can already pay and always picks its big move.
-    { const f = makeBaseCreature({ rarity: 'common', seed: 7 });
-      const b0 = Bt.startBattle(f, Bt.makeOpponent(f, 7), 7);
-      if (b0.foe.signal) fails.push('a rival with no energy signalled at the start');
-      const keep = [CB.startEnergy, CB.windup.chance];
-      CB.startEnergy = CB.maxEnergy; CB.windup.chance = 1;
-      const b1 = Bt.startBattle(f, Bt.makeOpponent(f, 7), 7);
-      [CB.startEnergy, CB.windup.chance] = keep;
-      if (b1.foe.signal !== b1.foe.moves[1]) fails.push('a rival able to pay should signal at the start: ' + b1.foe.signal); }
-
-    // 2. Answers. Fight on basics until the rival signals with the keeper to act next, then answer (energy topped up).
-    const rivalOf = (f, s, element) => ({ ...Bt.makeOpponent(f, s), element, traits: [] });
-    const toSignal = (f, rival, s) => {
-      const b = Bt.startBattle(f, rival, s);
-      while (!b.over && !(b.foe.signal && b.next === 'you')) Bt.stepBattle(b);
-      return b.over ? null : b;
-    };
-    const play = (cls, element, s, answerId, bar = 0, sturdy = false) => {
-      const f = { ...makeBaseCreature({ element: 'stone', rarity: 'rare', seed: s * 17 }), cls, traits: [] };
-      const rival = rivalOf(f, s, element);
-      const b = toSignal(f, rival, s);
-      if (!b) return null;
-      b.you.energy = CB.maxEnergy;
-      // Brief 081: a timed Heavy Slam hits windup.timedBonus harder and usually knocks a rare's rival out, leaving
-      // nothing to break; a sturdier rival (HP only) keeps the break rule under test.
-      if (sturdy) { b.foe.maxHp *= 5; b.foe.hp = b.foe.maxHp; }
-      const sig = b.foe.signal, foeEnergy = b.foe.energy;
-      const mine = Bt.stepBattle(b, answerId, bar);
-      if (b.over) return null; // the keeper's move knocked the rival out: nothing left to answer
-      const theirs = Bt.stepBattle(b);
-      return { b, sig, foeEnergy, mine, theirs, f, rival };
-    };
-    const counted = { block: 0, break: 0, dodge: 0, ward: 0, fizzle: 0 };
-    for (let s = 1; s <= 60; s++) {
-      // Guardian Bulwark: the signalled hit lands at (1 − block) of the same hit unanswered (same seed, same rolls).
-      const g = play('guardian', 'ember', s, 'bulwark');
-      const g0 = play('guardian', 'ember', s, null);
-      if (g && g0) {
-        const hitA = g.theirs.find(e => e.kind === 'damage' && e.side === 'you');
-        const hitB = g0.theirs.find(e => e.kind === 'damage' && e.side === 'you');
-        if (hitA && hitB && g.theirs.some(e => e.kind === 'move' && e.move === g.sig)) {
-          counted.block++;
-          const want = hitB.amount * (1 - CB.moves.bulwark.answer.block);
-          if (Math.abs(hitA.amount - want) > 1.01) fails.push(`seed ${s}: bulwark let ${hitA.amount} through, want about ${want.toFixed(1)}`);
-          if (!g.theirs.some(e => e.kind === 'counter' && e.how === 'block')) fails.push(`seed ${s}: no block event`);
-          if (g.b.foe.status.vulnerable?.mult !== CB.windup.exposed.mult) fails.push(`seed ${s}: a blocked rival should be exposed`);
-        }
-      }
-      // Brute Heavy Slam: lands first and breaks the wind-up: the move is lost, so is its cost; the rival uses its basic.
-      const br = play('brute', 'ember', s, 'heavySlam', 0, true);
-      if (br && br.mine.some(e => e.kind === 'counter' && e.how === 'break')) {
-        counted.break++;
-        const cost = Bt.moveCostOf(br.rival, br.sig);
-        if (br.theirs.length && !br.theirs.some(e => e.kind === 'move' && e.move === br.b.foe.moves[0])) fails.push(`seed ${s}: a broken rival should use its basic`);
-        if (br.theirs.some(e => e.kind === 'move' && e.move === br.sig)) fails.push(`seed ${s}: the broken move still fired`);
-        if (br.foeEnergy - cost > 0 && !br.mine.some(e => e.kind === 'damage' && e.side === 'foe')) fails.push(`seed ${s}: break without the slam landing`);
-      } else if (br && br.mine.some(e => e.kind === 'damage' && e.side === 'foe')) fails.push(`seed ${s}: the slam landed but didn't break the wind-up`);
-      // Seer Foresight: the signalled move is dodged (no damage, no burn) and the rival's next moves are shown.
-      const se = play('seer', 'ember', s, 'foresight');
-      if (se && se.theirs.some(e => e.kind === 'move' && e.move === se.sig)) {
-        counted.dodge++;
-        if (!se.theirs.some(e => e.kind === 'dodge' && e.side === 'you')) fails.push(`seed ${s}: foresight didn't dodge the signalled move`);
-        if (se.theirs.some(e => e.kind === 'damage' && e.side === 'you' && e.amount > 0 && !/burns/.test(e.text))) fails.push(`seed ${s}: the dodged move still hit`);
-        if (se.b.you.status.burn) fails.push(`seed ${s}: a dodged Flare Burst still burned`);
-        if (!se.b.over && !(se.b.foe.signal || se.b.foe.shown)) fails.push(`seed ${s}: foresight should show the rival's next move`);
-      }
-      // Tender Cleanse: the signalled Flare Burst leaves no burn; Undertow heals the rival nothing.
-      for (const el of ['ember', 'tide']) {
-        const t = play('tender', el, s, 'cleanse');
-        if (t && t.theirs.some(e => e.kind === 'move' && e.move === t.sig)) {
-          counted.ward++;
-          if (!t.theirs.some(e => e.kind === 'counter' && e.how === 'ward')) fails.push(`seed ${s}: no ward event`);
-          if (t.b.you.status.burn) fails.push(`seed ${s}: a warded Flare Burst still burned`);
-          if (t.theirs.some(e => e.kind === 'heal' && e.side === 'foe' && /drinks/.test(e.text))) fails.push(`seed ${s}: a warded Undertow still healed`);
-        }
-      }
-      // Trickster Energy Drain: steals what the wind-up needs; it fizzles and the rival uses its basic.
-      const tr = play('trickster', 'frost', s, 'energyDrain');
-      if (tr && tr.mine.some(e => e.kind === 'move' && e.move === 'energyDrain') && !tr.mine.some(e => e.kind === 'dodge')) {
-        counted.fizzle++;
-        if (!tr.mine.some(e => e.kind === 'counter' && e.how === 'fizzle')) fails.push(`seed ${s}: drain didn't fizzle the wind-up`);
-        if (tr.theirs.some(e => e.kind === 'move' && e.move === tr.sig)) fails.push(`seed ${s}: the drained move still fired`);
-      }
-    }
-    for (const [k, n] of Object.entries(counted)) if (n < 10) fails.push(`answer "${k}" seen only ${n} times`);
-    // 3. Determinism and replay with answers: same seed + taps = same fight; the recorded taps replay it.
-    const strip = r => JSON.stringify({ w: r.winner, a: r.actions, log: r.log });
-    for (let s = 1; s <= 120; s++) {
-      const f = makeBaseCreature({ rarity: C.CONFIG.rarity.order[s % 6], seed: s * 977 });
-      const rival = Bt.makeOpponent(f, s);
-      const b = Bt.startBattle(f, rival, s);
-      const sent = { charge: {} };
-      while (!b.over) {
-        if (b.next !== 'you') { Bt.stepBattle(b); continue; }
-        const a = b.you.moves.slice(2).find(id => Bt.isAnswer(id));
-        const sp = b.foe.signal && !Bt.cantUse(b, 'you', a) ? a : null;
-        if (sp) sent[b.you.actions] = sp;
-        sent.charge[b.you.actions] = 4;
-        Bt.stepBattle(b, sp, 4);
-      }
-      const r1 = Bt.simulateBattle(f, rival, s, sent);
-      if (strip(r1) !== strip({ winner: b.winner, actions: b.actions, log: b.log })) fails.push(`seed ${s}: stepping and simulateBattle disagree`);
-      if (strip(r1) !== strip(Bt.simulateBattle(f, rival, s, r1.taps))) fails.push(`seed ${s}: the recorded taps don't replay it`);
-    }
-    // Every class has exactly one answer, its CONFIG answer, and the move text says what it does.
-    for (const k of C.CLASS_KEYS) {
-      const ans = CB.classMoves[k].filter(id => CB.moves[id].answer);
-      if (ans.length !== 1) fails.push(`${k}: ${ans.length} answers`);
-      else if (!/answer to a wind-up/.test(Bt.moveDesc(ans[0]))) fails.push(`${k}: ${ans[0]} description lacks the answer`);
-    }
-    return { fails, counted };
-  });
-  assert(out.fails.length === 0, out.fails.slice(0, 12).join('\n'));
-  console.log(`  (073 answers seen: ${JSON.stringify(out.counted)})`);
-  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
-  await ctx.close();
-});
-
-await test('brief 073: the Ring win-rate table, in bands, with brief 081\'s spam line per class (2,000 simulated fights a line, commons at level 1, numbers from CONFIG)', async () => {
-  const { page, ctx, errors } = await openPage();
-  const r = await page.evaluate(async () => {
-    const C = await import('/js/config.js');
-    const { makeBaseCreature } = await import('/js/creature.js');
-    const Bt = await import('/js/battle.js');
-    const T = C.CONFIG.battle.tap.perActionCap;
-    const can = (b, id) => !Bt.cantUse(b, 'you', id);
-    const answerOf = b => b.you.moves.slice(2).find(id => Bt.isAnswer(id));
-    const lines = {
-      nothing: () => [null, 0],
-      tapsOnly: () => [null, T],
-      only4: b => [can(b, b.you.moves[1]) ? b.you.moves[1] : null, T],
-      answer: b => { const a = answerOf(b); return [b.foe.signal && can(b, a) ? a : null, T]; },
-      // Brief 081: the class answer whenever it's affordable, signal or not.
-      spam: b => { const a = answerOf(b); return [can(b, a) ? a : null, T]; },
-    };
-    const N = 2000;
-    const rate = (line, cls) => {
-      let w = 0;
-      for (let s = 1; s <= N; s++) {
-        let f = makeBaseCreature({ rarity: 'common', seed: s * 31 });
-        if (cls) f = { ...f, cls };
-        const b = Bt.startBattle(f, Bt.makeOpponent(f, s), s);
-        while (!b.over) { if (b.next === 'you') { const [sp, bar] = line(b); Bt.stepBattle(b, sp, bar); } else Bt.stepBattle(b); }
-        if (b.winner === 'you') w++;
-      }
-      return 100 * w / N;
-    };
-    const out = {};
-    for (const k of Object.keys(lines)) out[k] = rate(lines[k]);
-    for (const k of C.CLASS_KEYS) { out[k] = rate(lines.answer, k); out['spam_' + k] = rate(lines.spam, k); }
-    return out;
-  });
-  const t = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.toFixed(1)]));
-  console.log(`  (073 win rates: ${JSON.stringify(t)})`);
-  // Brief 073 targets. Two missed by about 2 points after the two tuning rounds the brief allows (report 095,
-  // Needs Eugene): those bands hold today's result (nothing 33-46 for 38-46; only button 4 at most 70 for 65).
-  assert(r.nothing >= 33 && r.nothing <= 46, `doing nothing: ${t.nothing}% (band 33-46, target 38-46)`);
-  assert(Math.abs(r.tapsOnly - r.nothing) <= 5, `taps alone ${t.tapsOnly}% should stay within 5 of doing nothing ${t.nothing}%`);
-  assert(r.only4 <= 70, `only button 4: ${t.only4}% (band at most 70, target 65)`);
-  assert(r.answer >= 75 && r.answer >= r.only4 + 10, `answering signals: ${t.answer}% (at least 75 and 10 above only button 4, ${t.only4}%)`);
-  for (const k of ['brute', 'guardian', 'tender', 'seer', 'trickster']) assert(r[k] >= r.nothing + 10, `${k} answering: ${t[k]}% should beat doing nothing (${t.nothing}%) by 10`);
-  // Brief 081: answering on signals beats pressing the answer whenever it's affordable, by 5 for every class
-  // (windup.timedBonus and windup.firedUp; Heavy Slam and Cleanse keep their numbers, Eugene's report 102 E1, E3).
-  for (const k of ['brute', 'guardian', 'tender', 'seer', 'trickster']) assert(r[k] >= r['spam_' + k] + 5, `${k} answering: ${t[k]}% should beat its spam line (${t['spam_' + k]}%) by 5`);
-  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
-  await ctx.close();
-});
-
-await test('brief 081: an answer move on a wind-up hits windup.timedBonus harder ("Perfect timing!"); with no wind-up the rival gains windup.firedUp of its cost; the move text says so', async () => {
-  const { page, ctx, errors } = await openPage();
-  const r = await page.evaluate(async () => {
-    const { CONFIG } = await import('/js/config.js');
-    const { makeBaseCreature } = await import('/js/creature.js');
-    const Bt = await import('/js/battle.js');
-    const W = CONFIG.battle.windup;
-    // A Brute with full energy against a rival, Heavy Slam (power) once with a wind-up and once without, same seed.
-    const play = (signal) => {
-      const f = { ...makeBaseCreature({ rarity: 'common', seed: 7 }), cls: 'brute' };
-      const b = Bt.startBattle(f, Bt.makeOpponent(f, 7), 7);
-      while (b.next !== 'you') Bt.stepBattle(b);
-      b.you.energy = CONFIG.battle.maxEnergy;
-      b.foe.energy = 0;
-      if (signal) { b.foe.signal = b.foe.plan = b.foe.moves[1]; b.foe.energy = Bt.moveCostOf(b.foe.c, b.foe.moves[1]); }
-      else b.foe.signal = null;
-      const foeE = b.foe.energy;
-      const ev = Bt.stepBattle(b, 'heavySlam', 0);
-      const dmg = ev.filter(e => e.kind === 'damage' && e.side === 'foe').reduce((a, e) => a + (e.amount || 0), 0);
-      return { dmg, timed: ev.some(e => e.kind === 'counter' && e.how === 'timed'), fired: ev.some(e => /fired up/.test(e.text || '')),
-        foeGain: b.foe.energy - foeE, cost: Bt.moveCostOf(b.you.c, 'heavySlam') };
-    };
-    return { on: play(true), off: play(false), W, desc: Bt.moveDesc('heavySlam') };
-  });
-  assert(r.on.timed && !r.on.fired, `a timed answer should say "Perfect timing!" and not fire the rival up: ${JSON.stringify(r.on)}`);
-  assert(!r.off.timed && r.off.fired, `with no wind-up the rival should be fired up: ${JSON.stringify(r.off)}`);
-  assert(r.off.foeGain === Math.round(r.off.cost * r.W.firedUp), `fired up adds ${Math.round(r.off.cost * r.W.firedUp)} energy, got ${r.off.foeGain}`);
-  const ratio = r.on.dmg / r.off.dmg;
-  assert(Math.abs(ratio - r.W.timedBonus) < 0.06, `a timed Heavy Slam should hit ×${r.W.timedBonus}: ${r.on.dmg} vs ${r.off.dmg}`);
-  assert(/fires the rival up/.test(r.desc) && r.desc.includes(`×${r.W.timedBonus}`), `Heavy Slam's text should explain timing: ${r.desc}`);
-  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
-  await ctx.close();
-});
-
-await test('brief 073 UI: a tap moves the bar at once; a queued special fires within a beat; the wind-up shows on the rival card and its answer glows; counters, damage numbers and shakes show; the page\'s fight replays identically in finishSpar; tip and Cinder teach answering; 390px', async () => {
-  const { page, ctx, errors } = await openPage();
-  const tut = readFileSync(join(ROOT, 'js', 'ui_tutorial.js'), 'utf8');
-  assert(/winding up/.test(tut) && /glows/.test(tut), 'Cinder\'s Ring tour should teach answering a wind-up');
-  const shots = process.env.SHOT_073 || null;
-  await page.evaluate(async () => {
-    const { CONFIG } = await import('/js/config.js');
-    CONFIG.battle.stepMs = 3000;       // slow: nothing moves while the test taps
-    CONFIG.battle.windup.chance = 1;   // the rival signals its big move whenever it can pay
-    CONFIG.battle.startEnergy = 100;   // so it can from the start, and every special is lit
-  });
-  await page.click('#tabs .tab[data-tab="ring"]');
-  await page.waitForTimeout(200);
-  // A Guardian fighter: its answer is Bulwark (button 2).
-  await page.evaluate(async () => { const { S } = await import('/js/state.js'); Object.values(S.creatures)[0].cls = 'guardian'; });
-  await page.click('#tabs .tab[data-tab="menagerie"]');
-  await page.click('#tabs .tab[data-tab="ring"]');
-  await page.waitForTimeout(150);
-  await page.click('#ring-roster .creature-card');
-  await page.click('#btn-spar');
-  await page.waitForSelector('#fight');
-  const info = () => page.evaluate(async () => {
-    const { fightRecord } = await import('/js/ui_battle.js');
-    const b = fightRecord().b;
-    return { next: b.next, actions: b.actions, signal: b.foe.signal, youE: b.you.energy, over: b.over,
-      wind: document.getElementById('windup').textContent, windHidden: document.getElementById('windup').classList.contains('hidden'),
-      en: document.querySelector('.fighter.you .en-num').textContent, pend: document.querySelector('.fighter.you .bar.en > .pend').style.width,
-      glow: [...document.querySelectorAll('#specials button.answer')].map(e => e.dataset.move) };
-  });
-  let st = await info();
-  assert(st.signal && !st.windHidden && /Winding up/.test(st.wind), `the rival's signal should show on its card: ${JSON.stringify(st)}`);
-  assert(st.glow.join() === 'bulwark', `only Bulwark should glow: ${st.glow}`);
-  if (shots) await page.screenshot({ path: join(shots, 'ring-signal-390.png') });
-  // Wait for the keeper's turn, then queue the answer: it fires within a beat, not at the next 3 s step.
-  for (let i = 0; i < 80 && (await info()).next !== 'you'; i++) await page.waitForTimeout(100);
-  st = await info();
-  assert(st.next === 'you' && st.signal, `should be the keeper's turn with a signal standing: ${JSON.stringify(st)}`);
-  const before = st.actions;
-  const t0 = Date.now();
-  await page.click('#specials button.answer');
-  // (A loop, not waitForFunction: an async predicate returns a Promise, which is truthy, so it never waited.)
-  while ((await info()).actions <= before && Date.now() - t0 < 2500) await page.waitForTimeout(20);
-  const fired = Date.now() - t0;
-  assert((await info()).actions > before, 'the queued answer never fired');
-  const beat = await page.evaluate(async () => { const { CONFIG } = await import('/js/config.js'); return Math.min(CONFIG.battle.fireMs, CONFIG.battle.stepMs); });
-  assert(fired < beat + 700, `a queued special should fire within a beat (${beat} ms), took ${fired} ms`);
-  // A tap for the next basic turn moves the bar and its number at once (the rival's step is 3 s away). Bulwark spent
-  // energy, so there is room. Review 096 F1: the test never edits the live fight; it taps from the fight's own energy.
-  await page.click('#tap-energy');
-  st = await info();
-  const tapE = await page.evaluate(async () => { const Bt = await import('/js/battle.js'); return Bt.tapGain(1, 1); });
-  assert(st.youE < 100 && st.en === `${st.youE + Math.min(100 - st.youE, tapE)}` && parseFloat(st.pend) > 0 && st.actions === before + 1,
-    `the bar should fill on the tap: ${JSON.stringify(st)}`);
-  // The rival's signalled move meets the brace: "Blocked!" floats (Bulwark's shield may soak the rest: "blocked").
-  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 400; });
-  await page.waitForSelector('.fighter .fl-counter', { timeout: 6000 });
-  const fx = await page.evaluate(() => ({ counter: [...document.querySelectorAll('.fl-counter')].map(e => e.textContent),
-    nums: document.querySelectorAll('.fl-dmg').length, shake: document.querySelectorAll('.fart.shake').length }));
-  assert(fx.counter.includes('Blocked!'), `the counter should show: ${JSON.stringify(fx)}`);
-  if (shots) await page.screenshot({ path: join(shots, 'ring-counter-390.png') });
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert(overflow <= 1, `fight overflows by ${overflow}px at 390px`);
-  // Play it out fast, answering whenever a move glows; screenshot the floating numbers on the way.
-  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 120; });
-  let shotNums = !shots, sawNums = fx.nums > 0, sawShake = fx.shake > 0;
-  for (let i = 0; i < 400 && !(await page.$('#fight-result')); i++) {
-    const glow = await page.$('#specials button.answer:not([disabled])');
-    if (glow) await glow.click({ timeout: 200 }).catch(() => {});
-    const seen = await page.evaluate(() => ({ nums: document.querySelectorAll('.fl-dmg').length, shake: document.querySelectorAll('.fart.shake').length }));
-    if (seen.nums > 0) sawNums = true;
-    if (seen.shake > 0) sawShake = true;
-    if (!shotNums && seen.nums >= 1) { await page.screenshot({ path: join(shots, 'ring-damage-numbers-390.png') }); shotNums = true; }
-    await page.waitForTimeout(40);
-  }
-  await page.waitForSelector('#fight-result', { timeout: 15000 });
-  assert(sawNums && sawShake, `floating damage numbers and a shake should show during the fight: ${sawNums}/${sawShake}`);
-  // The fight the page showed is the fight finishSpar replayed: same log from the seed, the taps and the sealed boost.
-  const rep = await page.evaluate(async () => {
-    const { fightRecord } = await import('/js/ui_battle.js');
-    const Bt = await import('/js/battle.js');
     const { S } = await import('/js/state.js');
-    const fr = fightRecord();
-    const r = Bt.simulateBattle(fr.fighter, fr.rival, fr.seed, fr.b.taps, fr.boost);
-    const moves = fr.b.log.filter(e => e.kind === 'move').map(e => e.side);
-    return { same: JSON.stringify(r.log) === JSON.stringify(fr.b.log) && r.winner === fr.b.winner && r.actions === fr.b.actions,
-      alternate: moves.every((s, i) => i === 0 || s !== moves[i - 1]), answers: fr.b.log.filter(e => e.kind === 'counter').length,
-      settled: S.battle.wins + S.battle.losses, won: S.battle.wins === 1, winner: fr.b.winner,
-      tip: document.getElementById('fight-result').textContent };
+    const Sp = await import('/js/sparring.js');
+    const Bt = await import('/js/battle.js');
+    const { grown } = await import('/js/creature.js');
+    const fails = [];
+    const f = Object.values(S.creatures).find(c => c.habitatId !== null);
+    const copy = x => JSON.parse(JSON.stringify(x));
+    const r = Sp.beginSpar(f.id, 4242, { coach: true });
+    const act = S.battle.active;
+    if (Object.keys(act).sort().join() !== 'coach,creatureId,id,rival,seed,startedAt' || act.creatureId !== f.id || act.seed !== 4242 || act.coach !== true) fails.push('sealed: ' + JSON.stringify(act));
+    if (JSON.stringify(act.rival) !== JSON.stringify(Bt.makeOpponent(grown(f), 4242))) fails.push('the sealed rival is not the seed\'s');
+    // The page can send junk, but the outcome is the replay's.
+    const want = Bt.simulateBattle(grown(f), copy(act.rival), 4242, {}, { coach: true });
+    const res = Sp.finishSpar(r.spar.id, { winner: 'you', counters: 99, 2: 'not a move', charge: { 1: 50 } });
+    if (res.winner !== want.winner || res.counters !== want.counters) fails.push(`finishSpar said ${res.winner}/${res.counters}, the replay ${want.winner}/${want.counters}`);
+    if (Sp.finishSpar(r.spar.id, {}).ok) fails.push('settled twice');
+    // Rematch: the same rival, also after the fighter has grown; anything else is refused and starts nothing.
+    const rival = copy(r.rival);
+    f.level += 1;
+    const again = Sp.beginSpar(f.id, 4242, { rival });
+    if (!again.ok || JSON.stringify(again.rival) !== JSON.stringify(rival) || S.battle.active.rival === rival) fails.push('the rematch rival was not kept (as a copy) across a level-up');
+    Sp.abandonSpar();
+    const weak = copy(rival); weak.stats.power = 1;
+    const tooHigh = { ...copy(rival), level: 9 };
+    for (const [what, seed, bad] of [['weakened', 4242, weak], ['another seed', 4243, rival], ['a higher level', 4242, tooHigh], ['no stats', 4242, { id: 'rival' }], ['text', 4242, 'rival'], ['an extra field', 4242, { ...copy(rival), hp: 1 }], ['a level as text', 4242, { ...copy(rival), level: '1' }]])
+      if (Sp.beginSpar(f.id, seed, { rival: bad }).ok || S.battle.active) { fails.push(`a rival that is ${what} was accepted`); Sp.abandonSpar(); }
+    // The lesson flag: undefined (a save from before it) means not learnt yet.
+    delete S.battle.coached;
+    if (Sp.isCoached()) fails.push('no flag should mean not coached');
+    Sp.setCoached(true); if (!Sp.isCoached() || S.battle.coached !== true) fails.push('setCoached');
+    return fails;
   });
-  assert(rep.same, 'the replay of the page\'s fight should be identical');
-  assert(rep.alternate, 'the sides should still alternate: quick-fire must not change the order of actions');
-  assert(rep.settled === 1 && rep.won === (rep.winner === 'you'), `finishSpar should settle the page's result once: ${JSON.stringify(rep)}`);
-  assert(rep.answers >= 1, 'the fight should have seen at least one counter');
-  if (rep.winner !== 'you') assert(/winding up/.test(rep.tip) && /answer/.test(rep.tip), 'the tip should teach answering: ' + rep.tip);
-  const src = readFileSync(join(ROOT, 'js', 'ui_battle.js'), 'utf8');
-  assert(!/as soon as its energy is ready/.test(src), 'the old losing tip is gone');
+  assert(out.length === 0, out.join('\n'));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+/** Put the Ring in a known state: one Guardian fighter, fast or slow steps, the lesson learnt or not. */
+const ringSetup = (page, { stepMs = 1390, warningMs = 2780, coached = true } = {}) => page.evaluate(async o => {
+  const { S } = await import('/js/state.js');
+  const { CONFIG } = await import('/js/config.js');
+  Object.assign(CONFIG.battle, { stepMs: o.stepMs, warningMs: o.warningMs });
+  S.battle.coached = o.coached;
+  const c = Object.values(S.creatures)[0];
+  Object.assign(c, { cls: 'guardian', element: 'stone', type: 'crawler' });
+  for (const k of Object.keys(S.moneyHints)) S.moneyHints[k] = true;
+  (await import('/js/ui.js')).switchTab('ring');
+}, { stepMs, warningMs, coached });
+const ringPace = (page, stepMs, warningMs) => page.evaluate(async ([s, w]) => Object.assign((await import('/js/config.js')).CONFIG.battle, { stepMs: s, warningMs: w }), [stepMs, warningMs]);
+const ringNow = page => page.evaluate(async () => {
+  const { fightRecord } = await import('/js/ui_battle.js');
+  const { S } = await import('/js/state.js');
+  const b = fightRecord().b, sig = document.getElementById('fight-signal');
+  return { actions: b.actions, next: b.next, warned: !!b.foe.signal, taps: { ...b.taps }, active: S.battle.active?.id ?? null, coached: S.battle.coached, fights: S.battle.wins + S.battle.losses,
+    signal: sig?.textContent ?? '', buttons: [...document.querySelectorAll('#fight-actions button')].map(x => ({ id: x.dataset.move, off: x.disabled, cls: x.className })) };
+});
+
+await test('ring lobby: the rival, its element and its big move show before the choice; tiles say Advantage, Risky or Even; New rival changes the draw and keeps the fighter; works by keyboard', async () => {
+  const { page, ctx, errors } = await openPage();
+  await ringSetup(page);
+  const read = () => page.evaluate(async () => {
+    const { S } = await import('/js/state.js');
+    const C = await import('/js/config.js');
+    const scout = document.getElementById('ring-scout').textContent.replace(/\s+/g, ' ');
+    const rival = C.ELEMENT_CYCLE.find(e => scout.includes(`· ${C.ELEMENTS[e].label}`));
+    const wrong = [...document.querySelectorAll('#ring-roster button')].filter(t => {
+      const c = S.creatures[t.dataset.id];
+      const want = C.overcomesTarget(c.element) === rival ? 'Advantage' : C.overcomesTarget(rival) === c.element ? 'Risky' : 'Even';
+      return t.querySelector('em').textContent !== want;
+    }).length;
+    return { scout, rival, threat: C.CONFIG.battle.moves[C.CONFIG.battle.elementMoves[rival][1]].name, wrong, tiles: document.querySelectorAll('#ring-roster button').length,
+      picked: document.querySelector('#ring-roster [aria-pressed="true"]').dataset.id, pick: document.getElementById('ring-pick').textContent.replace(/\s+/g, ' ') };
+  });
+  const a = await read();
+  assert(a.rival && a.scout.includes(a.threat) && a.wrong === 0 && a.tiles >= 2, 'the lobby before a choice: ' + JSON.stringify(a));
+  assert(/Bulwark is the counter/.test(a.pick) && /Win: \d+/.test(a.pick) && /\+30 XP/.test(a.pick), 'the picked fighter: ' + a.pick);
+  await page.focus('#ring-roster button:nth-child(2)');
+  await page.keyboard.press('Enter');
+  const b = await read();
+  assert(b.picked !== a.picked && b.scout.slice(0, 20) === a.scout.slice(0, 20) && b.rival === a.rival, 'choosing another fighter must keep the rival: ' + JSON.stringify(b));
+  const seen = new Set([a.scout]);
+  for (let i = 0; i < 6; i++) { await page.click('#ring-new-rival'); const r = await read(); seen.add(r.scout); assert(r.picked === b.picked && r.wrong === 0, 'New rival changed the fighter or left stale matchups'); }
+  assert(seen.size > 2, 'New rival should change the draw');
+  await page.click('#ring-card');
+  await page.waitForSelector('#modal .show-card');
+  await page.keyboard.press('Escape');
+  await page.focus('#btn-spar'); await page.keyboard.press('Enter');
+  await page.waitForSelector('#fight');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ring fight UI: queue and cancel; a queued skill survives a warning and one tap switches to the counter; pause, a hidden tab and the keys; the lesson waits once and is remembered; the page\'s fight replays', async () => {
+  const { page, ctx, errors } = await openPage();
+  await ringSetup(page, { stepMs: 60000, warningMs: 60000, coached: false });
+  await page.click('#btn-spar');
+  await page.waitForSelector('#fight-actions button');
+  let st = await ringNow(page);
+  assert(st.buttons.map(x => x.id).join() === 'bulwark,taunt,rockslide' && st.buttons.every(x => x.off), 'three actions, none affordable or useful yet: ' + JSON.stringify(st.buttons));
+  // On to the first warning: the lesson. It waits however short the timer is, with only the counter alive.
+  await page.click('#fight-pause'); await ringPace(page, 20, 20); await page.click('#fight-leave');
+  assert((await ringNow(page)).active === null, 'leaving should end the fight at once');
+  await page.click('#btn-spar');
+  await page.waitForSelector('#fight-signal.alarm', { timeout: 10000 });
+  st = await ringNow(page);
+  await page.waitForTimeout(400);
+  const still = await ringNow(page);
+  assert(still.actions === st.actions && /Take your time/.test(still.signal) && still.buttons.filter(x => !x.off).map(x => x.id).join() === 'bulwark' && /answer/.test(still.buttons[0].cls), 'the lesson should wait on the counter alone: ' + JSON.stringify(still));
+  assert(still.coached !== true, 'the lesson is learnt by answering, not by seeing it');
+  await ringPace(page, 60000, 60000);
+  await page.click('#fight-actions button.answer');
+  st = await ringNow(page);
+  assert(st.actions === still.actions + 1 && Object.values(st.taps).join() === 'bulwark' && st.coached === true, 'answering the lesson should act at once and be remembered: ' + JSON.stringify(st));
+  await page.click('#fight-leave');
+
+  // A learnt fight. On the rival's turn just before its first warning (its next basic pays for the big move): queue the
+  // second skill, cancel it, queue it again, all inside that one turn.
+  let fast = null;
+  for (let i = 0; i < 8 && !fast; i++) {
+    await ringPace(page, 250, 60000);
+    await page.click('#ring-new-rival'); await page.click('#btn-spar'); await page.waitForSelector('#fight-actions');
+    fast = await page.evaluate(async () => {
+      const { fightRecord } = await import('/js/ui_battle.js'); const Bt = await import('/js/battle.js'); const { CONFIG } = await import('/js/config.js');
+      const b = fightRecord().b, gain = Bt.energyGainOf(b.foe.c, undefined, CONFIG.battle.rivalBuilderGain), cost = Bt.moveCostOf(b.foe.c, b.foe.moves[1]);
+      while (!b.over && !b.warned && !(b.next === 'foe' && b.foe.energy + gain >= cost && !Bt.cantUse(b, 'you', 'taunt'))) await new Promise(r => setTimeout(r, 5));
+      if (b.over || b.warned) return null;
+      const taunt = document.querySelector('#fight-actions [data-move="taunt"]'), says = () => document.getElementById('fight-signal').textContent;
+      taunt.click(); const queued = says();
+      taunt.click(); const cancelled = says();
+      taunt.click();
+      return { queued, cancelled, actions: b.actions };
+    });
+    if (!fast) await page.click('#fight-leave');
+  }
+  assert(fast, 'no fight reached the turn before a warning');
+  assert(/Taunt is queued/.test(fast.queued) && !/queued/.test(fast.cancelled), 'a tap queues, a second tap cancels: ' + JSON.stringify(fast));
+  await page.waitForSelector('#fight-signal.alarm', { timeout: 4000 });
+  st = await ringNow(page);
+  assert(st.actions === fast.actions + 1 && /Taunt is queued\. Tap Bulwark to counter instead/.test(st.signal) && /queued/.test(st.buttons[1].cls) && /answer/.test(st.buttons[0].cls),
+    'the warning must keep and name the queued skill, and offer the counter: ' + JSON.stringify(st));
+  await page.keyboard.press('1');
+  st = await ringNow(page);
+  assert(/Bulwark is ready/.test(st.signal) && !/queued/.test(st.buttons[1].cls) && /queued/.test(st.buttons[0].cls), 'one tap (or key 1) should switch to the counter: ' + JSON.stringify(st));
+  // Pause by key; a hidden tab pauses too, and coming back does not start the fight by itself.
+  await page.keyboard.press('p');
+  assert(/Paused/.test((await ringNow(page)).signal), 'P should pause');
+  await page.click('#fight-pause');
+  const hide = v => page.evaluate(v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  await hide('hidden'); await hide('visible');
+  st = await ringNow(page);
+  assert(/Paused/.test(st.signal) && st.buttons.every(x => x.off), 'a hidden tab should pause the fight: ' + JSON.stringify(st));
+  await page.click('#fight-pause');
+  await page.click('#fight-leave');
+  // Play one out, then compare the page's fight with its replay.
+  await ringPace(page, 25, 60);
+  await page.click('#btn-spar');
+  const sawFloat = page.waitForSelector('.rg-actor .fl-dmg', { state: 'attached', timeout: 10000 });
+  for (let i = 0; i < 400 && !(await page.$('#fight-result')); i++) { await page.evaluate(() => document.querySelector('#fight-actions button.answer')?.click()); await page.waitForTimeout(15); }
+  await sawFloat;
+  await page.waitForSelector('#fight-result');
+  const rep = await page.evaluate(async () => {
+    const { fightRecord } = await import('/js/ui_battle.js'); const Bt = await import('/js/battle.js'); const { S } = await import('/js/state.js');
+    const fr = fightRecord(), r = Bt.simulateBattle(fr.fighter, fr.rival, fr.seed, fr.b.taps, { coach: fr.coach });
+    return { same: JSON.stringify([r.winner, r.actions, r.log]) === JSON.stringify([fr.b.winner, fr.b.actions, fr.b.log]), counters: r.counters, text: document.getElementById('fight-result').textContent,
+      won: S.battle.wins === 1, winner: r.winner, fights: S.battle.wins + S.battle.losses };
+  });
+  assert(rep.same && rep.fights === 1 && rep.won === (rep.winner === 'you'), 'the page\'s fight, its replay and the record must agree: ' + JSON.stringify(rep));
+  assert(new RegExp(`${rep.counters} big moves? countered`).test(rep.text), `the result should count ${rep.counters} real counters: ${rep.text}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ring fight UI: only the picture is mirrored, never the actor that moves; reduced motion keeps both still', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await ringSetup(page, { stepMs: 150 });
+  await page.click('#btn-spar');
+  await page.waitForSelector('.rg-actor.you image[data-art]', { state: 'attached' });
+  await page.waitForSelector('.rg-actor.foe image[data-art]', { state: 'attached' });
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(async () => {
+    const F = await import('/js/art_facing.js');
+    return ['you', 'foe'].map(side => {
+      const actor = document.querySelector(`.rg-actor.${side}`), img = actor.querySelector('image[data-art]');
+      return { side, want: F.mirrorInRing(img.dataset.key, side), picture: getComputedStyle(img).transform, actor: getComputedStyle(actor).transform,
+        moving: [actor, actor.querySelector('.rg-art')].flatMap(x => x.getAnimations()).length };
+    });
+  });
+  for (const x of r) assert(x.picture === (x.want ? 'matrix(-1, 0, 0, 1, 0, 0)' : 'none') && x.actor === 'none' && x.moving === 0, 'facing: ' + JSON.stringify(x));
+  assert(r[0].want, 'the test\'s Galloper Guardian faces left, so it is mirrored on the keeper\'s side');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -6857,7 +6447,7 @@ await test('brief 076: the 4-hour clock: 500 collects in one window give at most
     let bought = 0; while (Sh.buyEssence(1).ok && bought < 1000) bought++;
     const why = Sh.buyEssence(1).why;
     let relics = 0; while (Sh.buyRelic().ok && relics < 100) relics++;
-    return { fresh, collected, bought, why, relics, cfg: { L: CONFIG.limits, shop: CONFIG.shop, clock: CONFIG.clock, rewards: CONFIG.battle.rewards, mult: CONFIG.battle.tap.multipliers },
+    return { fresh, collected, bought, why, relics, cfg: { L: CONFIG.limits, shop: CONFIG.shop, clock: CONFIG.clock, rewards: CONFIG.battle.rewards },
       text: L.allowanceText('buyEssence', now), cap: L.allowanceCap('buyEssence') };
   });
   const A = out.cfg.L.allowances;
@@ -6867,7 +6457,6 @@ await test('brief 076: the 4-hour clock: 500 collects in one window give at most
     paidWins: { refill: 1, periodSeconds: 14400, maxStoredRefills: 2 }, buyRelic: { refill: 1, periodSeconds: 43200, maxStoredRefills: 1 } }), `allowances: ${JSON.stringify(A)}`);
   assert(out.cfg.shop.essenceCostCoins === 100 && out.cfg.shop.coinsPerEssence === 25 && out.cfg.shop.relicCostEssence === 120 && out.cfg.shop.essencePerRelic === 40 && out.cfg.shop.relicCostCoins === 12000,
     `rates: ${JSON.stringify(out.cfg.shop)}`);
-  assert(canon(out.cfg.shop.tapCharges) === canon({ tapX5: { essence: 10 } }) && canon(out.cfg.mult) === canon({ tapX5: 5 }), `one charge, ×5 for 10: ${JSON.stringify([out.cfg.shop.tapCharges, out.cfg.mult])}`);
   assert(!('dailyRewardedWins' in out.cfg.rewards), 'dailyRewardedWins is replaced by limits.allowances.paidWins');
   for (const k of Object.keys(A)) assert(out.fresh[k] === A[k].refill, `${k} should start with one refill (${A[k].refill}): ${out.fresh[k]}`);
   assert(out.collected.collects === 500 && out.collected.essence === A.collectEssence.refill && out.collected.left === 0,
@@ -7238,7 +6827,7 @@ await test('brief 076 migration: the frozen v11 save boots as v12 with every fie
   await p2.ctx.close();
 });
 
-await test('brief 076: paid Ring wins come from the 4-hour allowance (1 a window, 2 saved up); a win with none left pays nothing; one ×5 charge for 10 essence', async () => {
+await test('brief 076: paid Ring wins come from the 4-hour allowance (1 a window, 2 saved up); a win with none left pays nothing', async () => {
   const { page, ctx, errors } = await openPage(BASE, { init: { fn: SHIFT_CLOCK, arg: null } });
   const out = await page.evaluate(async () => {
     const { S } = await import('/js/state.js');
@@ -7248,7 +6837,7 @@ await test('brief 076: paid Ring wins come from the 4-hour allowance (1 a window
     const { grown } = await import('/js/creature.js');
     const L = await import('/js/limits.js');
     const f = Object.values(S.creatures)[0];
-    const win = s => Bt.simulateBattle(grown(f), Bt.makeOpponent(grown(f), s), s, {}, null).winner === 'you';
+    const win = s => Bt.simulateBattle(grown(f), Bt.makeOpponent(grown(f), s), s, {}).winner === 'you';
     const seeds = []; for (let s = 1; s < 2000 && seeds.length < 4; s++) if (win(s)) seeds.push(s);
     const r = { left0: Sp.paidWinsLeft(), cap: Sp.paidWinsCap(), pays: [] };
     for (const s of seeds.slice(0, 2)) {
@@ -7258,15 +6847,12 @@ await test('brief 076: paid Ring wins come from the 4-hour allowance (1 a window
     }
     window.__shift = 3 * 4 * 3600e3; // three windows later: refills 2 at most (the cap)
     r.later = Sp.paidWinsLeft();
-    S.resources.essence = 25;
-    r.charge = { buy: Sp.buyTapCharge('tapX5').ok, ess: S.resources.essence, held: S.items.tapX5, x3: Sp.buyTapCharge('tapX3').ok, keys: Sp.tapChargeKeys() };
     return r;
   });
   assert(out.left0 === 1 && out.cap === 2, `a fresh keeper has 1 paid win, up to 2: ${out.left0} / ${out.cap}`);
   assert(out.pays[0].reward && out.pays[0].coins > 0 && out.pays[0].essence > 0, `the first win pays: ${JSON.stringify(out.pays[0])}`);
   assert(!out.pays[1].reward && out.pays[1].capped && out.pays[1].coins === 0 && out.pays[1].essence === 0, `the second win in the window pays nothing: ${JSON.stringify(out.pays[1])}`);
   assert(out.later === 2, `three windows later the allowance holds its cap of 2: ${out.later}`);
-  assert(out.charge.buy && out.charge.ess === 15 && out.charge.held === 1 && !out.charge.x3 && out.charge.keys.join() === 'tapX5', `one ×5 charge for 10: ${JSON.stringify(out.charge)}`);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -8383,12 +7969,6 @@ await test('brief 091: faux 3D on every main tab and a window (raised panels, ta
   assert((await depthOf(page, '#tab-shop .shop-item')).shadow !== 'none', 'shop items are raised');
   await page.click('#tabs .tab[data-tab="ring"]'); await page.waitForTimeout(250);
   assert((await depthOf(page, '#tab-ring > .section')).borderTop === '3px', 'the Ring screen has its rope edge');
-  const fight = await page.evaluate(() => {
-    const f = document.createElement('div'); f.className = 'fight'; f.innerHTML = '<div class="fighter"></div><div class="fight-log"></div>';
-    document.querySelector('#tab-ring').append(f);
-    const out = { floor: getComputedStyle(f).boxShadow, fighter: getComputedStyle(f.firstChild).boxShadow }; f.remove(); return out;
-  });
-  assert(/inset/.test(fight.floor) && fight.fighter !== 'none', `the fight sits on a sunken, framed floor with raised fighters: ${JSON.stringify(fight)}`);
   // One window: the creature window, raised and rising in; the card's edge rests below it, as the light says.
   await page.click('#tabs .tab[data-tab="menagerie"]'); await page.waitForTimeout(250);
   await page.click('#tab-menagerie .creature-card');
@@ -12035,18 +11615,19 @@ await test('Twilight Collect (Eugene 21 Dec): every Collect pops the painted 3D 
   await ctx.close();
 });
 
-for (const [w, h, fs] of [[360, 640, 100], [390, 700, 100], [411, 780, 100], [412, 915, 100], [411, 780, 125]]) {
-  await test(`Ring result card fits (Eugene 21 Dec, ${w}x${h}${fs !== 100 ? `, text ${fs}%` : ''}): both buttons fully on screen and tappable without scrolling, nothing clipped, win and close-call`, async () => {
+for (const [w, h, fs] of [[360, 640, 100], [390, 700, 100], [411, 780, 100], [412, 915, 100], [411, 780, 125], [844, 390, 100], [1366, 900, 100]]) {
+  await test(`Ring result card fits (Eugene 21 Dec, ${w}x${h}${fs !== 100 ? `, text ${fs}%` : ''}): every button fully on screen and tappable without scrolling, nothing clipped, win and close-call`, async () => {
     const { page, ctx, errors } = await openPage(BASE, { width: w });
     await page.setViewportSize({ width: w, height: h });
     if (fs !== 100) await page.addStyleTag({ content: `html { font-size: ${fs}% !important; }` });
-    await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.battle.stepMs = 15; });
+    await page.evaluate(async () => { Object.assign((await import('/js/config.js')).CONFIG.battle, { stepMs: 15, warningMs: 30 }); (await import('/js/state.js')).S.battle.coached = true; });
     await page.click('#tabs .tab[data-tab="ring"]');
     await page.waitForTimeout(150);
-    await page.click('#ring-roster .creature-card');
+    await page.click('#ring-roster button');
     await page.click('#btn-spar');
     const seen = new Set();
-    for (let i = 0; i < 16 && seen.size < ((w === 360 || (w === 411 && fs === 100)) ? 2 : 1); i++) {
+    for (let i = 0; i < 40 && seen.size < ((w === 360 || (w === 411 && fs === 100)) ? 2 : 1); i++) {
+      for (let n = 0; n < 400 && !(await page.$('#fight-result')); n++) { if (i % 2) await page.evaluate(() => document.querySelector('#fight-actions button:not(:disabled):not(.queued)')?.click()); await page.waitForTimeout(15); }
       await page.waitForSelector('#fight-result', { timeout: 20000 });
       await page.waitForTimeout(650); // the card's pop-in has settled
       const r = await page.evaluate(() => {
@@ -12056,9 +11637,9 @@ for (const [w, h, fs] of [[360, 640, 100], [390, 700, 100], [411, 780, 100], [41
           const hit = document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2);
           return { top: R.top, bottom: R.bottom, left: R.left, right: R.right, hit: !!hit && (hit === e || e.contains(hit)) };
         };
-        return { win: card.classList.contains('win'), card: { top: C.top, bottom: C.bottom }, again: box('#fight-again'), leave: box('#fight-leave'), vh: innerHeight, vw: innerWidth };
+        return { win: card.classList.contains('win'), card: { top: C.top, bottom: C.bottom }, again: box('#fight-again'), leave: box('#fight-leave'), practise: document.getElementById('fight-practise') && box('#fight-practise'), vh: innerHeight, vw: innerWidth };
       });
-      for (const k of ['again', 'leave']) {
+      for (const k of ['again', 'leave', ...(r.practise ? ['practise'] : [])]) {
         const b = r[k];
         assert(b.top >= 0 && b.bottom <= r.vh && b.left >= 0 && b.right <= r.vw, `${k} button off screen: ${JSON.stringify(b)} vh ${r.vh}`);
         assert(b.top >= r.card.top && b.bottom <= r.card.bottom, `${k} button clipped by the card: ${JSON.stringify(b)} card ${JSON.stringify(r.card)}`);
@@ -12067,7 +11648,7 @@ for (const [w, h, fs] of [[360, 640, 100], [390, 700, 100], [411, 780, 100], [41
       if (process.env.MFT_TWILIGHT_SHOTS && w === 411 && fs === 100 && r.win) await page.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(n => n.remove()));
       if (process.env.MFT_TWILIGHT_SHOTS && w === 411 && fs === 100 && r.win) await page.screenshot({ path: join(process.env.MFT_TWILIGHT_SHOTS, 'ring-victory-411x780.png') });
       seen.add(r.win ? 'win' : 'close');
-      if (seen.size < ((w === 360 || (w === 411 && fs === 100)) ? 2 : 1)) { await page.click('#fight-again'); await page.waitForTimeout(50); }
+      if (seen.size < ((w === 360 || (w === 411 && fs === 100)) ? 2 : 1)) { await page.click('#fight-leave'); await page.click('#ring-new-rival'); await page.click('#btn-spar'); }
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert(overflow <= 1, `overflows by ${overflow}px`);
@@ -12253,27 +11834,14 @@ await test('ads: a dismissed ad pays nothing and costs nothing; a failed ad says
   }
 });
 
-await test('ads: daily caps hold across reloads and reset on a new day; the free tap charge (Ring) pays one charge and hides at its cap', async () => {
-  let { page, ctx, errors } = await openPage(BASE + '?ads=fake', { init: adsSeed({ day: 'TODAY', used: { essence: 3, tapCharge: 1 }, sessions: 0, lastAt: 0 }) });
+await test('ads: daily caps hold across reloads and reset on a new day', async () => {
+  let { page, ctx, errors } = await openPage(BASE + '?ads=fake', { init: adsSeed({ day: 'TODAY', used: { essence: 3 }, sessions: 0, lastAt: 0 }) });
   await adsProvider(page);
   await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
   assert(!(await page.$('#ad-essence')), 'the essence button showed with 3 of 3 used');
   await page.reload(); await page.waitForSelector('#tabs .tab'); await adsProvider(page);
   await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
   assert(!(await page.$('#ad-essence')), 'the cap did not hold across a reload');
-  // Ring: the free tap charge (1 of 2 left).
-  await page.evaluate(async () => { const { S } = await import('/js/state.js'); if (!Object.keys(S.creatures).length) (await import('/js/shop.js')).buyEgg(); });
-  await page.click('#tabs .tab[data-tab="ring"]'); await page.waitForTimeout(300);
-  await page.click('#ring-roster .creature-card'); await page.waitForTimeout(300);
-  const tb = '#ring-charges button[data-ad="tapCharge"]';
-  const label = await page.textContent(tb);
-  assert(/^\s*Free/.test(label) && /tap charge/.test(label) && /\(1 left today\)/.test(label), 'tap charge button: ' + label);
-  await adsShot(page, 'ring-tap-charge-button.png');
-  const k0 = await page.evaluate(async () => (await import('/js/state.js')).S.items?.tapX5 || 0);
-  await page.click(tb);
-  await page.waitForSelector('#ad-fake', { state: 'detached', timeout: 6000 }); await page.waitForTimeout(300);
-  assert(await page.evaluate(async () => (await import('/js/state.js')).S.items.tapX5) === k0 + 1, 'the tap charge was not paid once');
-  assert(!(await page.$(tb)), 'the tap charge button should hide at 2 of 2');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   // A new day (stored as yesterday): three again.
   await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('mft_ads')); const d = new Date(Date.now() - 86400000);
@@ -12291,6 +11859,43 @@ const adBreak = page => page.evaluate(async () => {
   const ov = !!document.getElementById('ad-fake');
   if (ov) document.getElementById('ad-fake-close').click();
   return [ov, await p];
+});
+
+await test('ring result: Rematch keeps the rival, Practise brings the pause back after a close call, neither meets an ad break; double taps and a reload pay nothing twice', async () => {
+  const { page, ctx, errors } = await openPage(BASE + '?ads=fake-quick');
+  await adsProvider(page);
+  await ringSetup(page, { stepMs: 15, warningMs: 15 });
+  const finished = async () => { await page.waitForSelector('#fight-result', { timeout: 20000 }); return page.evaluate(async () => {
+    const { fightRecord } = await import('/js/ui_battle.js'); const { S } = await import('/js/state.js'); const fr = fightRecord();
+    return { rival: JSON.stringify(fr.rival), seed: fr.seed, win: !!document.querySelector('#fight-result.win'), practise: !!document.getElementById('fight-practise'), tip: document.getElementById('fight-tip').textContent, ad: !!document.getElementById('ad-fake'),
+      fights: S.battle.wins + S.battle.losses, coins: Math.floor(S.resources.coins), essence: S.resources.essence, active: S.battle.active };
+  }); };
+  await page.click('#btn-spar');
+  let r = await finished();
+  for (let i = 0; i < 12 && r.win; i++) { // a fight nobody plays is usually lost
+    await page.evaluate(async () => { (await import('/js/ui.js')).closeModal(); });
+    await page.click('#ring-new-rival'); await page.click('#btn-spar'); r = await finished();
+  }
+  assert(!r.win && r.practise && r.active === null && /tap Bulwark when it glows|Keep \d+ energy back/.test(r.tip), 'a close call should offer practice and one tip: ' + JSON.stringify(r));
+  // Rematch: two taps in one go start one fight, against the same rival, with no ad.
+  await page.evaluate(() => { const b = document.getElementById('fight-again'); b.click(); b.click(); });
+  assert(!(await page.$('#ad-fake')), 'an ad came between the result and the rematch');
+  const again = await finished();
+  assert(again.rival === r.rival && again.seed === r.seed && again.fights === r.fights + 1 && !again.ad, 'the rematch: ' + JSON.stringify(again));
+  if (!again.win) {
+    await page.click('#fight-practise');
+    await page.waitForSelector('#fight-signal.alarm');
+    await page.waitForTimeout(200);
+    const p = await ringNow(page);
+    assert(/Take your time/.test(p.signal) && !(await page.$('#ad-fake')), 'practice should bring the pause back, with no ad: ' + p.signal);
+    // A reload in the middle of a fight walks away from it: nothing paid, nothing counted.
+    const before = await page.evaluate(async () => { const { S } = await import('/js/state.js'); (await import('/js/save.js')).saveGame(); return { xp: S.battle.xpFights, essence: S.resources.essence, on: !!S.battle.active }; });
+    await page.reload(); await page.waitForSelector('#tabs .tab');
+    const after = await page.evaluate(async () => { const { S } = await import('/js/state.js'); return { xp: S.battle.xpFights, essence: S.resources.essence, active: S.battle.active, fights: S.battle.wins + S.battle.losses }; });
+    assert(before.on && after.active === null && after.xp === before.xp && after.essence === before.essence && after.fights === again.fights, 'a reload mid-fight: ' + JSON.stringify([before, after]));
+  }
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
 });
 
 await test('ads: interstitial pacing (every 3rd break, 180 s apart across reloads, 6 a session, none in the first 3 sessions); none during the tutorial, a hatch or an open window', async () => {
