@@ -90,14 +90,15 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | Term | Meaning | In code |
 | --- | --- | --- |
 | **Sparring Ring** | The 1v1 battle mode tab (brief 006) | `ui_battle.js`, `sparring.js` |
-| **Fight / spar** | One battle: the keeper's creature vs a rival, simulated from a seed + taps | `battle.js` (`simulateBattle()`), `beginSpar()`, `finishSpar()` |
+| **Fight / spar** | One battle: the keeper's creature vs a rival, simulated from a seed + the keeper's choices | `battle.js` (`simulateBattle()`), `beginSpar()`, `finishSpar()` |
 | **Fighter / Rival** | The keeper's creature / the seeded AI opponent (same rarity and tier) | `you` / `foe` sides, `makeOpponent()` |
 | **Move** | One of a creature's 4: element builder + element special + 2 class specials (20 in all) | `movesOf()`, `CONFIG.battle.moves` |
-| **Builder / Special** | A move that fires automatically and builds energy / a move the keeper taps that spends energy | `builder: true` / `cost` |
+| **Builder / Special** | A move that fires automatically and builds energy / a move the keeper chooses that spends energy | `builder: true` / `cost` |
 | **Energy** | 0..`maxEnergy` bar; builders fill it (charm speeds it up), specials spend it | `energy`, `energyGainOf()` |
-| **Tap** | The keeper firing a special; recorded per fighter action so a fight replays exactly | `taps` |
-| **Bar tap / tap to fill** | The keeper tapping the energy bar (brief 067): the first 4 taps of a fighter action add 4 × the charge multiplier each, at most 25 an action (brief 070; was 40); recorded per action next to the specials. Basic turns only (brief 069): on an action where a special fires they add nothing and aren't recorded | `taps.charge`, `tapGain()`, `tapEnergy()`, `CONFIG.battle.tap` |
-| **Tap charge** | A one-fight ×5 multiplier on bar taps, bought for 10 essence (one charge since brief 076; was ×3 / ×5 / ×10), sealed into the fight's boost at the start and used up | `S.items`, `buyTapCharge()`, `S.battle.active.boost`, `tapMultOf()` |
+| **Action** | One of the keeper's three choices in a fight: the counter, the other class skill, the element special. Queued for the fighter's next turn; recorded per fighter action so a fight replays exactly | `taps`, `actionsOf()` (`ui_battle.js`) |
+| **Warning** | The rival announcing its element special one action ahead ("winding up" in code) | `foe.signal`, `CONFIG.battle.warningMs` |
+| **Counter** | A class's move that beats a warned big move and can be used only on a warning; counted when it took effect, and it leaves the rival **exposed** | `counterOf()`, `moves.*.answer`, `b.counters` |
+| **Lesson pause / practice** | The first warning waiting until the keeper answers it: in a keeper's first fight, after Cinder's Ring tour, or when they ask to practise (not a trainer's Lesson) | `S.battle.coached`, `coach`, `setCoached()` |
 | **Feed / duplicate** | Feeding a creature of the same species (not rarer) into another; it is used up, and enough of them move the target one rarity step up, to legendary (brief 067) | `feeding.js` (`feedDuplicate()`), `creature.copies`, `CONFIG.rarityUp` |
 | **Paid win** | A win that pays coins + essence, while the `paidWins` allowance lasts (1 every 4 hours, up to 2; brief 076) | `paidWinsLeft()`, `S.limits.paidWins` |
 
@@ -112,7 +113,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Warming** | At an idle moment after boot, a hatch or a fusion: working out the art of the keeper's own creatures (newest first, at most `CONFIG.artDelivery.warmMax`) and of the Dex page it opens on, and decoding their pictures at the size their cards use, so a first visit to a screen draws them before its first frame (brief 041) | `warmSoon()`, `warmArt()` (ui.js) |
 | **Undiscovered cell** | A Dex cell for a species the keeper hasn't found yet: an empty dashed cell with a "?". The only place "?" means "unknown" | `.dex-cell:not(.found)` (ui_collection.js) |
 | **Trainer** | One per element island (Ember, Stone, Frost, Tide, Grove; none in the Meadow), standing there once a habitat of that element has a Keeper. Teaches lessons and spends the XP pool (trainers brief, 20 Dec 2026) | `trainerPresent()` (`trainers.js`), `openTrainer()` (`ui_trainers.js`), `CONFIG.trainers` |
-| **Lesson** | An upgrade to a monster's element special (Ring button 4) from its element's trainer, at Lv 5, 10 and 15; the third makes it the element's **signature move**. The first lesson a player ever takes is free | `learnLesson()`, `lessonRank()` (`battle.js`), `creature.skills` `{ id, rank }` |
+| **Lesson** | An upgrade to a monster's element special (the Ring's third action) from its element's trainer, at Lv 5, 10 and 15; the third makes it the element's **signature move**. The first lesson a player ever takes is free | `learnLesson()`, `lessonRank()` (`battle.js`), `creature.skills` `{ id, rank }` |
 | **Mastered** | A monster that has taken all three lessons; its card shows the ⭐ Mastered mark | `isMastered()` (`battle.js`), `.sc-mastered` |
 
 ## Ads (ADR 0020)

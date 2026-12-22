@@ -182,7 +182,7 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   Meadow). A trainer stands on its island once any habitat of that element has
   a Keeper; tap it (or "Visit" in the zone panel) for its lesson window. It
   teaches a monster **of its element** three lessons on the element special
-  (Ring button 4), which every monster still has from the start as before:
+  (the Ring's third action), which every monster still has from the start as before:
   lesson 1 at Lv 5 (×1.15 power), lesson 2 at Lv 10 (×1.3 power, ×0.9 cost),
   lesson 3 at Lv 15 turns it into the element's **signature move** (Inferno
   Burst, Landslide, Blizzard, Riptide, Thorn Citadel) with the same move id,
@@ -193,55 +193,44 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   on any monster, up to its next level a tap. Not during that monster's
   fight. A milestone track ("Trainer lessons taken": 1, 5, 15) and a one-time
   Cinder hint point the way to the first lesson.
-- **Sparring Ring** (🥊 tab, brief 006) — 1v1 auto-battles against seeded AI
-  rivals. Pick one of your creatures; a rival of the same rarity and tier
-  (stats copied × `opponentStatMult` ± variance, random species) steps up.
+- **Sparring Ring** (🥊 tab; rules in ADR 0021) — 1v1 fights against seeded AI
+  rivals. The **lobby** shows the rival, its element and its big move first;
+  then you choose a fighter, each marked Advantage, Risky or Even. New rival
+  draws another. The rival has your fighter's rarity, tier and level (stats
+  copied × `opponentStatMult` 0.77 ± variance, random species).
   Each creature has **4 moves** from what it already is: its element's
-  *builder* and *special*, plus its class's two specials (Brute: Heavy Slam,
+  *basic* and *special*, plus its class's two skills (Brute: Heavy Slam,
   Armour Break · Guardian: Bulwark, Taunt · Tender: Mend, Cleanse · Seer:
-  Weaken, Foresight · Trickster: Energy Drain, Switcheroo), 20 moves in all.
-  Builders fire on their own and add a little **energy** (0–100, faster with
-  charm): 10 for the keeper's fighter, 25 for a rival (brief 067). The keeper
-  **taps the energy bar** to fill it: each tap adds 4 × the fight's charge
-  multiplier toward the fighter's next move, only the first 4 taps of a move
-  count and taps add at most 25 a move, so an auto-clicker gets nothing a keen
-  player can't. **Tap charges** (one charge since brief 076: ×5 for 10 essence) are bought
-  in the Ring before a fight; one is chosen per fight, sealed into the fight
-  when it starts (`S.battle.active.boost`) and used up then, win, lose or walk
-  away. Bar taps count on **basic turns only** (brief 069): the move is
-  chosen from the energy before the taps, and on a move where a special
-  fires the taps add nothing and aren't recorded. The fight shows **four
-  buttons in a fixed order**: 1 the basic (lit as "auto"), 2 and 3 the
-  class's moves, 4 the element special. The keeper **taps** a special to
-  fire it on the next move (within a beat when it's already the fighter's
-  turn, brief 073); tapping 1 Basic cancels it. **Counter-moves** (brief 073,
-  Eugene's E8): the rival picks each move one action ahead. When that is its
-  element special, its big move, it **signals** it ("Winding up" on its card,
-  only when it can pay for it) and the hit lands `windup.powerMult` ×2.3. One
-  class move per class **answers** it and glows while it stands: Guardian
-  Bulwark blocks 80%, Brute Heavy Slam breaks it if it lands first (the move
-  and its cost are lost), Seer Foresight dodges it and shows the rival's next
-  2 moves, Tender Cleanse stops its after-effect, Trickster Energy Drain takes
-  the energy it needs so it fizzles. A countered rival is **exposed** (×2
-  damage for 3 of its actions). **Timing** (brief 081): an answer move used on
-  a wind-up hits or heals `windup.timedBonus` ×1.5 ("Perfect timing!"); used
-  with no wind-up, the rival is **fired up** and gains `windup.firedUp` 70% of
-  the move's cost as energy, so answering beats pressing it whenever it's
-  affordable. Cleanse heals 20%. Element specials cost ×1.5 (75, Rockslide 90)
-  and rivals copy stats × 0.65. Hits shake the card, crits flash, damage and
-  heal numbers float, and the bar shows a tap the moment it lands. Stats:
-  vitality → HP, power → damage, charm → energy gain + crit. The element
-  cycle matters: an element that overcomes the other hits ×1.3, the reverse
-  is resisted ×0.8. Traits become ring passives (Prodigy +damage, Fragile
-  −HP…; biome traits stay habitat-only), so legendaries carry a real
-  trade-off. A **win** pays coins (`coinsBase` + `coinsPerTier` per tier) and
-  essence while a paid win is left (the `paidWins` allowance: 1 every 4 hours,
-  up to 2 saved up; brief 076, was 5 a day); losing costs nothing. The fighter **earns nothing** in its habitat while it fights.
-  Fights are seeded: the same seed, specials, bar taps and charge replay the
-  same fight (ADR 0009); the payout re-runs the simulation from the stored
-  seed + taps, with the multiplier read from the sealed boost, never the page. Leaving
-  mid-fight (or reloading) walks away with no reward and no penalty. Each
-  creature's moves, HP, energy gain and crit show in its detail view.
+  Weaken, Foresight · Trickster: Energy Drain, Switcheroo), 20 in all.
+  Basics fire on their own and charge **energy** (0–100, faster with charm:
+  15 for the fighter, 25 for a rival). The keeper has **three actions**: the
+  class's **counter**, its other skill and the element special. A tap queues
+  an action for the fighter's next turn; a second tap cancels it.
+  Before its element special the rival **warns**, and the keeper gets
+  `warningMs` (2.8 s) to answer. A counter works only then: Bulwark blocks
+  80%, Heavy Slam hits first and interrupts, Foresight dodges and shows the
+  next 2 moves, Cleanse heals and stops the after-effect, Energy Drain makes
+  it fizzle. A countered rival is **exposed** (×1.65 damage for 3 of its
+  actions). An unanswered big move hits ×1.2. A queued action stays queued when
+  a warning comes; one tap on the counter replaces it. Every fight warns before
+  the rival's first special, and the **first warning a keeper meets waits** for
+  them, as a lesson; "Practise the counter" after a close call, or "Spar with a
+  practice pause" in the lobby's rules, brings that back. The fight has a pause
+  button, pauses by itself when the tab is hidden, and takes keys 1-3 and P.
+  Vitality → HP, power → damage, charm → energy gain + crit. An element that
+  overcomes the other hits ×1.2, the reverse is resisted ×0.85. Traits become
+  ring passives (Prodigy +damage, Fragile −HP…; biome traits stay
+  habitat-only). A **win** pays coins (`coinsBase` + `coinsPerTier` per tier)
+  and essence while a paid win is left (the `paidWins` allowance: 1 every 4
+  hours, up to 2 saved up); losing costs nothing. The result shows how many big
+  moves were countered, XP to the next level and one tip, and offers a
+  **Rematch** against the same rival. The fighter **earns nothing** in its
+  habitat while it fights. Fights are seeded: the payout re-runs the fight from
+  what `S.battle.active` sealed (seed, rival, coach) and the keeper's choices,
+  never from the page (ADR 0009). Leaving or reloading mid-fight walks away with
+  no reward and no penalty. The two creatures **face each other**: pictures are
+  mirrored by `js/art_facing.js` (made from `tools/art/art_facing.json`; check
+  it when a picture is replaced).
 - **Feeding duplicates** (brief 067, `docs/design/ring-and-growth.md` 2a) —
   from a creature's window, "Feed a duplicate" lists owned creatures of the
   same species (`speciesSignature()`, base or hybrid) that are not rarer and
@@ -285,18 +274,12 @@ tour. ⚙️ → *Tour with Cinder* replays it as a relaxed tour (Next on every
 step, no rewards repeated). Every egg hatches by tapping it
 (`CONFIG.tutorial.hatchTaps`).
 
-**Ring tour (brief 008).** The first time a keeper opens the 🥊 Ring tab (after
-the first-run tour is over), Cinder walks them through their first fight,
-written for people who have never played a game: what the Ring is (friendly,
-losing costs nothing) → pick a fighter → the 4 moves (one automatic, three
-specials) → Spar! → the health and energy bars → the rival → elements (who
-beats whom, listed from the cycle) → the specials light up when energy is
-ready; when the rival is winding up, the class move that answers it glows
-(brief 073) → what a win pays / rematches are free → ⚙️ replay → *Let's
-fight!*. Strict order: the fight holds completely still for the whole tour and
-only starts when the keeper taps *Let's fight!*; Cinder then steps aside for
-the fight and the result. ⚙️ → *Ring tour with Cinder* replays it any time; it
-always starts from the top.
+**Ring tour (brief 008, shortened with ADR 0021).** The first time a keeper opens
+the 🥊 Ring tab (after the first-run tour is over), Cinder shows three things in
+the lobby: the rival and its big move (friendly, not winning costs nothing) →
+the fighters and what Advantage means → Start sparring. He then steps aside, and
+the fight's first warning waits for the keeper to try the counter. ⚙️ → *Ring
+tour with Cinder* replays it any time, from the top, lesson included.
 
 ## Folder structure
 
@@ -339,7 +322,8 @@ monster-fusion-tycoon/
     ui_menagerie.js  — Menagerie tab
     ui_islands.js    — brief 092: the Habitats tab's habitats as faux 3D floating islands (swipe strip, 3/4 and 5/5 views, residents standing on each island); `islandArt()` is the one function island art replaces; under `CONFIG.ui.islands`
     ui_den.js        — Breeding Den tab
-    ui_battle.js     — Sparring Ring tab + the fight screen (tap specials)
+    ui_battle.js     — Sparring Ring tab: the lobby, the fight screen and the result
+    art_facing.js    — which way each creature picture faces (generated: `tools/art/build_art_facing.mjs`)
     ui_shop.js       — Shop tab
     ui_collection.js — Collection tab: the storybook Dex (+ import box)
     dex.js           — storybook Dex (brief 046): the 375-species list and pages, and the Dex rebuild the save's 9 → 10 step runs once (ADR 0013)
@@ -382,11 +366,11 @@ Everything a designer would tune, in one block, grouped:
 | `CONFIG.traits` | how many boons/burdens each rarity rolls (`countsByRarity`) and every trait's effect size (`effects`) |
 | `CONFIG.rarity` | rarity ladder, spike/downgrade odds, per-rarity UI colors, egg odds |
 | `CONFIG.habitats` | base capacity, capacity/quality per level, upgrade cost + exponential growth, new-habitat cost + growth, decoration cost/slots, themed-exhibit bonus, re-biome cost, sanctuary biomes + the exotic revenue cut, the rarity where "exotic" starts, biome list |
-| `CONFIG.shop` | egg price (+50 an egg, capped at 1,000), element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `tapCharges` (brief 076: one, `tapX5` for 10 essence), `rotating` (brief 087: the monster shop's slots, rarity, `copyCoins` 4,000, `copyEssence` 40, `copiesPerRotation` 5, `scheduleRotations` 6) |
+| `CONFIG.shop` | egg price (+50 an egg, capped at 1,000), element-egg surcharge, mercy rule, all exchange rates (deliberately lossy; brief 076: buy essence 100, sell 25, forge 120, break 40, `relicCostCoins` 12,000), radiant egg price/gate/odds, staff prices/effects and unlock gates, `rotating` (brief 087: the monster shop's slots, rarity, `copyCoins` 4,000, `copyEssence` 40, `copiesPerRotation` 5, `scheduleRotations` 6) |
 | `CONFIG.limits` | the 4-hour clock (brief 076): `windowSeconds` 14,400, `maxStoredRefills` 2, and `allowances` (each `refill`, `periodSeconds`, `maxStoredRefills`): `buyEssence` 10, `collectEssence` 2, `paidWins` 1, `buyRelic` 1 per 43,200 s holding 1 |
 | `CONFIG.clock` | the moved-clock guard: `backwardsToleranceSec` 600, `holdMaxSec` 86400 (the longest it holds) |
 | `CONFIG.objectives` | daily count + rewards, the possible targets per daily kind, milestone thresholds, relic payout |
-| `CONFIG.battle` | Sparring Ring: HP/damage/energy/crit formulas, matchup ×1.3/×0.8, rival scaling + AI chance, fight length cap, `windup` (brief 073: `chance` 0.75 the rival picks its big move when it can pay, `powerMult` 2.3, `exposed` ×2 for 3) and each class answer as `moves.*.answer`, UI pacing `stepMs`/`fireMs`/`signalSteps`, the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards (paid wins: `CONFIG.limits.allowances.paidWins`), `rivalBuilderGain` 25 and `tap` (brief 067: `energy` 4 a tap, `perActionCap` 4 taps, `energyCapPerAction` 25 (brief 070; was 40), `multipliers` (one since brief 076: `tapX5` ×5); the fighter's builders give their `moves.*.gain` 10), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together |
+| `CONFIG.battle` | Sparring Ring (ADR 0021): HP/damage/energy/crit formulas, matchup ×1.2/×0.85, rival scaling + AI chance, fight length cap, `windup` (`chance` 0.75 the rival picks its big move when it can pay, `powerMult` 1.2, `exposed` ×1.65 for 3) and each class's counter as `moves.*.answer`, UI pacing `stepMs` (one action) and `warningMs` (the time to answer a warning), the 20 moves (`moves`, `elementMoves`, `classMoves`), trait passives, win rewards (paid wins: `CONFIG.limits.allowances.paidWins`), `rivalBuilderGain` 25 (the fighter's builders give their `moves.*.gain` 15), and `xp` (brief 058): XP a settled fight gives the fighter (`win` 30, `loss` 12; walking away gives nothing) for the first `fullFightsPerDay` (15) fights a day, all creatures together. The fight screen's motion and sounds: `CONFIG.ui.ring` |
 | `CONFIG.growth` | creature levels (brief 058, `docs/design/ring-and-growth.md` 2b): `maxLevel` 15, `stageMinLevel` (kid from 6, teen from 11), the XP curve (`xpBase` 40 × `xpGrowth` 1.25 per level), `statPerLevel` 0.03 (stats are read × (1 + 0.03 × (level − 1)) for revenue, happiness and the Ring, ×1.42 at level 15; fusion and upkeep read the stored stats), `fusionXpRefund` 0.25 (share of the parents' lifetime XP a fusion pays into the XP pool), `feedXpRefund` 0.25 (the same for a fed duplicate, brief 067) |
 | `CONFIG.trainers` | the five element trainers (trainers brief, 20 Dec 2026; `js/trainers.js`, `js/ui_trainers.js`): one per element island, present once a habitat there has a Keeper; names, titles and greetings (placeholders); `lessons` (Lv 5 / 10 / 15, coins + essence, power and cost multipliers; the third swaps in the element's `signature` move); `firstLessonFree`; the Mastered label. Pictures: `assets/world/trainers/` (`tools/art/cut_trainers.py`), named in `js/world_art.js` `TRAINER_ART` |
 | `CONFIG.rarityUp` | feeding duplicates (brief 067): `copiesPerStep` (common 2, uncommon 3, rare 4, epic 5) and `maxRarity` (legendary); a step adds `creatures.baseStatPerRarity` to each stored stat |
@@ -715,7 +699,7 @@ node tests/run.mjs
 A self-contained Playwright suite (starts its own static server; needs only
 the `playwright` package): smoke across every tab at 390px with zero console
 errors, the 5/5/5 fusion rules (every feeds/overcomes pair, every recipe cell,
-determinism, 125 unique base names and 50 hybrid names), the v4→…→v10 and v7→v8 migrations with lineage, the storybook Dex and the v9→v10 Dex rebuild on a frozen v9 save (brief 046), the Sparring Ring (20 moves, same seed + taps = same fight, energy bounds, element advantage, trait passives, tapping beats idling, rewards paid once with a daily cap, fighters stop earning, the ring UI at 390px), two-tone accents (legendary/mythic only, sealed, survives save + share), Cinder's
+determinism, 125 unique base names and 50 hybrid names), the v4→…→v10 and v7→v8 migrations with lineage, the storybook Dex and the v9→v10 Dex rebuild on a frozen v9 save (brief 046), the Sparring Ring (20 moves, same seed + taps = same fight, energy bounds, element advantage, trait passives, counters, win-rate bands, facing, rewards paid once with a daily cap, fighters stop earning, the ring UI at 390px), two-tone accents (legendary/mythic only, sealed, survives save + share), Cinder's
 tutorial played through by tapping (and skipped), share
 strings (MFT2, MFT1, garbage), balance guards (no early coin bleed, radiant
 egg gate untouched, eggs never rare+ even with Seers), a 60-fusion playtest,
