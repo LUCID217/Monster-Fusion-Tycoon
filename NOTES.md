@@ -6,6 +6,11 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 ## Playtest 23 December 2026 (branch `mft/playtest-2026-12-23`, from `b7556d1`)
 Eugene's notes, all on the 29 Dec release. No save version change (`battle.rival` is optional and tidied on load; schema 16 has not shipped).
+- **Playtest batch 2, 23 Dec 2026 (Eugene), on `mft/playtest-2026-12-23` = PR #32. No save version change.**
+  - Helix stutter: `etsao.js` counts screen frames (`isDue`) and a watched loop (`frame(cb, true)`) never drops to the idle rate; a new parent keeps the helix's angle.
+  - Art: white left in the cut-outs came back on 23 Dec because a rebuild reads the masters and `clean_cutouts.py` had only cleaned the shipped files. Now `clean_white_holes.py` (hand-checked `white_holes.json`) and `trim_limbs.py` clean the MASTERS. Run each once on new masters, never twice in a row on the same ones without looking. Frost hybrids re-cut with `cut(pale=True)`: the first cut had bitten noses, chests and tails.
+  - All 625 looked at for limbs. Fixed: third wing on the 5 baby avian seers and the frost teen avian trickster. Open: `hybrid_beast_construct_guardian_grove` has a spare arm; `wyrm_tender_kid_ember` has two tiny wings (approved sheet).
+  - Living paintings: `js/live_scene.js` + `assets/ui/live-*.webp` (`cut_sky.py`), `CONFIG.ui.live`. Chests per island: `assets/ui/chests.webp` (`cut_chests.py`). Keepers bank without a limit while playing (ADR 0024).
 - **Soundtrack:** `js/music.js` (loops per screen, crossfade, menu sounds, Music on/off in the menu), `js/audio.js` (the one context and effects bus, moved out of `ui_fusion_reveal.js`), `assets/music/`, all composed by `tools/music/make_music.py`. Eugene approved the four tracks at 09:12. Nothing is fetched before the first touch; never precached.
 - **Sharp pictures:** the 256 px creature tier is now 512 px, and the 60 KB cap (which softened busy pictures by about a third) is a budget per size with a quality floor of 75. The masters were always sharp. Eggs 704 px; the seven full-screen paintings have a 1,620 px copy (`-hi`) for dense or large screens. `tools/audit_sharpness.mjs` lists any picture drawn larger than its file.
 - **Fusion Chamber:** one full-screen place (`.den-scene`): stands, helix between them, tray of every monster.

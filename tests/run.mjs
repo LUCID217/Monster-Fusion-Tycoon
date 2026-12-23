@@ -10027,7 +10027,7 @@ await test('economy A: rates, bands and "earns, eats, nets" are CONFIG\'s (pinne
   await ctx.close();
 });
 
-await test('economy A: the Keeper moves at most one chest a 4-hour window while open (the clock guard holds the window); manual Collect is never capped and pays essence from the allowance; Keepers are bought per island', async () => {
+await test('economy A: the Keeper banks every coin while the game is open, with no limit (ADR 0024); manual Collect is never capped and pays essence from the allowance; Keepers are bought per island', async () => {
   const { page, ctx, errors } = await openPage();
   const hid = await econSetup(page);
   const out = await page.evaluate(async hid => {
@@ -10051,16 +10051,14 @@ await test('economy A: the Keeper moves at most one chest a 4-hour window while 
     S.resources.coins = 0;
     h.pool = 1000; Ec.economyTick(0.001, { now });
     if (S.resources.coins !== 1000 || h.kBanked !== 1000) f.push(`first move ${S.resources.coins} banked ${h.kBanked}`);
-    h.pool = 1000; Ec.economyTick(0.001, { now });
-    if (S.resources.coins !== cap || Math.floor(h.pool) !== 500) f.push(`budget: purse ${S.resources.coins} (cap ${cap}), chest ${h.pool}`);
-    h.pool = 800; Ec.economyTick(0.001, { now: now + 1000 });
-    if (S.resources.coins !== cap) f.push('the Keeper moved past one chest in a window');
-    // The clock moved back a day: no new window.
-    Ec.economyTick(0.001, { now: now - 86400000 });
-    if (S.resources.coins !== cap) f.push('a clock moved back started a new Keeper window');
-    // Next window: a fresh chest's worth.
-    Ec.economyTick(0.001, { now: now + P });
-    if (S.resources.coins !== cap + 800 || h.kBanked !== 800) f.push(`next window: purse ${S.resources.coins}, banked ${h.kBanked}`);
+    // ADR 0024: no limit while the game is open: chest after chest in one window, and with the clock moved back.
+    for (let i = 0; i < 5; i++) { h.pool = cap; Ec.economyTick(0.001, { now: now + i * 1000 }); }
+    if (S.resources.coins !== 1000 + 5 * cap || h.pool >= 1) f.push(`five full chests: purse ${S.resources.coins}, chest ${h.pool}`);
+    h.pool = 800; Ec.economyTick(0.001, { now: now - 86400000 });
+    if (S.resources.coins !== 1800 + 5 * cap) f.push('a clock moved back stopped the Keeper');
+    // The record of what was banked still turns with the window.
+    h.pool = 700; Ec.economyTick(0.001, { now: now + P });
+    if (h.kBanked !== 700) f.push(`next window's record: ${h.kBanked}`);
     // Manual collect: uncapped, whole coins, one essence trickle per press from the allowance.
     h.keeper = 0; h.pool = 450.7;
     const p0 = S.resources.coins, e0 = S.resources.essence, n0 = S.counters.collects;
@@ -12742,6 +12740,77 @@ await test('every rival teaches once (Eugene, 23 Dec 2026, ADR 0023): XP per riv
   await page.reload(); await page.waitForSelector('#tabs .tab');
   assert(tidy && await page.evaluate(async () => { const r = (await import('/js/state.js')).S.battle.rival; return r === null || Number.isInteger(r.seed); }), 'a broken rival should be dropped');
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('living paintings (Eugene, 23 Dec 2026): every island and the Fusion Chamber move behind the creatures, by transform and opacity only; a redraw keeps their place; none under reduced motion', async () => {
+  const css = readFileSync(join(ROOT, 'css', 'style.css'), 'utf8');
+  const blk = css.slice(css.indexOf('/* The living paintings'), css.indexOf('/* A chest for each island'));
+  const frames = [...blk.matchAll(/@keyframes\s+(lv-[\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)];
+  assert(frames.length >= 12, `keyframes found: ${frames.length}`);
+  for (const [, name, body] of frames) for (const m of body.matchAll(/[{;]\s*([\w-]+)\s*:/g)) assert(['transform', 'opacity', 'animation-timing-function'].includes(m[1]), `${name} animates ${m[1]}`);
+  const { page, ctx, errors } = await openPage(BASE, { home: true });
+  await homeSetup(page, 3, 2);
+  const r = await page.evaluate(async () => {
+    const L = await import('/js/live_scene.js'), out = {};
+    for (const z of Object.keys(L.SCENE_H)) { const a = L.liveHtml(z); out[z] = { n: (a.match(/<i /g) || []).length, same: a === L.liveHtml(z), junk: /NaN|undefined/.test(a) }; }
+    const box = document.querySelector('#home-host .hm-scenes > .live'), img = document.querySelector('#home-host .hm-scenes img.on') || document.querySelector('#home-host');
+    const H = document.querySelector('#home-host'), b = box.getBoundingClientRect(), h = H.getBoundingClientRect();
+    return { out, covers: b.left <= h.left + 1 && b.right >= h.right - 1 && b.top <= h.top + 1 && b.bottom >= h.bottom - 1, front: !!img, tap: getComputedStyle(box).pointerEvents,
+      behind: !!(box.compareDocumentPosition(document.querySelector('.hm-body')) & 4) };
+  });
+  for (const [z, v] of Object.entries(r.out)) assert(v.n > 15 && v.n < 90 && v.same && !v.junk, `${z}: ${JSON.stringify(v)}`);
+  assert(r.covers && r.tap === 'none' && r.behind, JSON.stringify(r));
+  // The chamber: picking a parent redraws it, and the clouds carry on from where they were.
+  await page.click('#tabs .tab[data-tab="den"]'); await page.waitForSelector('.den-live i');
+  const at = () => page.evaluate(() => document.querySelector('.den-live .lv-puff.p1').getBoundingClientRect().left);
+  const a = await at(); await page.click('#den-roster .creature-card'); const b = await at();
+  assert(Math.abs(a - b) < 12, `the cloud jumped ${Math.abs(a - b).toFixed(0)} px when a parent was picked`);
+  assert(!errors.length, errors.join(' | '));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert(await page.evaluate(async () => (await import('/js/live_scene.js')).liveHtml('frost')) === '', 'reduced motion should draw none');
+  await ctx.close();
+});
+
+await test('the helix never stutters while you choose (Eugene, 23 Dec 2026): it keeps its full rate after three seconds without a touch, and the gaps are whole screen frames at 60, 90, 120, 144 and 165 Hz', async () => {
+  const { page, ctx, errors } = await openPage();
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.tutorial.done = true; });
+  await page.click('#tabs .tab[data-tab="den"]'); await page.waitForTimeout(3600);
+  const r = await page.evaluate(async () => {
+    const E = await import('/js/etsao.js'); let draws = 0, frames = 0, on = true;
+    const P = CanvasRenderingContext2D.prototype, real = P.clearRect; P.clearRect = function (...a) { if (this.canvas.classList.contains('den-core')) draws++; return real.apply(this, a); };
+    const count = () => { if (!on) return; frames++; requestAnimationFrame(count); }; requestAnimationFrame(count);
+    await new Promise(k => setTimeout(k, 1500)); on = false; P.clearRect = real;
+    const gaps = {}; // the pacing rule on made-up screens, with a little jitter
+    for (const hz of [60, 90, 120, 144, 165]) for (const fps of [30, 60, 120]) {
+      const seen = new Set(); let since = 0, last = 0, t = 0;
+      for (let n = 1; n < 400; n++) { t = n * 1000 / hz + (n * 7 % 5 - 2) * .25; since++; if (E.isDue(since, t - last, fps, 1000 / hz)) { if (n > 20) seen.add(since); since = 0; last = t; } }
+      gaps[`${fps} fps at ${hz}`] = [...seen];
+    }
+    return { draws, frames, idle: E.isIdle(), gaps };
+  });
+  assert(r.draws >= r.frames * .85, `drew ${r.draws} of ${r.frames} frames while waiting`);
+  for (const [k, g] of Object.entries(r.gaps)) assert(g.length === 1, `${k} Hz: uneven gaps ${g}`);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('each island has its own chest (Eugene, 23 Dec 2026): on Collect and in the burst; the Meadow keeps the red and gold one', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true });
+  await homeSetup(page, 3, 2);
+  const r = await page.evaluate(async () => {
+    const { chestBurst } = await import('/js/ui_burst.js'); const host = document.querySelector('#home-host'), was = host.dataset.zone, out = {};
+    for (const z of ['meadow', 'ember', 'stone', 'frost', 'tide', 'grove']) {
+      host.dataset.zone = z; const s = getComputedStyle(host.querySelector('#btn-collect'), '::before'); chestBurst(host.querySelector('#btn-collect'), 50, { big: true });
+      const c = [...document.querySelectorAll('.chest-pop .chest-art')].at(-1), b = getComputedStyle(c);
+      out[z] = [/chests\.webp/.test(s.backgroundImage) ? s.backgroundPosition : 'gold', /chests\.webp/.test(b.backgroundImage) ? b.backgroundPosition : 'gold'];
+    }
+    host.dataset.zone = was; return out;
+  });
+  assert(r.meadow.join() === 'gold,gold', JSON.stringify(r));
+  const five = ['ember', 'stone', 'frost', 'tide', 'grove'].map(z => r[z]);
+  assert(five.every(([a, b]) => a !== 'gold' && a === b) && new Set(five.map(String)).size === 5, JSON.stringify(r));
+  assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
 

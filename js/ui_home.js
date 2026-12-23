@@ -14,6 +14,7 @@ import { dense } from './etsao.js';
 import { tapShield } from './ui_burst.js';
 import { currentGoal, goalName } from './goal.js';
 import { openGoal } from './ui_goal.js';
+import { liveHtml, coverBox } from './live_scene.js';
 
 const H = () => CONFIG.ui.home;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -127,7 +128,7 @@ function keeperWindow(hid) {
   const E = CONFIG.economy, T = CONFIG.trainers, tr = TRAINER_ART[h.biome];
   const m = openModal(`<h2>${esc(h.name)}'s Keeper</h2>
     <div class="hm-kwin">${art ? `<img src="${art.lg}" alt="">` : ''}<div>
-      <p>${lv ? `Level ${lv}. Collects up to ${fmt(chestCap(h))} ${COIN} every 4 hours while you play.` : 'Collects this island\'s coins for you while you play, and gives it a bigger chest.'}</p>
+      <p>${lv ? `Level ${lv}. Banks every coin while you play. While you are away the chest holds ${fmt(chestCap(h))} ${COIN}.` : 'Banks every coin this island earns while you play, and gives it a bigger chest for when you are away.'}</p>
       ${next ? `<p>${lv ? `Level ${lv + 1}` : 'Hired'}: the chest holds <b>${fmt(E.chestByKeeper[lv + 1])}</b> ${COIN}.</p>` : '<p>Top level.</p>'}
       ${tr && !lv ? `<p>${esc(T.names[h.biome])}, the ${esc(T.titles[h.biome])}, arrives with the first Keeper.</p>` : ''}
       ${open ? '' : `<p><b>${collectsLeft()} more collects</b> to unlock Keepers.</p>`}</div></div>
@@ -240,6 +241,13 @@ function soften(zone) {
   for (const l of layers.values()) l.img.classList.remove('on');
 }
 function lightUp(zone) { for (const [z, l] of layers) l.img.classList.toggle('on', z === zone); }
+/** The moving bits over this island's painting, behind the creatures. */
+function showLive(zone, W, Hh) {
+  let box = scenesEl.querySelector('.live');
+  if (!box) { box = document.createElement('div'); box.className = 'live'; scenesEl.appendChild(box); }
+  if (box.dataset.zone !== zone) { box.dataset.zone = zone; box.innerHTML = liveHtml(zone); }
+  coverBox(box, zone, W, Hh);
+}
 function showScene(zone) {
   if (zone === wantZone && layers.get(zone)?.ready) return;
   wantZone = zone;
@@ -290,6 +298,7 @@ function build(hid) {
   const zone = sceneOf(hid);
   host.dataset.zone = zone;
   showScene(zone);
+  showLive(zone, W, Hh);
   const mons = residentsOf(hid);
   const size = Math.round(Math.min(Hh * (mons.length > 2 ? .28 : .39), W * (H().creatureWidth[mons.length] || H().creatureWidth[1])));
   const spots = standSpots(mons.length, zone);

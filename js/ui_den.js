@@ -17,6 +17,7 @@ import { rarityColor, displayName, hybridFamily, pairOfTypes, levelOf, speciesNa
 import { saveGame } from './save.js';
 import { breakPoint } from './ui_ads.js';
 import { sfx } from './music.js';
+import { liveHtml, keepTime } from './live_scene.js';
 import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix, reducedMotion } from './ui_fusion_reveal.js';
 
 registerTab('den', render);
@@ -89,6 +90,7 @@ function render(panel) {
     <div class="den-scene">
       <h2 class="den-title"><i class="tw-icon" data-tab="den"></i> Fusion Chamber</h2>
       <div class="den-stage ${a && b ? 'ready' : ''}">
+        <div class="live den-live" aria-hidden="true">${liveHtml('fusion')}</div>
         ${stand('a', a, 1)}
         <div class="den-x" aria-hidden="true"><canvas class="den-core"></canvas></div>
         ${stand('b', b, 2)}
@@ -117,6 +119,8 @@ function render(panel) {
         ${classRecipeTableHtml()}
       </details>`}
     </div>`, true, `${cardsKey(roster)}|${pickA}|${pickB}|${slotAt}`)) return; // launch fixes M3: a tick keeps unchanged markup and cards
+
+  keepTime(panel.querySelector('.den-live')); // a redraw never makes the clouds jump
 
   // The two stands: a monster stands on its side of the rune circle; a tap sends it back to the tray.
   for (const [id, c] of [['a', a], ['b', b]]) {

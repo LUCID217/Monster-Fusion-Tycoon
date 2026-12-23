@@ -81,7 +81,7 @@ export const CONFIG = {
     },
     // Chests and Keepers (per island). chestByKeeper[level] = the coins a chest holds; a chest fills at the island's
     // net rate and stops when full. The Keeper (level 1+) moves coins from the chest to the purse while the game is
-    // open, up to one chest's worth per 4-hour window. Away time fills chests only. Manual taps are never capped.
+    // open, with no limit (ADR 0024). Away time fills chests only, so a better Keeper is worth a bigger chest while you are away.
     chestByKeeper: [500, 1500, 5000, 15000, 40000, 100000], // Keeper level 0 (none, tap only) .. 5
     // Trainers brief (Eugene 20 Dec): Keeper 1 was 1,500 and the ship item 11 bot never had it spare in 2 hours;
     // at 600 it is hired ~10 minutes in. The rest stays a curve (×5, ×4, ×3.75, ×2.7; was 1,500/6,000/20,000/60,000/150,000).
@@ -679,6 +679,8 @@ export const CONFIG = {
     islandSwipeFraction: 0.18,  // a swipe past this share of an island's width moves to the next; less springs back
     islandTapSlopPx: 8,         // a press that moves less than this is a tap, not a swipe
     islandEdgeDrag: 0.3,        // how far the first and last island follow a swipe that has nowhere to go
+    // The living paintings (js/live_scene.js, Eugene 23 Dec 2026): drifting clouds and each island's own effects. Not balance.
+    live: { enabled: true, backdropFromPx: 900 }, // the backdrop beside the game moves from this window width
     // Fusion reveal (Eugene's playtest, 17 Dec 2026; js/ui_fusion_reveal.js): a glowing double helix in the parents'
     // colours, then the newborn's card with a ding and sparkles. Presentation only: the child is already made and
     // saved before it plays. `enabled: false` brings back the plain reveal card.

@@ -11,7 +11,7 @@ import {
   placeCreature, buyHabitat, nextHabitatCost,
   themedExhibitElement, sellValue, sellCreature, rebiomeCost, rebiomeHabitat,
   moneyIssueOf, isSanctuary, perMin, chestsTotal, habitatPerSec, habitatHappiness, chestCap, chestFields,
-  keeperBudgetLeft, keeperNextCost, keeperUnlocked, buyKeeper, canTend, tendHabitat, collectHabitat, BAND_LABEL,
+  keeperNextCost, keeperUnlocked, buyKeeper, canTend, tendHabitat, collectHabitat, BAND_LABEL,
 } from './economy.js';
 import {
   registerTab, tabHTML, tabUnchanged, cardsKey, creatureCard, fmt, fmtSigned, esc, toast, switchTab, openModal,
@@ -370,7 +370,7 @@ function chestHtml(h) {
   // nothing shows if it can't load).
   const kpic = h.keeper >= 1 && KEEPER_ART[h.biome] ? `<span class="hb-kpic" style="background-image:url('${KEEPER_ART[h.biome].lg}')" aria-hidden="true"></span>` : '';
   const keeperLine = h.keeper >= 1
-    ? `${kpic}🧑‍🌾 Keeper Lv ${h.keeper}: collects up to ${fmt(cap)} every 4 h while you play (${fmt(keeperBudgetLeft(h))} left this window)`
+    ? `${kpic}🧑‍🌾 Keeper Lv ${h.keeper}: banks every coin while you play; the chest fills while you are away`
     : '🧑‍🌾 No Keeper: tap Collect to bank this chest';
   const keeperBtn = !next ? '<span class="htag gold">Keeper max</span>'
     : !keeperUnlocked() ? `<button class="hb-keeper ghost" disabled title="Collect ${E.keeperUnlock.at} times to unlock">🔒 Keeper (collect ${E.keeperUnlock.at}×)</button>`

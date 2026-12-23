@@ -27,11 +27,17 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, '_final_art', 'creatures', 'hybrid_grok')
 ART_PAIR = {'avian': 'avian', 'beast': 'beast', 'construct': 'construct', 'galloper': 'crawler', 'pouncer': 'pouncer'}
 NAME = re.compile(r'^(ember|frost|grove|stone|tide)_([a-z]+)-([a-z]+)_(brute|guardian|seer|tender|trickster)_s(\d+)\.png$')
+# Cut with pale=True: every Frost hybrid, and two whose white steam was bitten. NOSE: {key: box on the 1024 master} where the
+# hole step took a flat white patch of the face.
+PALE = {'stone_beast-construct_tender', 'ember_construct-pouncer_tender'}
+NOSE = {'frost_avian-galloper_guardian': (300, 220, 460, 400), 'frost_beast-galloper_guardian': (60, 260, 260, 420), 'frost_beast-construct_trickster': (140, 340, 340, 470)}
 SWAP_TO_S2 = set()  # keys 'element_pairA-pairB_class' whose s1 is broken (none in the 18 Dec batch)
 SIZE = 1024
 
 
-def cut(path):
+def cut(path, pale=False, holes=True, like=None):
+    """pale: for snow-white creatures (PALE below). Only flat paper white counts as background and the flood can't creep
+    through hairline gaps, so it never bites into white fur (Eugene, 23 Dec 2026: a pony had a hole in its nose)."""
     rgb = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
     h, w, _ = rgb.shape
     mx, mn = rgb.max(2), rgb.min(2)
@@ -46,7 +52,10 @@ def cut(path):
         border = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
         return np.isin(lab, border[border > 0])
     strict = (mn >= 236) & (sat <= 14) & smooth
-    rows = np.arange(h)[:, None] >= int(h * 0.55)
+    if pale:
+        flat = (mn >= 249) & (sat <= 5) & (ndi.maximum_filter(mn, 5) - ndi.minimum_filter(mn, 5) < 6)
+        strict = ndi.binary_opening(flat, iterations=3)
+    rows = np.arange(h)[:, None] >= int(h * (0.93 if pale else 0.55))
     bg = flood(strict | (rows & (lum >= 150) & (lum <= 242) & (sat <= 12) & smooth))
     # soft ground shadow (can be warm-tinted): a looser test, only in the band around the feet
     ys = np.nonzero((~bg).any(1))[0]
@@ -59,7 +68,7 @@ def cut(path):
     # 2. enclosed holes: pure white, flat, big enough not to be an eye highlight
     hole = (mn >= 251) & (sat <= 4) & smooth & ~bg
     hl, n = ndi.label(hole)
-    if n:
+    if n and holes:
         sizes = ndi.sum(hole, hl, range(1, n + 1))
         bg |= np.isin(hl, np.nonzero(sizes >= 800)[0] + 1)
     fg = ~bg
@@ -94,7 +103,8 @@ def cut(path):
     out[edge] = fix[edge]
     rgba = np.dstack([out, a * 255.0]).round().astype(np.uint8)
     im = Image.fromarray(rgba, 'RGBA')
-    bb = im.getbbox()
+    bb = like or im.getbbox()  # like: the crop of the first cut, so a re-cut picture sits exactly where the old one did
+    cut.box = bb
     im = im.crop(bb)
     k = (SIZE - 32) / max(im.size)  # fit, up or down (half the sources are 547 px tall)
     im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
@@ -124,7 +134,13 @@ def main():
     for k, (f, s, el, pa, pb, cls) in sorted(picks.items()):
         A, B = sorted((ART_PAIR[pa], ART_PAIR[pb]))
         name = f'hybrid_{A}_{B}_{cls}_{el}.png'
-        cut(f).save(os.path.join(OUT, name), optimize=False, compress_level=6)
+        im = cut(f)
+        if el == 'frost' or k in PALE:
+            box = cut.box
+            im = cut(f, pale=True, like=box)
+            if k in NOSE:
+                b = NOSE[k]; im.paste(cut(f, pale=True, holes=False, like=box).crop(b), b[:2])
+        im.save(os.path.join(OUT, name), optimize=False, compress_level=6)
         print(f'{os.path.basename(f)} -> {name}' + (' (s2)' if s != 1 else ''))
     print(f'{len(picks)} hybrids written to {os.path.relpath(OUT, ROOT)}')
 

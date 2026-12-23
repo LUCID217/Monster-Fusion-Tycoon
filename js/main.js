@@ -39,6 +39,7 @@ import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js';
 import { wireMusic } from './music.js';   // the soundtrack and the menu sounds
 import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
+import { startBackdrop } from './live_scene.js';
 import { startEtsao } from './etsao.js';  // ETSAO core: frame-time tiers, idle capping
 import { initPortal, gameplayStart, portalName } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
 import { startAdsSoon } from './ui_ads.js'; // ADR 0020: ads load after first paint; js/ads.js is the only provider code
@@ -250,6 +251,7 @@ function boot() {
   if (CONFIG.accounts.enabled && !portalName()) import('./ui_store.js').then(m => tour(m.startOnline()), () => tour(false));
   else tour(false);
   startEtsao();
+  startBackdrop();
   initPortal();
   if (document.visibilityState !== 'hidden') gameplayStart(); // the first playable screen is up
   startAdsSoon({ busy: keeperBusy, pause: pauseForAd, resume: resumeAfterAd });

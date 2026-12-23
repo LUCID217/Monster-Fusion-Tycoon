@@ -9,8 +9,8 @@
 //  - Economy v14 (brief A): each habitat (island) has a CHEST that fills at its
 //    net rate (earnings − upkeep) up to a size set by its Keeper level. Upkeep
 //    comes out of the chest, never the purse. The keeper taps Collect (never
-//    capped), or the island's Keeper moves up to one chest a 4-hour window
-//    while the game is open. Away time fills chests only.
+//    capped), or the island's Keeper banks it all as it comes in while the
+//    game is open (ADR 0024). Away time fills chests only.
 // ============================================================================
 
 import { CONFIG } from './config.js';
@@ -373,12 +373,11 @@ function windowFor(stored, now) {
   return { w, fresh: w > stored };
 }
 
-/** What the Keeper may still move this window (0 without a Keeper). Rolls the window over when a new one began. */
-export function keeperBudgetLeft(h, now = Date.now()) {
-  if (!(h.keeper >= 1)) return 0;
+/** Count what this Keeper banked, by 4-hour window (kBanked is a record now, not a limit). */
+function noteBanked(h, coins, now) {
   const { w, fresh } = windowFor(h.kW, now);
   if (fresh) { h.kW = w; h.kBanked = 0; }
-  return Math.max(0, chestCap(h) - h.kBanked);
+  h.kBanked += coins;
 }
 
 /** True while the island is tended (it was tended in the current window). */
@@ -446,7 +445,7 @@ export function heldForTap(h) { return h ? Math.min(held.get(h.id) || 0, Math.fl
 /**
  * Advance the economy by dt seconds. Each island's chest fills at its net rate (upkeep comes out of the chest,
  * floored at 0, never the purse) and stops when full. With `keepers` (the game is open), each island's Keeper moves
- * whole coins from its chest to the purse, up to one chest's worth per 4-hour window. Away time passes keepers false.
+ * whole coins from its chest to the purse, with no limit (Eugene, 23 Dec 2026). Away time passes keepers false.
  * Returns the coins the chests gained in total (after upkeep).
  */
 export function economyTick(dt, { keepers = true, now = Date.now() } = {}) {
@@ -464,10 +463,10 @@ export function economyTick(dt, { keepers = true, now = Date.now() } = {}) {
     gained += h.pool - before;
     if (held.has(hid)) held.set(hid, heldForTap(h)); // upkeep may have eaten into what waits
     if (keepers && h.keeper >= 1 && h.pool - heldForTap(h) >= 1) {
-      const move = Math.floor(Math.min(h.pool - heldForTap(h), keeperBudgetLeft(h, now)));
+      const move = Math.floor(h.pool - heldForTap(h));
       if (move >= 1) {
         h.pool -= move;
-        h.kBanked += move;
+        noteBanked(h, move, now);
         earnCoins(move, 'keeper');
       }
     }

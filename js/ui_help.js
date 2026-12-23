@@ -134,7 +134,7 @@ export function showHelp({ money = null } = {}) {
       <p><b>Element habitats</b> (🔥⛰️❄️🌊🌿) pay much more, but uncommon and better creatures there eat upkeep.
       Upkeep comes out of that island's chest, never your purse: each island shows "earns, eats, nets".</p>
       <p><b>Chests and Keepers.</b> Each island fills a chest at its net rate until it is full. Tap Collect any time, or hire the
-      island's Keeper, who collects up to one chest every 4 hours while the game is open. Away time fills chests only.</p>
+      island's Keeper, who banks every coin while the game is open. Away time fills chests only, and a better Keeper brings a bigger chest.</p>
       <p>If you start losing coins, the Keeper's Advisor in the Menagerie tells you which creature is costing you and why.</p>`)}
     ${sec('😊 Happiness', `
       <p>Happy creatures earn more. Put a creature in a habitat that matches its element, add decorations,

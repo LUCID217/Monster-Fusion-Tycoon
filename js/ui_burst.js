@@ -71,6 +71,8 @@ export function chestBurst(from, amount, { big = false, fill = 0 } = {}) {
   // The chest: the painted treasure chest (the same picture as the Collect button, Eugene 21 Dec: not the old flat
   // placeholder) pops up with a golden glow behind it, gives a little shake as the coins burst out, then fades.
   const chest = part('chest-pop' + (big ? ' big' : ''), x0, y0);
+  const zone = from.closest('[data-zone]')?.dataset.zone; // each island has its own chest
+  if (zone) chest.dataset.zone = zone;
   chest.innerHTML = '<span class="chest-glow"></span><span class="chest-art"></span>';
   const pop = chest.animate([
     { transform: 'translate(-50%, -50%) scale(.3) rotate(0deg)', opacity: 0 },

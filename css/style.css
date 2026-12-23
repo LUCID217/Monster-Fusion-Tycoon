@@ -1793,7 +1793,7 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
   min-height:calc(100vh - 143px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height:calc(100dvh - 143px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 /* The painting hangs on the stage, so its rune circle is always under the parents' feet, whatever the screen's shape. */
 #tab-den .den-scene { overflow:hidden; overflow:clip; background:linear-gradient(#0a1b4e00 60%,#0b1b4c); }
-#tab-den .den-stage::before { --h:max(min(200vw,1840px),880px); content:''; position:absolute; z-index:-1; left:50%; width:calc(var(--h) / 2); height:var(--h); bottom:calc(var(--h) * -.502 + 26px); transform:translateX(-50%);
+#tab-den .den-stage::before { content:''; position:absolute; z-index:-1; left:50%; width:calc(var(--h) / 2); height:var(--h); bottom:calc(var(--h) * -.502 + 26px); transform:translateX(-50%);
   background:var(--tw-zone-fusion) center /cover; -webkit-mask-image:linear-gradient(#000 74%,transparent 98%); mask-image:linear-gradient(#000 74%,transparent 98%); pointer-events:none; }
 @media(min-width:940px) { #tab-den .den-stage::before { -webkit-mask-image:linear-gradient(to right,transparent,#000 14% 86%,transparent); mask-image:linear-gradient(to right,transparent,#000 14% 86%,transparent); } }
 .den-title { margin:0; text-align:center; font-size:1.35rem; color:#fff4db; text-shadow:0 2px 8px #061430,0 0 2px #061430; }
@@ -1828,6 +1828,64 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 #tab-den .den-scene.fusing { justify-content:center; }
 @media(max-width:640px) { #tab-den.active { margin:-10px -10px 0; } }
 @media (prefers-reduced-motion: reduce) { .den-mon, .den-slot.active:not(.filled)::before { animation:none; } }
+
+/* The living paintings (js/live_scene.js). Transform and opacity only. --u is 1% of the painting's width in px. */
+.live { position:absolute; pointer-events:none; }
+.live i { position:absolute; display:block; }
+.lv { left:calc(var(--x) * var(--u)); top:calc(var(--y) * var(--u)); width:calc(var(--w) * var(--u)); height:calc(var(--h) * var(--u)); will-change:transform,opacity; }
+.lv-bank { top:calc(38 * var(--u)); background:center /100% 100% no-repeat; animation:lv-bank 34s ease-in-out var(--age,0s) infinite alternate; }
+.lv-bank.left { left:0; width:calc(38 * var(--u)); height:calc(31 * var(--u)); --s:1; background-image:url(../assets/ui/live-left.webp); }
+.lv-bank.right { left:calc(60 * var(--u)); top:calc(33 * var(--u)); width:calc(40 * var(--u)); height:calc(35 * var(--u)); --s:-1; background-image:url(../assets/ui/live-right.webp); animation-duration:41s; }
+@keyframes lv-bank { from { transform:translateX(calc(var(--s) * .3 * var(--u))) scale(1.01); } to { transform:translateX(calc(var(--s) * 3.4 * var(--u))) scale(1.05); } }
+.lv-puff { left:0; background:center /100% 100% no-repeat; animation:lv-puff var(--d) linear calc(var(--t,0s) + var(--age,0s)) infinite; }
+.lv-puff.p1 { background-image:url(../assets/ui/live-puff1.webp); } .lv-puff.p2 { background-image:url(../assets/ui/live-puff2.webp); } .lv-puff.p3 { background-image:url(../assets/ui/live-puff3.webp); }
+@keyframes lv-puff { from { transform:translateX(calc(var(--from) * var(--u))); opacity:0; } 10%, 90% { opacity:.8; } to { transform:translateX(calc(var(--to) * var(--u))); opacity:0; } }
+.lv-castle { left:calc(71 * var(--u)); top:calc(68 * var(--u)); width:calc(22 * var(--u)); height:calc(16 * var(--u)); }
+.lv-castle > i { inset:0; background:center /100% 100% no-repeat; }
+.lv-castle-sky { background-image:url(../assets/ui/live-castle-sky.webp); }
+.lv-castle-isle { background-image:url(../assets/ui/live-castle.webp); animation:lv-bob 9s ease-in-out var(--age,0s) infinite alternate; will-change:transform; }
+@keyframes lv-bob { from { transform:translateY(calc(-.55 * var(--u))); } to { transform:translateY(calc(.65 * var(--u))); } }
+.lv-glow { background:radial-gradient(closest-side,var(--c),transparent); animation:lv-glow var(--d) ease-in-out calc(var(--t,0s) + var(--age,0s)) infinite; }
+@keyframes lv-glow { 0%, 100% { opacity:.12; } 38% { opacity:.62; } 47% { opacity:.42; } 58% { opacity:.7; } }
+.lv-glint { border-radius:50%; background:radial-gradient(closest-side,#fff,#c9fbff99 55%,transparent); animation:lv-glint var(--d) ease-in-out calc(var(--t,0s) + var(--age,0s)) infinite; }
+@keyframes lv-glint { 0%, 100% { opacity:0; transform:translateX(-20%) scaleX(.4); } 50% { opacity:.85; transform:translateX(20%) scaleX(1); } }
+.lv-run { border-radius:50%; animation:lv-run var(--d) linear calc(var(--t,0s) + var(--age,0s)) infinite; }
+.lv-run.lava { background:linear-gradient(transparent,#ffe98a 45%,#fffbd9 75%,#ffb73a00); }
+.lv-run.water { background:linear-gradient(transparent,#e6ffff 55%,#fff 78%,#fff0); }
+.lv-run.ice { background:linear-gradient(transparent,#ffffffd9 60%,#dff8ff00); }
+@keyframes lv-run { from { transform:none; opacity:0; } 18%, 70% { opacity:.9; } to { transform:translateY(calc(var(--go) * var(--u))); opacity:0; } }
+.lv-drip { border-radius:50% 50% 50% 50% / 62% 62% 38% 38%; animation:lv-drip var(--d) calc(var(--t,0s) + var(--age,0s)) infinite; }
+.lv-drip.lava { background:radial-gradient(#fff3b0,#ff9d1e 55%,#ff4d0a); box-shadow:0 0 calc(1.4 * var(--u)) #ff8a1e; }
+.lv-drip.ice, .lv-drip.water { background:radial-gradient(circle at 40% 60%,#fff,#a5ecff 60%,#5fc4f3); }
+@keyframes lv-drip { 0% { transform:scale(0); opacity:0; animation-timing-function:ease-out; } 38% { transform:scale(1); opacity:1; animation-timing-function:cubic-bezier(.5,0,.9,.6); } 85% { opacity:.9; } 100% { transform:translateY(calc(var(--go) * var(--u))) scale(.7,1.15); opacity:0; } }
+.lv-ember, .lv-fly { border-radius:50%; background:radial-gradient(#fff7c4,#ffa92e 50%,#ff6a1000); animation:lv-rise var(--d) ease-in-out calc(var(--t,0s) + var(--age,0s)) infinite; }
+.lv-ember.rune { background:radial-gradient(#fff,#6ff5ea 50%,#3fd2d200); }
+.lv-fly { background:radial-gradient(#ffffe0,#ffe36b 45%,#ffe36b00); animation-direction:alternate; }
+.lv-mote { border-radius:50%; background:radial-gradient(#fff6d8,#ffdf9a88 60%,transparent); animation:lv-rise var(--d) linear calc(var(--t,0s) + var(--age,0s)) infinite; }
+@keyframes lv-rise { from { transform:none; opacity:0; } 20% { opacity:.95; } 60% { opacity:.6; } to { transform:translate(calc(var(--dx) * var(--u)),calc(var(--dy) * var(--u))); opacity:0; } }
+.lv-dust { background:radial-gradient(closest-side,#e2b48cb0,#d69f7a55 60%,transparent); animation:lv-dust var(--d) ease-out calc(var(--t,0s) + var(--age,0s)) infinite; }
+.lv-dust.mist { background:radial-gradient(closest-side,#fffc,#c9f6ff66 60%,transparent); }
+@keyframes lv-dust { 0%, 25% { transform:scale(.3); opacity:0; } 45% { opacity:.75; } 100% { transform:translateY(calc(7 * var(--u))) scale(1.25); opacity:0; } }
+.lv-pebble { border-radius:42% 58% 50% 50%; background:linear-gradient(145deg,#c98760,#6b3a2a); animation:lv-pebble var(--d) cubic-bezier(.5,0,.9,.55) calc(var(--t,0s) + var(--age,0s)) infinite; }
+@keyframes lv-pebble { 0%, 40% { transform:none; opacity:0; } 44% { opacity:1; } 92% { opacity:1; } 100% { transform:translateY(calc(var(--go) * var(--u))) rotate(420deg); opacity:0; } }
+.lv-snow { border-radius:50%; background:radial-gradient(#fff,#f2fbffd0 45%,#e6f7ff00); animation:lv-snow var(--d) linear calc(var(--t,0s) + var(--age,0s)) infinite; }
+@keyframes lv-snow { from { transform:none; opacity:0; } 10% { opacity:.95; } 50% { transform:translate(calc((var(--dx) * .5 + 3) * var(--u)),calc(var(--go) * .5 * var(--u))); } 85% { opacity:.9; } to { transform:translate(calc(var(--dx) * var(--u)),calc(var(--go) * var(--u))); opacity:0; } }
+.lv-leaf { border-radius:0 100% 0 100%; background:linear-gradient(135deg,#b9e34a,#4f8f2a); animation:lv-leaf var(--d) linear calc(var(--t,0s) + var(--age,0s)) infinite; }
+.lv-leaf.petal { background:linear-gradient(135deg,#ffd3e4,#f28bb4); }
+@keyframes lv-leaf { from { transform:none; opacity:0; } 10% { opacity:.95; } 35% { transform:translate(calc(var(--dx) * .5 * var(--u)),calc(var(--dy) * .25 * var(--u))) rotate(150deg); } 65% { transform:translate(calc(var(--dx) * .45 * var(--u)),calc(var(--dy) * .65 * var(--u))) rotate(230deg); } 88% { opacity:.9; } to { transform:translate(calc(var(--dx) * var(--u)),calc(var(--dy) * var(--u))) rotate(420deg); opacity:0; } }
+.hm-scenes .live { z-index:1; transition:opacity .14s linear; }
+.hm-stage.off .live i { animation-play-state:paused; }
+#live-back { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; background:var(--tw-meadow) center 27% /cover no-repeat; }
+#live-back::after { content:''; position:absolute; inset:0; background:linear-gradient(#03163688,#15396988 50%,#071838ea); } /* the same dimming as body::before */
+#tab-den .den-live { position:absolute; z-index:-1; left:50%; width:calc(var(--h) / 2); height:var(--h); bottom:calc(var(--h) * -.502 + 26px); transform:translateX(-50%); --u:calc(var(--h) / 200); }
+#tab-den .den-stage { --h:max(min(200vw,1840px),880px); }
+@media (prefers-reduced-motion: reduce) { .live { display:none; } }
+
+/* A chest for each island (Eugene, 23 Dec 2026; tools/art/cut_chests.py). The Meadow keeps the red and gold one. */
+[data-zone=ember] { --chest-at:0%; } [data-zone=stone] { --chest-at:25%; } [data-zone=frost] { --chest-at:50%; } [data-zone=tide] { --chest-at:75%; } [data-zone=grove] { --chest-at:100%; }
+.chest-pop:is([data-zone=ember],[data-zone=stone],[data-zone=frost],[data-zone=tide],[data-zone=grove]) .chest-art,
+#home-host:is([data-zone=ember],[data-zone=stone],[data-zone=frost],[data-zone=tide],[data-zone=grove]) #btn-collect.hm-collect::before { background:url(../assets/ui/chests.webp) var(--chest-at) 0 /500% 100% no-repeat; }
+#home-host:is([data-zone=ember],[data-zone=stone],[data-zone=frost],[data-zone=tide],[data-zone=grove]) #btn-collect.hm-collect::before { width:70px; height:70px; left:-20px; }
 
 /* Sharper paintings for dense or large screens (tools/art/upscale_scenes.py): a 3x phone draws them about 1,370 px wide, more than
    the originals have. Every use reads these variables, so one switch covers the islands, the World list, the Ring and the chamber. */

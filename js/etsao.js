@@ -15,6 +15,8 @@ const now = () => performance.now();
 
 let tier = 0;
 let refreshHz = 60;
+let refreshMs = 1000 / 60;                      // the screen's own frame time (median of the last window)
+let sinceRun = 1e9, steady = false;             // screen frames since the loops last ran; a queued loop asked never to idle
 let lastInput = -1e9;
 let calm = 0, slow = 0;                         // windows in a row with headroom / over budget (one hitch never steps)
 const ring = new Float32Array(64), scratch = new Float32Array(64);
@@ -44,21 +46,31 @@ export function etsaoState() { return { tier, refreshHz, scale: renderScale(), d
 /** Tests: force a tier. */
 export function setTier(i) { tier = Math.max(0, Math.min(C().tiers.length - 1, i | 0)); }
 
-/** Run cb on a coming animation frame, paced: idleFps when idle, busyFps otherwise. Call again from cb to loop. */
-export function frame(cb) {
+/** Run cb on a coming animation frame, paced: idleFps when idle, busyFps otherwise. Call again from cb to loop.
+ *  steady: a loop somebody is watching (the Fusion Chamber's helix) keeps the busy rate; dropping it to idleFps after
+ *  three seconds without a touch read as a stutter (Eugene, 23 Dec 2026). */
+export function frame(cb, always = false) {
   queue.push(cb);
+  if (always) steady = true;
   if (!pumping) { pumping = true; requestAnimationFrame(pump); }
+}
+
+/** Is it time to run? Every n-th screen frame, counted, so the gaps are even on any screen: comparing times ran 1, 2, 1, 2
+ *  frames apart at 144 or 165 Hz. The clock only catches up after dropped frames. (Exported for the tests.) */
+export function isDue(frames, elapsed, fps, screenMs) {
+  return frames >= Math.max(1, Math.round(1000 / fps / screenMs)) || elapsed >= 1000 / fps + screenMs / 2;
 }
 
 function pump(ts) {
   const dt = lastTs ? ts - lastTs : 0;
   lastTs = ts;
-  const idle = isIdle();
+  const idle = isIdle() && !steady;
   if (!idle && dt > 0 && dt < 250) sample(dt); // idle frames are capped on purpose; a long gap is a hidden tab
   const fps = idle ? C().idleFps : busyFps();
-  const due = ts - lastRun >= 1000 / fps - 2 || !queue.length;
+  sinceRun++;
+  const due = isDue(sinceRun, ts - lastRun, fps, refreshMs) || !queue.length;
   if (due && queue.length) {
-    lastRun = ts;
+    lastRun = ts; sinceRun = 0; steady = false;
     const run = queue; queue = spare; spare = run;   // swap in place: callbacks queued now run next frame
     for (let i = 0; i < run.length; i++) run[i](ts);
     run.length = 0;
@@ -73,7 +85,9 @@ function sample(dt) {
   const n = C().windowFrames;
   for (let i = 0; i < n; i++) scratch[i] = ring[(head - n + i + ring.length) % ring.length];
   const win = scratch.subarray(0, n); win.sort();
-  const median = win[n >> 1], p90 = win[Math.floor(n * 0.9)];
+  const median = win[n >> 1];
+  if (median > 0) refreshMs = Math.max(2, Math.min(1000 / 60, median)); // slower than 60 Hz is a busy device, not the screen
+  const p90 = win[Math.floor(n * 0.9)];
   if (median > 0 && median < 10.5) refreshHz = 120; // a 90/120 Hz screen
   const budget = 1000 / busyFps();
   if (p90 > budget * C().stepDownAt) { calm = 0; if (++slow >= C().stepDownWindows && tier < C().tiers.length - 1) { tier++; slow = 0; } }

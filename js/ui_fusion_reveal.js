@@ -108,9 +108,9 @@ export function drawHelix(g, w, h, t, { colA, colB, power = 0.5, pulse = 1, band
   const cx = w / 2, span = h * .89, top = (h - span) / 2;
   const breathe = still ? 1 : 1 + .032 * pulse * Math.sin(t / 235);
   const radius = Math.min(w * .31, span * .19) * breathe;
-  const spin = still ? .45 : t * (.001 + .0024 * power);
+  const spin = still ? .45 : t * spinRate(power);
   const unit = Math.min(w * .024, span * .016);
-  const n = h < 250 ? 48 : 128;
+  const n = h < 250 ? 48 : h < 480 ? 80 : 128;
   const strands = [colA, colB].map((colour, side) => {
     const points = [];
     for (let i = 0; i <= n; i++) {
@@ -207,20 +207,23 @@ function sizeCanvas(cv) {
 // --- the small helix on the brewing screen --------------------------------------------------------------------
 /** Start the brewing helix on a canvas already in the den; it stops itself once the canvas leaves the page or its
  *  tab is hidden (the den starts it again), and runs at ETSAO's pace. */
+let miniSpin = 0; // where the last small helix had turned to, so a new parent never makes it jump
+const spinRate = power => .001 + .0024 * power; // radians a ms, as drawHelix turns
 export function runMiniHelix(cv, elements, { power = 0.2 } = {}) {
   if (cv.dataset.running) return;
   cv.dataset.running = '1';
   const [colA, colB] = elements.map(k => ELEMENTS[k]?.color || '#ffd36b');
   const colB2 = colB === colA ? (ELEMENTS[elements[1]]?.palette?.[2] || '#ffffff') : colB;
-  const still = reducedMotion(), t0 = performance.now();
+  const still = reducedMotion(), t0 = performance.now() - miniSpin / spinRate(power);
   const draw = now => {
     if (!cv.isConnected || !cv.clientWidth) { delete cv.dataset.running; return; } // gone, or on a tab nobody is looking at
     const { g, w, h } = sizeCanvas(cv);
     g.clearRect(0, 0, w, h);
+    miniSpin = (now - t0) * spinRate(power);
     drawHelix(g, w, h, now - t0, { colA, colB: colB2, power, pulse: 0.6, still });
-    if (!still) paced(draw);
+    if (!still) paced(draw, true);
   };
-  paced(draw);
+  paced(draw, true);
 }
 
 // --- the full-screen overlay: helix on Fuse, optional burst, then the card -------------------------------------

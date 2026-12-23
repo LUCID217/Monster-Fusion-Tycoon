@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Clear studio backdrop left inside creature cut-outs (Eugene, 22 Dec 2026).
+"""RETIRED 23 Dec 2026: clean_white_holes.py cleans the masters instead, so a rebuild can never bring the white back
+(this one ran on the shipped pictures, and a rebuild that morning undid it). Kept for the record; don't run it.
+
+Clear studio backdrop left inside creature cut-outs (Eugene, 22 Dec 2026).
 
 The Grok pictures were painted on white. The cutter flood-fills from the outside, so white stayed in enclosed gaps
 (between legs, inside wind-up keys, behind manes) and as a pale floor under the feet. This runs on the shipped tiers
