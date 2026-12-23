@@ -71,13 +71,20 @@ const ZONE = {
     + glow(49.5, 99, 62, 15, '#5ff0e6', 4.4) + many(10, () => bit('lv-ember rune', between(20, 80), between(92, 106), .9, .9, between(5, 9), `--dx:${n1(between(-5, 5))};--dy:${n1(between(-34, -16))}`)),
 };
 
+const made = new Map();
 const OPEN_FROM = { grove: 50, tide: 34 };
 
 /** The moving bits for one painting, or '' (reduced motion, switched off). Same scene, same layout every time. */
 export function liveHtml(scene, { fx = true } = {}) {
   if (!L().enabled || still() || !ZONE[scene]) return '';
-  seed = 7 + scene.length * 131 + scene.charCodeAt(0);
-  return sky(OPEN_FROM[scene]) + (fx ? ZONE[scene]() : '');
+  // Made once a visit: the device's speed (dense()) sets how many bits there are, and a screen that redrew every time that
+  // changed made the Fusion Chamber's monsters flash (Eugene, 23 Dec 2026).
+  const key = scene + fx;
+  if (!made.has(key)) {
+    seed = 7 + scene.length * 131 + scene.charCodeAt(0);
+    made.set(key, sky(OPEN_FROM[scene]) + (fx ? ZONE[scene]() : ''));
+  }
+  return made.get(key);
 }
 
 /** Put a scene drawn again back where it was: the layout is the same every time, so its age is all a redraw loses. */

@@ -680,6 +680,8 @@ export const CONFIG = {
     islandTapSlopPx: 8,         // a press that moves less than this is a tap, not a swipe
     islandEdgeDrag: 0.3,        // how far the first and last island follow a swipe that has nowhere to go
     // The living paintings (js/live_scene.js, Eugene 23 Dec 2026): drifting clouds and each island's own effects. Not balance.
+    // The title screen (js/ui_start.js): the first tap starts the music and the game together, where a browser needs one.
+    start: { enabled: true, fadeMs: 600 },
     live: { enabled: true, backdropFromPx: 900 }, // the backdrop beside the game moves from this window width
     // Fusion reveal (Eugene's playtest, 17 Dec 2026; js/ui_fusion_reveal.js): a glowing double helix in the parents'
     // colours, then the newborn's card with a ding and sparkles. Presentation only: the child is already made and
@@ -792,6 +794,7 @@ export const CONFIG = {
   music: {
     key: 'mft_music',           // device setting beside the save: '0' = music off (the 🔊 switch silences everything)
     volume: 0.5,                // under the game's own sounds
+    firstFadeS: 0.35,           // the first loop of a visit comes in almost at once
     fadeS: 1.4,                 // crossfade when the screen changes the loop
     rollS: 0.25,                // make_music.py ROLL
     loopS: { theme: 88.88889, fusion: 45.71429, ring: 28.23529 },

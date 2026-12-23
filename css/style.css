@@ -1804,7 +1804,9 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 .den-slot.active:not(.filled)::before { animation:den-glow 1.6s ease-in-out infinite alternate; }
 .den-slot.filled::before { opacity:.95; }
 @keyframes den-glow { from { opacity:.35; } to { opacity:1; } }
-.den-mon { position:relative; width:min(100%,280px); max-height:100%; aspect-ratio:1; filter:drop-shadow(0 10px 10px #04122c99); animation:den-in .32s cubic-bezier(.2,1.5,.4,1) both; }
+.den-mon { position:relative; width:min(100%,280px); max-height:100%; aspect-ratio:1; filter:drop-shadow(0 10px 10px #04122c99); }
+.den-mon.new { animation:den-in .32s cubic-bezier(.2,1.5,.4,1) both; } /* only a monster that has just stepped up, never a redraw */
+.den-mon.mirror image[data-art] { transform-box:fill-box; transform-origin:50% 50%; transform:scaleX(-1); } /* both parents look at the helix */
 .den-mon svg > rect { display:none; } /* the card's element pip */
 .den-mon img, .den-mon svg { width:100%; height:100%; display:block; }
 @keyframes den-in { from { transform:translateY(26px) scale(.7); opacity:0; } }
@@ -1880,6 +1882,18 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 #tab-den .den-live { position:absolute; z-index:-1; left:50%; width:calc(var(--h) / 2); height:var(--h); bottom:calc(var(--h) * -.502 + 26px); transform:translateX(-50%); --u:calc(var(--h) / 200); }
 #tab-den .den-stage { --h:max(min(200vw,1840px),880px); }
 @media (prefers-reduced-motion: reduce) { .live { display:none; } }
+
+/* The title screen. */
+#start { position:fixed; inset:0; z-index:9000; display:flex; flex-direction:column; align-items:center; justify-content:space-between; overflow:hidden; cursor:pointer; outline:none; text-align:center;
+  padding:calc(15vh + env(safe-area-inset-top)) 16px calc(13vh + env(safe-area-inset-bottom)); background:#0a1b4e var(--tw-meadow) center /cover no-repeat; transition:opacity .6s ease, transform .6s ease; -webkit-tap-highlight-color:transparent; }
+#start.gone { opacity:0; transform:scale(1.06); pointer-events:none; }
+.st-title { position:relative; font-family:var(--font-display); font-weight:900; line-height:.92; font-size:clamp(3.4rem,17vw,8rem); color:#fff2c7; letter-spacing:-.01em; text-shadow:0 3px 0 #c9772b,0 6px 0 #7a3a10,0 12px 26px #031642; }
+.st-title span { display:block; }
+.st-go { position:relative; padding:16px 38px; border-radius:22px; font:700 clamp(1.3rem,5.6vw,1.7rem) var(--font-display); color:#54260e; background:linear-gradient(#fff3ac,#ffce60 45%,#ffad35); box-shadow:inset 0 2px #fff9,0 5px 0 #b3661a,0 12px 24px #03164299; opacity:0; }
+#start.ready .st-go { opacity:1; animation:st-go 1.8s ease-in-out .4s infinite; transition:opacity .4s; }
+@keyframes st-go { 50% { transform:scale(1.045); } }
+#start:focus-visible .st-go { outline:3px solid #fff; outline-offset:4px; }
+@media (prefers-reduced-motion: reduce) { #start.ready .st-go { animation:none; } #start.gone { transform:none; } }
 
 /* A chest for each island (Eugene, 23 Dec 2026; tools/art/cut_chests.py). The Meadow keeps the red and gold one. */
 [data-zone=ember] { --chest-at:0%; } [data-zone=stone] { --chest-at:25%; } [data-zone=frost] { --chest-at:50%; } [data-zone=tide] { --chest-at:75%; } [data-zone=grove] { --chest-at:100%; }

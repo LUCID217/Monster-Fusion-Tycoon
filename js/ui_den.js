@@ -18,6 +18,8 @@ import { saveGame } from './save.js';
 import { breakPoint } from './ui_ads.js';
 import { sfx } from './music.js';
 import { liveHtml, keepTime } from './live_scene.js';
+import { mirrorInRing } from './art_facing.js';
+import { resolveCreatureArt } from './art.js';
 import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix, reducedMotion } from './ui_fusion_reveal.js';
 
 registerTab('den', render);
@@ -25,6 +27,7 @@ registerTab('den', render);
 // Den-local selection state (not saved — it's just UI).
 let pickA = null, pickB = null;
 let slotAt = 'a';        // the stand the next tapped monster goes to (tap a stand to choose it)
+const standing = { a: null, b: null }; // who the last redraw showed on each stand: only a new arrival pops in
 let trayAt = 0;          // how far along the tray is scrolled, kept when the chamber redraws
 let queuedReveal = null; // { id, isNew }: a fusion that resolved off the den plays its reveal when the den opens
 let sortBy = 'newest';   // roster sort: newest | level | tier | rarity | power
@@ -125,7 +128,14 @@ function render(panel) {
   // The two stands: a monster stands on its side of the rune circle; a tap sends it back to the tray.
   for (const [id, c] of [['a', a], ['b', b]]) {
     const el = panel.querySelector(`#den-${id}`);
-    if (c) mountArt(el.querySelector('.den-mon'), c);
+    if (c) {
+      const mon = el.querySelector('.den-mon');
+      // Parent 1 looks right and Parent 2 looks left, at the helix, whichever was picked first (Eugene, 23 Dec 2026).
+      mon.classList.toggle('mirror', mirrorInRing(resolveCreatureArt(c)?.key, id === 'a' ? 'you' : 'rival'));
+      mon.classList.toggle('new', standing[id] !== c.id);
+      mountArt(mon, c);
+    }
+    standing[id] = c?.id ?? null;
     const tap = () => {
       slotAt = id;
       if (c) { if (id === 'a') pickA = null; else pickB = null; sfx('unpick'); } else sfx('tap');

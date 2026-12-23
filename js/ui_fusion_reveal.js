@@ -223,7 +223,7 @@ export function runMiniHelix(cv, elements, { power = 0.2 } = {}) {
     drawHelix(g, w, h, now - t0, { colA, colB: colB2, power, pulse: 0.6, still });
     if (!still) paced(draw, true);
   };
-  paced(draw, true);
+  draw(performance.now()); // at once: a redrawn chamber never shows an empty frame
 }
 
 // --- the full-screen overlay: helix on Fuse, optional burst, then the card -------------------------------------

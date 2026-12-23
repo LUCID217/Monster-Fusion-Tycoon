@@ -1,8 +1,9 @@
 // ============================================================================
 // music.js — the soundtrack and the small sounds of the menus (Eugene, 23 Dec 2026).
 // Loops: assets/music/{theme,fusion,ring}.mp3, composed and rendered by tools/music/make_music.py (all our own notes).
-// The screen picks the loop (the Fusion Chamber and the Ring have their own) and the change is a crossfade. Nothing is
-// fetched before the first touch: browsers allow no sound before one, and the first download stays the same.
+// The screen picks the loop (the Fusion Chamber and the Ring have their own) and the change is a crossfade. The
+// theme is fetched and decoded as soon as the first screen is up, so it comes in the moment sound is allowed: at once where the
+// browser lets a page play, otherwise on the player's first touch (the title screen, ui_start.js).
 // Everything runs on the game's one audio context (audio.js), so the 🔊 switch and a hidden tab silence it.
 // Music on/off is a device setting beside the save (CONFIG.music.key), like mute: no save change.
 // ============================================================================
@@ -27,6 +28,7 @@ let now = null;            // { name, src, gain } playing
 let touched = false;       // the first touch has happened
 let on = storeGet(M().key) !== '0';
 let duckUntil = 0;
+let first = true;          // the first loop of the visit comes straight in
 
 export function musicOn() { return on; }
 /** For tests: what plays and what is wanted. */
@@ -53,7 +55,7 @@ function load(ctx, name) {
   if (!p && !canFetch()) return Promise.resolve(null);
   if (p) buffers.delete(name);
   else {
-    p = fetch(MUSIC_FILES[name]).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => (b ? ctx.decodeAudioData(b) : null)).catch(() => null);
+    p = fetch(MUSIC_FILES[name]).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => (b ? (ctx || quietDecoder()).decodeAudioData(b) : null)).catch(() => null);
     p.then(b => { if (!b && buffers.get(name) === p) buffers.delete(name); }); // no signal: asked for again on the next change
   }
   buffers.set(name, p);
@@ -61,6 +63,21 @@ function load(ctx, name) {
   if (loops.length > M().keepLoops) buffers.delete(loops[0]);
   return p;
 }
+
+/** Decodes before any touch: an offline context needs no permission to make sound, because it makes none. */
+function quietDecoder() { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; return new O(2, 1, 44100); }
+/** Have this screen's loop ready before it may play. */
+export function readyMusic() { if (on && !muted() && MUSIC_FILES) load(null, want).catch(() => {}); }
+
+/** May this page make sound without a touch? (An installed game or a site the player uses a lot: often. A phone's browser: no.) */
+export async function soundAllowed() {
+  const ctx = on && MUSIC_FILES && gameAudio();
+  if (!ctx) return false;
+  for (let i = 0; i < 6 && ctx.state !== 'running'; i++) await new Promise(r => setTimeout(r, 50));
+  return ctx.state === 'running';
+}
+/** The player is in (`now`: their tap, or a browser that allows sound): the loop starts. Without it, the next touch does. */
+export function beginMusic(now) { if (now) { touched = true; gameAudio(); sync(); } }
 
 function stop(fadeS) {
   if (!now) return;
@@ -85,7 +102,8 @@ async function sync() {
   src.buffer = buf; src.loop = true;
   src.loopStart = lead; src.loopEnd = lead + M().loopS[name];
   gain.gain.setValueAtTime(0, t);
-  gain.gain.setTargetAtTime(level(ctx), t, M().fadeS / 3);
+  gain.gain.setTargetAtTime(level(ctx), t, first ? M().firstFadeS / 3 : M().fadeS / 3);
+  first = false;
   src.connect(gain).connect(ctx.destination);
   src.start(t, roll);
   now = { name, src, gain };
@@ -143,8 +161,8 @@ function paintButton() {
 
 export function wireMusic() {
   document.addEventListener('click', onClick, true);
-  const first = () => { touched = true; sync(); };
-  for (const ev of ['pointerup', 'keydown', 'click']) document.addEventListener(ev, first, { once: true, capture: true });
+  const onTouch = () => { touched = true; sync(); };
+  for (const ev of ['pointerup', 'keydown', 'click']) document.addEventListener(ev, onTouch, { once: true, capture: true });
   onMuteChange(m => { if (!m) resume(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });
   window.addEventListener('online', resume);

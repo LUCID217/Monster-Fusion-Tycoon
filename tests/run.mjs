@@ -94,6 +94,9 @@ async function test(name, fn) {
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 
 const browser = await chromium.launch();
+// The title screen (js/ui_start.js) stands aside in every test but its own ({ start: true }).
+const newContext = browser.newContext.bind(browser);
+browser.newContext = async ({ start = false, ...o } = {}) => { const c = await newContext(o); if (!start) await c.addInitScript(() => { window.__mftNoStart = true; }); return c; };
 
 /** Fresh page with error capture. `init` runs before any page script. */
 async function openPage(url = BASE, { init = null, routes = null, width = 390, keepTutorial = false, keepRingTour = false, keepMoneyHints = false, devBuild = false, scale = 1, timezoneId = null, setup = null, home = false } = {}) {
@@ -12612,7 +12615,7 @@ await test('Bestiary goal: reaching it on another tab says nothing until the fus
 });
 
 // --- Playtest 23 Dec 2026: the soundtrack, the sharp pictures and the Fusion Chamber ------------------------------
-await test('soundtrack (23 Dec 2026): nothing before the first touch, a loop per screen, the 🔊 switch and Music: off silence it, the choice is kept beside the save', async () => {
+await test('soundtrack (23 Dec 2026): the theme alone is ready before the first touch and silent until it, then a loop per screen, the 🔊 switch and Music: off silence it, the choice is kept beside the save', async () => {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   const asked = [];
@@ -12620,7 +12623,8 @@ await test('soundtrack (23 Dec 2026): nothing before the first touch, a loop per
   page.on('request', listen);
   try {
     await page.goto(BASE); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(700);
-    assert(asked.length === 0, 'music was fetched before any touch: ' + asked.join(', '));
+    assert(asked.length === 1 && /theme/.test(asked[0]), 'only the theme should be fetched before a touch: ' + asked.join(', '));
+    assert(await page.evaluate(async () => (await import('/js/music.js')).musicState().playing) === null, 'nothing plays before a touch');
     for (const sel of ['#help-close', '#tut-skip']) { const b = await page.$(sel); if (b) { await b.click(); await page.waitForTimeout(150); } }
     const st = () => page.evaluate(async () => (await import('/js/music.js')).musicState());
     const plays = async want => { for (let i = 0; i < 60; i++) { if ((await st()).playing === want) return true; await page.waitForTimeout(100); } return false; };
@@ -12646,6 +12650,69 @@ await test('soundtrack (23 Dec 2026): nothing before the first touch, a loop per
   } finally { page.off('request', listen); await page.evaluate(() => localStorage.removeItem('mft_music')); }
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+await test('title screen (23 Dec 2026): the theme is ready before the tap, the tap starts music and game together, the tour waits, muted players go straight in', async () => {
+  const strict = await chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'] }), errors = [];
+  try {
+    const p = await (await strict.newContext({ viewport: { width: 412, height: 915 } })).newPage();
+    p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const st = () => p.evaluate(async () => (await import('/js/music.js')).musicState());
+    await p.goto(BASE); await p.waitForSelector('#start.ready');
+    for (let i = 0; i < 50 && !(await st()).loaded.includes('theme'); i++) await p.waitForTimeout(100);
+    await p.waitForTimeout(1200);
+    assert((await st()).loaded.includes('theme') && (await st()).playing === null, 'ready and silent before the tap: ' + JSON.stringify(await st()));
+    assert(await p.$('#start') && !(await p.$('#tut-skip')), 'the tour must wait for the title screen (it filters taps)');
+    await p.mouse.click(206, 700);
+    let on = false; for (let i = 0; i < 30 && !on; i++) { on = (await st()).playing === 'theme'; if (!on) await p.waitForTimeout(50); }
+    assert(on, 'the tap should start the theme');
+    await p.waitForSelector('#start', { state: 'detached', timeout: 4000 }); await p.waitForSelector('#tut-skip', { timeout: 4000 });
+    await p.evaluate(() => localStorage.setItem('mft_music', '0'));
+    await p.reload(); await p.waitForSelector('#start', { state: 'detached', timeout: 4000 }); // Music: off: nothing to wait for
+    const free = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+    try { // a browser that allows sound: no tap at all
+      const q = await (await free.newContext({ viewport: { width: 412, height: 915 } })).newPage(); await q.goto(BASE);
+      await q.waitForSelector('#start', { state: 'detached', timeout: 8000 });
+      let plays = false; for (let i = 0; i < 40 && !plays; i++) { plays = await q.evaluate(async () => (await import('/js/music.js')).musicState().playing) === 'theme'; if (!plays) await q.waitForTimeout(100); }
+      assert(plays, 'where sound is allowed the theme starts by itself');
+    } finally { await free.close(); }
+  } finally { await strict.close(); }
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+});
+
+await test('Fusion Chamber parents (23 Dec 2026): both look at the helix whichever way they were drawn, and a waiting pair is never redrawn', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } }), p = await ctx.newPage();
+  try {
+    await p.goto(BASE); await p.waitForSelector('#tabs .tab'); await p.waitForTimeout(400);
+    for (const sel of ['#help-close', '#tut-skip']) { const b = await p.$(sel); if (b) { await b.click(); await p.waitForTimeout(150); } }
+    const bad = await p.evaluate(async () => {
+      const { S } = await import('/js/state.js'), den = await import('/js/ui_den.js');
+      const { facingOf } = await import('/js/art_facing.js'), { resolveCreatureArt } = await import('/js/art.js'), ui = await import('/js/ui.js');
+      const cs = Object.values(S.creatures), seen = {}, out = [];
+      const base = cs[0], want = ['left', 'right', 'front'];
+      for (const element of ['ember', 'stone', 'frost', 'tide', 'grove']) for (const type of ['beast', 'wyrm', 'avian', 'crawler', 'construct']) for (const cls of ['brute', 'guardian', 'tender', 'seer', 'trickster']) {
+        const c = { ...structuredClone(base), element, type, cls, id: 'face-' + element + type + cls }, f = facingOf(resolveCreatureArt(c)?.key);
+        if (f && !seen[f]) seen[f] = c;
+      }
+      for (const f of want) if (seen[f]) { S.creatures[seen[f].id] = seen[f]; S.creatures[seen[f].id + 'b'] = { ...structuredClone(seen[f]), id: seen[f].id + 'b' }; }
+      ui.switchTab?.('den');
+      for (const a of want) for (const b of want) if (seen[a] && seen[b]) {
+        den.planPair(seen[a].id, seen[b].id + 'b'); ui.switchTab?.('den'); ui.renderActiveTab?.();
+        const m = id => document.querySelector(`#${id} .den-mon`)?.classList.contains('mirror');
+        if (m('den-a') !== (a === 'left')) out.push(`parent 1 drawn ${a}: ${m('den-a')}`);
+        if (m('den-b') !== (b === 'right')) out.push(`parent 2 drawn ${b}: ${m('den-b')}`);
+      }
+      if (Object.keys(seen).length < 2) out.push('found only ' + Object.keys(seen));
+      return out;
+    });
+    assert(!bad.length, bad.join('; '));
+    const redraws = await p.evaluate(async () => {
+      let n = 0; const o = new MutationObserver(l => { for (const m of l) for (const x of m.addedNodes) if (x.nodeType === 1 && (x.matches('.den-mon,.den-scene,.creature-card') || x.querySelector?.('.den-mon'))) n++; });
+      o.observe(document.getElementById('tab-den'), { childList: true, subtree: true });
+      await new Promise(r => setTimeout(r, 5000)); o.disconnect(); return n;
+    });
+    assert(redraws === 0, `the waiting parents were redrawn ${redraws} times in 5 s (each one is a flash)`);
+  } finally { await ctx.close(); }
 });
 
 await test('sharp pictures (23 Dec 2026): a card on a 3x phone gets a picture at least as big as its box, and no island is stretched in the World list', async () => {

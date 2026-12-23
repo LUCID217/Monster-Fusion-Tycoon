@@ -46,6 +46,7 @@ async function run(browser, name, dir, size) {
   const game = `${GAME}index.html`;
   const host = 'https://www.portal.test/game';
   const ctx = await browser.newContext({ viewport: size });
+  await ctx.addInitScript(() => { window.__mftNoStart = true; }); // straight past the title screen
   await ctx.route(`${GAME}**`, async r => {
     const path = decodeURIComponent(new URL(r.request().url()).pathname);
     const file = normalize(join(dir, path === '/' ? 'index.html' : path));

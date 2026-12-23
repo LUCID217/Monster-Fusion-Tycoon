@@ -37,7 +37,8 @@ import './ui_card.js';    // registers the showcase card into ui.js (briefs 047,
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js';
-import { wireMusic } from './music.js';   // the soundtrack and the menu sounds
+import { wireMusic, readyMusic } from './music.js';   // the soundtrack and the menu sounds
+import { openStart, startShown } from './ui_start.js'; // the title screen
 import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
 import { startBackdrop } from './live_scene.js';
 import { startEtsao } from './etsao.js';  // ETSAO core: frame-time tiers, idle capping
@@ -246,14 +247,17 @@ function boot() {
   handleShareHash(); // a #c=… share URL opens the import viewer
   const importing = handleImportHash(); // brief 085: a #import=… save code from the old address opens Import save
   // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import or a sign-in).
-  const tour = signIn => { if (!location.hash && !importing && !signIn && !S.tutorial.done) startTutorial(); };
+  // The tour waits for the title screen: it filters taps, so it must not run underneath (23 Dec 2026).
+  let enter; const entered = new Promise(r => { enter = r; });
+  const tour = async signIn => { await entered; if (!location.hash && !importing && !signIn && !S.tutorial.done) startTutorial(); };
   // A portal copy never shows the Store or sign-in (portal rules: no outside payments; portal packages 20 Dec 2026).
   if (CONFIG.accounts.enabled && !portalName()) import('./ui_store.js').then(m => tour(m.startOnline()), () => tour(false));
   else tour(false);
   startEtsao();
   startBackdrop();
   initPortal();
-  if (document.visibilityState !== 'hidden') gameplayStart(); // the first playable screen is up
+  readyMusic();
+  openStart(() => { enter(); if (document.visibilityState !== 'hidden') gameplayStart(); }); // the game is in the player's hands
   startAdsSoon({ busy: keeperBusy, pause: pauseForAd, resume: resumeAfterAd });
 }
 
@@ -261,7 +265,7 @@ function boot() {
  *  fight, a hatch, a fusion's helix or reveal, or any window open (a fight's result is one). */
 function keeperBusy() {
   const modalOpen = !document.getElementById('modal-backdrop')?.classList.contains('hidden');
-  return tutorialRunning() || !(S.tutorial && S.tutorial.done) || !!activeSpar() || isHatchOpen() || revealPhase() !== null || modalOpen;
+  return startShown() || tutorialRunning() || !(S.tutorial && S.tutorial.done) || !!activeSpar() || isHatchOpen() || revealPhase() !== null || modalOpen;
 }
 /** While an ad is up the game is paused: the tick stops and the time isn't counted (no away report for an ad). */
 setBusyScreen(keeperBusy);

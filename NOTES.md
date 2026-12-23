@@ -4,6 +4,12 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+## 2026-12-23 (midday): title screen, parents face the helix, no more flashing, floor scraps
+- Title screen (`js/ui_start.js`, `CONFIG.ui.start`): the theme is fetched and decoded before the first touch; the tap starts music and game together; skipped where sound is allowed, or when muted or Music: off. The tour and CrazyGames' gameplayStart wait for it. Tests set `window.__mftNoStart`.
+- Fusion Chamber: Parent 1 faces right, Parent 2 faces left (`mirrorInRing`, as in the Ring); `den-in` plays only for a new arrival; `liveHtml` is made once a visit (its bits followed the device speed, so the tab redrew each second: the flashing).
+- Floor scraps between legs cleared on the masters (`tools/art/clean_floor_scraps.py`). No save change.
+- For the release review: the first visit now downloads the theme (1.2 MB) without a touch; CrazyGames gets one extra tap where sound is blocked.
+
 ## Playtest 23 December 2026 (branch `mft/playtest-2026-12-23`, from `b7556d1`)
 Eugene's notes, all on the 29 Dec release. No save version change (`battle.rival` is optional and tidied on load; schema 16 has not shipped).
 - **Playtest batch 2, 23 Dec 2026 (Eugene), on `mft/playtest-2026-12-23` = PR #32. No save version change.**
