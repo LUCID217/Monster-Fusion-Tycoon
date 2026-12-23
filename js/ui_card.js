@@ -100,7 +100,7 @@ function showHi(card, url, done) {
   img.alt = '';
   layer.appendChild(img);
   img.src = url;
-  img.decode().then(() => { img.classList.add('ready'); done?.(); }, () => { img.remove(); done?.(); });
+  img.decode().then(() => { img.classList.add('ready'); layer.classList.add('has-hi'); done?.(); }, () => { img.remove(); done?.(); });
 }
 
 // --- Tilt: one shared animation loop for the cards that are moving --------------------------------------------

@@ -11482,8 +11482,12 @@ await test('element effects (Eugene 22 Dec): every monster has the new effect of
   });
   assert(r.keys === 15 && r.used === 15 && r.bad.length === 0, 'effects: ' + JSON.stringify(r));
   await page.waitForSelector('.show-card .sc-hi.ready');
-  const gap = await page.evaluate(() => { const card = document.querySelector('.show-card .sc-hi').closest('.show-card'), q = s => card.querySelector(s).getBoundingClientRect(), a = q('.sc-hi'), b = q('.sc-art image[data-key]'); return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width)); });
-  assert(gap < 3, 'the big picture is ' + gap + ' px off the small one');
+  const r2 = await page.evaluate(() => {
+    const card = document.querySelector('.show-card .sc-hi').closest('.show-card'), q = s => card.querySelector(s), a = q('.sc-hi').getBoundingClientRect(), b = q('.sc-art image[data-key]').getBoundingClientRect();
+    return { off: Math.max(Math.abs(a.left + a.width / 2 - b.left - b.width / 2), Math.abs(a.top + a.height / 2 - b.top - b.height / 2)), k: a.width / b.width, small: getComputedStyle(q('.sc-art image[data-key]')).opacity, fx: getComputedStyle(q('.sc-art image[data-fx]')).opacity };
+  });
+  assert(r2.off < 1.5 && Math.abs(r2.k - 1.0285) < 0.006, 'the sharp picture must land on the small one: ' + JSON.stringify(r2));
+  assert(r2.small === '0' && r2.fx === '1', 'one monster on the card, never two, with its effect still behind it: ' + JSON.stringify(r2));
   assert(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });

@@ -1378,8 +1378,11 @@ a { color: var(--crystal); }
 .isl-views button { min-height: 34px; padding: 3px 10px; }
 .rot-look { min-height: 44px; padding: 3px 12px; }
 .show-card.full{width:min(320px,84vw)}
-.show-card .sc-hi,.fr-pic .sc-hi{position:absolute;left:8.65%;top:12.5%;width:82.7%;height:82.7%;opacity:0;pointer-events:none}
+.show-card .sc-hi,.fr-pic .sc-hi{position:absolute;left:7.47%;top:11.32%;width:85.06%;height:85.06%;opacity:0;pointer-events:none}
 .show-card .sc-hi.ready,.fr-pic .sc-hi.ready{opacity:1}
+/* One monster, never two (Eugene, 23 Dec 2026): the quick picture goes the moment the sharp one is up. The sharp files carry about 1.4% of
+   empty edge the small ones don't (the art build never enlarges), so .sc-hi is 2.85% bigger than the small picture's box and nothing jumps. */
+.has-hi image[data-key]{opacity:0}
 .creature-card{position:relative}
 .creature-card .cc-info{position:absolute;top:3px;right:3px;width:28px;height:28px;min-height:0;padding:0;border-radius:50%;font:italic 700 .8rem Georgia,serif;color:var(--ink);background:rgba(20,12,60,.85);border:1px solid var(--rim)}
 

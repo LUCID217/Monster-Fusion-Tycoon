@@ -4,6 +4,9 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+## 2026-12-23 (14:50): one monster on a card, not two
+- The full card and the fusion reveal left the 512 px picture showing under the 1024 px one, framed about 3% differently (the art build never enlarges a master): doubled hooves on all 625, and a size jump. The small picture now goes when the sharp one is up (`.has-hi`), and `.sc-hi` is 2.85% bigger so they line up (625 pairs compared: median 0.2% off, worst 2%).
+
 ## 2026-12-23 (afternoon): no loading between screens
 - `js/warm.js`: every screen's painting, the eggs and sprites fetched and decoded from the title screen on (island paintings skipped with Save-Data). Music files kept in memory; the other loops are fetched once the first plays.
 - Decoded pictures: 72 big + 400 small (`artDelivery.decodedCache`, `decodedThumbs`; was 48 in all, so a bigger collection reloaded every visit). The idle warm covers 48 own monsters and every found species.
