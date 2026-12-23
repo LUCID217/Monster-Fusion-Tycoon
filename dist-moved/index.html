@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="0a1cedf8cf" data-no-sw="1" data-moved="1">
+<meta name="mft-build" content="c17ca6ee4b" data-no-sw="1" data-moved="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">
 <title>Monster Fusion Tycoon has moved</title>
@@ -247,18 +247,7 @@ h3 { font-size: 1rem; }
 }
 .den-slot.filled { border-style: solid; }
 .den-x { font-size: 1.6rem; color: var(--brass); }
-.fusion-progress { text-align: center; padding: 10px; }
-.fusion-bar {
-  height: 10px; border-radius: 5px; background: var(--paper-2);
-  overflow: hidden; margin: 8px auto; max-width: 380px;
-}
-.fusion-bar > div {
-  height: 100%; background: linear-gradient(90deg, var(--brass), var(--relic));
-  transition: width .3s linear;
-}
-/* Fusion reveal (js/ui_fusion_reveal.js): canvas helix, then the card. Transforms and opacity only. */
-.fusion-helix-mini { display: block; width: 100%; max-width: 260px; height: 240px; margin: 6px auto; border-radius: 14px;
-  background: radial-gradient(circle at 50% 45%, #3a2d55 0%, #140f20 80%); }
+
 #fusion-reveal { position: fixed; inset: 0; z-index: 95; /* above toasts (90): nothing spoils the result */ background: radial-gradient(circle at 50% 45%, #3a2d55 0%, #140f20 75%);
   display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; }
 #fusion-reveal .fr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -1353,10 +1342,9 @@ button.ghost .dim { color: var(--ink-dim); }
 .den-preview { background: rgba(7, 23, 50, .45); }
 .objective .obar, .statbar .track, .growth .track.xp, .dex-progress, .hb-bar { background: rgba(8, 4, 30, .55); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5); }
 .objective .obar > div, .growth .track.xp > div { background: linear-gradient(90deg, #4fd08a, #9ff5c4); }
-.statbar .track > div, .fusion-bar > div { background: linear-gradient(90deg, var(--crystal-2), var(--crystal)); }
+.statbar .track > div { background: linear-gradient(90deg, var(--crystal-2), var(--crystal)); }
 .dex-progress > div { background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
 .hb-bar > div { background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
-.fusion-bar { background: rgba(8, 4, 30, .55); }
 .hb-chest, .habitat.has-art .htag { background: rgba(7, 23, 50, .55); border: 1px solid var(--rule); }
 .away-panel { border-color: var(--rim) !important; }
 .guide { background: linear-gradient(168deg, rgba(240, 198, 106, .16), rgba(240, 198, 106, .04)), rgba(28, 20, 72, .6); border-color: var(--rim-soft); }

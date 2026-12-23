@@ -4,6 +4,11 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+## 2026-12-23 (15:30): the waiting screen for long fusions
+- `renderPending` (ui_den.js) now shows the chamber itself: both parents facing the helix and turning to light, the helix still going round, and a brass clock running down (`--left`, `--gone`, `--sec`; moved in place each tick). No timer, odds or save change.
+- Two faults from the loading work fixed: main.js fills the picture cache with `cache.add` (no network call outside net.js), and the precache test allows for the warmed paintings.
+- Idea (Eugene, after release): longer fusions or fusion requirements as a way to earn; needs its own balance brief.
+
 ## 2026-12-23 (14:50): one monster on a card, not two
 - The full card and the fusion reveal left the 512 px picture showing under the 1024 px one, framed about 3% differently (the art build never enlarges a master): doubled hooves on all 625, and a size jump. The small picture now goes when the sharp one is up (`.has-hi`), and `.sc-hi` is 2.85% bigger so they line up (625 pairs compared: median 0.2% off, worst 2%).
 

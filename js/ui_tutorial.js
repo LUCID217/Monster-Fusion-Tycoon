@@ -88,7 +88,7 @@ const STEPS = [
     base: () => S.counters.fusions, done: b => S.counters.fusions > b,
   },
   {
-    id: 'fusing', tab: 'den', target: '#tab-den .fusion-progress', tour: false,
+    id: 'fusing', tab: 'den', target: '#tab-den .fuse-wait', tour: false,
     say: 'Fusing… ✨',
     done: () => !S.pendingFusion,
   },

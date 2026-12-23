@@ -4645,7 +4645,7 @@ await test('shipped build over http (1): the service worker installs, precaches 
   const { ctx, page, errors } = await shippedOpen(base);
   try {
     assert(await swControlled(page), `the page is not controlled by the service worker: ${swWhy}`);
-    const s = await until(async () => { const v = await swState(page); return v.shells[SHELL_A] === SW_PRECACHE.length ? v : null; });
+    const s = await until(async () => { const v = await swState(page); return v.shells[SHELL_A] >= SW_PRECACHE.length ? v : null; }); // and the paintings warmed since (js/warm.js)
     assert(s, `${SHELL_A} should hold all ${SW_PRECACHE.length} precache entries`);
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).active.scriptURL);
     assert(scope === base + 'sw.js', 'worker script should be /sw.js, got ' + scope);
@@ -5132,7 +5132,7 @@ await test('shipped build over http (9): manifest hashes match the picture bytes
       await page.click(`#tabs .tab[data-tab="${t}"]`); await page.waitForTimeout(250);
       const skip = await page.$('#tut-skip'); if (skip) { await skip.click(); await page.waitForTimeout(150); } // Cinder's Ring tour on the first Ring visit
     }
-    await until(async () => (await swState(page)).shells[SHELL_A] === SW_PRECACHE.length);
+    await until(async () => (await swState(page)).shells[SHELL_A] >= SW_PRECACHE.length);
     const assets = st.log.filter(u => u.startsWith('/assets/'));
     const wrong = [];
     for (const u of assets) {
@@ -12708,6 +12708,30 @@ await test('Fusion Chamber parents (23 Dec 2026): both look at the helix whichev
     });
     assert(redraws === 0, `the waiting parents were redrawn ${redraws} times in 5 s (each one is a flash)`);
   } finally { await ctx.close(); }
+});
+
+await test('waiting for a fusion (23 Dec 2026): the chamber, both parents facing the helix, a clock that runs down in place, and the helix turns again after a visit to another screen', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { width: 390 });
+  await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'), F = await import('/js/fusion.js'), C = await import('/js/creature.js');
+    S.tutorial.done = true; S.resources.coins = 1e6; S.resources.essence = 1e5;
+    const [a, b] = [C.makeBaseCreature({ element: 'ember', type: 'crawler', cls: 'tender', rarity: 'common', seed: 5 }), C.makeBaseCreature({ element: 'tide', type: 'avian', cls: 'seer', rarity: 'common', seed: 6 })];
+    S.creatures[a.id] = a; S.creatures[b.id] = b; F.startFusion(a.id, b.id);
+    S.pendingFusion.startedAt = Date.now() - 60000; S.pendingFusion.resolveAt = Date.now() + 65500;
+  });
+  await page.click('#tabs .tab[data-tab="den"]'); await page.waitForTimeout(400);
+  const look = () => page.evaluate(async () => {
+    const { mirrorInRing } = await import('/js/art_facing.js'), t = document.querySelector('#tab-den'), w = t.querySelector('.fusion-progress'), key = id => t.querySelector(`#${id} image[data-key]`)?.dataset.key;
+    window.__w = window.__w || w;
+    return { same: w === window.__w, text: t.querySelector('.fusion-left').textContent, left: Number(w.style.getPropertyValue('--left')), run: t.querySelector('.fusion-helix-mini').dataset.running,
+      face: ['den-a', 'den-b'].every((id, i) => key(id) && t.querySelector(`#${id} .den-mon`).classList.contains('mirror') === mirrorInRing(key(id), i ? 'rival' : 'you')), clock: !!t.querySelector('.fuse-clock .fc-hand'), fits: document.documentElement.scrollWidth <= innerWidth };
+  });
+  const a = await look(); await page.waitForTimeout(3100); const b = await look();
+  assert(a.clock && a.face && a.fits && a.run && /^1:0[4-6]$/.test(a.text) && a.left > .45 && a.left < .55, 'the waiting screen: ' + JSON.stringify(a));
+  assert(b.same && b.left < a.left && b.text !== a.text, 'the clock should run down without a rebuild: ' + JSON.stringify([a, b]));
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(400); await page.click('#tabs .tab[data-tab="den"]'); await page.waitForTimeout(200);
+  assert((await look()).run, 'back on the screen, the helix should turn');
+  assert(!errors.length, errors.join(' | ')); await ctx.close();
 });
 
 await test('sharp pictures (23 Dec 2026): a card on a 3x phone gets a picture at least as big as its box, and no island is stretched in the World list', async () => {

@@ -27,7 +27,7 @@ registerTab('den', render);
 document.getElementById('tab-den')?.addEventListener('tabshown', e => {
   const p = e.currentTarget, cv = p.querySelector('.den-core');
   keepTime(p.querySelector('.den-live'));
-  if (cv) turnHelix(cv);
+  if (cv && !S.pendingFusion) turnHelix(cv); // the waiting screen starts its own
 });
 
 // Den-local selection state (not saved — it's just UI).
@@ -289,31 +289,69 @@ export function previewHtml(a, b) {
   </div>`;
 }
 
+// The waiting screen (Eugene, 23 Dec 2026): the same chamber, both parents turning into light, the helix still going round between
+// them, and a brass clock whose golden time runs out. Built once a fusion; the 1 s tick only moves the clock.
+const TICKS = Array.from({ length: 12 }, (_, i) => `<path d="M50 ${i % 3 ? 14.5 : 13} V${i % 3 ? 17.5 : 19}" transform="rotate(${i * 30} 50 50)" stroke-width="${i % 3 ? 1.4 : 2.4}"/>`).join('');
+const clockHtml = () => `<svg class="fuse-clock" viewBox="0 0 100 100" aria-hidden="true">
+  <defs><linearGradient id="fc-rim" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff3b4"/><stop offset=".45" stop-color="#f2b545"/><stop offset="1" stop-color="#9a5418"/></linearGradient>
+    <radialGradient id="fc-face" cx=".4" cy=".32" r=".8"><stop offset="0" stop-color="#2b5a9c"/><stop offset="1" stop-color="#0a1f4a"/></radialGradient></defs>
+  <circle cx="50" cy="50" r="48" fill="#3a1c0c"/><circle cx="50" cy="50" r="46.5" fill="url(#fc-rim)"/><circle cx="50" cy="50" r="40" fill="#6b3513"/><circle cx="50" cy="50" r="38.5" fill="url(#fc-face)"/>
+  <circle class="fc-left" cx="50" cy="50" r="15.5" pathLength="100" transform="rotate(-90 50 50)"/>
+  <g stroke="#ffe6a6" stroke-linecap="round">${TICKS}</g>
+  <g class="fc-sec"><path d="M50 56 V17" stroke="#7ff3e6" stroke-width="1.6" stroke-linecap="round"/></g>
+  <g class="fc-hand"><path d="M50 57 L46.6 48 L50 20 L53.4 48 Z" fill="#fff6d4" stroke="#7a3a10" stroke-width="1.2" stroke-linejoin="round"/></g>
+  <circle cx="50" cy="50" r="4.6" fill="url(#fc-rim)" stroke="#6b3513"/></svg>`;
+const clockText = ms => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, two = n => String(n).padStart(2, '0'); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
+
+/** The clock and the parents' glow for `remaining` of `total` ms. The hand and the gold glide towards the next second. */
+function setClock(el, remaining, total) {
+  const left = total > 0 ? Math.max(0, Math.min(1, remaining / total)) : 0, next = total > 0 ? Math.max(0, Math.min(1, (remaining - 1000) / total)) : 0;
+  el.style.setProperty('--left', next.toFixed(4));
+  el.style.setProperty('--gone', (1 - left).toFixed(3));
+  el.style.setProperty('--sec', String(-Math.ceil(remaining / 1000)));
+  el.querySelector('.fusion-left').textContent = clockText(remaining);
+}
+
 function renderPending(panel) {
-  const p = S.pendingFusion;
+  const p = S.pendingFusion, a = p.parentSnapshotA, b = p.parentSnapshotB;
   // startedAt is persisted by startFusion; fall back for saves from before it was.
   const total = p.resolveAt - (p.startedAt ?? (p.startedAt = Date.now()));
   const remaining = Math.max(0, p.resolveAt - Date.now());
-  const pct = total > 0 ? 100 * (1 - remaining / total) : 100;
-  // The den re-renders every tick: update the brewing screen in place so its helix keeps spinning.
+  const spin = cv => runMiniHelix(cv, [a.element, b.element], { power: 1 });
+  // The den re-renders every tick: update the waiting screen in place so its helix keeps spinning.
   const live = panel.querySelector('.fusion-progress[data-seed]');
   if (live && live.dataset.seed === String(p.childSeed)) {
-    live.querySelector('.fusion-bar > div').style.width = `${pct.toFixed(1)}%`;
-    live.querySelector('.fusion-left').textContent = `${Math.ceil(remaining / 1000)}s remaining`;
+    setClock(live, remaining, total);
     const mini = live.querySelector('.fusion-helix-mini');
-    if (mini && !mini.dataset.running && !reducedMotion()) runMiniHelix(mini, [p.parentSnapshotA.element, p.parentSnapshotB.element]); // back on this tab
+    if (mini && !mini.dataset.running && !reducedMotion()) spin(mini); // back on this tab
     return;
   }
+  const stand = (id, c, n) => `<div class="den-slot filled" id="den-${id}" aria-label="Parent ${n}: ${esc(displayName(c))}"><div class="den-mon"></div></div>`;
   panel.innerHTML = `
-    <div class="den-scene fusing"><div class="section fusion-progress" data-seed="${esc(String(p.childSeed))}">
-      <h2>🔮 Fusion in progress…</h2>
-      <div class="dim">${esc(displayName(p.parentSnapshotA))} × ${esc(displayName(p.parentSnapshotB))}</div>
-      ${revealEnabled() ? '<canvas class="fusion-helix-mini" aria-hidden="true"></canvas>' : ''}
-      <div class="fusion-bar"><div style="width:${pct.toFixed(1)}%"></div></div>
-      <div class="num dim fusion-left">${Math.ceil(remaining / 1000)}s remaining</div>
-    </div></div>`;
-  const cv = panel.querySelector('.fusion-helix-mini');
-  if (cv) runMiniHelix(cv, [p.parentSnapshotA.element, p.parentSnapshotB.element]);
+    <div class="den-scene fusing fusion-progress" data-seed="${esc(String(p.childSeed))}">
+      <h2 class="den-title"><i class="tw-icon" data-tab="den"></i> Fusion Chamber</h2>
+      <div class="den-stage ready">
+        <div class="live den-live" aria-hidden="true">${liveHtml('fusion')}</div>
+        ${stand('a', a, 1)}
+        <div class="den-x" aria-hidden="true"><canvas class="den-core fusion-helix-mini"></canvas></div>
+        ${stand('b', b, 2)}
+      </div>
+      <div class="den-result fuse-wait">
+        ${clockHtml()}
+        <div><div class="fw-title">A new monster is forming</div>
+          <div class="fusion-left num" role="timer"></div>
+          <div class="dim">${esc(displayName(a))} × ${esc(displayName(b))}</div></div>
+      </div>
+    </div>`;
+  keepTime(panel.querySelector('.den-live'));
+  for (const [id, c] of [['a', a], ['b', b]]) {
+    const mon = panel.querySelector(`#den-${id} .den-mon`);
+    mon.classList.toggle('mirror', mirrorInRing(resolveCreatureArt(c)?.key, id === 'a' ? 'you' : 'rival'));
+    mountArt(mon, c);
+  }
+  standing.a = standing.b = null; // whoever is picked next steps up afresh
+  setClock(panel.querySelector('.fusion-progress'), remaining, total);
+  spin(panel.querySelector('.fusion-helix-mini'));
   // main.js's tick calls tryResolveFusion(); reveal happens on next render.
 }
 

@@ -390,7 +390,8 @@ function registerOfflineCache() {
   // browser's own cache), or each would be asked for again when its screen first opens (23 Dec 2026).
   if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', async () => {
     await warmSoon();
-    for (const url of warmedPictures()) await fetch(url).then(r => r.blob()).catch(() => {});
+    const art = await caches.open('mft-art'); // tools/sw.template.js ART
+    for (const url of warmedPictures()) await art.add(url).catch(() => {});
   }, { once: true });
   navigator.serviceWorker.register(new URL('sw.js', location.href).href).catch(() => { /* offline cache is optional */ });
 }
