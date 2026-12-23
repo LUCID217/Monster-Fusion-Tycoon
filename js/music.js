@@ -80,7 +80,7 @@ function load(ctx, name) {
 /** Decodes before any touch: an offline context needs no permission to make sound, because it makes none. */
 function quietDecoder() { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; return new O(2, 1, 44100); }
 /** Have this screen's loop ready before it may play. */
-export function readyMusic() { if (on && !muted() && MUSIC_FILES) load(null, want).catch(() => {}); }
+export function readyMusic() { if (!navigator.connection?.saveData && on && !muted() && MUSIC_FILES) load(null, want).catch(() => {}); }
 
 /** May this page make sound without a touch? (An installed game or a site the player uses a lot: often. A phone's browser: no.) */
 export async function soundAllowed() {

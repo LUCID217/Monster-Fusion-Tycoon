@@ -816,6 +816,9 @@ export const CONFIG = {
     nodePool: 80,               // drawn art nodes kept for reuse when a tab re-renders (one per creature card)
     decodedCache: 72,           // decoded 512px pictures kept in memory by URL, so a re-mount is instant
     decodedThumbs: 400,         // the same for 128px ones (the whole Book is 375; about 64 KB each)
+    // A phone with little memory (or one that won't say, such as an iPhone) holds fewer pictures ready, so the browser has no
+    // reason to reload the tab; a screen may show the loading shape for a moment instead (review 23 Dec M2).
+    lowMemoryGb: 4, low: { decodedCache: 24, decodedThumbs: 160, warmMax: 16 },
     decodeTimeoutMs: 3000,      // brief 043: warming stops waiting on a picture download stalled this long; a card keeps the loading shape until its bytes arrive
     retryMs: [2000, 5000, 15000], // brief 039/043: a picture that failed to load is asked for again after each wait, then at the last wait while on screen; at once when back online or the tab is shown again
     warmMax: 48,                // brief 041: at idle, decode the pictures of up to this many of the keeper's own creatures (newest first)

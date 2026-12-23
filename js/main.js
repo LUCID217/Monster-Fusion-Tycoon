@@ -219,20 +219,25 @@ function boot() {
 
   // Sandboxed viewers / private mode can't persist — play works, saving won't.
   // Say so loudly instead of losing progress silently.
+  // The words wait for the title screen to go: a toast under it was over before anyone could read it (review 23 Dec M1).
   if (!storageOk()) {
     document.getElementById('btn-save').textContent = '⚠️ Saving unavailable';
     document.getElementById('btn-save').title = 'Saving unavailable here';
-    toast('⚠️ This viewer can\'t save progress. The game is fully playable, ' +
-      'but download the file and open it in a browser to keep your menagerie.', 'bad');
-  } else if (savingOffReason()) {
-    // Brief 035: the save here can't be used by this page, so it is kept untouched and nothing saves.
-    showSavingOff();
-  } else if (transferDone) {
-    sayTransferDone(transferDone);
-  } else if (savedBackupKey()) {
-    toast('⚠️ Your old save couldn\'t be read, so a fresh game has started. ' +
-      'A copy of the old save is kept safely in this browser.', 'bad');
   }
+  const saySaveNews = () => {
+    if (!storageOk()) {
+      toast('⚠️ This viewer can\'t save progress. The game is fully playable, ' +
+        'but download the file and open it in a browser to keep your menagerie.', 'bad');
+    } else if (savingOffReason()) {
+      // Brief 035: the save here can't be used by this page, so it is kept untouched and nothing saves.
+      showSavingOff();
+    } else if (transferDone) {
+      sayTransferDone(transferDone);
+    } else if (savedBackupKey()) {
+      toast('⚠️ Your old save couldn\'t be read, so a fresh game has started. ' +
+        'A copy of the old save is kept safely in this browser.', 'bad');
+    }
+  };
 
   mountCurrencyIcons();
   wireMute();
@@ -259,7 +264,7 @@ function boot() {
   initPortal();
   readyMusic();
   warmScreens(); // every screen's painting, eggs and sprites, from the title screen on
-  openStart(() => { enter(); if (document.visibilityState !== 'hidden') gameplayStart(); }); // the game is in the player's hands
+  openStart(() => { enter(); saySaveNews(); if (document.visibilityState !== 'hidden') gameplayStart(); }); // the game is in the player's hands
   startAdsSoon({ busy: keeperBusy, pause: pauseForAd, resume: resumeAfterAd });
 }
 

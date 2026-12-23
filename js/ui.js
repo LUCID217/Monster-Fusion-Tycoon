@@ -15,6 +15,7 @@ import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic, perMin, ban
 import { generationOf, lineageRecord } from './lineage.js';
 import { isFavourite, setFavourite } from './favourite.js';
 import { saveGame } from './save.js';
+import { artLimit } from './warm.js';
 import { iconize, stripEmoji, icon } from './ui_icons.js'; // launch fixes M3: a patched text gets its icons at once
 const HAS_EMOJI = /\p{Extended_Pictographic}/u;
 
@@ -367,7 +368,7 @@ const lruTouch = (map, k, v, max) => { map.delete(k); map.set(k, v); while (map.
 const isThumb = url => url.includes('/128/');
 function touchDecoded(url, p) {
   decodedImages.delete(url); decodedImages.set(url, p);
-  const small = isThumb(url), max = small ? CONFIG.artDelivery.decodedThumbs : CONFIG.artDelivery.decodedCache;
+  const small = isThumb(url), max = small ? artLimit('decodedThumbs') : artLimit('decodedCache');
   let n = 0; for (const u of decodedImages.keys()) if (isThumb(u) === small) n++;
   if (n > max) for (const u of decodedImages.keys()) if (isThumb(u) === small) { decodedImages.delete(u); break; }
 }
@@ -664,7 +665,7 @@ function cardArtSize() {
  * Pictures that failed or are waiting to retry are left to brief 039's retry. Resolves with how many were warmed;
  * never rejects. generateCreatureArt() stays the single async art boundary.
  */
-export async function warmArt(creatures, { thumb = false, max = CONFIG.artDelivery.warmMax } = {}) {
+export async function warmArt(creatures, { thumb = false, max = artLimit('warmMax') } = {}) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
   const size = thumb ? 128 : cardArtSize();
   const list = creatures.filter(c => !failedArt.has(poolId(c, thumb))).slice(0, Math.max(0, max));
@@ -688,7 +689,7 @@ export function setDexWarmList(fn) { dexWarmList = fn; }
 export function warmedPictures() { return [...decodedImages].filter(([u, p]) => p.ready && u.includes('/creatures/')).map(([u]) => u); }
 
 let warmQueued = false;
-/** At the next idle moment: warm the keeper's own creatures, newest first (up to CONFIG.artDelivery.warmMax), then
+/** At the next idle moment: warm the keeper's own creatures, newest first (up to artLimit('warmMax')), then
  *  every found species in the Book (small pictures, with a limit of their own). Calls while one is queued are merged. Resolves when the warm is done. */
 export function warmSoon() {
   if (warmQueued) return warmQueued;
@@ -697,7 +698,7 @@ export function warmSoon() {
       warmQueued = false;
       await warmArt(Object.values(S.creatures).reverse());
       // A few at a time, the open page first, so a full Book never floods the connection.
-      const book = dexWarmList ? dexWarmList().slice(0, CONFIG.artDelivery.decodedThumbs) : [];
+      const book = dexWarmList ? dexWarmList().slice(0, artLimit('decodedThumbs')) : [];
       for (let i = 0; i < book.length; i += 25) await warmArt(book.slice(i, i + 25), { thumb: true });
       done();
     };

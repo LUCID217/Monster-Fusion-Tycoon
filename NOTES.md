@@ -4,6 +4,10 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+
+## Release review fixes 2026-12-23 (evening)
+Fresh review of feb456b: merge yes, 0 Critical/High (328 tests with MFT_RELEASE=1). Fixed before the merge: M1 save warnings wait until the title screen has gone; M2 phones with 4 GB or less, or that don't say (iPhone), hold fewer pictures ready (`CONFIG.artDelivery.low`, `js/warm.js` lowMemory/artLimit); L1 Save-Data skips the early theme download. No save change.
+
 ## 2026-12-23 (17:15): iPhone sound
 - `js/audio.js`: Safari's "interrupted" state (a call, the lock screen) resumes like "suspended", and any tap brings the sound back. Other browsers never report that state, so nothing changes for them. Shown with a simulated interruption, not a real call.
 

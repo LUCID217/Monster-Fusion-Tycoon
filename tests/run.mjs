@@ -2486,6 +2486,33 @@ await test('brief 041 5b: with a seeded save, after idle, the first Den visit sh
   await ctx.close();
 });
 
+await test('review 23 Dec M1: a save that could not be read is said after the title screen goes, not under it', async () => {
+  const ctx = await browser.newContext({ start: true, viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  await p.addInitScript(() => { if (!localStorage.getItem('mft_save.seeded')) { localStorage.setItem('mft_save.seeded', '1'); localStorage.setItem('mft_save', '{broken'); } });
+  await p.goto(BASE);
+  await p.waitForSelector('#start.ready'); await p.waitForTimeout(5000);
+  const said = () => p.evaluate(() => /couldn.t be read/.test(document.body.innerText));
+  assert(!(await said()), 'the news was used up under the title');
+  await p.mouse.click(195, 600);
+  await p.waitForFunction(() => /couldn.t be read/.test(document.body.innerText), null, { timeout: 3000 });
+  await ctx.close();
+});
+
+await test('review 23 Dec M2: a phone with little memory, or an iPhone that will not say, holds fewer pictures ready', async () => {
+  const run = async (mem, touch) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch });
+    const p = await ctx.newPage();
+    await p.addInitScript(m => { window.__mftNoStart = true; Object.defineProperty(navigator, 'deviceMemory', { get: () => m, configurable: true }); }, mem);
+    await p.goto(BASE);
+    const r = await p.evaluate(async () => { const w = await import('/js/warm.js'); await w.warmScreens(); return { cache: w.artLimit('decodedCache'), held: w.warmCount() }; });
+    await ctx.close(); return r;
+  };
+  const big = await run(8, true), small = await run(4, true), quiet = await run(undefined, true), pc = await run(undefined, false);
+  assert(big.cache === 72 && pc.cache === 72, `roomy devices keep the full cache: ${JSON.stringify({ big, pc })}`);
+  assert(small.cache === 24 && quiet.cache === 24 && small.held < big.held, `small: ${JSON.stringify({ small, quiet, big })}`);
+});
+
 await test('brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the Dex page it opens on is warmed as 128px thumbnails (3x, a species seen but not owned)', async () => {
   // Report 059 P3: at 3x cards use the 256px file, so only the Dex warm can ready the 128px one; the species is not owned.
   const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
