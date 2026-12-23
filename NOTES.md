@@ -4,6 +4,9 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+## 2026-12-23 (17:15): iPhone sound
+- `js/audio.js`: Safari's "interrupted" state (a call, the lock screen) resumes like "suspended", and any tap brings the sound back. Other browsers never report that state, so nothing changes for them. Shown with a simulated interruption, not a real call.
+
 ## 2026-12-23 (16:00): rarity from both parents (ADR 0025, Eugene's yes)
 - `CONFIG.rarity.fusion` rows by the middle of the two parents; `rarityStepOdds` is gone, one source `rarityOdds`. The outcome says "Chance to stay <rarity>" when a rare or better parent meets a weaker one.
 - Safari engine walk: `tools/ios/walk.mjs`, clean on every main screen (title, music, reveal, cards, World, sideways).

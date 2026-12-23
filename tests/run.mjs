@@ -12759,6 +12759,23 @@ await test('rarity comes from both parents (ADR 0025): a mythic and a common alm
   assert(!bad.length, bad.join('; ')); assert(!errors.length, errors.join(' | ')); await ctx.close();
 });
 
+await test('iPhone sound (23 Dec 2026): after Safari\'s "interrupted" (a call, the lock screen) any tap resumes the sound; a running sound is never touched, and mute still wins', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } }), page = await ctx.newPage();
+  try {
+    await page.addInitScript(() => { const A = window.AudioContext; window.__ac = []; window.AudioContext = class extends A { constructor(...a) { super(...a); this.resumes = 0; window.__ac.push(this); } get state() { return this.int ? 'interrupted' : super.state; } resume() { this.resumes++; this.int = false; return super.resume(); } }; });
+    await page.goto(BASE); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(400);
+    for (const sel of ['#help-close', '#tut-skip']) { const b = await page.$(sel); if (b) { await b.click(); await page.waitForTimeout(150); } }
+    await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(700);
+    const tap = () => page.evaluate(() => { document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return [window.__ac[0].state, window.__ac[0].resumes]; });
+    await page.evaluate(() => { window.__ac[0].resumes = 0; });
+    assert(JSON.stringify(await tap()) === '["running",0]', 'a running sound was touched: ' + JSON.stringify(await tap()));
+    await page.evaluate(() => { window.__ac[0].int = true; });
+    const back = await tap(); assert(back[0] !== 'interrupted' && back[1] === 1, 'a tap after an interruption should resume: ' + JSON.stringify(back));
+    await page.click('#btn-mute'); await page.evaluate(() => { window.__ac[0].resumes = 0; window.__ac[0].int = true; });
+    assert((await tap())[1] === 0, 'a muted game must stay silent');
+  } finally { await ctx.close(); }
+});
+
 await test('sharp pictures (23 Dec 2026): a card on a 3x phone gets a picture at least as big as its box, and no island is stretched in the World list', async () => {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 3 }), p = await ctx.newPage();
   try {

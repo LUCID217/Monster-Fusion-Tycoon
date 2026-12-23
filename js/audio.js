@@ -25,7 +25,8 @@ export function gameAudio() {
   if (!CONFIG.ui.fusionReveal.sound || muted() || document.visibilityState === 'hidden') return null;
   try {
     if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; actx = new A(); outs.set(actx, bus(actx)); }
-    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    // 'interrupted' is Safari's own state (iPhone: a call, the lock screen); no other browser reports it.
+    if (actx.state === 'suspended' || actx.state === 'interrupted') actx.resume().catch(() => {});
     return actx;
   } catch { return null; }
 }
@@ -33,6 +34,8 @@ export function gameAudio() {
 const quiet = () => { if (actx && (muted() || document.visibilityState === 'hidden')) actx.suspend().catch(() => {}); };
 onMuteChange(quiet);
 document.addEventListener('visibilitychange', quiet);
+// iPhone only: after a call or the lock screen, any tap brings the sound back (not just the buttons that make one).
+document.addEventListener('pointerup', () => { if (actx && actx.state === 'interrupted') gameAudio(); }, true);
 export function tone(ctx, freq, at, len, peak, type = 'sine') {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.value = freq;
