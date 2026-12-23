@@ -4,6 +4,12 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+## 2026-12-23 (afternoon): no loading between screens
+- `js/warm.js`: every screen's painting, the eggs and sprites fetched and decoded from the title screen on (island paintings skipped with Save-Data). Music files kept in memory; the other loops are fetched once the first plays.
+- Decoded pictures: 72 big + 400 small (`artDelivery.decodedCache`, `decodedThumbs`; was 48 in all, so a bigger collection reloaded every visit). The idle warm covers 48 own monsters and every found species.
+- `switchTab` keeps a built screen and patches it like a tick (`show`), `repaintShown()` puts pictures back before the first frame, `tabshown` restarts the clouds and helix. A late picture eases in; the loading block waits a third of a second.
+- For the release review: memory on low-end phones, and about 3 MB fetched in the background on a first visit.
+
 ## 2026-12-23 (midday): title screen, parents face the helix, no more flashing, floor scraps
 - Title screen (`js/ui_start.js`, `CONFIG.ui.start`): the theme is fetched and decoded before the first touch; the tap starts music and game together; skipped where sound is allowed, or when muted or Music: off. The tour and CrazyGames' gameplayStart wait for it. Tests set `window.__mftNoStart`.
 - Fusion Chamber: Parent 1 faces right, Parent 2 faces left (`mirrorInRing`, as in the Ring); `den-in` plays only for a new arrival; `liveHtml` is made once a visit (its bits followed the device speed, so the tab redrew each second: the flashing).

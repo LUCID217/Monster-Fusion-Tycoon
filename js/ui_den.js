@@ -23,6 +23,12 @@ import { resolveCreatureArt } from './art.js';
 import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix, reducedMotion } from './ui_fusion_reveal.js';
 
 registerTab('den', render);
+// Back on this screen without a redraw: the clouds carry on, the helix turns again, and nobody on a stand pops in twice.
+document.getElementById('tab-den')?.addEventListener('tabshown', e => {
+  const p = e.currentTarget, cv = p.querySelector('.den-core');
+  keepTime(p.querySelector('.den-live'));
+  if (cv) turnHelix(cv);
+});
 
 // Den-local selection state (not saved — it's just UI).
 let pickA = null, pickB = null;
@@ -53,6 +59,11 @@ const canPick = id => !!S.creatures[id] && !isFavourite(S.creatures[id]);
 /** Put two parents in the Fusion Chamber's slots, ready to review (the Bestiary goal). Never starts the fusion. */
 export function planPair(aId, bId) {
   pickA = aId; pickB = bId;
+}
+
+function turnHelix(cv) {
+  const a = S.creatures[pickA], b = S.creatures[pickB];
+  runMiniHelix(cv, [a?.element, b?.element], { power: a && b ? 0.75 : a || b ? 0.35 : 0.12 });
 }
 
 function render(panel) {
@@ -133,6 +144,7 @@ function render(panel) {
       // Parent 1 looks right and Parent 2 looks left, at the helix, whichever was picked first (Eugene, 23 Dec 2026).
       mon.classList.toggle('mirror', mirrorInRing(resolveCreatureArt(c)?.key, id === 'a' ? 'you' : 'rival'));
       mon.classList.toggle('new', standing[id] !== c.id);
+      mon.addEventListener('animationend', () => mon.classList.remove('new'), { once: true });
       mountArt(mon, c);
     }
     standing[id] = c?.id ?? null;
@@ -145,7 +157,7 @@ function render(panel) {
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } });
   }
   // The core between them: the helix, in the colours of whoever is standing there.
-  runMiniHelix(panel.querySelector('.den-core'), [a?.element, b?.element], { power: a && b ? 0.75 : a || b ? 0.35 : 0.12 });
+  turnHelix(panel.querySelector('.den-core'));
 
   // The tray: every monster, side by side.
   const grid = panel.querySelector('#den-roster');

@@ -38,6 +38,7 @@ import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js';
 import { wireMusic, readyMusic } from './music.js';   // the soundtrack and the menu sounds
+import { warmScreens } from './warm.js';
 import { openStart, startShown } from './ui_start.js'; // the title screen
 import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
 import { startBackdrop } from './live_scene.js';
@@ -257,6 +258,7 @@ function boot() {
   startBackdrop();
   initPortal();
   readyMusic();
+  warmScreens(); // every screen's painting, eggs and sprites, from the title screen on
   openStart(() => { enter(); if (document.visibilityState !== 'hidden') gameplayStart(); }); // the game is in the player's hands
   startAdsSoon({ busy: keeperBusy, pause: pauseForAd, resume: resumeAfterAd });
 }

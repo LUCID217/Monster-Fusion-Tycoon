@@ -464,7 +464,12 @@ h3 { font-size: 1rem; }
   content: ''; position: absolute; right: 7%; bottom: 7%; width: 28%; height: 28%; max-width: 22px; max-height: 22px; opacity: .8;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%237d7190'%3E%3Crect x='3' y='15' width='4' height='6' rx='1'/%3E%3Crect x='10' y='10' width='4' height='11' rx='1'/%3E%3Crect x='17' y='5' width='4' height='16' rx='1'/%3E%3C/g%3E%3Cpath d='M3 3l18 18' stroke='%23e0475f' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-@media (prefers-reduced-motion: reduce) { .art-loading { animation: none; background-image: none; } }
+/* Eugene, 23 Dec 2026: a short wait shows nothing at all (the block only appears after a third of a second), and a late picture eases in. */
+.art-loading:not(.dex-cell, .tut-cinder, .art-nosignal) { animation: artwait .25s .35s both, artshimmer 1.4s ease-in-out infinite; }
+@keyframes artwait { from { opacity: 0; } to { opacity: 1; } }
+.art-late > * { animation: artlate .24s ease-out both; }
+@keyframes artlate { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .art-loading, .art-loading:not(.dex-cell, .tut-cinder, .art-nosignal) { animation: none; background-image: none; } .art-late > * { animation: none; } }
 /* Storybook Dex (brief 046, dev-kit prototype): each element is a strip of pages turned by swipe, drag, arrows or keys. */
 .dex-book { padding-bottom: 8px; }
 .dex-pagebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }

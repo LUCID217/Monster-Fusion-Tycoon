@@ -52,8 +52,11 @@ export function switchTab(name) {
     b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('#main .panel').forEach(p =>
     p.classList.toggle('active', p.id === `tab-${name}`));
-  renderActiveTab();
+  const panel = document.getElementById(`tab-${name}`);
+  renderActiveTab({ show: true });
   window.scrollTo(0, tabScroll[name] || 0); // no 'instant' behaviour: Chrome 89 refuses that value
+  repaintShown(panel);
+  panel?.dispatchEvent(new CustomEvent('tabshown')); // a screen restarts what stops while it is hidden
 }
 
 
@@ -223,10 +226,12 @@ function releasedInView(panel) {
 
 /** Re-render only the visible tab. The 1 s tick passes { tick: true }: then unchanged markup is kept (see tabHTML). */
 export function renderActiveTab(opts) {
-  let tick = !!(opts && opts.tick === true);
+  // `show`: the player came back to a screen. It is still built, so only what changed is patched, as on a tick (23 Dec 2026).
+  const show = !!(opts && opts.show === true);
+  let tick = show || !!(opts && opts.tick === true);
   const panel = document.getElementById(`tab-${activeTab}`);
   if (!panel) return;
-  if (tick && releasedInView(panel)) tick = false; // see releasedInView
+  if (tick && !show && releasedInView(panel)) tick = false; // see releasedInView
   if (pressesInPanel.size) { renderWaiting = true; return; } // brief 072: never rebuild under a finger
   // Don't clobber a text field the player is typing in (import box, etc.) —
   // the periodic tick re-render would wipe their input mid-keystroke.
@@ -358,6 +363,14 @@ const arriving = new Map(); // brief 054: a download still coming (its arrival p
 const STILL_COMING = Symbol('still coming'); // decodeImage(): the decode timeout passed before the download ended
 
 const lruTouch = (map, k, v, max) => { map.delete(k); map.set(k, v); while (map.size > max) map.delete(map.keys().next().value); };
+// Decoded pictures: small ones (64 KB each) and big ones (1 MB) have a limit each, so the whole Book never pushes out a monster.
+const isThumb = url => url.includes('/128/');
+function touchDecoded(url, p) {
+  decodedImages.delete(url); decodedImages.set(url, p);
+  const small = isThumb(url), max = small ? CONFIG.artDelivery.decodedThumbs : CONFIG.artDelivery.decodedCache;
+  let n = 0; for (const u of decodedImages.keys()) if (isThumb(u) === small) n++;
+  if (n > max) for (const u of decodedImages.keys()) if (isThumb(u) === small) { decodedImages.delete(u); break; }
+}
 // Creature id when it has one; Dex cells and lineage snapshots (no id) by their art identity instead.
 const poolId = (creature, thumb) => `${creature.id ?? artKey(creature, 0)}|${thumb ? 1 : 0}`;
 
@@ -393,7 +406,7 @@ function decodeImage(url) {
     const stalled = new Promise(ok => setTimeout(() => ok(STILL_COMING), CONFIG.artDelivery.decodeTimeoutMs));
     p = Promise.race([arrival, stalled]).then(how => how === STILL_COMING ? coming : how);
   }
-  lruTouch(decodedImages, url, p, CONFIG.artDelivery.decodedCache);
+  touchDecoded(url, p);
   return p;
 }
 
@@ -486,6 +499,9 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryAllNow(); });
 }
 
+/** A picture that came late eases in instead of popping. */
+function fadeIn(el) { el.classList.add('art-late'); setTimeout(() => el.classList.remove('art-late'), 260); }
+
 /** Put drawn art into its box and remember the node for reuse. */
 function showArt(el, creature, thumb, size, svg) {
   clearLoading(el);
@@ -512,6 +528,7 @@ function paintArt(el, creature, thumb = false) {
     failedArt.delete(poolId(creature, thumb));
     retryBoxes.delete(el);
     showArt(el, creature, thumb, size, svg);
+    fadeIn(el);
   }).catch(() => { /* art failing must never break play: the loading shape stays */ });
 }
 
@@ -526,7 +543,7 @@ function drawIfReady(el, creature, thumb) {
   if (!result) return false;
   const svg = artMarkup(result), urls = markupUrls(svg);
   if (!urls.every(u => decodedImages.get(u)?.ready)) return false;
-  for (const u of urls) lruTouch(decodedImages, u, decodedImages.get(u), CONFIG.artDelivery.decodedCache);
+  for (const u of urls) touchDecoded(u, decodedImages.get(u));
   el.dataset.artSize = size;
   el.dataset.artState = 'shown';
   showArt(el, creature, thumb, size, svg);
@@ -556,8 +573,24 @@ function observer() {
       // picture, so switching back to that screen shows it at once instead of the loading shape.
       else if (!isIntersecting && el.dataset.artState === 'shown' && (box.width > 0 || box.height > 0)) release(el);
     }
-  }, { rootMargin: CONFIG.artDelivery.rootMargin });
+  // scrollMargin: the same head start inside a sideways tray (its own edges cut a root margin off), where the browser has it.
+  }, { rootMargin: CONFIG.artDelivery.rootMargin, scrollMargin: CONFIG.artDelivery.rootMargin });
   return artObserver;
+}
+
+/** The player is back on this screen: every box in or near view that gave its picture away (to a card on another screen) or let
+ *  it go gets it back before the first frame, when the picture is still ready. The observer does the rest. */
+function repaintShown(panel) {
+  if (!panel) return;
+  for (const el of watched) {
+    if (el.dataset.artState === 'shown' || !panel.contains(el)) continue;
+    const job = pendingArt.get(el), r = el.getBoundingClientRect(), m = 300;
+    if (!job || !r.width || r.bottom < -m || r.top > innerHeight + m || r.right < -m || r.left > innerWidth + m) continue;
+    if (!mayPaint(job.creature, job.thumb)) continue;
+    const reuse = reusableArt(job.creature, job.thumb);
+    if (reuse) { clearLoading(el); el.replaceChildren(reuse.node); el.dataset.artSize = reuse.size; el.dataset.artState = 'shown'; }
+    else drawIfReady(el, job.creature, job.thumb);
+  }
 }
 
 /** Whether a box is on a screen the player can't see. A box in a tab panel is hidden when its panel isn't the
@@ -653,15 +686,16 @@ export function setDexWarmList(fn) { dexWarmList = fn; }
 
 let warmQueued = false;
 /** At the next idle moment: warm the keeper's own creatures, newest first (up to CONFIG.artDelivery.warmMax), then
- *  the Dex thumbnails of its last element tab, within what is left of the decoded-picture cache so the second
- *  never pushes out the first. Calls while one is queued are merged. Resolves when the warm is done. */
+ *  every found species in the Book (small pictures, with a limit of their own). Calls while one is queued are merged. Resolves when the warm is done. */
 export function warmSoon() {
   if (warmQueued) return warmQueued;
   warmQueued = new Promise(done => {
     const run = async () => {
       warmQueued = false;
-      const own = await warmArt(Object.values(S.creatures).reverse());
-      if (dexWarmList) await warmArt(dexWarmList(), { thumb: true, max: CONFIG.artDelivery.decodedCache - own });
+      await warmArt(Object.values(S.creatures).reverse());
+      // A few at a time, the open page first, so a full Book never floods the connection.
+      const book = dexWarmList ? dexWarmList().slice(0, CONFIG.artDelivery.decodedThumbs) : [];
+      for (let i = 0; i < book.length; i += 25) await warmArt(book.slice(i, i + 25), { thumb: true });
       done();
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: CONFIG.artDelivery.warmIdleMs });

@@ -71,10 +71,13 @@ function stageCardsHtml(sp, e) {
 const bookElement = () => dexEl
   || ELEMENT_CYCLE.find(el => DEX_PAGES.some(p => pageSpecies(el, p).some(sp => S.discovered[dexKey(sp)]))) || ELEMENT_CYCLE[0];
 
-// Brief 041: the found cells of the page the book is open at, for ui.js to warm at idle (at most one page, 25).
+// Brief 041, widened 23 Dec 2026: every found cell for ui.js to warm at idle, the open page first, then the rest of that
+// element, then the others, so no page or element tab loads as it is opened.
 setDexWarmList(() => {
-  const el = bookElement();
-  return pageSpecies(el, DEX_PAGES[bookPage]).filter(sp => S.discovered[dexKey(sp)]).map(sp => bookCreature(sp, S.discovered[dexKey(sp)]));
+  const el = bookElement(), here = DEX_PAGES[bookPage];
+  const pages = [here, ...DEX_PAGES.filter(p => p !== here)].map(p => pageSpecies(el, p));
+  for (const other of ELEMENT_CYCLE) if (other !== el) for (const p of DEX_PAGES) pages.push(pageSpecies(other, p));
+  return pages.flat().filter(sp => S.discovered[dexKey(sp)]).map(sp => bookCreature(sp, S.discovered[dexKey(sp)]));
 });
 
 const pairLabel = pair => pair.split('_').map(t => TYPES[t].label).join(' × ');

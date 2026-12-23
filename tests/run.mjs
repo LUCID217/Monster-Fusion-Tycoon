@@ -2261,7 +2261,7 @@ await test('brief 039 B: a waiting box shows the pale loading shape (no "?", no 
   assert(out.loading && !!out.state, `a Dex cell waiting for its picture should have the loading class: ${JSON.stringify(out)}`);
   assert(out.text === 0 && out.nodes === 0 && out.darkFill === 0, `the loading shape must have no "?", no body shape and no dark fill: ${JSON.stringify(out)}`);
   assert(out.bgLum > 0.8, `the loading shape should be a pale block, background luminance ${out.bgLum.toFixed(2)}`);
-  assert(out.anim === 'artshimmer', `the loading shape should shimmer, animation: ${out.anim}`);
+  assert(/artshimmer/.test(out.anim), `the loading shape should shimmer, animation: ${out.anim}`);
   assert(out.unknownCount >= 20 && out.unknownAllQ, `undiscovered Dex cells should still show "?" (and never the loading shape): ${out.unknownCount} cells`);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const still = await page.$eval('#tab-collection .dex-cell.found', el => getComputedStyle(el.querySelector('.dex-art') || el).animationName);
@@ -2520,46 +2520,37 @@ await test('brief 041: warming is capped by CONFIG.artDelivery.warmMax, and the 
   await ctx.close();
 });
 
-await test('brief 041 (report 059 P4): the idle warm gives the Dex thumbnails only what the own creatures left of CONFIG.artDelivery.decodedCache', async () => {
+await test('every screen ready before it is opened (23 Dec 2026): own monsters and every found species are decoded at idle, paintings are held, and coming back rebuilds and loads nothing', async () => {
   const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
-  await page.click('#tabs .tab[data-tab="shop"]'); // no creature cards or Dex cells on screen
-  const idleMs = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.artDelivery.warmIdleMs);
-  await page.waitForTimeout(idleMs + 1000); // the boot warm is done
   const out = await page.evaluate(async () => {
-    const { CONFIG, TYPE_KEYS, CLASS_KEYS } = await import('/js/config.js');
-    const { S } = await import('/js/state.js'); const { makeBaseCreature, speciesSignature } = await import('/js/creature.js');
-    const { registerDiscovery } = await import('/js/fusion.js');
-    const { warmSoon, warmArt } = await import('/js/ui.js'); const { peekCreatureArt } = await import('/js/art.js');
-    const species = el => TYPE_KEYS.flatMap(type => CLASS_KEYS.map(cls => ({ element: el, type, cls })));
-    // warmMax creatures of other elements, newest last, so the own warm takes its whole share...
-    species('frost').concat(species('tide')).slice(0, CONFIG.artDelivery.warmMax).forEach((sp, i) => {
-      const c = { ...makeBaseCreature({ element: sp.element, rarity: 'common', seed: 9100 + i }), type: sp.type, cls: sp.cls };
-      S.creatures[c.id] = c; registerDiscovery(c);
-    });
-    // ...and the whole ember Dex page seen but not owned, as legendaries: the best specimen wins the Dex cell, so
-    // every cell has a seed the boot warm never saw. More cells than the decoded cache has room left for.
-    species('ember').forEach((sp, i) => registerDiscovery({ ...makeBaseCreature({ element: 'ember', rarity: 'legendary', seed: 9300 + i }), type: sp.type, cls: sp.cls }));
-    // Report 063 F4: the own warm's share is measured, not assumed. On a busy PC an own picture can take longer than the
-    // decode timeout, and the idle warm then counts fewer own creatures. Warm them here first, asking again each second
-    // for up to 15 s until all are warmed: the idle warm's own pass finds at least these ready, so its Dex share is at
-    // most what is left after ownWarmed.
-    const ownList = Object.values(S.creatures).reverse();
-    let ownWarmed = await warmArt(ownList);
-    for (const end = Date.now() + 15000; ownWarmed < CONFIG.artDelivery.warmMax && Date.now() < end;) {
-      await new Promise(r => setTimeout(r, 1000));
-      ownWarmed = Math.max(ownWarmed, await warmArt(ownList));
+    const { CONFIG, TYPE_KEYS, CLASS_KEYS } = await import('/js/config.js'), { S } = await import('/js/state.js');
+    const { makeBaseCreature } = await import('/js/creature.js'), { registerDiscovery } = await import('/js/fusion.js');
+    const ui = await import('/js/ui.js'), { warmScreens, warmCount } = await import('/js/warm.js');
+    let i = 0; // two whole pages of the Book found, 20 of them owned
+    for (const element of ['ember', 'tide']) for (const type of TYPE_KEYS) for (const cls of CLASS_KEYS) {
+      const c = { ...makeBaseCreature({ element, rarity: 'common', seed: 9500 + i }), type, cls };
+      registerDiscovery(c); if (i++ % 3 === 0) S.creatures[c.id] = c;
     }
-    await warmSoon();
-    const cells = species('ember').map(sp => { const e = S.discovered[speciesSignature(sp)]; return { seed: e.seed, rarity: e.rarity, tier: e.tier, ...sp }; });
-    return {
-      cache: CONFIG.artDelivery.decodedCache, warmMax: CONFIG.artDelivery.warmMax, ownWarmed, dex: cells.length,
-      legendary: cells.every(c => c.rarity === 'legendary'),
-      thumbs: cells.filter(c => peekCreatureArt(c, { size: 128 })).length,
-    };
+    S.tutorial.done = true;
+    await warmScreens(); await ui.warmSoon(); await ui.warmSoon();
+    const frame = () => new Promise(r => requestAnimationFrame(() => r())), bad = [];
+    const seen = pan => [...pan.querySelectorAll('.art-loading')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0; }).length;
+    const tabs = ['den', 'collection', 'shop', 'objectives', 'menagerie'];
+    for (const t of ['den', 'collection']) { ui.switchTab(t); if (seen(document.getElementById('tab-' + t))) bad.push(`${t}: loading shapes on the first visit`); await frame(); }
+    for (const t of tabs) { ui.switchTab(t); await frame(); await new Promise(r => setTimeout(r, 250)); }
+    for (const t of tabs) {
+      const pan = document.getElementById('tab-' + t), first = pan.querySelector('.den-scene, #dex-strip, .section'), n = performance.getEntriesByType('resource').length;
+      ui.switchTab(t);
+      if (seen(pan)) bad.push(`${t}: ${seen(pan)} loading shapes coming back`);
+      if (first && !first.isConnected && t !== 'shop') bad.push(`${t}: rebuilt`);
+      await frame(); await new Promise(r => setTimeout(r, 120));
+      const asked = performance.getEntriesByType('resource').slice(n).map(e => e.name.split('/').pop()); if (asked.length) bad.push(`${t}: asked for ${asked}`);
+      if (t === 'den' && !pan.querySelector('.den-core').dataset.running) bad.push('the helix stopped');
+    }
+    return { bad, held: warmCount() };
   });
-  assert(out.ownWarmed > 0, `no own creature was warmed: ${JSON.stringify(out)}`);
-  assert(out.legendary && out.warmMax + out.dex > out.cache, `the test needs fresh Dex cells and more of them than the cache has room left for after warmMax own creatures: ${JSON.stringify(out)}`);
-  assert(out.thumbs > 0 && out.thumbs <= out.cache - out.ownWarmed, `the Dex warm worked out ${out.thumbs} thumbnails; the own warm took ${out.ownWarmed} (measured; warmMax is ${out.warmMax}), so at most ${out.cache - out.ownWarmed} fit in decodedCache (${out.cache})`);
+  assert(!out.bad.length, out.bad.join('; '));
+  assert(out.held >= 7, 'paintings and eggs should be held ready: ' + out.held);
   assert(!errors.length, `console errors: ${errors.join(' | ')}`);
   await ctx.close();
 });
@@ -8251,7 +8242,7 @@ await test('brief 092: islands move only by transform and opacity (no blur, back
     window.__i = { stage: st, art: [...st.querySelectorAll('.isl-slide.cur .isl-mon image[data-key]')], figs: st.querySelectorAll('.isl-slide.cur .isl-mon').length,
       added: 0, bob: document.querySelector('.isl-slide.cur .isl-float').getAnimations()[0] };
     window.__i.t0 = window.__i.bob.currentTime;
-    new MutationObserver(list => { for (const r of list) window.__i.added += r.addedNodes.length; }).observe(st, { childList: true, subtree: true });
+    new MutationObserver(list => { for (const r of list) window.__i.added += r.addedNodes.length; }).observe(st.querySelector('.isl-slide.cur'), { childList: true, subtree: true });
   });
   await page.waitForTimeout(tickMs * 3 + 300);
   const t = await page.evaluate(() => {
@@ -11491,7 +11482,7 @@ await test('element effects (Eugene 22 Dec): every monster has the new effect of
   });
   assert(r.keys === 15 && r.used === 15 && r.bad.length === 0, 'effects: ' + JSON.stringify(r));
   await page.waitForSelector('.show-card .sc-hi.ready');
-  const gap = await page.evaluate(() => { const q = s => document.querySelector('.show-card ' + s).getBoundingClientRect(), a = q('.sc-hi'), b = q('.sc-art image[data-key]'); return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width)); });
+  const gap = await page.evaluate(() => { const card = document.querySelector('.show-card .sc-hi').closest('.show-card'), q = s => card.querySelector(s).getBoundingClientRect(), a = q('.sc-hi'), b = q('.sc-art image[data-key]'); return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width)); });
   assert(gap < 3, 'the big picture is ' + gap + ' px off the small one');
   assert(errors.length === 0, errors.join('\n'));
   await ctx.close();

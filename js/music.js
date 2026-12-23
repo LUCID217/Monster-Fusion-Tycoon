@@ -50,12 +50,25 @@ export function setMusicScene(name) {
 // No request that can only fail (it would log an error each time): a file:// copy has no music, an offline page waits.
 const canFetch = () => /^https?:$/.test(location.protocol) && navigator.onLine !== false;
 
+// The files as they came (2.3 MB in all): kept, so a screen's loop never waits for the network a second time.
+const files = new Map();
+function bytes(name) {
+  if (!files.has(name)) {
+    const p = fetch(MUSIC_FILES[name]).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+    files.set(name, p);
+    p.then(b => { if (!b) files.delete(name); });
+  }
+  return files.get(name);
+}
+/** Once the first loop plays: fetch the others, so the Fusion Chamber and the Ring open with theirs. */
+async function fetchRest() { if (canFetch()) for (const n of Object.keys(MUSIC_FILES)) await bytes(n); }
+
 function load(ctx, name) {
   let p = buffers.get(name);
   if (!p && !canFetch()) return Promise.resolve(null);
   if (p) buffers.delete(name);
   else {
-    p = fetch(MUSIC_FILES[name]).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => (b ? (ctx || quietDecoder()).decodeAudioData(b) : null)).catch(() => null);
+    p = bytes(name).then(b => (b ? (ctx || quietDecoder()).decodeAudioData(b.slice(0)) : null)).catch(() => null); // a copy: decoding empties it
     p.then(b => { if (!b && buffers.get(name) === p) buffers.delete(name); }); // no signal: asked for again on the next change
   }
   buffers.set(name, p);
@@ -107,6 +120,7 @@ async function sync() {
   src.connect(gain).connect(ctx.destination);
   src.start(t, roll);
   now = { name, src, gain };
+  fetchRest();
 }
 
 const level = ctx => M().volume * (ctx.currentTime < duckUntil ? M().duck : 1);
