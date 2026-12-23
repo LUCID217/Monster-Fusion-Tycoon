@@ -180,10 +180,17 @@ export const CONFIG = {
   // --------------------------------------------------------------------------
   rarity: {
     order: ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'],
-    // Fusion child rarity: start from the HIGHER parent rarity, then roll:
-    upgradeChance: 0.20,        // chance to spike +1 tier
-    doubleUpgradeChance: 0.04,  // chance to spike +2 tiers (checked first)
-    downgradeChance: 0.10,      // chance to drop -1 (fusion isn't free progress)
+    // Fusion child rarity (ADR 0025, Eugene 23 Dec 2026: "people expect the grind"). It starts from the MIDDLE of the two
+    // parents (half-way between two steps: a coin flip), then rolls that start's row: the chance to go up 1, up 2, or down 1.
+    // Bonuses (Seers, clashing elements, Prism Heart) add to "up 1".
+    fusion: {
+      common:    { up: 0.35, up2: 0.05, down: 0 },
+      uncommon:  { up: 0.28, up2: 0.04, down: 0.05 },
+      rare:      { up: 0.26, up2: 0.03, down: 0.05 },
+      epic:      { up: 0.24, up2: 0.02, down: 0.05 },
+      legendary: { up: 0.20, up2: 0,    down: 0.05 },
+      mythic:    { up: 0,    up2: 0,    down: 0.05 },
+    },
     // (v5: the old per-element diversity bonus is gone — creatures carry one
     //  element now. See fusion.volatileUpgradeBonus + classes.seer instead.)
     colors: {                   // UI accent per rarity (borders, glows, log entries)

@@ -30,7 +30,7 @@ The shared language for Monster Fusion Tycoon. Use these exact terms in code, da
 | **Volatile** | An overcomes pairing (⚡) | `bond === 'volatile'` (`elementBond()`) |
 | **Mutation** | The child's element becomes one neither parent has. A small base chance applies to every pairing (same-element too), raised by volatile pairs and Trickster parents | `mutated`, `mutationChance` |
 | **Class recipe** | The 5×5 table giving the child's class | `CLASS_RECIPES` |
-| **Fusion odds** | The single source of truth for preview and roll, including rarity (`rarityStepOdds`: +2/+1/0/−1 regions of one die, `rarityOdds`: per rarity) | `fusionOdds()` |
+| **Fusion odds** | The single source of truth for preview and roll, including rarity (`rarityOdds`: per rarity, from the middle of the two parents; ADR 0025) | `fusionOdds()` |
 | **Child seed** | The seed that seals the outcome when Fuse is pressed | `childSeed` |
 | **Secret recipe** | Planned hidden species (later) | not built |
 

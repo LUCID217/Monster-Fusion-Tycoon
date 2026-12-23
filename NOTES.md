@@ -4,6 +4,11 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+## 2026-12-23 (16:00): rarity from both parents (ADR 0025, Eugene's yes)
+- `CONFIG.rarity.fusion` rows by the middle of the two parents; `rarityStepOdds` is gone, one source `rarityOdds`. The outcome says "Chance to stay <rarity>" when a rare or better parent meets a weaker one.
+- Safari engine walk: `tools/ios/walk.mjs`, clean on every main screen (title, music, reveal, cards, World, sideways).
+- Simulated on free income (115 essence + 1 relic a day): first mythic about 20 days typical (13 to 28 by how well pairs are chosen, wide luck), was about 3. Rare and epic: day 1 to 2, as before.
+
 ## 2026-12-23 (15:30): the waiting screen for long fusions
 - `renderPending` (ui_den.js) now shows the chamber itself: both parents facing the helix and turning to light, the helix still going round, and a brass clock running down (`--left`, `--gone`, `--sec`; moved in place each tick). No timer, odds or save change.
 - Two faults from the loading work fixed: main.js fills the picture cache with `cache.add` (no network call outside net.js), and the precache test allows for the warmed paintings.

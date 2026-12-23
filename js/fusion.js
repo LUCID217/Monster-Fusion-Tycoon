@@ -111,7 +111,7 @@ function withoutDisabledBodies(typeOdds) {
  * reads its numbers from here, so the den preview can never drift from the
  * real odds. Returns:
  *   { bond, elementOdds: {el: p}, primaryElement?, mutationChance,
- *     typeOdds: {type: p}, cls, upgradeBonus, statMult }
+ *     typeOdds: {type: p}, cls, upgradeBonus, statMult, rarityOdds: {rarity: p} }
  * elementOdds are BEFORE mutation; mutation then replaces the element with a
  * uniformly chosen element neither parent has.
  */
@@ -151,19 +151,21 @@ export function fusionOdds(a, b) {
     + (bond === 'volatile' ? F.volatileUpgradeBonus : 0);
   const statMult = bond === 'feeds' ? 1 + F.feedStatBonus
     : bond === 'volatile' ? 1 + F.volatileStatBonus : 1;
-  // Rarity: one die, carved into regions in a fixed order (+2, +1, same, -1).
-  // computeChild rolls exactly these regions, so preview and roll can't drift.
-  const up2 = Math.min(1, R.doubleUpgradeChance + upgradeBonus / 2);
-  const upAny = Math.min(1, R.doubleUpgradeChance + R.upgradeChance + upgradeBonus);
-  const down = Math.max(0, 1 - Math.max(1 - R.downgradeChance, upAny));
-  const rarityStepOdds = { 2: up2, 1: Math.max(0, upAny - up2), 0: Math.max(0, 1 - upAny - down), [-1]: down };
-  const startIdx = Math.max(R.order.indexOf(a.rarity), R.order.indexOf(b.rarity));
+  // Rarity (ADR 0025): from the middle of the two parents, then that start's row. computeChild rolls exactly these odds,
+  // so preview and roll can't drift.
   const rarityOdds = {};
-  for (const [step, p] of Object.entries(rarityStepOdds)) {
-    const r = rarityAfterStep(startIdx, +step);
-    rarityOdds[r] = (rarityOdds[r] || 0) + p;
+  const at0 = c => Math.max(0, R.order.indexOf(c.rarity)); // a damaged save's unknown rarity counts as common
+  const mid = (at0(a) + at0(b)) / 2, starts = [Math.floor(mid), Math.ceil(mid)];
+  for (const at of starts) {
+    const row = R.fusion[R.order[at]], top = at === R.order.length - 1;
+    const up2 = row.up2, up1 = top ? 0 : Math.min(1 - up2, row.up + upgradeBonus), down = Math.min(row.down, 1 - up2 - up1);
+    for (const [step, p] of [[2, up2], [1, up1], [0, 1 - up2 - up1 - down], [-1, down]]) {
+      if (p <= 0) continue;
+      const r = rarityAfterStep(at, step);
+      rarityOdds[r] = (rarityOdds[r] || 0) + p / 2;
+    }
   }
-  return { bond, elementOdds, mutationChance, typeOdds, cls, upgradeBonus, statMult, rarityStepOdds, rarityOdds };
+  return { bond, elementOdds, mutationChance, typeOdds, cls, upgradeBonus, statMult, rarityOdds };
 }
 
 /** The child's element chances with mutation counted in: { element: p }, adding up to 1. `odds` is fusionOdds(a, b). */
@@ -179,14 +181,6 @@ export function childElementOdds(a, b, odds = fusionOdds(a, b)) {
 /** Rarity after moving `step` tiers from index `startIdx`, clamped to the ladder. */
 function rarityAfterStep(startIdx, step) {
   return R.order[Math.max(0, Math.min(R.order.length - 1, startIdx + step))];
-}
-
-/** Roll a {step: p} table whose keys must be tried in a fixed order. */
-function rollSteps(rng, stepOdds) {
-  const r = rng();
-  let acc = 0;
-  for (const k of ['2', '1', '0', '-1']) { acc += stepOdds[k]; if (r < acc) return +k; }
-  return 0;
 }
 
 /** Pick a key from {key: p} with one rng draw (keys in insertion order). */
@@ -222,10 +216,8 @@ export function computeChild(a, b, childSeed) {
   // --- Class: the learnable recipe table (no dice) ---
   const cls = odds.cls;
 
-  // --- Rarity: floor at higher parent, chance to spike (or slip) ---
-  // Rolled against fusionOdds().rarityStepOdds (same single die as before).
-  const startIdx = Math.max(R.order.indexOf(a.rarity), R.order.indexOf(b.rarity));
-  const rarity = rarityAfterStep(startIdx, rollSteps(rng, odds.rarityStepOdds));
+  // --- Rarity: from the middle of the parents (one die against fusionOdds().rarityOdds) ---
+  const rarity = rollOdds(rng, odds.rarityOdds);
 
   // --- Stats: parent average ± variance, tier growth, bond bonus ---
   const inherit = (sa, sb) => {

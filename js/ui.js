@@ -684,8 +684,8 @@ export async function warmArt(creatures, { thumb = false, max = CONFIG.artDelive
 let dexWarmList = null;
 export function setDexWarmList(fn) { dexWarmList = fn; }
 
-/** The addresses of the creature pictures decoded so far. */
-export function warmedPictures() { return [...decodedImages.keys()].filter(u => u.includes('/creatures/')); }
+/** The addresses of the creature pictures decoded so far (never one still on its way: it would be asked for twice). */
+export function warmedPictures() { return [...decodedImages].filter(([u, p]) => p.ready && u.includes('/creatures/')).map(([u]) => u); }
 
 let warmQueued = false;
 /** At the next idle moment: warm the keeper's own creatures, newest first (up to CONFIG.artDelivery.warmMax), then

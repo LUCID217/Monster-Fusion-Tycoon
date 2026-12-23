@@ -1467,6 +1467,7 @@ a { color: var(--crystal); }
 .den-outcome .do-name { font-family: var(--font-display); font-size: 1.15rem; color: var(--brass-hi); }
 .den-outcome .do-sure, .den-outcome .do-els { font-size: .86rem; }
 .den-outcome .do-rare { font-size: .9rem; }
+.den-outcome .do-keep { font-size: .84rem; color: #ffd98a; } .den-outcome .do-keep b:first-child { text-transform: capitalize; }
 .den-outcome .do-warn { font-size: .8rem; color: var(--bad); }
 .den-fuse { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 60%; }
 .den-fuse-cost { font-size: .74rem; font-weight: 600; opacity: .85; }

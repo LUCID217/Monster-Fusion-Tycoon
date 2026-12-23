@@ -12734,6 +12734,31 @@ await test('waiting for a fusion (23 Dec 2026): the chamber, both parents facing
   assert(!errors.length, errors.join(' | ')); await ctx.close();
 });
 
+await test('rarity comes from both parents (ADR 0025): a mythic and a common almost never make a mythic, two alike start from their own rarity, bonuses only add to one step up, the climb never gets easier, and the warning shows', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { width: 390 });
+  const bad = await page.evaluate(async () => {
+    const { CONFIG } = await import('/js/config.js'), { fusionOdds } = await import('/js/fusion.js'), { makeBaseCreature } = await import('/js/creature.js');
+    const { S } = await import('/js/state.js'), den = await import('/js/ui_den.js'), ui = await import('/js/ui.js');
+    const R = CONFIG.rarity, out = [], mk = (rarity, seed, cls = 'brute') => ({ ...makeBaseCreature({ element: 'ember', rarity, seed }), type: 'beast', cls, traits: [] });
+    const P = (a, b, cls) => fusionOdds(mk(a, 1, cls), mk(b, 2, cls)).rarityOdds, near = (x, y) => Math.abs((x || 0) - y) < 1e-9;
+    if (!(P('mythic', 'common').mythic < 0.02)) out.push('mythic + common: ' + P('mythic', 'common').mythic);
+    for (const r of R.order) {
+      const i = R.order.indexOf(r), row = R.fusion[r], o = P(r, r), up = R.order[i + 1];
+      if (i < 5 && !near(o[up], row.up + (i === 4 ? row.up2 : 0))) out.push(`${r}: up ${o[up]}`);
+      if (i > 0 && !near(o[R.order[i - 1]], row.down)) out.push(`${r}: down`);
+      if (!near(Object.values(o).reduce((x, y) => x + y, 0), 1)) out.push(`${r}: sum`);
+      if (i && row.up > R.fusion[R.order[i - 1]].up) out.push(`${r}: easier than the step below`);
+      if (i < 4 && !near(P(r, r, 'seer')[R.order[i + 2]], row.up2)) out.push(`${r}: a bonus moved the double step`);
+      if (JSON.stringify(P(r, 'common')) !== JSON.stringify(P('common', r))) out.push(`${r}: the order of the parents matters`);
+    }
+    const a = mk('mythic', 11), b = mk('common', 12); S.tutorial.done = true; S.resources.coins = 1e6; S.resources.essence = 1e4; S.creatures[a.id] = a; S.creatures[b.id] = b;
+    ui.switchTab('den'); den.planPair(a.id, b.id); ui.renderActiveTab();
+    if (!/Chance to stay mythic: \d+%/i.test(document.querySelector('.do-keep')?.textContent || '')) out.push('no warning for a mythic with a common');
+    return out;
+  });
+  assert(!bad.length, bad.join('; ')); assert(!errors.length, errors.join(' | ')); await ctx.close();
+});
+
 await test('sharp pictures (23 Dec 2026): a card on a 3x phone gets a picture at least as big as its box, and no island is stretched in the World list', async () => {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 3 }), p = await ctx.newPage();
   try {

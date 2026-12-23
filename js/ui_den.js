@@ -246,11 +246,16 @@ export function outcomeHtml(a, b) {
   const els = Object.entries(o.elementOdds).map(([el, p]) => `${ELEMENTS[el].icon} ${ELEMENTS[el].label} <b class="num">${pct(p * (1 - o.mutationChance))}</b>`).join(' · ');
   const rareAt = R.order.indexOf('rare');
   const rarePlus = R.order.reduce((t, r, i) => t + (i >= rareAt ? (o.rarityOdds[r] || 0) : 0), 0);
+  // ADR 0025: the baby starts from the middle of both parents, so a strong parent with a weak one usually loses its rarity. Say so first.
+  const best = Math.max(R.order.indexOf(a.rarity), R.order.indexOf(b.rarity));
+  const keep = R.order.reduce((t, r, i) => t + (i >= best ? (o.rarityOdds[r] || 0) : 0), 0);
+  const keepHtml = best >= rareAt && a.rarity !== b.rarity ? `<div class="do-keep">Chance to stay <b>${R.order[best]}</b>: <b class="num">${pct(keep)}</b>. Match the parents' rarity for better odds.</div>` : '';
   return `<div class="den-outcome">
     <div class="do-name">${named ? '' : '<span class="dim">Likely</span> '}<b>${esc(name)}</b></div>
     <div class="do-sure">Guaranteed: ${sure ? `${sure} · ` : ''}${k.icon} ${k.label}</div>
     <div class="do-els">${els}${o.mutationChance > 0 ? ` · ✨ mutation <b class="num">${pct(o.mutationChance)}</b>` : ''}</div>
     <div class="do-rare">Rare or better: <b class="num">${pct(rarePlus)}</b></div>
+    ${keepHtml}
     <div class="do-warn">⚠️ Both parents are consumed.</div>
   </div>`;
 }

@@ -68,7 +68,8 @@ Vanilla HTML + CSS + JS (ES modules). All persistence is `localStorage`.
   - *Body type*: same is kept, otherwise 60/40 for the rarer parent's
     (higher rarity, then higher tier; a full tie is a 50/50 coin flip).
   - *Class*: a learnable, symmetric 5×5 recipe table (`CLASS_RECIPES`).
-  Rarity can spike, stats inherit with variance. The outcome is sealed the
+  Rarity starts from the middle of the two parents and can spike; the climb gets harder towards mythic
+  (`CONFIG.rarity.fusion`, ADR 0025). Stats inherit with variance. The outcome is sealed the
   moment you press Fuse (seeded RNG — no save-scumming). The den previews the
   odds on every axis, straight from the same `fusionOdds()` the roll uses.
 - **Classes are tycoon roles**: 🪓 Brute earns ×1.3 but bills ×1.6 upkeep;
