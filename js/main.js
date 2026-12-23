@@ -17,7 +17,7 @@ import { setAwayReport } from './ui_menagerie.js';
 import { noteClock, awaySecondsSince } from './limits.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
-  applyLook, wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
+  applyLook, wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon, warmedPictures,
   setBusyScreen, showHeldToast,
 } from './ui.js';
 
@@ -386,5 +386,11 @@ function registerOfflineCache() {
   const meta = document.querySelector('meta[name="mft-build"]');
   // data-no-sw: a kill-switch build (brief 038, ADR 0012) never registers; its sw.js removes the old worker.
   if (!meta || meta.dataset.offlineFile || meta.dataset.noSw || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  // A first-ever visit: the worker takes over partway, with none of the pictures warmed before it. Hand them over (they are in the
+  // browser's own cache), or each would be asked for again when its screen first opens (23 Dec 2026).
+  if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', async () => {
+    await warmSoon();
+    for (const url of warmedPictures()) await fetch(url).then(r => r.blob()).catch(() => {});
+  }, { once: true });
   navigator.serviceWorker.register(new URL('sw.js', location.href).href).catch(() => { /* offline cache is optional */ });
 }

@@ -684,6 +684,9 @@ export async function warmArt(creatures, { thumb = false, max = CONFIG.artDelive
 let dexWarmList = null;
 export function setDexWarmList(fn) { dexWarmList = fn; }
 
+/** The addresses of the creature pictures decoded so far. */
+export function warmedPictures() { return [...decodedImages.keys()].filter(u => u.includes('/creatures/')); }
+
 let warmQueued = false;
 /** At the next idle moment: warm the keeper's own creatures, newest first (up to CONFIG.artDelivery.warmMax), then
  *  every found species in the Book (small pictures, with a limit of their own). Calls while one is queued are merged. Resolves when the warm is done. */

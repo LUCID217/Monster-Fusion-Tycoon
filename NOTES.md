@@ -8,6 +8,7 @@ What is open and what still holds, newest first. `README.md` is the design refer
 - `js/warm.js`: every screen's painting, the eggs and sprites fetched and decoded from the title screen on (island paintings skipped with Save-Data). Music files kept in memory; the other loops are fetched once the first plays.
 - Decoded pictures: 72 big + 400 small (`artDelivery.decodedCache`, `decodedThumbs`; was 48 in all, so a bigger collection reloaded every visit). The idle warm covers 48 own monsters and every found species.
 - `switchTab` keeps a built screen and patches it like a tick (`show`), `repaintShown()` puts pictures back before the first frame, `tabshown` restarts the clouds and helix. A late picture eases in; the loading block waits a third of a second.
+- First-ever visit: when the worker takes over it is handed the warmed pictures (main.js registerOfflineCache). Checked with 64 related tests, not the full suite.
 - For the release review: memory on low-end phones, and about 3 MB fetched in the background on a first visit.
 
 ## 2026-12-23 (midday): title screen, parents face the helix, no more flashing, floor scraps
