@@ -16,11 +16,11 @@ export function freshState() {
       essence: CONFIG.economy.startingEssence,
       relics: CONFIG.economy.startingRelics,
     },
-    creatures: {},        // id -> creature (see creature.js); v11 adds level, xp, xpTotal, copies, skills
-    habitats: {},         // id -> { id, biome, level, decorations, name, fixture (v11) }
+    creatures: {},        // id -> creature (see creature.js); v11 adds level, xp, xpTotal, copies, skills; v16 favourite
+    habitats: {},         // id -> { id, biome, level, decorations, name, fixture (v11),
+                          //        keeper, pool, kW, kBanked, tendW (v14: the island's chest, Keeper and Tend) }
     habitatOrder: [],     // display order of habitat ids
     pendingFusion: null,  // { parentSnapshotA, parentSnapshotB, startedAt, resolveAt, childSeed } | null
-    collectPool: 0,       // uncollected coins (manual-collect grind loop)
     discovered: {},       // the Dex: speciesSignature -> { name, element, type, cls, rarity, tier, seed, firstAt, count }.
                           // Base species 'element|type|cls'; hybrid species 'element|hybrid:<pair>|cls', whose entry also
                           // holds `pair` (v10+, ADR 0013). Saves that came through v9 also carry `dexV9` (the v9 discovery
@@ -28,7 +28,6 @@ export function freshState() {
                           // v11: each entry holds `bestLevel`, the best level a creature of the species reached.
     lineage: {},          // childId -> { at, a: parentSnap, b: parentSnap } — ancestry ledger (v4+)
     upgrades: {           // one-time shop purchases
-      autoCollector: false,
       groundskeeper: false,
       fusionRitualist: false,
     },
@@ -67,7 +66,9 @@ export function freshState() {
       bestStreak: 0,
       dailyDate: null,    // 'YYYY-MM-DD' that xpFights counts for (paid wins: limits.paidWins since v12)
       xpFights: 0,        // v11: fights today that gave XP (capped by CONFIG.battle.xp.fullFightsPerDay)
-      active: null,       // { id, creatureId, seed, startedAt, boost } while a fight is on; that creature earns nothing
+      active: null,       // { id, creatureId, seed, startedAt } while a fight is on; that creature earns nothing
+      coached: false,     // v16: the Ring's coached first fight has been had
+      rival: null,        // { seed, beaten, xp: { creatureId: XP already paid } }: the rival in the lobby (ADR 0023; tidied on load)
       tour: { done: false, step: 0, base: null }, // Cinder's Ring tour (v9+): shown on the first Ring visit
     },
     moneyHints: {         // brief 053: Cinder's one-time "what is this currency?" hint, shown once each (ui_money.js).
@@ -75,8 +76,8 @@ export function freshState() {
       essence: false,     // finished Cinder's tour counts coins as explained (save.js adoptSave).
       relics: false,
     },
-    xpPool: 0,            // v11 (brief 058): the keeper's XP pool; fills from fusion refunds (spent from build C)
-    items: { tapX5: 0 },                      // v11: tap-multiplier charges (build B); one ×5 charge since v12
+    xpPool: 0,            // v11 (brief 058): the trainers' XP pool (v15); Tend, fusion and feeding refunds; spent at a trainer
+    target: null,         // v16: the Bestiary goal, a Dex key the keeper hasn't found yet (goal.js), or null
     clock: { maxSeen: Date.now() },           // v11: latest time seen (the moved-clock guard, limits.js, since v12)
     // v12 (brief 076): the 4-hour allowances, key -> { left, w } (limits.js); each starts with one refill's worth.
     limits: Object.fromEntries(Object.entries(CONFIG.limits.allowances).map(([k, a]) =>
@@ -87,6 +88,7 @@ export function freshState() {
     // v13 (brief 087): the rotating shop. `r` is the latest rotation the shop has seen (rotating_shop.js), `bought`
     // the copies bought from each slot in it (CONFIG.shop.rotating.slots long).
     shop: { r: Math.floor(Date.now() / 1000 / CONFIG.limits.windowSeconds), bought: new Array(CONFIG.shop.rotating.slots).fill(0) },
+    trainers: { taught: 0, hinted: false }, // v15: lessons taken (the first is free), Cinder's trainer hint shown (trainers.js)
     lastSeen: Date.now(), // for offline progress on load
   };
 }
@@ -100,6 +102,11 @@ export function newDeviceId() {
 
 /** The live state. Replaced wholesale by load/wipe via setState(). */
 export let S = freshState();
+/** Session-only state: lives for one page load and is never saved (no save field, report 126 E2).
+ *  heldForTap: habitat id -> whole coins that were in the chest at boot (away time included); they wait for the
+ *  keeper's tap, and the Keeper banks only what the chest gains while the game is open.
+ *  goalFound: the Dex key of a Bestiary goal just reached, until its small celebration has shown (ui_goal.js). */
+export const session = { heldForTap: new Map(), goalFound: null };
 
 export function setState(next) { S = next; }
 

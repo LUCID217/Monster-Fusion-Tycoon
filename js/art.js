@@ -28,7 +28,7 @@ const artCache = new Map(); // identity key -> resolved ArtResult (art is determ
 
 /** Cache key = everything the art depends on (incl. which per-creature image it resolves to, and the size).
  *  ui.js keys its reusable art nodes by creature id + this, so a re-render reuses a picture that has not changed. */
-export function artKey(c, size = 256) {
+export function artKey(c, size = 512) {
   return `${size}|${c.seed}|${c.rarity}|${c.element}|${c.type}|${c.cls}|${c.tier}|${c.accentElement || ""}|${resolveCreatureArt(c)?.key || ""}`;
 }
 
@@ -69,18 +69,55 @@ export function hybridPairOf(c) {
 /** Starts from the config flag; tests flip it to check the approved-only path. Not saved. */
 export const artOptions = { allowProvisional: ART_ALLOW_PROVISIONAL, creatureImages: true };
 
-/** Where an image key's picture lives: a file loaded on demand (brief 028), sized 256 (game) or 128
+/** Where an image key's picture lives: a file loaded on demand (brief 028), sized 512 (game) or 128
  *  (thumbnails); the content hash busts caches. The full offline build inlines data URIs instead. */
-export function creatureArtUrl(key, size = 256) {
+export function creatureArtUrl(key, size = 512) {
   const e = CREATURE_ART[key];
   if (!e) return null;
-  return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${size === 128 ? 128 : 256}/${key}.webp?v=${e[1]}`;
+  if (size === 1024) return CREATURE_ART_INLINE ? null : `${CREATURE_ART_DIR}/1024/${key}.webp?v=${e[1]}`;
+  const thumb = size === 128 && PORTAL_ART?.thumbs !== false;
+  return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${thumb ? 128 : 512}/${key}.webp?v=${e[1]}`;
+}
+
+/** Ship item 5: the full card's 1024 px picture (build_creature_art_hi.py), or null. */
+export function creatureHiUrl(c) {
+  const r = resolveCreatureArt(c);
+  return r ? creatureArtUrl(r.key, 1024) : null;
+}
+
+// Portal packages (20 Dec 2026, tools/build-portals.sh): the portals cap the file count (itch.io 1,000, CrazyGames
+// 1,500), so a portal copy (`build-single.mjs --portal`) ships the 1024 px tier as a few pack files (pictures end to
+// end, with this index) and itch.io's copy draws thumbnails from the 512 px tier. The build fills this in for a
+// portal copy only; on our own site it stays null and nothing below runs.
+export const PORTAL_ART = null;
+const hiPacks = new Map(); // pack index -> Promise<ArrayBuffer>, newest last (a few kept, oldest let go)
+const HI_PACKS_KEPT = 4;   // not tuning: memory guard for the packs a keeper is browsing (each about 0.5 MB)
+
+/** The full card's 1024 px picture as an address to show, or null. A portal copy reads it out of its pack (the
+ *  address is a blob: URL the caller lets go with URL.revokeObjectURL once the picture is decoded or dropped). */
+export async function creatureHiSrc(c) {
+  if (!PORTAL_ART?.hi) return creatureHiUrl(c);
+  const r = resolveCreatureArt(c);
+  const at = r && PORTAL_ART.hi.at[r.key];
+  if (!at) return null;
+  const [p, off, len] = at;
+  let buf = hiPacks.get(p);
+  if (buf) hiPacks.delete(p);
+  else buf = fetch(`${CREATURE_ART_DIR}/${PORTAL_ART.hi.packs[p]}`).then(res => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('pack ' + res.status))));
+  hiPacks.set(p, buf);
+  while (hiPacks.size > HI_PACKS_KEPT) hiPacks.delete(hiPacks.keys().next().value);
+  try {
+    return URL.createObjectURL(new Blob([(await buf).slice(off, off + len)], { type: 'image/webp' }));
+  } catch {
+    hiPacks.delete(p); // a failed pack is asked for again next time
+    return null;
+  }
 }
 
 function artEntry(key) {
   const e = CREATURE_ART[key];
   if (!e || (e[0] !== 'a' && !artOptions.allowProvisional)) return null;
-  return { key, uri: creatureArtUrl(key, 256), thumb: creatureArtUrl(key, 128), approved: e[0] === 'a' };
+  return { key, uri: creatureArtUrl(key, 512), thumb: creatureArtUrl(key, 128), approved: e[0] === 'a' };
 }
 
 /** The per-creature image for this creature, or null (then the older art is drawn).
@@ -116,7 +153,7 @@ export function artStatus(key) {
  * the next microtask. Only the drawn fallback keeps the small artificial delay from the first art stub
  * (stage 2, 529cf10), which guarded nothing but that pending state.
  */
-export function generateCreatureArt(creature, { size = 256 } = {}) {
+export function generateCreatureArt(creature, { size = 512 } = {}) {
   const key = artKey(creature, size);
   if (artCache.has(key)) return Promise.resolve(artCache.get(key));
   const work = () => {
@@ -135,7 +172,7 @@ export function generateCreatureArt(creature, { size = 256 } = {}) {
 
 /** Brief 034 fix 3: the art result already worked out for this creature and size, or null. A read of the
  *  cache only: it never draws anything, so generateCreatureArt() stays the single async art boundary. */
-export function peekCreatureArt(creature, { size = 256 } = {}) {
+export function peekCreatureArt(creature, { size = 512 } = {}) {
   return artCache.get(artKey(creature, size)) || null;
 }
 
@@ -408,18 +445,23 @@ function accentOf(c) {
   return a && a !== c.element && ELEMENT_PALETTES[a] ? a : null;
 }
 
-/** Brief 025: the creature's own full-colour image with the element FX behind it, the rarity aura,
- *  sparkles and tier notches. No element filter or accent markings: the image is already coloured. */
-function drawCreatureImageSVG(c, size = 256) {
+/** The element effect behind a creature (Eugene's Grok effects, 22 Dec 2026): one of three arrangements, always the same
+ *  one for a species. */
+function fxOf(c) {
+  const n = String(c.type || '').length + ['brute', 'guardian', 'tender', 'seer', 'trickster'].indexOf(c.cls) + 1;
+  return ART.fx?.[`${c.element}_${n % 3 + 1}`] || null;
+}
+
+/** Brief 025: the creature's own full-colour image with the element FX behind it, the
+ *  sparkles (rarity shows in the card's rim) and tier notches. No element filter or accent markings: the image is already coloured. */
+function drawCreatureImageSVG(c, size = 512) {
   const art = resolveCreatureArt(c);
   const pal = ELEMENT_PALETTES[c.element];
   if (!art || !pal) return null;
   const rng = mulberry32((c.seed >>> 0) ^ 0xa47);
   const parts = [];
-  const aura = { common: 0, uncommon: 0.14, rare: 0.22, epic: 0.32, legendary: 0.44, mythic: 0.56 }[c.rarity] ?? 0;
-  if (aura > 0) parts.push(`<circle cx="50" cy="52" r="47" fill="${pal[0]}" opacity="${aura}"/>`);
-  if (ART.fx?.[c.element]) parts.push(`<image href="${ART.fx[c.element]}" x="2" y="2" width="96" height="96" opacity="0.5"/>`);
-  parts.push(`<image href="${size === 128 ? art.thumb : art.uri}" data-art="${art.approved ? 'approved' : 'provisional'}" data-key="${art.key}" x="2" y="2" width="96" height="92"/>`);
+  if (fxOf(c)) parts.push(`<image href="${fxOf(c)}" data-fx x="-2" y="-2" width="104" height="104"/>`);
+  parts.push(`<image href="${size === 128 ? art.thumb : art.uri}" data-art="${art.approved ? 'approved' : 'provisional'}" data-key="${art.key}" x="7" y="11" width="86" height="86"/>`); // the effect frames it (22 Dec 2026); .sc-hi in style.css sits on the same spot
   if (c.rarity === 'legendary' || c.rarity === 'mythic') {
     const n = c.rarity === 'mythic' ? 6 : 4;
     for (let i = 0; i < n; i++) {
@@ -429,7 +471,7 @@ function drawCreatureImageSVG(c, size = 256) {
     }
   }
   for (let i = 0; i < Math.min(c.tier || 1, 12); i++) {
-    parts.push(`<rect x="${(20 + i * 5.2).toFixed(1)}" y="96" width="3.4" height="3.4" rx="1" fill="${pal[1]}" stroke="${PLUM}" stroke-width="0.6"/>`);
+    parts.push(`<rect data-tier x="${(20 + i * 5.2).toFixed(1)}" y="96" width="3.4" height="3.4" rx="1" fill="${pal[1]}" stroke="${PLUM}" stroke-width="0.6"/>`);
   }
   return `<svg viewBox="-2 -2 104 104" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
 }
@@ -451,7 +493,7 @@ function drawVinylSVG(c) {
 
   const aura = { common: 0, uncommon: 0.14, rare: 0.22, epic: 0.32, legendary: 0.44, mythic: 0.56 }[c.rarity] ?? 0;
   if (aura > 0) parts.push(`<circle cx="50" cy="55" r="46" fill="${pal[0]}" opacity="${aura}"/>`);
-  if (ART.fx?.[c.element]) parts.push(`<image href="${ART.fx[c.element]}" x="2" y="2" width="96" height="96" opacity="0.5"/>`);
+  if (fxOf(c)) parts.push(`<image href="${fxOf(c)}" data-fx x="-2" y="-2" width="104" height="104"/>`);
 
   parts.push(`<image href="${body}"${design ? ' data-design' : ''} x="0" y="0" width="100" height="100" filter="url(#mf-${c.element})"/>`);
   if (marks) parts.push(`<image href="${marks}" data-accent="${accent}" x="0" y="0" width="100" height="100" filter="url(#mf-acc-${accent})"/>`);

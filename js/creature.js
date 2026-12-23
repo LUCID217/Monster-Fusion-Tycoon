@@ -20,10 +20,10 @@ export function syncIdCounter(n) { idCounter = Math.max(idCounter, n); }
 // --- Species naming ---------------------------------------------------------
 // v5: a base species is element × type × class (125 of them). The body name comes
 // from the 5×5 BODY_NAMES table (element × type) and the class is the title,
-// e.g. "Cinderhound Brute". Every individual of a species shares the name —
+// e.g. "Cindermira Brute". Every individual of a species shares the name —
 // individuality lives in stats, colour/pattern variant, traits and lineage.
 // v10 (brief 046): a creature fused from two different bodies is a hybrid species,
-// element × hybrid family × class (250 more, e.g. "Skyhoof Guardian"): 375 in all.
+// element × hybrid family × class (250 more, e.g. "Cloudhorn Guardian"): 375 in all.
 
 /** Deterministic species name. */
 export function speciesName(c) {
@@ -127,9 +127,10 @@ export function makeBaseCreature({ element = null, rarity = null, seed = null, r
 // where they are READ: revenue (power), happiness (charm) and the Ring. The stored stats never change with level,
 // and fusion reads the stored stats (fusion.js), so growth never compounds through generations.
 
-/** The v11 growth fields of a new creature (a hatched egg, a starter, a fused child): level 1 with no XP. */
+/** What every new creature (a hatched egg, a starter, a fused child) starts with: level 1, no XP (v11), not a
+ *  favourite (v16). */
 export function growthFields() {
-  return { level: 1, xp: 0, xpTotal: 0, copies: 0, skills: [] };
+  return { level: 1, xp: 0, xpTotal: 0, copies: 0, skills: [], favourite: false };
 }
 
 /** The creature's level, or null for something with no level (a pre-v11 lineage snapshot, an import). */
@@ -163,17 +164,20 @@ export function grown(c) {
 
 // --- Derived economy values (see economy.js for the tick that uses these) ----
 
-/** Coins/sec this creature generates BEFORE happiness/habitat multipliers. */
+/** Coins/sec this creature generates BEFORE happiness and placement multipliers (economy v14): its rarity's
+ *  per-minute rate × (1 + earnPerLevel per level above 1) × class. Power no longer counts. */
 export function baseRevenuePerSec(c) {
+  const E = CONFIG.economy;
   const classMult = CONFIG.classes[c.cls]?.revenueMult ?? 1; // Brutes earn big
-  return CONFIG.economy.rarityRevenuePerSec[c.rarity] * (grownStats(c).power / 100) * classMult; // level reads in (brief 058)
+  const lv = Number.isInteger(c.level) && c.level > 1 ? c.level : 1;
+  return (E.earnPerMinByRarity[c.rarity] ?? 0) / 60 * (1 + E.earnPerLevel * (lv - 1)) * classMult;
 }
 
 /** Coins/sec upkeep. High vitality discounts maintenance (up to 50%). Reads the stored vitality: a level never
- *  lowers upkeep (brief 058, no double effect). */
+ *  lowers upkeep (brief 058, no double effect). Rates are per minute in CONFIG (economy v14). */
 export function maintenancePerSec(c) {
-  const base = CONFIG.economy.rarityMaintenancePerSec[c.rarity];
-  const discount = 1 - CONFIG.economy.vitalityMaintDiscount * Math.min(c.stats.vitality, 100) / 100;
+  const base = (CONFIG.economy.upkeepPerMinByRarity[c.rarity] ?? 0) / 60;
+  const discount = 1 - CONFIG.economy.vitalityMaintDiscount * Math.min(c.stats.vitality || 0, 100) / 100;
   const classMult = CONFIG.classes[c.cls]?.maintMult ?? 1; // ...and eat big
   return base * discount * classMult;
 }

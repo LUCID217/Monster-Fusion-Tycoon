@@ -1,418 +1,578 @@
 // ============================================================================
-// ui_battle.js — the Sparring Ring tab and the fight screen (brief 006).
-// The tab picks a fighter (and a tap charge, brief 067); the fight plays in the modal (the 1s tab re-render
-// never touches it). Builder moves fire on their own every CONFIG.battle.stepMs;
-// the keeper taps the energy bar to fill it and taps a special to fire it on the
-// fighter's next action. Both kinds of tap go to finishSpar(), which replays them.
-// Brief 069 (Eugene, option A): four move buttons in a fixed order, 1 the basic
-// (lit as "auto"; tapping it cancels a queued special), 2-3 the class moves,
-// 4 the element special. Bar taps count on basic turns only, so while a special
-// is set to fire the bar is dimmed and taps show no "+N".
-// Brief 073 (the Ring feels live): a bar tap shows on the bar at once; a special
-// queued for your turn fires within CONFIG.battle.fireMs; hits shake, crits
-// flash, numbers float; the rival's signalled big move shows on its card
-// ("Winding up") and the class move that answers it glows. The engine and its
-// order of actions are untouched: the page only changes when it calls stepBattle().
-// Closing the modal mid-fight walks away: no reward, no penalty.
+// ui_battle.js: the Sparring Ring tab and the fight screen (rules: ADR 0021).
+// The lobby shows the rival and its big move before the keeper chooses a fighter. The fight plays in the modal (the
+// 1 s tab re-render never touches it): basics fire on their own every CONFIG.battle.stepMs and charge energy; the
+// keeper has three actions, the class counter, the other class skill and the element special. A tapped action is
+// queued for the fighter's next turn; a second tap cancels it. When the rival warns of its big move the keeper gets
+// CONFIG.battle.warningMs to answer; something already queued stays queued, and one tap switches to the counter.
+// The first warning a keeper can answer waits for them, as a lesson (S.battle.coached).
+// Every choice goes to finishSpar(), which replays the fight and decides the result; the page only shows it.
+// Leaving mid-fight walks away: no reward, no penalty.
 // ============================================================================
 
 import { CONFIG, ELEMENTS } from './config.js';
 import { S } from './state.js';
-import { registerTab, creatureCard, mountArt, openModal, closeModal, esc, fmt, toast, renderResources, renderActiveTab, elementIcons, movesHtml, levelText } from './ui.js';
-import { startBattle, stepBattle, cantUse, moveInfo, moveDesc, moveCostOf, matchupMult, tapGain, tapMultOf, tapEnergy, isAnswer } from './battle.js';
-import { beginSpar, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, tapChargeKeys, tapChargesOwned, buyTapCharge } from './sparring.js';
+import {
+  registerTab, tabHTML, cardsKey, mountArt, openModal, closeModal, showCreatureModal, esc, fmt, toast,
+  renderResources, renderActiveTab, levelText, COIN, ESS,
+} from './ui.js';
+import {
+  startBattle, stepBattle, cantUse, counterOf, isAnswer, answerText, moveInfoFor, moveDesc, moveTag, moveCostOf,
+  movesOf, makeOpponent, matchupMult,
+} from './battle.js';
+import {
+  beginSpar, currentRival, newRivalOffer, nextRival, rivalXpFor, riskMult, finishSpar, abandonSpar, activeSpar, winReward, paidWinsLeft, isCoached, setCoached,
+} from './sparring.js';
 import { allowanceText, refillsInMs, spanText, clockBehind, CLOCK_MOVED_BACK } from './limits.js';
-
-/** When the next paid win comes (brief 076: the 4-hour clock); while the clock guard holds, that it moved back (brief 079). */
-const refillText = () => (clockBehind() ? `on hold, ${CLOCK_MOVED_BACK}` : `in ${spanText(refillsInMs('paidWins'))}`);
 import { saveGame } from './save.js';
-import { displayName } from './creature.js';
+import { canAfford } from './wallet.js';
+import { breakPoint, adButtonHtml, onAdButton } from './ui_ads.js'; // ADR 0020
+import { displayName, grown, levelOf, xpToNext } from './creature.js';
 import { xpFightsLeft } from './growth.js';
+import { resolveCreatureArt } from './art.js';
+import { mirrorInRing } from './art_facing.js';
+import { reducedMotion, playNotes } from './ui_fusion_reveal.js';
 
-registerTab('ring', render);
+registerTab('ring', renderLobby);
 
-const B = CONFIG.battle;
+// What the lobby shows (never saved): the picked fighter and the seed of the rival on offer.
 let pickedId = null;
-let pickedCharge = null; // the tap charge chosen for the next fight (a CONFIG.shop.tapCharges key), or null
 
-// Hooks for Cinder's Ring tour (ui_tutorial.js registers them; this module never imports it).
-let ringVisitHook = null;      // called whenever the Ring tab renders
-let fightHold = () => false;   // true = hold the fight still while Cinder explains
+// Cinder's Ring tour registers itself here (ui_tutorial.js; this module never imports it).
+let ringVisitHook = null; // called whenever the Ring tab renders
 export function setRingVisitHook(fn) { ringVisitHook = fn; }
-export function setFightHold(fn) { fightHold = fn; }
 
-function render(panel) {
+const elementLabel = c => ELEMENTS[c.element]?.label ?? '';
+const nameOf = c => esc(displayName(c));
+const sceneOf = c => `--scene:var(--zone-${c.element})`;
+
+/** When the next paid win comes (brief 076: the 4-hour clock); while the clock guard holds, that it moved back. */
+const refillText = () => (clockBehind() ? `on hold, ${CLOCK_MOVED_BACK}` : `in ${spanText(refillsInMs('paidWins'))}`);
+
+// --- The lobby -----------------------------------------------------------------
+
+function renderLobby(panel) {
   ringVisitHook?.();
-  const rec = S.battle;
   const creatures = Object.values(S.creatures);
-  if (pickedId && !S.creatures[pickedId]) pickedId = null;
-  const picked = pickedId ? S.creatures[pickedId] : null;
-  const left = paidWinsLeft();
-  panel.innerHTML = `
-    <div class="section">
-      <h2 style="margin-bottom:2px">🥊 Sparring Ring</h2>
-      <div class="dim" style="font-size:.8rem">Pick a creature and fight a wild rival. Basic moves fire on their own:
-        <b>tap the ⚡ bar</b> on basic turns to fill it. When the rival is <b>winding up</b> a big move,
-        <b>answer it</b> with your glowing class move: perfect timing makes it stronger, but used with nothing to
-        answer, it fires the rival up. Losing costs nothing.</div>
-      <div class="ring-stats">
-        <span>🏆 <b class="num">${rec.wins}</b> won</span>
-        <span>💪 <b class="num">${rec.losses}</b> close call${rec.losses === 1 ? '' : 's'}</span>
-        <span>🔥 streak <b class="num">${rec.streak}</b> (best ${rec.bestStreak})</span>
-      </div>
-      <div class="dim" style="font-size:.8rem" id="ring-paid">Paid wins: <b>${allowanceText('paidWins')}</b>${left > 0
-        ? '' : '. Spar for fun until then.'}</div>
-      <div class="dim" style="font-size:.8rem" id="ring-xp">${xpFightsLeft() > 0
-        ? `Fights that give XP today: <b>${xpFightsLeft()}/${B.xp.fullFightsPerDay}</b> (a win +${B.xp.win} XP, a close call +${B.xp.loss})`
-        : `All ${B.xp.fullFightsPerDay} XP fights used today. XP comes back tomorrow.`}</div>
-    </div>
-    ${picked ? `<div class="section" id="ring-pick">
-      <div class="row spread"><b>${esc(displayName(picked))}</b><span class="dim">${elementIcons(picked)} ${levelText(picked)}</span></div>
-      ${movesHtml(picked)}
-      <div class="dim" style="font-size:.78rem;margin:6px 0">⏸️ While it spars, ${esc(displayName(picked))} earns nothing in its habitat.
-        ${left > 0 ? `A win pays <b>${fmt(winReward(picked).coins)} 🪙 + ${winReward(picked).essence} 💠</b>.` : ''}</div>
-      ${chargesHtml()}
-      <button id="btn-spar" class="primary" style="width:100%;padding:12px;font-size:1rem">🥊 Spar!${pickedCharge ? ` (⚡×${CONFIG.battle.tap.multipliers[pickedCharge]})` : ''}</button>
-    </div>` : ''}
-    <div class="section">
-      <h3 style="margin:0 0 6px">Choose your fighter</h3>
-      ${creatures.length ? '<div class="card-grid" id="ring-roster"></div>' : '<div class="dim">No creatures yet. Hatch an egg in the Shop.</div>'}
-    </div>`;
-  const grid = panel.querySelector('#ring-roster');
-  if (grid) for (const c of creatures) {
-    grid.appendChild(creatureCard(c, { selected: c.id === pickedId, onClick: () => { pickedId = c.id; render(panel); } }));
+  if (!creatures.length) {
+    tabHTML(panel, `<div class="section">${lobbyHead()}<div class="dim">No monsters yet. Hatch an egg in the Shop.</div></div>`);
+    return;
   }
-  panel.querySelector('#btn-spar')?.addEventListener('click', () => startFight(picked));
-  panel.querySelector('#ring-charges')?.addEventListener('click', e => {
-    const buy = e.target.closest('button[data-buy]');
-    if (buy) {
-      const res = buyTapCharge(buy.dataset.buy);
-      if (!res.ok) { toast(res.why, 'bad'); return; }
-      pickedCharge = buy.dataset.buy;
-      saveGame(); renderResources(); render(panel);
-      return;
-    }
-    const use = e.target.closest('button[data-use]');
-    if (use) { pickedCharge = use.dataset.use === '' ? null : use.dataset.use; render(panel); }
+  const fighter = S.creatures[pickedId] || creatures[0];
+  pickedId = fighter.id;
+  const rivalSeed = currentRival().seed, rival = makeOpponent(grown(fighter), rivalSeed);
+  const railAt = panel.querySelector('#ring-roster')?.scrollLeft;
+  const key = `${cardsKey(creatures)}|${pickedId}|${rivalSeed}`;
+  if (tabHTML(panel, lobbyHtml(creatures, fighter, rival), true, key)) return; // a tick keeps unchanged markup
+
+  mountArt(panel.querySelector('#ring-scout .rg-art'), rival);
+  const rail = panel.querySelector('#ring-roster');
+  for (const tile of rail.querySelectorAll('button')) mountArt(tile.querySelector('.rg-art'), S.creatures[tile.dataset.id]);
+  if (railAt !== undefined) rail.scrollLeft = railAt;
+  rail.addEventListener('click', e => {
+    const tile = e.target.closest('button[data-id]');
+    if (!tile) return;
+    pickedId = tile.dataset.id;
+    renderLobby(panel);
+    panel.querySelector('#ring-roster [aria-pressed="true"]')?.focus({ preventScroll: true });
   });
+  panel.querySelector('#ring-card').addEventListener('click', () => showCreatureModal(fighter));
+  panel.querySelectorAll('[data-rival]').forEach(b => b.addEventListener('click', () => { bringRival(b.dataset.rival || null); document.querySelector('#ring-new-rival')?.focus({ preventScroll: true }); }));
+  panel.querySelector('#ring-rival-more [data-ad]')?.addEventListener('click', () => onAdButton('rivals'));
+  panel.querySelector('#btn-spar').addEventListener('click', () => startFight(fighter.id, { coach: !isCoached() }));
+  panel.querySelector('#btn-practise').addEventListener('click', () => startFight(fighter.id, { coach: true }));
 }
 
-/** The tap charges block (brief 067): what each costs, how many are held, which one the next fight uses.
- *  Bought here, in the Ring, until the Meadow store arrives (build C). */
-function chargesHtml() {
-  if (pickedCharge && tapChargesOwned(pickedCharge) < 1) pickedCharge = null;
-  const T = CONFIG.battle.tap;
-  const rows = tapChargeKeys().map(k => {
-    const own = tapChargesOwned(k);
-    const cost = CONFIG.shop.tapCharges[k].essence;
-    return `<div class="charge-row${pickedCharge === k ? ' on' : ''}">
-      <button class="charge-use" data-use="${k}" ${own ? '' : 'disabled'}>⚡×${T.multipliers[k]} <span class="dim">(${own})</span></button>
-      <button class="ghost charge-buy" data-buy="${k}" ${S.resources.essence >= cost ? '' : 'disabled'}>Buy ${cost} 💠</button></div>`;
-  }).join('');
-  return `<div class="charges" id="ring-charges">
-    <div class="row spread"><b style="font-size:.85rem">⚡ Tap charges</b>
-      <button class="charge-use${pickedCharge ? '' : ' on'}" data-use="">No charge</button></div>
-    <div class="dim" style="font-size:.74rem">One fight each: every tap on the energy bar adds ×N energy (up to
-      ${T.energyCapPerAction}⚡ a move). Used up when the fight starts.</div>
-    <div class="charge-grid">${rows}</div>
+/** Bring the next rival into the lobby (free after a win, else a skip or `pay`). True when a new one is there. */
+function bringRival(pay = null) {
+  const res = nextRival(pay);
+  if (!res.ok) { toast(res.why, 'bad'); return false; }
+  saveGame();
+  renderResources();
+  renderActiveTab();
+  return true;
+}
+
+/** The new-rival button, with what it costs; with no free skip left, every way to get another (ADR 0023). */
+function newRivalHtml() {
+  const o = newRivalOffer();
+  if (o.free) return `<button id="ring-new-rival" class="primary" data-rival="">Next rival · beaten!</button>`;
+  if (o.left) return `<button id="ring-new-rival" class="ghost" data-rival="">New rival · ${o.left} left</button>`;
+  const when = clockBehind() ? `on hold, ${CLOCK_MOVED_BACK}` : `in ${spanText(refillsInMs('newRivals'))}`;
+  const buy = (k, icon) => `<button ${k === 'coins' ? 'id="ring-new-rival" ' : ''}class="ghost" data-rival="${k}" ${canAfford({ [k]: o.price[k] }) ? '' : 'disabled'}>${fmt(o.price[k])} ${icon}</button>`;
+  return `<div id="ring-rival-more"><small>Beat this rival and the next one is free. Or bring a new one:</small>
+    <div class="row">${o.price ? buy('coins', COIN) + buy('essence', ESS) : ''}</div>
+    ${adButtonHtml('rivals')}<small class="dim">${CONFIG.limits.allowances.newRivals.refill} free ones ${when}</small></div>`;
+}
+
+function lobbyHead() {
+  const rec = S.battle;
+  return `<div class="rg-head"><h2><i class="tw-icon" data-tab="ring"></i> Sparring Ring</h2>
+    <span class="dim"><b class="num">${rec.wins}</b> won · streak <b class="num">${rec.streak}</b></span></div>`;
+}
+
+function lobbyHtml(creatures, fighter, rival) {
+  const threat = moveInfoFor(rival, movesOf(rival)[1]);
+  const counter = counterOf(fighter);
+  const cost = moveCostOf(fighter, counter);
+  return `<div class="section rg-lobby">
+    ${lobbyHead()}
+    <div class="rg-scout" id="ring-scout" style="${sceneOf(rival)}">
+      <div class="rg-art"></div>
+      <div class="rg-scout-info">
+        <span class="rg-label">Wild rival · ${elementLabel(rival)}</span>
+        <b class="rg-name">${nameOf(rival)}</b>
+        <span>Big move: ${threat.icon} <b>${threat.name}</b> <span class="dim">(${moveTag(threat.id)})</span></span>
+        ${newRivalHtml()}
+      </div>
+    </div>
+    <h3>Choose your fighter</h3>
+    <div id="ring-roster">${creatures.map(c => tileHtml(c, c.id === fighter.id, rival)).join('')}</div>
+    <div id="ring-pick">
+      <div class="row spread"><b>${nameOf(fighter)}</b><span class="dim">${levelText(fighter)}</span>
+        <button id="ring-card" class="ghost">View card</button></div>
+      <p><b class="gold">${moveInfoFor(fighter, counter).name}</b> is the counter: it ${answerText(counter)}.
+        ${isCoached() ? `Keep ${cost} energy ready for it.` : 'The first warning waits for you, so you can try it.'}</p>
+      <button id="btn-spar" class="primary">Start sparring</button>
+      <div class="rg-rewards" id="ring-rewards">${rewardsLine(fighter, rival)}</div>
+    </div>
+    <details class="rg-rules"><summary>Rules and rewards</summary>${rulesHtml()}</details>
   </div>`;
 }
 
+function tileHtml(c, on, rival) {
+  const edge = matchupMult(c.element, rival.element);
+  const [cls, word] = edge > 1 ? ['good', 'Advantage'] : edge < 1 ? ['bad', `Risky ×${CONFIG.battle.riskyWinMult}`] : ['dim', 'Even'];
+  return `<button data-id="${esc(c.id)}" aria-pressed="${on}"><span class="rg-art"></span>
+    <b>${nameOf(c)}</b><small>${elementLabel(c)} · ${levelText(c)}</small><em class="${cls}">${word}</em></button>`;
+}
 
-// --- The fight ---------------------------------------------------------------
+/** What this fighter can still learn from this rival. */
+function xpLine(fighter, rival) {
+  if (xpFightsLeft() <= 0) return 'today\'s XP is all earned';
+  const { win, loss } = rivalXpFor(fighter, rival);
+  return win <= 0 ? 'no more XP from this rival: meet a new one' : loss > 0 ? `+${win} XP (or +${loss} for trying)` : `+${win} XP if you win this time`;
+}
 
-let timer = null;
-let lastFight = null; // the last fight played on this page (brief 073: tests replay it)
+function rewardsLine(fighter, rival) {
+  const pay = winReward(fighter, rival), risky = riskMult(fighter, rival) > 1;
+  const coins = paidWinsLeft() > 0 ? `Win: ${fmt(pay.coins)} ${COIN} + ${pay.essence} ${ESS}` : `Next paid win ${refillText()}`;
+  return `${risky ? `<b class="gold">Risky: a win pays ×${CONFIG.battle.riskyWinMult}</b><br>` : ''}${coins} · ${xpLine(fighter, rival)}`;
+}
 
-/** The last fight this page played: what finishSpar() was given and what the page showed. For tests. */
+function rulesHtml() {
+  const X = CONFIG.battle.xp;
+  return `<p>Basic moves fire on their own and charge your energy. Tap an action to use it on your next turn; tap it
+      again to change your mind. When the rival glows with a warning, your counter lights up: used in time, it stops the
+      big move and leaves the rival exposed for extra damage.</p>
+    <p>An element that beats the other hits ×${CONFIG.battle.overcomeMult}. Win a Risky fight and it pays ×${CONFIG.battle.riskyWinMult} coins and XP. The rival always matches your fighter's level.
+      While it spars, your fighter earns nothing on its island. Not winning costs nothing.</p>
+    <p id="ring-paid">Paid wins: <b>${allowanceText('paidWins')}</b></p>
+    <p id="ring-xp">${xpFightsLeft() > 0
+      ? `Fights that give XP today: <b>${xpFightsLeft()}/${X.fullFightsPerDay}</b> (a win +${X.win} XP, a close call +${X.loss})`
+      : `All ${X.fullFightsPerDay} XP fights used today. XP comes back tomorrow.`}</p>
+    <p>Each rival has one win's XP to teach each fighter. Beat it and the next rival is free; to skip one you haven't beaten
+      you have ${CONFIG.limits.allowances.newRivals.refill} free goes every 4 hours.</p>
+    <button id="btn-practise" class="ghost">Spar with a practice pause</button>`;
+}
+
+// --- The fight -------------------------------------------------------------------
+
+let lastFight = null; // the last fight played on this page (tests replay it)
+
+/** The last fight this page played: what it started from and what the page showed. For tests. */
 export function fightRecord() { return lastFight; }
 
-function startFight(fighter) {
-  if (!fighter) return;
-  const charge = pickedCharge && tapChargesOwned(pickedCharge) > 0 ? pickedCharge : null;
-  const r = beginSpar(fighter.id, undefined, charge);
-  if (!r.ok) { toast(r.why, 'bad'); return; }
-  pickedCharge = null; // a charge is for one fight
+/** The fight's three actions, in button order: the class counter, the other class skill, the element special. */
+export function actionsOf(c) {
+  const [, special, ...skills] = movesOf(c);
+  return [counterOf(c), skills.find(id => !isAnswer(id)), special];
+}
+
+/**
+ * Open a fight. `rival` (with its `seed`) is a rematch against the same rival; `coach` makes the first warning a lesson.
+ * One view object `v` holds what the screen is doing; the fight itself is v.b (battle.js).
+ */
+function startFight(creatureId, { seed = currentRival().seed, rival = null, coach = false } = {}) {
+  const started = beginSpar(creatureId, seed, { rival, coach });
+  if (!started.ok) { toast(started.why, 'bad'); return; }
   saveGame();
   renderResources();
-  // The page shows what the sealed boost gives; finishSpar() reads the boost itself, never this.
-  const mult = tapMultOf(r.spar.boost);
-  const b = startBattle(r.fighter, r.rival, r.spar.seed, r.spar.boost);
-  const sparId = r.spar.id;
-  let queued = null;
-  let barTaps = 0; // taps on the energy bar for the fighter's next action
-  lastFight = { seed: r.spar.seed, boost: r.spar.boost, fighter: r.fighter, rival: r.rival, b };
-  const m = openModal(`
-    <div class="fight" id="fight" data-spar="${sparId}">
-      <div class="fighter foe">${sideHtml(b.foe, 'Rival')}</div>
-      <div class="fight-log" id="fight-log"><div class="dim">${matchupLine(b)}</div></div>
-      <div class="fighter you">${sideHtml(b.you, 'You', mult)}</div>
-      <div class="specials" id="specials">
-        ${buttonOrder(b.you.moves).map((id, i) => { const mv = moveInfo(id); const basic = i === 0; return `<button data-move="${id}"${basic ? ' data-basic="1"' : ''} title="${esc(moveDesc(id))}">
-          <span class="mk">${i + 1}</span><span class="mi">${mv.icon}</span><span class="mn">${mv.name}</span><span class="dim">${basic ? 'Basic · auto' : `${moveCostOf(b.you.c, id)}⚡`}</span></button>`; }).join('')}
-      </div>
-      <div class="row spread" style="margin-top:8px">
-        <span class="dim" style="font-size:.74rem" id="fight-hint">${HINT}</span>
-        <button id="fight-leave" class="ghost">🏳️ Leave</button>
-      </div>
-    </div>`);
-  mountArt(m.querySelector('.fighter.foe .fart'), b.foe.c);
-  mountArt(m.querySelector('.fighter.you .fart'), b.you.c);
-  const root = m.querySelector('#fight');
+  const b = startBattle(started.fighter, started.rival, started.spar.seed, { coach });
+  lastFight = { seed, coach, fighter: started.fighter, rival: started.rival, b };
 
-  const refresh = () => {
-    // Brief 073: the bar shows a tap at once. Taps that will count (basic turns only) show as a lighter part of
-    // the bar on top of the energy the engine holds; the engine adds them when the fighter's action fires.
-    const pending = !b.over && !specialNext() ? Math.min(B.maxEnergy - b.you.energy, tapEnergy(barTaps, mult).energy) : 0;
-    for (const f of [b.you, b.foe]) {
-      const el = root.querySelector(`.fighter.${f.side}`);
-      el.querySelector('.hp > div').style.width = `${100 * f.hp / f.maxHp}%`;
-      el.querySelector('.hp-num').textContent = `${f.hp}/${f.maxHp}${f.shield ? ` +${f.shield}🛡️` : ''}`;
-      el.querySelector('.en > div').style.width = `${100 * f.energy / B.maxEnergy}%`;
-      const pend = f === b.you ? pending : 0;
-      el.querySelector('.en > .pend')?.style.setProperty('width', `${100 * pend / B.maxEnergy}%`);
-      el.querySelector('.en-num').textContent = `${f.energy + pend}⚡`;
-      el.querySelector('.fx').textContent = statusIcons(f);
-    }
-    // The rival's signalled big move (or, after Seer foresight, its next move) on its card.
-    const wind = root.querySelector('#windup');
-    const next = b.over ? null : b.foe.signal || b.foe.shown;
-    wind.classList.toggle('hidden', !next);
-    wind.classList.toggle('signal', !!(next && b.foe.signal));
-    if (next) { const mv = moveInfo(next); wind.textContent = b.foe.signal ? `⚠️ Winding up: ${mv.icon} ${mv.name}` : `👁️ Next: ${mv.icon} ${mv.name}`; }
-    for (const btn of root.querySelectorAll('#specials button')) {
-      if (btn.dataset.basic) { btn.disabled = b.over; btn.classList.toggle('queued', !queued); continue; }
-      const why = cantUse(b, 'you', btn.dataset.move);
-      btn.disabled = b.over || !!why;
-      btn.classList.toggle('queued', queued === btn.dataset.move);
-      btn.classList.toggle('answer', !b.over && !!b.foe.signal && !why && isAnswer(btn.dataset.move));
-    }
-    // Taps count on basic turns only (brief 069): dim the bar while a special is set to fire.
-    const off = specialNext();
-    root.querySelector('#tap-energy').classList.toggle('off', off);
-    root.querySelector('#fight-hint').textContent = off ? 'Basic turns only: the ⚡ bar fills again after your special. Tap 1 Basic to cancel it.' : HINT;
+  const modal = openModal(fightHtml(b, started.spar.id));
+  modal.classList.add('ring-modal');
+  const v = {
+    b, sparId: started.spar.id, creatureId, seed, rival: started.rival, modal, root: modal.querySelector('#fight'),
+    counter: counterOf(b.you.c), actions: actionsOf(b.you.c),
+    queued: null,     // the action the fighter uses on its next turn
+    paused: false, over: false,
+    lesson: false, taught: false, // the lesson's warning is waiting for the keeper / has been shown
+    timer: null, dueAt: 0, left: 0, clock: null, // the wait before the next action, and its bar
+    missed: 0, broke: 0, // warnings let through with a counter ready / without the energy (the losing tip)
   };
-  // Will the fighter's next action be a special? The engine decides from the same state when it steps.
-  const specialNext = () => !!queued && !cantUse(b, 'you', queued);
+  for (const [side, creature] of [['you', S.creatures[creatureId]], ['foe', started.rival]]) {
+    const actor = part(v, `.rg-actor.${side}`);
+    actor.classList.toggle('mirror', mirrorInRing(resolveCreatureArt(creature)?.key, side));
+    mountArt(actor.querySelector('.rg-art'), creature);
+  }
+  wireFight(v);
+  nextTurn(v);
+}
 
-  const stop = () => { clearTimeout(timer); timer = null; };
-  let dueAt = 0;
-  const schedule = ms => { clearTimeout(timer); dueAt = performance.now() + ms; timer = setTimeout(tick, ms); };
-  // A special queued for the fighter's turn fires within a beat (brief 073). Only the wait changes: the same
-  // stepBattle() call comes next either way, so the order of actions and the replay are the same.
-  const fireSoon = () => {
-    const beat = Math.min(B.fireMs, B.stepMs);
-    if (timer && b.next === 'you' && specialNext() && dueAt - performance.now() > beat) schedule(beat);
-  };
-  const done = () => {
-    stop();
-    const res = finishSpar(sparId, b.taps);
-    saveGame();
-    renderResources();
-    const won = res.ok && res.winner === 'you';
-    root.querySelector('#specials').remove();
-    root.querySelector('#fight-hint').closest('.row').remove(); // the banner carries the buttons now
-    root.insertAdjacentHTML('beforeend', won ? winBanner(b, res) : closeBanner(b, res));
-    root.querySelector('#fight-leave').addEventListener('click', closeModal);
-    root.querySelector('#fight-again').addEventListener('click', () => {
-      closeModal();
-      const again = S.creatures[b.you.c.id];
-      if (again) startFight(again);
-    });
-  };
+const part = (v, sel) => v.root.querySelector(sel);
 
-  root.querySelector('#specials').addEventListener('click', e => {
+function fightHtml(b, sparId) {
+  const energyMax = CONFIG.battle.maxEnergy;
+  const meter = f => `<div class="rg-meter ${f.side}">
+      <span class="rg-label">${f.side === 'you' ? 'You' : 'Rival'} · ${elementLabel(f.c)}</span>
+      <b>${nameOf(f.c)}</b><div class="rg-bar hp"><i></i></div><small class="num"></small><small class="rg-status"></small></div>`;
+  const button = (id, i) => {
+    const m = moveInfoFor(b.you.c, id);
+    return `<button data-move="${id}" title="${esc(moveDesc(id, b.you.c))}"><span>${m.icon} <span class="num">${moveCostOf(b.you.c, id)}</span></span>
+      <b>${m.name}</b><small></small><span class="rg-key" aria-hidden="true">${i + 1}</span></button>`;
+  };
+  return `<div id="fight" data-spar="${sparId}" style="${sceneOf(b.foe.c)}">
+    <div class="rg-head"><button id="fight-leave" class="ghost">Leave</button><b>Sparring Ring</b><button id="fight-pause" class="ghost">Pause</button></div>
+    <div class="rg-field">
+      <div class="rg-meters">${meter(b.you)}${meter(b.foe)}</div>
+      <div class="rg-actors"><div class="rg-actor you"><div class="rg-art"></div></div><div class="rg-actor foe"><div class="rg-art"></div></div></div>
+      <div id="fight-line"></div>
+    </div>
+    <div class="rg-controls">
+      <div id="fight-signal" role="status"><b></b><small></small><div class="rg-clock"><i></i></div></div>
+      <div class="rg-energy"><b>Energy</b><div class="rg-bar"><i></i></div><span class="num"></span><span class="dim">/${energyMax}</span></div>
+      <div id="fight-actions">${actionsOf(b.you.c).map(button).join('')}</div>
+    </div>
+  </div>`;
+}
+
+function wireFight(v) {
+  part(v, '#fight-actions').addEventListener('click', e => {
     const btn = e.target.closest('button[data-move]');
-    if (!btn || btn.disabled) return;
-    // The Basic button cancels a queued special (UI only: the replay records a special only when one is tapped).
-    queued = btn.dataset.basic || queued === btn.dataset.move ? null : btn.dataset.move;
-    refresh();
-    fireSoon();
+    if (btn && !btn.disabled) chooseAction(v, btn.dataset.move);
   });
-  root.querySelector('#fight-leave').addEventListener('click', () => { closeModal(); });
-  // Tap to fill (brief 067): a tap counts toward the fighter's next action; a "+N" pops only for a tap that counts.
-  // Brief 069: on an action where a special fires the engine ignores bar taps, so they aren't kept or shown.
-  root.querySelector('#tap-energy').addEventListener('click', () => {
-    if (b.over || specialNext()) return;
-    const add = tapGain(barTaps + 1, mult);
-    if (add <= 0) return; // past the taps or the energy an action can take: nothing happens
-    barTaps++;
-    const pop = document.createElement('span');
-    pop.className = 'tap-pop';
-    pop.textContent = `+${add}⚡`;
-    pop.style.left = `${20 + (barTaps * 17) % 60}%`;
-    root.querySelector('#tap-energy').appendChild(pop);
-    setTimeout(() => pop.remove(), 700);
-    refresh(); // the bar moves on the tap (brief 073)
+  part(v, '#fight-pause').addEventListener('click', () => (v.paused ? resume(v) : pause(v)));
+  part(v, '#fight-leave').addEventListener('click', closeModal);
+  const onHidden = () => { if (document.visibilityState === 'hidden') pause(v); };
+  const onKey = e => {
+    if (v.over || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const btn = part(v, '#fight-actions').children[Number(e.key) - 1];
+    if (btn) btn.click();
+    else if (e.key === 'p' || e.key === 'P') part(v, '#fight-pause').click();
+  };
+  document.addEventListener('visibilitychange', onHidden);
+  document.addEventListener('keydown', onKey);
+  // The window can close in several ways (Leave, Escape, a tap outside, another window over it): one place notices.
+  const backdrop = v.modal.parentElement;
+  const watch = new MutationObserver(() => {
+    if (v.root.isConnected && !backdrop.classList.contains('hidden')) return;
+    watch.disconnect();
+    document.removeEventListener('visibilitychange', onHidden);
+    document.removeEventListener('keydown', onKey);
+    if (!document.getElementById('fight') || backdrop.classList.contains('hidden')) v.modal.classList.remove('ring-modal');
+    walkAway(v);
   });
-
-  function tick() {
-    timer = null;
-    // The modal was closed (Leave, backdrop, Escape) or replaced: walk away.
-    if (!root.isConnected || document.getElementById('modal-backdrop').classList.contains('hidden')) {
-      stop();
-      if (!b.over && activeSpar()?.id === sparId) { abandonSpar(); saveGame(); toast('🏳️ You left the ring. No reward, no penalty.'); }
-      renderActiveTab();
-      return;
-    }
-    if (fightHold()) { schedule(B.stepMs); return; } // Cinder is talking: the fight waits
-    const tap = b.next === 'you' ? queued : null;
-    const bar = b.next === 'you' ? barTaps : 0;
-    if (b.next === 'you') { queued = null; barTaps = 0; }
-    const events = stepBattle(b, tap, bar);
-    const log = root.querySelector('#fight-log');
-    // Newest action on top, its lines in order.
-    for (const ev of [...events].reverse()) {
-      log.insertAdjacentHTML('afterbegin', `<div class="ev ev-${ev.kind} ${ev.side ? 'ev-' + ev.side : ''}">${esc(ev.text)}</div>`);
-    }
-    while (log.children.length > 7) log.lastElementChild.remove();
-    hitFeedback(root, events);
-    refresh();
-    if (b.over) { done(); return; }
-    // Your turn next: a special already queued fires within a beat; after a signal you get longer to answer.
-    if (b.next === 'you' && specialNext()) schedule(Math.min(B.fireMs, B.stepMs));
-    else if (b.next === 'you' && b.foe.signal) schedule(B.stepMs * B.signalSteps);
-    else schedule(B.stepMs);
-  }
-
-  refresh();
-  stop();
-  schedule(B.stepMs);
+  watch.observe(backdrop, { attributes: true, attributeFilter: ['class'] });
+  watch.observe(v.modal, { childList: true });
 }
 
-// --- Hit feedback (brief 073): from the events the engine already emits -------
+/** The window went away. A fight still on is walked away from; a settled one is already counted. */
+function walkAway(v) {
+  clearTimeout(v.timer);
+  if (v.over) return;
+  v.over = true;
+  if (activeSpar()?.id !== v.sparId) return;
+  abandonSpar();
+  saveGame();
+  toast('🏳️ You left the ring. No reward, no penalty.');
+  renderActiveTab();
+}
 
-const COUNTER_WORDS = { block: 'Blocked!', break: 'Broken!', ward: 'Warded!', fizzle: 'Fizzled!', timed: 'Perfect timing!' };
+// --- Time: one action, then a wait, then the next ----------------------------------
 
-/** Shake the creature that's hit, flash a critical, float damage and heal numbers, "miss" / "blocked" words. */
-function hitFeedback(root, events) {
+const warned = v => v.b.next === 'you' && !!v.b.foe.signal;
+/** The counter is open only on the keeper's own warned turn, never while the rival's big move is landing. */
+const canUse = (v, id) => !cantUse(v.b, 'you', id) && (id !== v.counter || warned(v));
+
+/** Set up the wait before the next action. A warning gets longer; the lesson's warning waits for the keeper. */
+function nextTurn(v) {
+  if (warned(v)) {
+    v.lesson = v.b.coach && !v.taught && canUse(v, v.counter);
+    if (v.lesson) v.taught = true;
+    sound('warning');
+  }
+  wait(v, warned(v) ? CONFIG.battle.warningMs : CONFIG.battle.stepMs);
+  paint(v);
+}
+
+function wait(v, ms) {
+  clearTimeout(v.timer);
+  v.clock?.cancel();
+  v.clock = null;
+  v.left = ms;
+  if (v.paused || v.lesson) return;
+  v.dueAt = performance.now() + ms;
+  v.clock = part(v, '.rg-clock i').animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, fill: 'forwards' });
+  v.timer = setTimeout(() => act(v), ms);
+}
+
+function pause(v) {
+  if (v.paused || v.over) return;
+  v.paused = true;
+  clearTimeout(v.timer);
+  v.clock?.pause();
+  if (!v.lesson) v.left = Math.max(CONFIG.ui.ring.resumeMinMs, v.dueAt - performance.now());
+  paint(v);
+}
+
+function resume(v) {
+  if (!v.paused || v.over) return;
+  v.paused = false;
+  wait(v, v.left);
+  paint(v);
+}
+
+/** A tap on an action: queue it, or cancel it if it was queued. On a warning a tap on the counter replaces whatever
+ *  was queued. In the lesson the counter goes at once. */
+function chooseAction(v, id) {
+  if (v.over || v.paused) return;
+  v.queued = v.queued === id ? null : id;
+  if (v.lesson && v.queued === v.counter) {
+    v.lesson = false;
+    setCoached(true);
+    act(v);
+    return;
+  }
+  paint(v);
+}
+
+function act(v) {
+  if (v.over || v.paused || v.lesson) return;
+  const { b } = v;
+  const mine = b.next === 'you';
+  const choice = mine ? v.queued : null;
+  if (mine) v.queued = null;
+  const letThrough = !warned(v) || choice === v.counter ? null : canUse(v, v.counter) ? 'missed' : 'broke';
+  const before = b.counters;
+  const events = stepBattle(b, choice);
+  if (letThrough && b.foe.signal && !b.foe.status.taunted) v[letThrough]++; // a big move stopped some other way wasn't let through
+  showAction(v, events, b.counters > before);
+  if (b.over) settle(v);
+  else nextTurn(v);
+}
+
+// --- What the screen shows -----------------------------------------------------------
+
+function setText(el, text) { // emoji become icons (ui_icons.js): only rewrite what changed
+  if (el.dataset.v !== text) { el.dataset.v = text; el.textContent = text; }
+}
+
+const STATUS_WORDS = {
+  burn: 'burning', chill: 'chilled', thorns: 'thorns', vulnerable: 'exposed', taunted: 'silenced', weakened: 'weakened',
+  foresight: 'foresight', braced: 'braced', ward: 'warded',
+};
+
+function paint(v) {
+  const { b } = v;
+  for (const f of [b.you, b.foe]) {
+    const meter = part(v, `.rg-meter.${f.side}`);
+    meter.querySelector('.rg-bar i').style.width = `${100 * f.hp / f.maxHp}%`;
+    setText(meter.querySelector('small'), `${f.hp}/${f.maxHp} HP${f.shield ? ` +${f.shield} shield` : ''}`);
+    setText(meter.querySelector('.rg-status'), Object.keys(f.status).map(k => STATUS_WORDS[k]).join(' · '));
+  }
+  part(v, '.rg-energy .rg-bar i').style.width = `${100 * b.you.energy / CONFIG.battle.maxEnergy}%`;
+  setText(part(v, '.rg-energy .num'), String(b.you.energy));
+  const warning = warned(v);
+  for (const btn of part(v, '#fight-actions').children) {
+    const id = btn.dataset.move, queued = v.queued === id, isCounter = id === v.counter;
+    btn.disabled = v.over || v.paused || (v.lesson && !isCounter) || (!queued && !canUse(v, id));
+    btn.classList.toggle('queued', queued);
+    btn.classList.toggle('answer', warning && isCounter && !queued && !btn.disabled);
+    btn.setAttribute('aria-pressed', String(queued));
+    setText(btn.querySelector('small'), queued ? 'Queued' : isCounter && !warning ? 'On a warning' : moveTag(id, b.you.c));
+  }
+  setText(part(v, '#fight-pause'), v.paused ? 'Resume' : 'Pause');
+  const signal = part(v, '#fight-signal');
+  const [title, text] = signalText(v);
+  signal.classList.toggle('alarm', warning && !v.paused);
+  setText(signal.querySelector('b'), title);
+  setText(signal.querySelector('small'), text);
+  part(v, '.rg-actor.foe').classList.toggle('winding', !!b.foe.signal && !v.over);
+}
+
+/** The two lines of the signal box: what is happening, and what the keeper can do about it. */
+function signalText(v) {
+  const { b } = v;
+  const name = id => moveInfoFor(b.you.c, id).name;
+  const counter = name(v.counter), cost = moveCostOf(b.you.c, v.counter);
+  if (v.paused) return ['Paused', 'Resume when you\'re ready.'];
+  if (warned(v)) {
+    const title = `Warning! ${moveInfoFor(b.foe.c, b.foe.signal).name} is coming`;
+    if (v.queued === v.counter) return [title, `${counter} is ready.`];
+    if (v.lesson) return [title, `Take your time. Tap ${counter}: it ${answerText(v.counter)}.`];
+    if (b.you.status.taunted) return [title, 'You are silenced, so only your basic can fire.'];
+    if (!canUse(v, v.counter)) return [title, `${counter} needs ${cost} energy. Save some for next time.`];
+    if (v.queued) return [title, `${name(v.queued)} is queued. Tap ${counter} to counter instead.`];
+    return [title, `Tap ${counter} to counter!`];
+  }
+  if (v.queued) {
+    const short = b.you.energy - moveCostOf(b.you.c, v.queued) < cost;
+    return [`${name(v.queued)} is queued`, short ? 'Leaves too little to counter. Tap again to cancel.' : 'Tap again to cancel.'];
+  }
+  const next = b.foe.shown ? `Foresight: ${moveInfoFor(b.foe.c, b.foe.shown).name} is next.` : `Keep ${cost} energy for ${counter}.`;
+  return [b.next === 'you' ? 'Your turn' : 'Rival\'s turn', next];
+}
+
+const COUNTER_WORDS = { block: 'Blocked!', break: 'Interrupted!', ward: 'Warded!', fizzle: 'Fizzled!' };
+
+/** One action's look and sound, from the events the engine emits. */
+function showAction(v, events, countered) {
+  const { b } = v;
+  const move = events.find(e => e.kind === 'move');
+  const side = move?.side ?? 'foe';
+  const said = events.find(e => e.kind === 'counter') || events.find(e => e.kind === 'dodge') || events.find(e => e.kind === 'fizzle');
+  const info = move ? moveInfoFor(b[side].c, move.move) : null;
+  const line = part(v, '#fight-line');
+  setText(line, said ? said.text : info ? `${side === 'you' ? 'You' : 'Rival'}: ${info.name}` : '');
+  line.classList.toggle('counter', countered);
+
   let n = 0;
-  for (const ev of events) {
-    if (!ev.side) continue;
-    const card = root.querySelector(`.fighter.${ev.side}`);
-    if (!card) continue;
-    if (ev.kind === 'damage') {
-      if (ev.hp === 0 && ev.amount > 0) { floatText(card, 'blocked', 'fl-word', n++); continue; }
-      restart(card.querySelector('.fart'), 'shake');
-      if (ev.crit) restart(card, 'crit');
-      floatText(card, `-${ev.hp ?? ev.amount}${ev.crit ? '!' : ''}`, ev.crit ? 'fl-dmg fl-crit' : 'fl-dmg', n++);
-    } else if (ev.kind === 'heal' && ev.amount > 0) floatText(card, `+${ev.amount}`, 'fl-heal', n++);
-    else if (ev.kind === 'dodge') floatText(card, 'miss', 'fl-word', n++);
-    else if (ev.kind === 'fizzle') floatText(card, 'fizzle', 'fl-word', n++);
-    else if (ev.kind === 'counter') floatText(card, COUNTER_WORDS[ev.how] || 'Countered!', 'fl-word fl-counter', n++);
-    else if (ev.kind === 'windup') restart(card, 'winding');
+  for (const e of events) {
+    const actor = e.side && part(v, `.rg-actor.${e.side}`);
+    if (!actor) continue;
+    if (e.kind === 'damage') {
+      const soaked = e.hp === 0 && e.amount > 0;
+      if (soaked) floatText(actor, 'soaked', 'fl-word', n++);
+      else floatText(actor, `-${e.hp ?? e.amount}${e.crit ? '!' : ''}`, e.crit ? 'fl-dmg fl-crit' : 'fl-dmg', n++);
+      flinch(actor, e.side);
+    } else if (e.kind === 'heal' && e.amount > 0) floatText(actor, `+${e.amount}`, 'fl-heal', n++);
+    else if (e.kind === 'dodge') floatText(actor, 'Dodged!', 'fl-word fl-counter', n++);
+    else if (e.kind === 'fizzle') floatText(actor, 'fizzle', 'fl-word', n++);
+    else if (e.kind === 'counter') floatText(actor, COUNTER_WORDS[e.how], 'fl-word fl-counter', n++);
   }
+  if (move) lunge(part(v, `.rg-actor.${side}`), side);
+  sound(countered ? 'counter' : info?.builder ? 'hit' : 'skill');
 }
 
-function restart(el, cls) {
-  if (!el) return;
-  el.classList.remove(cls);
-  void el.offsetWidth; // restart the CSS animation
-  el.classList.add(cls);
-}
-
-function floatText(card, text, cls, i) {
+function floatText(actor, text, cls, i) {
+  const R = CONFIG.ui.ring;
   const span = document.createElement('span');
   span.className = `fl ${cls}`;
   span.textContent = text;
-  span.style.top = `${30 + (i % 3) * 18}%`;
-  span.style.animationDelay = `${(i % 4) * 0.08}s`;
-  card.appendChild(span);
-  setTimeout(() => span.remove(), 1000);
+  span.style.top = `${R.floatTopPct + (i % R.floatRows) * R.floatRowPct}%`;
+  span.style.animationDelay = `${i * R.floatStaggerMs}ms`;
+  actor.appendChild(span);
+  setTimeout(() => span.remove(), R.floatMs);
 }
 
-// --- Result banners: a win is a party; a loss is never called a loss ----------
+/** The attacker leans toward its rival; only the actor moves, so a mirrored picture still goes the right way. */
+function lunge(actor, side) {
+  if (reducedMotion()) return;
+  const R = CONFIG.ui.ring;
+  const x = side === 'you' ? R.lungePct : -R.lungePct;
+  actor.animate([{ transform: 'none' }, { transform: `translateX(${x}%) scale(${R.lungeScale})` }, { transform: 'none' }],
+    { duration: R.lungeMs, easing: 'ease-out' });
+}
+
+function flinch(actor, side) {
+  if (reducedMotion()) return;
+  const R = CONFIG.ui.ring;
+  const x = side === 'you' ? -R.flinchPct : R.flinchPct;
+  actor.querySelector('.rg-art').animate([{ transform: `translateX(${x}%)`, opacity: 0.6 }, { transform: 'none', opacity: 1 }],
+    { duration: R.flinchMs, delay: R.flinchDelayMs });
+}
+
+/** The Ring's sounds go through the game's one audio context, so mute and a hidden tab silence them too. */
+function sound(name) { playNotes(CONFIG.ui.ring.sounds[name]); }
+
+// --- The result ------------------------------------------------------------------------
 
 const CLOSE_TITLES = ['So close!', 'Nearly had it!', 'Almost!'];        // rival left on a sliver of HP
-const BRAVE_TITLES = ['What a fight!', 'Good scrap!', 'Great effort!'];  // rival still had plenty left
+const BRAVE_TITLES = ['What a fight!', 'Good scrap!', 'Great effort!']; // rival still had plenty left
+
+function settle(v) {
+  v.over = true;
+  clearTimeout(v.timer);
+  const res = finishSpar(v.sparId, v.b.taps); // the replay decides who won and what it pays
+  saveGame();
+  renderResources();
+  renderActiveTab();
+  if (!res.ok) { closeModal(); toast(res.why, 'bad'); return; }
+  const won = res.winner === 'you';
+  sound(won ? 'win' : 'close');
+  v.root.innerHTML = resultHtml(v, res, won);
+  mountArt(part(v, '.rg-art'), S.creatures[v.creatureId]);
+  const again = coach => startFight(v.creatureId, { seed: v.seed, rival: v.rival, coach });
+  part(v, '#fight-again').addEventListener('click', () => again(!isCoached()));
+  part(v, '#fight-next')?.addEventListener('click', () => { if (bringRival()) closeModal(); });
+  part(v, '#fight-practise')?.addEventListener('click', () => again(true));
+  // Closing the result is a natural break (ADR 0020): an interstitial may show there, never before a rematch or practice.
+  part(v, '#fight-leave').addEventListener('click', () => { closeModal(); breakPoint('ring'); });
+}
+
+function resultHtml(v, res, won) {
+  const { b } = v;
+  const close = b.foe.hp / b.foe.maxHp <= CONFIG.battle.closeCallHp;
+  const titles = close ? CLOSE_TITLES : BRAVE_TITLES;
+  const counters = `${res.counters} big move${res.counters === 1 ? '' : 's'} countered`;
+  const pay = res.reward ? `+${fmt(res.reward.coins)} ${COIN} +${res.reward.essence} ${ESS}` : '';
+  return `<div id="fight-result" class="${won ? 'win' : 'close'}">
+    ${won ? confetti() : ''}
+    <div class="rg-result-top"><span class="rg-label">${counters}</span>
+      <h2>${won ? 'Victory!' : titles[b.seed % titles.length]}</h2><div class="rg-art"></div></div>
+    <div class="rg-result-body">
+      ${pay ? `<div class="rg-pay">${pay}</div>` : ''}
+      ${won && res.capped ? `<p>Bragging rights! Next paid win ${refillText()}.</p>` : ''}
+      ${xpHtml(S.creatures[v.creatureId], res.xp)}
+      <p id="fight-tip">${won ? winLine(b) : tipHtml(v, close)}</p>
+    </div>
+    <div class="rg-result-actions">
+      ${won ? '<button id="fight-next" class="primary">Next rival</button>' : ''}
+      <button id="fight-again" ${won ? '' : 'class="primary"'}>Rematch${won && !res.xp.capped ? ' (no XP)' : ''}</button>
+      ${won ? '' : '<button id="fight-practise">Practise the counter</button>'}
+      <button id="fight-leave">Back to the Ring</button>
+    </div>
+  </div>`;
+}
+
+const winLine = b => `${b.you.hp} HP to spare${S.battle.streak > 1 ? ` · ${S.battle.streak} wins in a row!` : '.'}`;
+
+/** One thing to do differently next time, picked from how this fight went. */
+function tipHtml(v, close) {
+  const { b } = v;
+  const counter = `<b>${moveInfoFor(b.you.c, v.counter).name}</b>`, special = `<b>${moveInfoFor(b.you.c, v.actions[2]).name}</b>`;
+  const lead = close ? `${nameOf(b.foe.c)} was down to ${b.foe.hp} HP. ` : '';
+  if (v.missed > 0) return `${lead}Next time, tap ${counter} when it glows: ${v.missed} warning${v.missed === 1 ? '' : 's'} went unanswered.`;
+  if (v.broke > 0) return `${lead}Keep ${moveCostOf(b.you.c, v.counter)} energy back, so ${counter} is ready when the warning comes.`;
+  if (matchupMult(b.you.c.element, b.foe.c.element) < 1) return `${lead}${elementLabel(b.foe.c)} resists ${elementLabel(b.you.c)}. Try a fighter marked Advantage.`;
+  return `${lead}Good counters! Spend spare energy on ${special} right after one, while the rival is exposed.`;
+}
+
+/** What the fight's XP did (brief 058): XP gained, the bar to the next level, a level-up, a new stage. */
+function xpHtml(c, xp) {
+  const X = CONFIG.battle.xp;
+  if (xp.spent) return '<div class="rg-xp" id="fight-xp">No more XP from this rival. Meet a new one!</div>';
+  if (xp.capped) return `<div class="rg-xp" id="fight-xp">No XP: today's ${X.fullFightsPerDay} XP fights are used.</div>`;
+  const level = levelOf(c) ?? 1, need = xpToNext(level);
+  const up = xp.to > xp.from ? ` · <b class="gold">Level up! Lv ${xp.to}</b>${xp.stageUp ? ` <b class="gold">Now a ${xp.stageUp}!</b>` : ''}` : '';
+  const pool = xp.toPool > 0 ? ` · ${xp.toPool} to the XP pool` : '';
+  const bar = need === null ? '' : `<div class="rg-bar xp"><i style="width:${Math.min(100, 100 * c.xp / need)}%"></i></div>
+    <small>${need - c.xp} XP to level ${level + 1}${landmark(level)}</small>`;
+  return `<div class="rg-xp" id="fight-xp"><b>+${xp.gained} XP</b>${up}${pool}${bar}</div>`;
+}
+
+function landmark(level) {
+  const { kid, teen } = CONFIG.growth.stageMinLevel;
+  if (level < kid) return ` · grows into a kid at ${kid}`;
+  if (level < teen) return ` · grows into a teen at ${teen}`;
+  return ` · signature move at ${CONFIG.growth.maxLevel}`;
+}
 
 /** Cosmetic confetti: fixed positions from the index (no randomness). */
 function confetti() {
-  const bits = ['🎉', '✨', '🪙', '⭐', '🎊', '💠'];
-  return `<div class="confetti" aria-hidden="true">${Array.from({ length: 14 }, (_, i) =>
+  const bits = ['🎉', '✨', '🪙', '⭐', '🎊', '💠'], R = CONFIG.ui.ring;
+  return `<div class="confetti" aria-hidden="true">${Array.from({ length: R.confetti }, (_, i) =>
     `<span style="left:${(i * 37) % 100}%;animation-delay:${(i % 7) * 0.12}s">${bits[i % bits.length]}</span>`).join('')}</div>`;
-}
-
-function winBanner(b, res) {
-  const r = res.reward;
-  return `<div class="fight-banner win" id="fight-result">
-    ${confetti()}
-    <div class="fb-icon">🏆</div>
-    <div class="fb-title">VICTORY!</div>
-    <div class="fb-sub">${esc(displayName(b.you.c))} wins!</div>
-    ${r ? `<div class="fb-reward"><span>+${fmt(r.coins)} 🪙</span><span>+${r.essence} 💠</span></div>`
-      : `<div class="fb-sub">Bragging rights! Next paid win: ${refillText()}.</div>`}
-    ${S.battle.streak > 1 ? `<div class="fb-streak">🔥 ${S.battle.streak} wins in a row!</div>` : ''}
-    ${xpLine(res.xp)}
-    <div class="fb-actions"><button id="fight-again" class="primary">🥊 Fight again</button><button id="fight-leave">Back to the ring</button></div>
-  </div>`;
-}
-
-/** What a fight's XP did (brief 058): XP gained, a level-up, a new stage. */
-function xpLine(xp) {
-  if (!xp) return '';
-  if (xp.capped) return `<div class="fb-xp dim">No XP: today's ${B.xp.fullFightsPerDay} XP fights are used.</div>`;
-  const stage = xp.stageUp ? ` <b class="gold">Now a ${xp.stageUp}!</b>` : '';
-  const up = xp.to > xp.from ? ` · <b>Level up! Lv ${xp.to}</b>${stage}` : '';
-  const pool = xp.toPool > 0 ? ` · ${xp.toPool} to the XP pool` : '';
-  return `<div class="fb-xp" id="fight-xp">+${xp.gained} XP${up}${pool}</div>`;
-}
-
-function closeBanner(b, res = {}) {
-  const share = b.foe.hp / b.foe.maxHp;
-  const left = Math.max(1, Math.round(100 * share));
-  const close = share <= B.closeCallHp;
-  const titles = close ? CLOSE_TITLES : BRAVE_TITLES;
-  const title = titles[b.seed % titles.length];
-  return `<div class="fight-banner close" id="fight-result">
-    <div class="fb-icon">💪</div>
-    <div class="fb-title">${title}</div>
-    <div class="fb-sub">${close
-      ? `${esc(displayName(b.foe.c))} was down to just ${left}% HP!`
-      : `${esc(displayName(b.you.c))} gave it everything. Next one's yours!`}</div>
-    ${xpLine(res.xp)}
-    <div class="fb-tip">Tip: watch the rival's card. When it's <b>winding up</b>, tap your glowing class move to answer it,
-      and keep enough ⚡ for that answer. Used with nothing to answer, it fires the rival up. Rematches are free!</div>
-    <div class="fb-actions"><button id="fight-again" class="primary">🥊 Rematch</button><button id="fight-leave">Back to the ring</button></div>
-  </div>`;
-}
-
-/** The fight's move buttons in their fixed order (brief 069, option A): 1 the element builder (the basic),
- *  2 and 3 the class's two moves, 4 the element special. `moves` is movesOf(): [builder, special, class0, class1]. */
-export function buttonOrder(moves) {
-  const [builder, special, class0, class1] = moves;
-  return [builder, class0, class1, special];
-}
-
-const HINT = 'Tap the ⚡ bar on basic turns. Rival winding up? Answer with your glowing move. Tap 1 Basic to cancel.';
-
-/** One side of the fight. The keeper's side (`mult` given) has its energy bar as a big tap target (brief 067). */
-function sideHtml(f, label, mult = null) {
-  const el = ELEMENTS[f.c.element];
-  const energy = mult === null
-    ? '<div class="bar en"><div></div></div><div class="num tiny en-num"></div><div id="windup" class="windup hidden"></div>'
-    : `<button id="tap-energy" class="en-tap" aria-label="Tap to fill energy">
-        <div class="bar en"><div></div><div class="pend"></div></div>
-        <span class="tap-label"><span class="num en-num"></span> · Tap to fill${mult > 1 ? ` <b>×${mult}</b>` : ''}</span>
-      </button>`;
-  return `<div class="fart"></div>
-    <div class="finfo">
-      <div class="fname"><span class="dim">${label}</span> <b>${esc(displayName(f.c))}</b> ${el ? el.icon : ''} <span class="fx"></span></div>
-      <div class="bar hp"><div></div></div><div class="num tiny hp-num"></div>
-      ${energy}
-    </div>`;
-}
-
-function statusIcons(f) {
-  const icons = { burn: '🔥', chill: '🥶', thorns: '🌵', vulnerable: '💔', taunted: '📣', weakened: '🌀', foresight: '👁️', braced: '🛡️', ward: '🫧' };
-  return Object.keys(f.status).map(k => icons[k] || '').join('');
-}
-
-function matchupLine(b) {
-  const m = matchupMult(b.you.c.element, b.foe.c.element);
-  const r = matchupMult(b.foe.c.element, b.you.c.element);
-  const yE = ELEMENTS[b.you.c.element], fE = ELEMENTS[b.foe.c.element];
-  if (m > 1) return `${yE.icon} ${yE.label} beats ${fE.icon} ${fE.label}: you have the edge! Your hits land ×${m}.`;
-  if (r > 1) return `${fE.icon} ${fE.label} beats ${yE.icon} ${yE.label}: the rival has the edge, its hits land ×${r}. Use your specials!`;
-  return 'Neither element beats the other: an even fight!';
 }

@@ -8,10 +8,19 @@ import {
   ensureDailies, dailyProgress, claimDaily, milestoneList, claimMilestone, claimableCount,
 } from './objectives.js';
 import { S } from './state.js';
-import { registerTab, fmt, toast, renderResources, renderActiveTab } from './ui.js';
+import { registerTab, tabHTML, fmt, toast, renderResources, renderActiveTab, COIN, ESS, REL, esc } from './ui.js';
 import { saveGame } from './save.js';
+import { presentTrainers, lessonReady } from './trainers.js';
 
 registerTab('objectives', render);
+
+/** Trainers brief: what to do next for the first (free) lesson, in plain words. */
+function firstLessonTip() {
+  const lv = CONFIG.trainers.lessons[0].level;
+  if (lessonReady()) return 'A lesson is ready! Tap a trainer on your island: the first one is free.';
+  if (presentTrainers().length) return `Raise a monster of a trainer's element to level ${lv}, then tap the trainer: your first lesson is free.`;
+  return `Hire a Keeper on an element island (Ember, Stone, Frost, Tide or Grove) and its trainer arrives. First lesson free at level ${lv}.`;
+}
 
 function render(panel) {
   ensureDailies();
@@ -22,7 +31,7 @@ function render(panel) {
     const done = prog >= d.target;
     return `
       <div class="objective ${done ? 'done' : ''}">
-        <span>${d.label}</span>
+        <span>${esc(d.label)}</span>
         <div class="obar"><div style="width:${(100 * prog / d.target).toFixed(0)}%"></div></div>
         <span class="num dim">${fmt(prog)}/${fmt(d.target)}</span>
         ${d.claimed
@@ -44,27 +53,27 @@ function render(panel) {
   }
   const msRow = m => `
     <div class="objective ${m.done ? 'done' : ''}">
-      <span>${m.label}</span>
+      <span>${m.label}${m.id === 'lessons_1' && !m.done ? `<br><span class="dim ms-tip" style="font-size:.74rem">${firstLessonTip()}</span>` : ''}</span>
       <div class="obar"><div style="width:${(100 * m.value / m.target).toFixed(0)}%"></div></div>
       <span class="num dim">${fmt(m.value)}/${fmt(m.target)}</span>
       ${m.claimed
         ? '<span class="good">✅</span>'
-        : m.done ? `<button class="primary" data-milestone="${m.id}">🏺 Claim</button>` : ''}
+        : m.done ? `<button class="primary" data-milestone="${m.id}">${REL} Claim</button>` : ''}
     </div>`;
   const ms = shown.map(msRow).join('');
   const claimedCount = all.filter(m => m.claimed).length;
   const allMs = `<details style="margin-top:6px"><summary class="dim" style="cursor:pointer">
     All milestones (${claimedCount}/${all.length} claimed)</summary>${all.map(msRow).join('')}</details>`;
 
-  panel.innerHTML = `
+  if (tabHTML(panel, `
     <div class="section">
-      <h2 style="margin-bottom:2px">📅 Today</h2>
-      <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.dailyRewardCoins} 🪙 + ${O.dailyRewardEssence} 💠. New ones every day.</div>
+      <h2 style="margin-bottom:2px"><i class="tw-icon" data-tab="objectives"></i> Today</h2>
+      <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.dailyRewardCoins} ${COIN} + ${O.dailyRewardEssence} ${ESS}. New ones every day.</div>
       ${dailies}
     </div>
     <div class="section">
       <h2 style="margin-bottom:2px">🏆 Milestones</h2>
-      <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.milestoneRelics} 🏺 relic. Spend relics on staff in the Shop.</div>
+      <div class="dim" style="font-size:.8rem;margin-bottom:8px">Each pays ${O.milestoneRelics} ${REL} relic. Spend relics on staff in the Shop.</div>
       ${ms}
       ${allMs}
     </div>
@@ -75,19 +84,19 @@ function render(panel) {
           ['🧬 Fusions', S.counters.fusions],
           ['✦ Species', S.counters.discoveries],
           ['🥚 Eggs', S.counters.eggsBought],
-          ['🪙 Earned', fmt(S.counters.coinsEarned)],
+          [`${COIN} Earned`, fmt(S.counters.coinsEarned)],
           ['🫳 Collects', S.counters.collects],
           ['🏞️ Habitats', S.counters.habitatsBuilt],
           ['⬆️ Upgrades', S.counters.habitatUpgrades],
-        ].map(([k, v]) => `<span class="dim">${k}: <b class="num" style="color:var(--text)">${v}</b></span>`).join('')}
+        ].map(([k, v]) => `<span class="dim">${k}: <b class="num" style="color:var(--ink)">${v}</b></span>`).join('')}
       </div>
-    </div>`;
+    </div>`)) return; // launch fixes M3: a tick keeps unchanged markup
 
   panel.querySelectorAll('button[data-daily]').forEach(b =>
     b.addEventListener('click', () => {
       const res = claimDaily(S.objectives.daily[+b.dataset.daily]);
       if (!res.ok) return toast(res.why, 'bad');
-      toast(`Objective complete! +${res.coins} 🪙 +${res.essence} 💠`, 'gold');
+      toast(`Objective complete! +${res.coins} ${COIN} +${res.essence} ${ESS}`, 'gold');
       saveGame(); renderResources(); renderActiveTab(); updateBadge();
     }));
 
@@ -95,7 +104,7 @@ function render(panel) {
     b.addEventListener('click', () => {
       const res = claimMilestone(b.dataset.milestone);
       if (!res.ok) return toast(res.why, 'bad');
-      toast(`Milestone reached! +${res.relics} 🏺 relic`, 'gold');
+      toast(`Milestone reached! +${res.relics} ${REL} relic`, 'gold');
       saveGame(); renderResources(); renderActiveTab(); updateBadge();
     }));
 }

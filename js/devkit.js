@@ -20,7 +20,7 @@ import { DEX_PAGES, dexKey } from './dex.js';
 import { rollTraits } from './traits.js';
 import { computeChild, childSeedFor, fusionOdds, registerDiscovery } from './fusion.js';
 import { recordFusion } from './lineage.js';
-import { economyTick, totalPerSec, makeHabitat } from './economy.js';
+import { economyTick, makeHabitat, habitatPerSec, chestCap } from './economy.js';
 import { hashStr } from './rng.js';
 import { allowanceCap, windowNo } from './limits.js';
 import { artOptions, artStatus, intendedArtKey, resolveCreatureArt, stageOf, artImage, hybridPairOf, shownCode, creatureArtUrl } from './art.js';
@@ -41,10 +41,10 @@ const BIOMES = ['meadow', ...ELEMENT_CYCLE];
  *  economyTick floors coins at 0, so the refund is exactly what it drained. */
 export function tickEconomy(dt) {
   if (!devRuntime.upkeepPaused) { economyTick(dt); return; }
-  const before = S.resources.coins;
-  const { maintenance } = totalPerSec();
+  // Economy v14: upkeep comes out of each island's chest, so pausing it puts the eaten coins back into the chests.
+  const before = S.habitatOrder.map(hid => [S.habitats[hid], S.habitats[hid] ? habitatPerSec(S.habitats[hid]).maintenance : 0]);
   economyTick(dt);
-  S.resources.coins += Math.min(before, maintenance * dt);
+  for (const [h, m] of before) if (h && m > 0) h.pool = Math.min(chestCap(h), h.pool + m * dt);
 }
 
 /** Jump the game clock forward: economy, the pending fusion timer and (for a day or more) the
@@ -290,7 +290,7 @@ function renderPanel() {
         <button id="sp-stages"${lock}>One of every stage</button></div>
       <div class="dim dk-small">Goes to the reserve pen. "Fused with" another body makes it a hybrid of the two (draws the hybrid art).</div>`)}
     ${section('fusion', '🧬 Fusion tester', `
-      <div class="dim dk-small">Nothing is spent or consumed. Pick from your den or build a parent.</div>
+      <div class="dim dk-small">Nothing is spent or consumed. Pick from your creatures or build a parent.</div>
       ${['a', 'b'].map(s => `<div class="dk-parent"><b>Parent ${s.toUpperCase()}</b>
         <select id="ft-${s}-roster">${opt('', 'custom (below)', '')}${Object.values(S.creatures).map(c => opt(c.id, `${displayName(c)} · T${c.tier} · ${c.rarity}`, '')).join('')}</select>
         <div class="dk-form"><select id="ft-${s}-type">${typeOpts(s === 'a' ? TYPE_KEYS[0] : TYPE_KEYS[1])}</select>
@@ -305,7 +305,7 @@ function renderPanel() {
       <label class="dk-check"><input type="checkbox" id="dk-pause"${devRuntime.upkeepPaused ? ' checked' : ''}${lock}> Pause upkeep (revenue still comes in)</label>
       <div class="dim dk-small">Fast-forward runs the economy, the fusion timer and (for a day) the dailies and paid Ring wins. Eggs hatch instantly, so they have no timer.</div>`)}
     ${section('progress', '🏁 Progress', `<div class="dk-row">
-      <button id="pg-dex"${lock}>Unlock whole dex</button><button id="pg-hab"${lock}>Unlock all habitats</button>
+      <button id="pg-dex"${lock}>Unlock whole Bestiary</button><button id="pg-hab"${lock}>Unlock all habitats</button>
       <button id="pg-tut-done"${lock}>Finish tutorial</button><button id="pg-tut-reset"${lock}>Reset tutorial</button>
       <button id="pg-daily-done"${lock}>Dailies done</button><button id="pg-daily-undo"${lock}>Dailies not done</button>
       <button id="pg-ms-undo"${lock}>Clear milestone claims</button></div>`)}
@@ -370,7 +370,7 @@ function wirePanel() {
   }));
   $('#dk-pause')?.addEventListener('change', e => { devRuntime.upkeepPaused = e.target.checked; });
   // Progress.
-  on('#pg-dex', () => { const n = unlockDex(); refreshGame(); toast(`📖 ${n} species added to the dex.`); });
+  on('#pg-dex', () => { const n = unlockDex(); refreshGame(); toast(`📖 ${n} species added to the Bestiary.`); });
   on('#pg-hab', () => { const n = unlockHabitats(); refreshGame(); toast(`🏞️ ${n} habitats added.`); });
   on('#pg-tut-done', () => {
     document.getElementById('tut-skip')?.click();

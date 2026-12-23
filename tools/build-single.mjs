@@ -11,7 +11,7 @@
 //   node tools/build-single.mjs            → dist/ (what Netlify serves):
 //       monster-fusion-tycoon.html   the code, CSS and image tables (budget: 1 MB, check.sh)
 //       assets/game/*                the vinyl library (eggs, habitats, FX, icons, parts), from js/art_assets.js
-//       assets/creatures/{256,128}/  creature pictures (from tools/art/build_creature_art.py), loaded on demand
+//       assets/creatures/{512,128}/  creature pictures (from tools/art/build_creature_art.py), loaded on demand
 //       sw.js                        offline cache, versioned by the build id
 //   node tools/build-single.mjs --offline  → dist-offline/monster-fusion-tycoon-offline.html
 //       everything inlined in one file (as before brief 028), for emailing or archiving. Not committed.
@@ -31,6 +31,7 @@
 // ============================================================================
 
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, rmSync, statSync } from 'node:fs';
+import { stripComments } from './strip-comments.mjs';
 import { dirname, join, basename, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -39,18 +40,32 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OFFLINE = process.argv.includes('--offline');
 const KILL_SW = process.argv.includes('--kill-sw');
 const MOVED = process.argv.includes('--moved');
+// Ship item 8: a portal copy. `--portal crazygames` adds the CrazyGames SDK script (the only place it is ever loaded;
+// our own site never has it) and `--portal itch` adds nothing but the portal name; both go to dist-portal/<name>/
+// (not committed; zip that folder for the portal) and never register the offline worker (the portal hosts the page).
+const PORTAL = process.argv.includes('--portal') ? process.argv[process.argv.indexOf('--portal') + 1] : null;
+const PORTAL_SDK = { crazygames: 'https://sdk.crazygames.com/crazygames-sdk-v3.js', itch: null };
+// Portal packages (20 Dec 2026, tools/build-portals.sh): the portals cap the file count (itch.io 1,000 files,
+// CrazyGames 1,500). A portal copy packs the 1024 px card tier into a few files (js/art.js PORTAL_ART), and itch.io's
+// copy leaves out the 128 px thumbnails (the 512 px pictures stand in). It also leaves out what a portal must not
+// have or can't use: the Add to Home Screen manifest and icons, the offline worker, Netlify's _headers, the lazy
+// account and Store modules (main.js never opens them on a portal), and the second copy of the page.
+const PORTAL_THUMBS = { crazygames: true, itch: false };
+if (PORTAL !== null && !(PORTAL in PORTAL_SDK)) throw new Error('--portal needs crazygames or itch');
+if (PORTAL && (OFFLINE || KILL_SW || MOVED)) throw new Error('--portal is its own build');
 const OUT_ARG = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : null;
 const MOVED_TO_ARG = process.argv.includes('--moved-to') ? process.argv[process.argv.indexOf('--moved-to') + 1] : null;
 if (KILL_SW && OFFLINE) throw new Error('--kill-sw is for the served build (dist/); the --offline file never registers a worker');
 if (MOVED && (KILL_SW || OFFLINE)) throw new Error('--moved is its own build (dist-moved/); it already ships the kill worker');
 if (process.argv.includes('--moved-to') && (!MOVED || !/^https?:\/\//.test(MOVED_TO_ARG || ''))) throw new Error('--moved-to needs --moved and an http(s) address');
 if (process.argv.includes('--out') && !OUT_ARG) throw new Error('--out needs a folder');
-const SIZES = [256, 128];
+const SIZES = [512, 128];
 const sha = (data, n = 8) => createHash('sha1').update(data).digest('hex').slice(0, n);
 
 // Rewrite relative module specifiers to bare names the import map can serve.
 const bareify = src => src
   .replace(/from '\.\/([\w-]+)\.js'/g, "from '$1'")
+  .replace(/import\('\.\/([\w-]+)\.js'\)/g, "import('$1')")
   .replace(/import '\.\/([\w-]+)\.js'/g, "import '$1'");
 
 /** Write a file only when its bytes change (keeps git and mtimes quiet). */
@@ -82,12 +97,24 @@ const HEADERS = `/assets/*
   Cache-Control: no-cache
 `;
 
-const outDir = OUT_ARG ? resolve(OUT_ARG) : join(root, OFFLINE ? 'dist-offline' : MOVED ? 'dist-moved' : 'dist');
+const outDir = OUT_ARG ? resolve(OUT_ARG) : join(root, OFFLINE ? 'dist-offline' : MOVED ? 'dist-moved' : PORTAL ? join('dist-portal', PORTAL) : 'dist');
 const sources = {};
 for (const f of readdirSync(join(root, 'js')).filter(f => f.endsWith('.js'))) {
   sources[basename(f, '.js')] = readFileSync(join(root, 'js', f), 'utf8');
 }
 delete sources.moved; // the hand-over page's module is never part of the game build
+// Launch fixes H2 (2026-12-20): no build ships the dev kit switched on by accident. js/config.js keeps
+// DEV_KIT_BUILD false; while it is true every build refuses unless --dev is given. --dev bakes DEV_KIT_BUILD
+// on into this build only (a preview-only branch; never --portal). Even then the kit runs only on localhost and
+// deploy-preview hosts (js/devflags.js), so ?dev=1 does nothing on the live site or a portal.
+const DEV = process.argv.includes('--dev');
+const DEV_LINE = /^export const DEV_KIT_BUILD = (true|false);/m;
+if (!DEV_LINE.test(sources.config)) throw new Error('js/config.js has no DEV_KIT_BUILD line');
+if (DEV && (PORTAL || MOVED || OFFLINE)) throw new Error('--dev is for a deploy-preview build of dist/ only');
+if (!DEV && /^export const DEV_KIT_BUILD = true;/m.test(sources.config)) {
+  throw new Error('DEV_KIT_BUILD is true in js/config.js: set it to false (release), or pass --dev for a preview-only build');
+}
+if (DEV) sources.config = sources.config.replace(DEV_LINE, 'export const DEV_KIT_BUILD = true;');
 
 if (MOVED) {
   await buildMoved();
@@ -109,7 +136,8 @@ async function buildMoved() {
   if (need.has('art_assets')) all.art_assets = '// BUILT by tools/build-single.mjs --moved: the hand-over page shows no pictures.\nexport const ART = {};\n';
   const imports = {};
   for (const name of [...need].sort()) imports[name] = 'data:text/javascript;base64,' + Buffer.from(bareify(all[name]), 'utf8').toString('base64');
-  const css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
+  // This tiny hand-over build has no asset directory.
+  const css = readFileSync(join(root, 'css', 'style.css'), 'utf8').split('/* Twilight • painted islands')[0];
   let html = readFileSync(join(root, 'moved.html'), 'utf8')
     .replace('<link rel="stylesheet" href="css/style.css">', `<style>\n${css}\n</style>`);
   const META = /<meta name="mft-moved-to" content="([^"]*)">/;
@@ -135,10 +163,10 @@ const { CREATURE_ART } = await import(pathToFileURL(join(root, 'js', 'art_creatu
 const { CONFIG } = await import(pathToFileURL(join(root, 'js', 'config.js')).href); // brief 054: the worker's picture give-up
 const gameFiles = []; // dist-relative paths of the vinyl library (precached by the service worker)
 if (OFFLINE) {
-  // Inline every creature picture (256px) so the one file needs nothing else.
+  // Inline every creature picture (512px) so the one file needs nothing else.
   const inline = {};
   for (const key of Object.keys(CREATURE_ART)) {
-    inline[key] = 'data:image/webp;base64,' + readFileSync(join(root, 'assets', 'creatures', '256', `${key}.webp`)).toString('base64');
+    inline[key] = 'data:image/webp;base64,' + readFileSync(join(root, 'assets', 'creatures', '512', `${key}.webp`)).toString('base64');
   }
   const marker = 'export const CREATURE_ART_INLINE = null;';
   if (!sources.art_creatures.includes(marker)) throw new Error('art_creatures.js has no CREATURE_ART_INLINE line');
@@ -164,20 +192,179 @@ if (OFFLINE) {
   prune(join(outDir, 'assets', 'game'), keep);
   sources.art_assets = '// BUILT by tools/build-single.mjs from js/art_assets.js: the pictures are files in assets/game/.\n'
     + `export const ART = ${JSON.stringify(out, null, 1)};\n`;
-  // Creature pictures: copied from assets/creatures/ (generated by tools/art/build_creature_art.py).
-  for (const size of SIZES) {
+  // Creature pictures: copied from assets/creatures/ (generated by tools/art/build_creature_art.py). Ship item 5: plus
+  // the full-size card's 1024 px tier (tools/art/build_creature_art_hi.py), loaded on demand, never precached.
+  for (const size of PORTAL ? [...(PORTAL_THUMBS[PORTAL] ? [128] : []), 512] : [...SIZES, 1024]) {
     const want = new Set(Object.keys(CREATURE_ART).map(k => `${k}.webp`));
     for (const f of want) put(join(outDir, 'assets', 'creatures', String(size), f), readFileSync(join(root, 'assets', 'creatures', String(size), f)));
     prune(join(outDir, 'assets', 'creatures', String(size)), want);
   }
+  if (PORTAL) {
+    // One pack per element and body (base species) or element and body pair (hybrids): 75 packs of 5 to 15 pictures.
+    const packOf = k => { const t = k.split('_'); return t[0] === 'hybrid' ? `${t.at(-1)}-${t[1]}-${t[2]}` : `${t.at(-1)}-${t[0]}`; };
+    const groups = new Map();
+    for (const k of Object.keys(CREATURE_ART).sort()) { const g = packOf(k); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(k); }
+    const packs = [], at = {}, keepPacks = new Set();
+    for (const [g, keys] of groups) {
+      const parts = []; let off = 0;
+      for (const k of keys) {
+        const b = readFileSync(join(root, 'assets', 'creatures', '1024', `${k}.webp`));
+        at[k] = [packs.length, off, b.length]; off += b.length; parts.push(b);
+      }
+      const bytes = Buffer.concat(parts);
+      put(join(outDir, 'assets', 'creatures', 'packs', `${g}.bin`), bytes);
+      keepPacks.add(`${g}.bin`);
+      packs.push(`packs/${g}.bin?v=${sha(bytes)}`);
+    }
+    prune(join(outDir, 'assets', 'creatures', 'packs'), keepPacks);
+    for (const size of [128, 1024]) if (size === 1024 || !PORTAL_THUMBS[PORTAL]) rmSync(join(outDir, 'assets', 'creatures', String(size)), { recursive: true, force: true });
+    const marker = 'export const PORTAL_ART = null;';
+    if (!sources.art.includes(marker)) throw new Error('art.js has no PORTAL_ART line');
+    sources.art = sources.art.replace(marker, `export const PORTAL_ART = ${JSON.stringify({ thumbs: PORTAL_THUMBS[PORTAL], hi: { packs, at } })};`);
+  }
+  // The painted Menagerie island (js/world_art.js ISLAND_PICTURE, 17 Dec 2026): assets/world/ ships as plain files with
+  // a content hash (?v=) like the vinyl library, precached by the worker after the page loads (so it works offline; the
+  // page's own first download is unchanged). The one-file offline build leaves it out and the island falls back to the
+  // code-drawn cog.
+  const worldDir = join(root, 'assets', 'world'), worldKeep = new Set();
+  // The island buildings (assets/world/buildings/, tools/art/cut_buildings.py, 17 Dec 2026): named only in island-fx.js
+  // (so the first download is unchanged); each gets its ?v= hash written into that file before it is hashed itself.
+  const bldDir = join(worldDir, 'buildings'), bldKeep = new Set(), bldPath = {};
+  if (existsSync(bldDir)) for (const f of readdirSync(bldDir)) {
+    if (!/\.webp$/.test(f)) continue;
+    const bytes = readFileSync(join(bldDir, f));
+    put(join(outDir, 'assets', 'world', 'buildings', f), bytes);
+    bldKeep.add(f); bldPath[f] = `buildings/${f}?v=${sha(bytes)}`; gameFiles.push(`assets/world/${bldPath[f]}`);
+  }
+  if (existsSync(join(outDir, 'assets', 'world', 'buildings'))) prune(join(outDir, 'assets', 'world', 'buildings'), bldKeep);
+  // The trainers and the Keepers (assets/world/trainers/ and keepers/, tools/art/cut_trainers.py, 20 Dec 2026): named
+  // in js/world_art.js TRAINER_ART and KEEPER_ART, loaded only when drawn (lazy), precached after the page loads.
+  for (const sub of ['trainers', 'keepers']) {
+    const trnDir = join(worldDir, sub), trnKeep = new Set();
+    if (existsSync(trnDir)) for (const f of readdirSync(trnDir)) {
+      if (!/\.webp$/.test(f)) continue;
+      const bytes = readFileSync(join(trnDir, f));
+      put(join(outDir, 'assets', 'world', sub, f), bytes);
+      trnKeep.add(f);
+      const from = `'assets/world/${sub}/${f}'`, path = `assets/world/${sub}/${f}?v=${sha(bytes)}`;
+      if (sources.world_art.includes(from)) { sources.world_art = sources.world_art.split(from).join(`'${path}'`); gameFiles.push(path); }
+    }
+    if (existsSync(join(outDir, 'assets', 'world', sub))) prune(join(outDir, 'assets', 'world', sub), trnKeep);
+  }
+  if (existsSync(worldDir)) for (const f of readdirSync(worldDir)) {
+    if (!/\.(webp|png|js)$/.test(f)) continue; // js: the island animation (assets/world/island-fx.js), loaded later
+    let bytes = readFileSync(join(worldDir, f));
+    if (f === 'island-fx.js') { let s = bytes.toString('utf8'); for (const [b, p] of Object.entries(bldPath)) s = s.split(`'buildings/${b}'`).join(`'${p}'`); bytes = Buffer.from(s, 'utf8'); }
+    const path = `assets/world/${f}?v=${sha(bytes)}`;
+    put(join(outDir, 'assets', 'world', f), bytes);
+    worldKeep.add(f);
+    if (sources.world_art.includes(`'assets/world/${f}'`)) { sources.world_art = sources.world_art.split(`'assets/world/${f}'`).join(`'${path}'`); gameFiles.push(path); }
+  }
+  if (existsSync(join(outDir, 'assets', 'world'))) prune(join(outDir, 'assets', 'world'), worldKeep);
 }
 
+// Ship the UI artwork and typefaces as hashed files for the service worker.
+// A standalone offline copy embeds the painted scenes, icons and both fonts.
+const uiUrls = {};
+for (const sub of ['ui', 'fonts']) {
+  const dir = join(root, 'assets', sub), keep = new Set();
+  if (!existsSync(dir)) continue;
+  for (const f of readdirSync(dir)) {
+    if (!/\.(webp|woff2)$/.test(f)) continue;
+    const bytes = readFileSync(join(dir, f));
+    if (OFFLINE) {
+      const inline = sub === 'ui' ? /^(coin|essence|relic)-|^(coin|hud|meadow|zone-[a-z-]+)\.webp$/.test(f) : /^(Fraunces|Nunito)\.woff2$/.test(f);
+      if (inline) uiUrls[`../assets/${sub}/${f}`] = `data:${sub === 'ui' ? 'image/webp' : 'font/woff2'};base64,${bytes.toString('base64')}`;
+      continue;
+    }
+    const path = `assets/${sub}/${f}?v=${sha(bytes)}`;
+    put(join(outDir, 'assets', sub, f), bytes);
+    keep.add(f);
+    uiUrls[`../assets/${sub}/${f}`] = path;
+    if (!f.endsWith('-hi.webp')) gameFiles.push(path); // the sharp paintings load on the screens that need them, never precached
+  }
+  if (!OFFLINE) prune(join(outDir, 'assets', sub), keep);
+}
+
+// The soundtrack (js/music.js MUSIC_FILES): plain files with a content hash, fetched after the first touch and never
+// precached. The one-file offline build has no music.
+{
+  const dir = join(root, 'assets', 'music'), keep = new Set();
+  if (OFFLINE) sources.music = sources.music.replace(/export const MUSIC_FILES = \{[^}]*\};/, 'export const MUSIC_FILES = null;');
+  else {
+    for (const f of readdirSync(dir).filter(f => f.endsWith('.mp3'))) {
+      const bytes = readFileSync(join(dir, f)), from = `'assets/music/${f}'`;
+      if (!sources.music.includes(from)) throw new Error(`js/music.js does not name ${f}`);
+      sources.music = sources.music.replace(from, `'assets/music/${f}?v=${sha(bytes)}'`);
+      put(join(outDir, 'assets', 'music', f), bytes);
+      keep.add(f);
+    }
+    prune(join(outDir, 'assets', 'music'), keep);
+    // Generated folders from before the 512 px tier (23 Dec 2026).
+    rmSync(join(outDir, 'assets', 'creatures', '256'), { recursive: true, force: true });
+  }
+}
+
+// Accounts and the store (briefs 094, 096; ship item 12): main.js imports these only when CONFIG.accounts is on, so
+// the served build keeps them out of the page as plain files with a content hash (assets/js/), named in the import
+// map; switched off they are never fetched and the first download is the launch size. Same origin, no worker
+// precache (they need the network anyway). The one-file offline build still inlines them.
+// Dependency order: each file names the ones before it by a relative, hashed address (./net.js?v=…), so only main.js's
+// entry (ui_store) needs an import-map line; game modules they import stay bare names served from the map.
+const LAZY_ORDER = ['net', 'accounts', 'payments', 'ui_account', 'ui_store'];
+const LAZY = new Set(LAZY_ORDER);
 const imports = {};
+// Ship item 8: the bundled modules drop their comments (tools/strip-comments.mjs; the sources keep them), which keeps
+// the first download well inside its 1 MB budget.
+const lazyKeep = new Set(), lazyUrl = {};
+if (PORTAL) {
+  // Portal packages (20 Dec 2026): a portal copy never has accounts, the Store or the dev kit, whatever js/config.js
+  // says (CrazyGames: no outside payments unless invited; no test tools in front of players). Each switch must be found
+  // exactly once, so a reshaped config stops the build instead of slipping through.
+  const force = [
+    [/^export const DEV_KIT_BUILD = (true|false);/m, 'export const DEV_KIT_BUILD = false;'],
+    [/(\n  accounts: \{\n    enabled: )(true|false),/, '$1false,'],
+    [/(\n  payments: \{\n    enabled: )(true|false),/, '$1false,'],
+  ];
+  for (const [re, to] of force) {
+    if ((sources.config.match(new RegExp(re.source, re.flags + 'g')) || []).length !== 1) throw new Error(`--portal: js/config.js switch not found once: ${re}`);
+    sources.config = sources.config.replace(re, to);
+  }
+}
+for (const name of LAZY_ORDER) if (!(name in sources)) throw new Error(`the lazy module ${name} is not in js/`);
+// Ads (ADR 0020): js/ads.js, the only provider code. Our own site loads it lazily after first paint as its own hashed
+// file (like the Store); the CrazyGames copy carries it inside the page (portals cap the file count); the itch.io copy
+// has no ad code at all (ui_ads.js never imports it there).
+const ADS_FILE = !OFFLINE && !PORTAL;
+if (!('ads' in sources)) throw new Error('js/ads.js is missing');
 for (const [name, src] of Object.entries(sources)) {
-  imports[name] = 'data:text/javascript;base64,' + Buffer.from(bareify(src), 'utf8').toString('base64');
+  if (!OFFLINE && LAZY.has(name)) continue;
+  if (name === 'ads' && (ADS_FILE || PORTAL === 'itch')) continue;
+  imports[name] = 'data:text/javascript;base64,' + Buffer.from(stripComments(bareify(src)), 'utf8').toString('base64');
+}
+if (!OFFLINE && !PORTAL) {
+  for (const name of LAZY_ORDER) {
+    const code = bareify(sources[name].replace(/(from |import |import\()'\.\/([\w-]+)\.js'/g, (m, kw, dep) => {
+      if (!LAZY.has(dep)) return m;
+      if (!lazyUrl[dep]) throw new Error(`${name} imports ${dep}, which comes later in LAZY_ORDER`);
+      return `${kw}'./${lazyUrl[dep]}'`;
+    }));
+    const bytes = Buffer.from(code, 'utf8');
+    put(join(outDir, 'assets', 'js', `${name}.js`), bytes);
+    lazyKeep.add(`${name}.js`);
+    lazyUrl[name] = `${name}.js?v=${sha(bytes)}`;
+  }
+  imports.ui_store = `./assets/js/${lazyUrl.ui_store}`;
+  const adsBytes = Buffer.from(stripComments(bareify(sources.ads)), 'utf8');
+  put(join(outDir, 'assets', 'js', 'ads.js'), adsBytes);
+  lazyKeep.add('ads.js');
+  imports.ads = `./assets/js/ads.js?v=${sha(adsBytes)}`;
+  for (const name of Object.keys(sources)) if (!LAZY.has(name) && /'(net|accounts|payments|ui_account)'/.test(bareify(sources[name]))) throw new Error(`${name} imports a lazy module other than ui_store`);
+  prune(join(outDir, 'assets', 'js'), lazyKeep);
 }
 
-const css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
+let css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
+for (const [from, to] of Object.entries(uiUrls)) css = css.split(`url(${from})`).join(`url(${to})`);
 let html = readFileSync(join(root, 'index.html'), 'utf8');
 
 html = html.replace(
@@ -189,7 +376,8 @@ html = html.replace(
 // Picture paths carry content hashes, so a changed picture changes the build id too.
 const buildId = createHash('sha1').update(JSON.stringify(imports)).update(css).update(html).digest('hex').slice(0, 10);
 html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">
-<meta name="mft-build" content="${buildId}"${OFFLINE ? ' data-offline-file="1"' : ''}${KILL_SW ? ' data-no-sw="1"' : ''}>`);
+<meta name="mft-build" content="${buildId}"${OFFLINE ? ' data-offline-file="1"' : ''}${KILL_SW || PORTAL ? ' data-no-sw="1"' : ''}>`
+  + (PORTAL ? `\n<meta name="mft-portal" content="${PORTAL}">` + (PORTAL_SDK[PORTAL] ? `\n<script src="${PORTAL_SDK[PORTAL]}"></script>` : '') : ''));
 html = html.replace(
   '<script type="module" src="js/main.js"></script>',
   `<script type="importmap">\n${JSON.stringify({ imports }, null, 1)}\n</script>\n` +
@@ -199,14 +387,14 @@ html = html.replace(
 // Add to Home Screen (light install): the manifest and its icons ship as plain files next to the page. The one-file
 // offline build has nowhere to fetch them from, so it drops those two links (no 404 in the console).
 const APP_FILES = ['manifest.webmanifest', 'assets/app/icon-192.png', 'assets/app/icon-512.png', 'assets/app/apple-touch-icon.png'];
-if (OFFLINE) html = html.replace(/<link rel="manifest"[^>]*>\n/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n/, '');
+if (OFFLINE || PORTAL) html = html.replace(/<link rel="manifest"[^>]*>\n/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n/, '');
 const page = OFFLINE ? 'monster-fusion-tycoon-offline.html' : 'monster-fusion-tycoon.html';
-put(join(outDir, page), html);
+put(join(outDir, PORTAL ? 'index.html' : page), html); // a portal opens index.html
 
 if (KILL_SW) {
   // Brief 038 (ADR 0012): the kill switch, copied unchanged. Same URL as the normal worker, so phones pick it up.
   put(join(outDir, 'sw.js'), readFileSync(join(root, 'tools', 'sw.kill.js')));
-} else if (!OFFLINE) {
+} else if (!OFFLINE && !PORTAL) {
   // Service worker (brief 028): the page and the vinyl library are precached; creature pictures are cached
   // the first time they're shown. ART_VERSIONS lets a new build drop pictures that changed.
   const versions = Object.fromEntries(Object.entries(CREATURE_ART).map(([k, v]) => [k, v[1]]));
@@ -219,7 +407,7 @@ if (KILL_SW) {
   put(join(outDir, 'sw.js'), sw);
 }
 
-if (!OFFLINE) {
+if (!OFFLINE && !PORTAL) {
   // Brief 040 (report 053 F1): the cache headers ship in the publish folder, where Netlify applies them at
   // deploy time whatever its build settings are ([[headers]] in netlify.toml were not applied on the preview).
   // Pictures carry a content hash (?v=...), so they keep a year; the worker and the page are always checked.

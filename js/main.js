@@ -12,11 +12,13 @@ import {
 } from './save.js';
 import { showExportModal, showImportModal, showRestoreModal, sayTransferDone, handleImportHash } from './ui_transfer.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
-import { ensureStarterHabitat, applyOfflineProgress, placeCreature, totalPerSec } from './economy.js';
-import { noteClock } from './limits.js';
+import { ensureStarterHabitat, applyOfflineProgress, placeCreature, holdChestsForTap } from './economy.js';
+import { setAwayReport } from './ui_menagerie.js';
+import { noteClock, awaySecondsSince } from './limits.js';
 import { tryResolveFusion, registerDiscovery } from './fusion.js';
 import {
-  applyLook, wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon,
+  applyLook, wireTabs, wireModal, switchTab, renderActiveTab, renderResources, toast, fmt, confirmModal, mountCurrencyIcons, downloadText, copyText, warmSoon, warmedPictures,
+  setBusyScreen, showHeldToast,
 } from './ui.js';
 
 // Tab modules self-register with the ui.js registry on import.
@@ -28,12 +30,27 @@ import { updateBadge } from './ui_objectives.js';
 import { handleShareHash } from './ui_share.js';
 import { wireHelpButton } from './ui_help.js';
 import { checkMoneyHints, resetMoneyHints } from './ui_money.js';
+import { checkTrainerHint } from './ui_trainers.js'; // trainers brief: Cinder's one-time trainer hint
 import { startTutorial, replayTutorial, tutorialRunning, startRingTour } from './ui_tutorial.js';
 import './ui_lineage.js'; // registers the 🌳 lineage opener into ui.js
 import './ui_card.js';    // registers the showcase card into ui.js (briefs 047, 090)
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
-import { initDevKit, tickEconomy } from './devkit.js'; // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
+import { initDevKit, tickEconomy } from './devkit.js';
+import { wireMusic, readyMusic } from './music.js';   // the soundtrack and the menu sounds
+import { warmScreens } from './warm.js';
+import { openStart, startShown } from './ui_start.js'; // the title screen
+import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
+import { startBackdrop } from './live_scene.js';
+import { startEtsao } from './etsao.js';  // ETSAO core: frame-time tiers, idle capping
+import { initPortal, gameplayStart, portalName } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
+import { startAdsSoon } from './ui_ads.js'; // ADR 0020: ads load after first paint; js/ads.js is the only provider code
+import { isHatchOpen } from './ui_hatch.js';
+import { revealPhase } from './ui_fusion_reveal.js';
+import { celebrateGoal } from './ui_goal.js';
+import { startIcons } from './ui_icons.js'; // UI finishing pass: every emoji drawn as a journal icon
+
+startIcons();
 
 // Brief 035: what the keeper is told when saving is switched off for this session.
 const SAVING_OFF_TEXT = {
@@ -190,36 +207,41 @@ function boot() {
     if (!tutorialRunning()) { switchTab('menagerie'); replayTutorial(); }
   });
 
-  // Offline progress report.
+  // Offline progress (economy v14): away time fills each island's chest, up to one chest each; the Menagerie shows
+  // a "While you were away" panel with the cap stated until the keeper closes it.
   if (offlineSec > CONFIG.economy.offlineMinSeconds) {
     const rep = applyOfflineProgress(offlineSec);
-    if (rep) {
-      toast(`⏳ While you were away (${Math.round(rep.seconds / 60)}m): ` +
-        `<b class="gold">+${fmt(rep.earned)}</b> 🪙 accrued, ` +
-        `<b class="bad">−${fmt(rep.drained)}</b> 🪙 upkeep.`, 'gold');
-    }
+    if (rep && rep.earned >= 1) setAwayReport(rep);
   }
+  holdChestsForTap(); // report 126 E2: what the chests hold now (away time included) waits for the keeper's tap
 
   wireHelpButton();
 
   // Sandboxed viewers / private mode can't persist — play works, saving won't.
   // Say so loudly instead of losing progress silently.
+  // The words wait for the title screen to go: a toast under it was over before anyone could read it (review 23 Dec M1).
   if (!storageOk()) {
     document.getElementById('btn-save').textContent = '⚠️ Saving unavailable';
     document.getElementById('btn-save').title = 'Saving unavailable here';
-    toast('⚠️ This viewer can\'t save progress. The game is fully playable, ' +
-      'but download the file and open it in a browser to keep your menagerie.', 'bad');
-  } else if (savingOffReason()) {
-    // Brief 035: the save here can't be used by this page, so it is kept untouched and nothing saves.
-    showSavingOff();
-  } else if (transferDone) {
-    sayTransferDone(transferDone);
-  } else if (savedBackupKey()) {
-    toast('⚠️ Your old save couldn\'t be read, so a fresh game has started. ' +
-      'A copy of the old save is kept safely in this browser.', 'bad');
   }
+  const saySaveNews = () => {
+    if (!storageOk()) {
+      toast('⚠️ This viewer can\'t save progress. The game is fully playable, ' +
+        'but download the file and open it in a browser to keep your menagerie.', 'bad');
+    } else if (savingOffReason()) {
+      // Brief 035: the save here can't be used by this page, so it is kept untouched and nothing saves.
+      showSavingOff();
+    } else if (transferDone) {
+      sayTransferDone(transferDone);
+    } else if (savedBackupKey()) {
+      toast('⚠️ Your old save couldn\'t be read, so a fresh game has started. ' +
+        'A copy of the old save is kept safely in this browser.', 'bad');
+    }
+  };
 
   mountCurrencyIcons();
+  wireMute();
+  wireMusic();
   initDevKit();
   registerOfflineCache();
   renderResources();
@@ -230,33 +252,59 @@ function boot() {
   else saveOnceInUse(); // brief 072, review 096 F2: a reload for another tab's save writes back only once in use
   handleShareHash(); // a #c=… share URL opens the import viewer
   const importing = handleImportHash(); // brief 085: a #import=… save code from the old address opens Import save
-  // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import).
-  if (!location.hash && !importing && !S.tutorial.done) startTutorial();
+  // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import or a sign-in).
+  // The tour waits for the title screen: it filters taps, so it must not run underneath (23 Dec 2026).
+  let enter; const entered = new Promise(r => { enter = r; });
+  const tour = async signIn => { await entered; if (!location.hash && !importing && !signIn && !S.tutorial.done) startTutorial(); };
+  // A portal copy never shows the Store or sign-in (portal rules: no outside payments; portal packages 20 Dec 2026).
+  if (CONFIG.accounts.enabled && !portalName()) import('./ui_store.js').then(m => tour(m.startOnline()), () => tour(false));
+  else tour(false);
+  startEtsao();
+  startBackdrop();
+  initPortal();
+  readyMusic();
+  warmScreens(); // every screen's painting, eggs and sprites, from the title screen on
+  openStart(() => { enter(); saySaveNews(); if (document.visibilityState !== 'hidden') gameplayStart(); }); // the game is in the player's hands
+  startAdsSoon({ busy: keeperBusy, pause: pauseForAd, resume: resumeAfterAd });
+}
+
+/** No interstitial (ADR 0020), hint or low-priority toast now: the tutorial (or a keeper who hasn't finished it), a
+ *  fight, a hatch, a fusion's helix or reveal, or any window open (a fight's result is one). */
+function keeperBusy() {
+  const modalOpen = !document.getElementById('modal-backdrop')?.classList.contains('hidden');
+  return startShown() || tutorialRunning() || !(S.tutorial && S.tutorial.done) || !!activeSpar() || isHatchOpen() || revealPhase() !== null || modalOpen;
+}
+/** While an ad is up the game is paused: the tick stops and the time isn't counted (no away report for an ad). */
+setBusyScreen(keeperBusy);
+let adPaused = false, adUp = false;
+function pauseForAd() {
+  adUp = true;
+  if (loopId === null) return;
+  clearInterval(loopId); loopId = null; adPaused = true;
+}
+function resumeAfterAd() {
+  adUp = false;
+  if (!adPaused) return;
+  adPaused = false;
+  if (hiddenAt && document.visibilityState !== 'hidden') { resumeFromHidden(); return; } // the tab was hidden under the ad
+  if (loopId === null && !hiddenAt && document.visibilityState !== 'hidden') { startLoop(); renderResources(); renderActiveTab(); }
 }
 
 // --- The loop ----------------------------------------------------------------
 
 let lastTick = Date.now();
 let autosaveAcc = 0;
-let lastBrokeWarn = 0; // throttle the bankruptcy warning toast
 
+let loopId = null;
 function startLoop() {
-  setInterval(() => {
+  lastTick = Date.now();
+  loopId = setInterval(() => {
     const now = Date.now();
     const dt = Math.min(CONFIG.economy.maxTickGapSeconds, Math.max(0, (now - lastTick) / 1000)); // clamp huge gaps (tab slept); a clock moved back runs no time
     lastTick = now;
     noteClock(now); // brief 076: the latest time seen, for the moved-clock guard
 
     tickEconomy(dt); // economyTick, plus the dev kit's "pause upkeep" when that is on
-
-    // Broke + still paying upkeep? Nudge the keeper toward the fix.
-    if (S.resources.coins <= 0 && Date.now() - lastBrokeWarn > CONFIG.ui.brokeWarnEveryMs) {
-      const { maintenance } = totalPerSec();
-      if (maintenance > 0) {
-        lastBrokeWarn = Date.now();
-        toast('💸 The treasury is empty and upkeep looms! Collect revenue, sell a money-pit, or improve happiness.', 'bad');
-      }
-    }
 
     // Resolve a finished fusion (deterministic + local; art loads after).
     // (held while a fight is on, so the reveal never pops over the ring)
@@ -274,17 +322,40 @@ function startLoop() {
     }
 
     renderResources();
-    renderActiveTab();
+    renderActiveTab({ tick: true }); // launch fixes M3: unchanged markup is kept, numbers are patched in place
     updateBadge();
+    showHeldToast();
+    celebrateGoal(); // a reached Bestiary goal, once its reveal is closed
     checkMoneyHints(); // brief 053: Cinder explains a currency the first time the keeper gains it
+    checkTrainerHint(); // trainers brief: the first trainer on the island
   }, CONFIG.economy.tickSeconds * 1000);
 }
 
-// Save when the tab is hidden/closed — cheap insurance.
+// Save when the tab is hidden/closed — cheap insurance. Ship item 8: a hidden tab also pauses (the tick stops; sound
+// is suspended in ui_fusion_reveal.js) and coming back counts the hidden time exactly as the away logic does at boot.
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') saveGame();
-  else if (otherTabSaved() && document.hasFocus()) reloadForOtherTab(); // brief 072: a stale tab reloads when shown
+  if (document.visibilityState === 'hidden') {
+    saveGame();
+    if (loopId !== null || adPaused) { clearInterval(loopId); loopId = null; hiddenAt = Date.now(); adPaused = false; }
+  } else if (otherTabSaved() && document.hasFocus()) reloadForOtherTab(); // brief 072: a stale tab reloads when shown
+  else if (adUp) adPaused = true; // shown again with the ad still up: the game waits for resumeAfterAd()
+  else if (loopId === null && hiddenAt) resumeFromHidden();
 });
+
+function resumeFromHidden() {
+  const now = Date.now(), awaySec = awaySecondsSince(hiddenAt, S.clock?.maxSeen, now); // read before noteClock: the moved-clock guard, as at boot
+  hiddenAt = 0;
+  noteClock(now);
+  if (awaySec > CONFIG.economy.offlineMinSeconds) {
+    const rep = applyOfflineProgress(awaySec);
+    if (rep && rep.earned >= 1) setAwayReport(rep);
+    holdChestsForTap();
+  }
+  startLoop();
+  renderResources();
+  renderActiveTab();
+}
 
 // Brief 072 (report 093 F4): another tab saved, so this tab's game is older than the stored save. It stops saving
 // (save.js) and reloads from the stored save: now if the keeper is using it, else when it is shown or focused again.
@@ -320,5 +391,12 @@ function registerOfflineCache() {
   const meta = document.querySelector('meta[name="mft-build"]');
   // data-no-sw: a kill-switch build (brief 038, ADR 0012) never registers; its sw.js removes the old worker.
   if (!meta || meta.dataset.offlineFile || meta.dataset.noSw || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  // A first-ever visit: the worker takes over partway, with none of the pictures warmed before it. Hand them over (they are in the
+  // browser's own cache), or each would be asked for again when its screen first opens (23 Dec 2026).
+  if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', async () => {
+    await warmSoon();
+    const art = await caches.open('mft-art'); // tools/sw.template.js ART
+    for (const url of warmedPictures()) await art.add(url).catch(() => {});
+  }, { once: true });
   navigator.serviceWorker.register(new URL('sw.js', location.href).href).catch(() => { /* offline cache is optional */ });
 }

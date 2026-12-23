@@ -8,7 +8,7 @@ import {
   CONFIG, ELEMENTS, ELEMENT_CYCLE, CLASSES, CLASS_KEYS, CLASS_RECIPES,
   overcomesTarget,
 } from './config.js';
-import { openModal, closeModal, fmt, currencyIcon } from './ui.js';
+import { openModal, closeModal, fmt, currencyIcon, toast, COIN, ESS, REL } from './ui.js';
 import { TRAITS } from './traits.js';
 import { allowanceRefillText } from './limits.js';
 import { radiantEggOdds } from './shop.js';
@@ -22,34 +22,37 @@ import { radiantEggOdds } from './shop.js';
 export const MONEY = [
   {
     key: 'coins', icon: 'coin', emoji: '🪙', name: 'Coins',
-    get: () => `Monsters living in a habitat earn coins every second; tap <b>Collect</b> to bank them.
+    line: () => 'Coins run your islands: monsters fill each island\'s chest; tap Collect or hire a Keeper.',
+    get: () => `Monsters living on an island fill its chest; tap <b>Collect</b> (or hire the island's Keeper) to bank them.
       A daily objective pays ${fmt(CONFIG.objectives.dailyRewardCoins)}, a paid Ring win from ${fmt(CONFIG.battle.rewards.coinsBase)},
       and selling a monster pays coins too.`,
     use: () => `Running your menagerie: eggs (from ${fmt(CONFIG.shop.eggCostCoins)}, free while you own fewer than
       ${CONFIG.shop.mercyMinCreatures} monsters), fusions (${fmt(CONFIG.fusion.baseCostCoins)} for two freshly hatched monsters,
       less with 🌱 Fertile parents), new habitats (from ${fmt(CONFIG.habitats.newHabitatBaseCost)}), upgrades and decorations
-      (${fmt(CONFIG.habitats.decorationCost)} each). Upkeep is paid in coins too.`,
-    tip: () => 'Meadows charge no upkeep, so they can never drain your coins.',
+      (${fmt(CONFIG.habitats.decorationCost)} each), and each island's Keeper. Upkeep comes out of each island's chest, never your purse.`,
+    tip: () => 'Meadows charge no upkeep, and upkeep never touches the coins you have banked.',
   },
   {
     key: 'essence', icon: 'essence', emoji: '💠', name: 'Essence',
+    line: () => 'Essence fuels fusing: Collect, new species, dailies and Ring wins pay it.',
     get: () => `+${CONFIG.economy.essenceTricklePerCollect} each time you tap Collect
       (${allowanceRefillText('collectEssence')}), +${CONFIG.economy.discoveryEssenceBonus} for each new species,
       +${CONFIG.objectives.dailyRewardEssence} per daily objective and +${CONFIG.battle.rewards.essence} per paid Ring win.`,
-    use: () => `Fusions cost essence as well as coins: ${CONFIG.fusion.baseCostEssence} 💠 for two freshly hatched monsters,
-      less with 🌱 Fertile parents, more for deeper fusions. A ⚡ tap charge for the Ring costs
-      ${fmt(CONFIG.shop.tapCharges.tapX5.essence)} 💠.`,
+    use: () => `Fusions cost essence as well as coins: ${CONFIG.fusion.baseCostEssence} ${ESS} for two freshly hatched monsters,
+      less with 🌱 Fertile parents, more for deeper fusions. Trainer lessons
+      cost some too.`,
     tip: () => 'New species pay essence back, so keep fusing new mixes. The Shop trades it for coins (table below).',
   },
   {
     key: 'relics', icon: 'relic', emoji: '🏺', name: 'Relics',
-    get: () => `Each milestone in the <b>Objectives</b> tab pays ${CONFIG.objectives.milestoneRelics} 🏺. The Shop forges one
-      from ${fmt(CONFIG.shop.relicCostEssence)} 💠, or sells one for ${whole(CONFIG.shop.relicCostCoins)} 🪙
+    line: () => 'Relics buy permanent unlocks (staff, top Keeper levels): milestones pay them.',
+    get: () => `Each milestone in the <b>Objectives</b> tab pays ${CONFIG.objectives.milestoneRelics} ${REL}. The Shop forges one
+      from ${fmt(CONFIG.shop.relicCostEssence)} ${ESS}, or sells one for ${whole(CONFIG.shop.relicCostCoins)} ${COIN}
       (${allowanceRefillText('buyRelic')}).`,
-    use: () => `Staff who work for you forever: 🧑‍🌾 Groundskeeper (${CONFIG.shop.groundskeeperCost} 🏺) and
-      🧙 Fusion Ritualist (${CONFIG.shop.fusionRitualistCost} 🏺). After ${CONFIG.shop.radiantEggUnlockFusions} fusions,
-      a ✨ Radiant egg (${CONFIG.shop.radiantEggRelics} 🏺) hatches ${radiantOddsText()}.`,
-    tip: () => `Relics are rare: breaking one only gives ${fmt(CONFIG.shop.essencePerRelic)} 💠. Save them for staff.`,
+    use: () => `Keeper levels 4 and 5 (${CONFIG.economy.keeperCost[4].relics} and ${CONFIG.economy.keeperCost[5].relics} ${REL}), and staff who work for you forever: 🧑‍🌾 Groundskeeper (${CONFIG.shop.groundskeeperCost} ${REL}) and
+      🧙 Fusion Ritualist (${CONFIG.shop.fusionRitualistCost} ${REL}). After ${CONFIG.shop.radiantEggUnlockFusions} fusions,
+      a ✨ Radiant egg (${CONFIG.shop.radiantEggRelics} ${REL}) hatches ${radiantOddsText()}.`,
+    tip: () => `Relics are rare: breaking one only gives ${fmt(CONFIG.shop.essencePerRelic)} ${ESS}. Save them for staff.`,
   },
 ];
 
@@ -68,11 +71,11 @@ export function exchangeTableHtml() {
   const row = (what, give, get, limit) => `<tr><td>${what}</td><td>${give}</td><td>${get}</td><td>${limit}</td></tr>`;
   return `<table class="exchange-table" aria-label="Currency exchange">
     <tr><th>Exchange</th><th>Pay</th><th>Get</th><th>Limit</th></tr>
-    ${row('🪙 → 💠', `${whole(SH.essenceCostCoins)} 🪙`, '1 💠', allowanceRefillText('buyEssence'))}
-    ${row('💠 → 🪙', '1 💠', `${whole(SH.coinsPerEssence)} 🪙`, 'none')}
-    ${row('💠 → 🏺', `${whole(SH.relicCostEssence)} 💠`, '1 🏺', 'none')}
-    ${row('🏺 → 💠', '1 🏺', `${whole(SH.essencePerRelic)} 💠`, 'none')}
-    ${row('🪙 → 🏺', `${whole(SH.relicCostCoins)} 🪙`, '1 🏺', allowanceRefillText('buyRelic'))}
+    ${row(`${COIN} → ${ESS}`, `${whole(SH.essenceCostCoins)} ${COIN}`, `1 ${ESS}`, allowanceRefillText('buyEssence'))}
+    ${row(`${ESS} → ${COIN}`, `1 ${ESS}`, `${whole(SH.coinsPerEssence)} ${COIN}`, 'none')}
+    ${row(`${ESS} → ${REL}`, `${whole(SH.relicCostEssence)} ${ESS}`, `1 ${REL}`, 'none')}
+    ${row(`${REL} → ${ESS}`, `1 ${REL}`, `${whole(SH.essencePerRelic)} ${ESS}`, 'none')}
+    ${row(`${COIN} → ${REL}`, `${whole(SH.relicCostCoins)} ${COIN}`, `1 ${REL}`, allowanceRefillText('buyRelic'))}
   </table>
   <div class="dim" style="font-size:.74rem">Every trade back loses value, so trade only what you need.</div>`;
 }
@@ -80,7 +83,7 @@ export function exchangeTableHtml() {
 /** The "How money works" cards (brief 053), then the exchange table (brief 076). */
 export function moneyCardsHtml() {
   return MONEY.map(m => `<div class="money-card" data-money="${m.key}">
-      <div class="money-head">${currencyIcon(m.icon, m.emoji)} <b>${m.name}</b></div>
+      <div class="money-head">${currencyIcon(m.icon)} <b>${m.name}</b></div>
       <p><b>Get it:</b> ${m.get()}</p>
       <p><b>Spend it on:</b> ${m.use()}</p>
       <p class="money-tip">💡 ${m.tip()}</p>
@@ -120,24 +123,27 @@ export function showHelp({ money = null } = {}) {
     <h2 style="margin-top:0">❓ How to play</h2>
     ${sec('🏞️ Earning coins', `
       <p>Creatures living in a habitat earn coins every second. Coins pile up until you tap <b>Collect</b>,
-      which also gives you a little 💠 essence.</p>
+      which also gives you a little ${ESS} essence.</p>
       <p>Creatures in the <b>Reserve pen</b> earn nothing. Move them into a habitat.</p>`, !money)}
     ${sec('💰 How money works', `
-      <p>There are three currencies: 🪙 coins, 💠 essence and 🏺 relics. Here is where each comes from and what it's for.</p>
+      <p>There are three currencies: ${COIN} coins, ${ESS} essence and ${REL} relics. Here is where each comes from and what it's for.</p>
       ${moneyCardsHtml()}`, !!money, 'help-money')}
     ${sec('🏡 Habitats &amp; upkeep', `
       <p><b>Meadows are free.</b> Nothing living in a meadow costs upkeep, so it can never bankrupt you.
       Rare and better creatures only earn ${pct(CONFIG.habitats.sanctuaryExoticRevenueMult)} there.</p>
-      <p><b>Element habitats</b> (🔥⛰️❄️🌊🌿) pay much more, but uncommon and better creatures there charge upkeep
-      whether they earn or not.</p>
+      <p><b>Element habitats</b> (🔥⛰️❄️🌊🌿) pay much more, but uncommon and better creatures there eat upkeep.
+      Upkeep comes out of that island's chest, never your purse: each island shows "earns, eats, nets".</p>
+      <p><b>Chests and Keepers.</b> Each island fills a chest at its net rate until it is full. Tap Collect any time, or hire the
+      island's Keeper, who banks every coin while the game is open. Away time fills chests only, and a better Keeper brings a bigger chest.</p>
       <p>If you start losing coins, the Keeper's Advisor in the Menagerie tells you which creature is costing you and why.</p>`)}
     ${sec('😊 Happiness', `
       <p>Happy creatures earn more. Put a creature in a habitat that matches its element, add decorations,
-      don't overcrowd, and add a 🛡️ Guardian. Below ${CONFIG.economy.unhappyThreshold} happiness a creature
-      <i>sulks</i>: it earns nothing but still costs upkeep.</p>
+      don't overcrowd, add a 🛡️ Guardian, and <b>Tend</b> each island once every 4 hours (+${CONFIG.economy.tend.happiness}).
+      Three bands: 😠 Grumpy (under ${CONFIG.economy.bands.grumpyBelow}) earns ×${CONFIG.economy.bands.grumpyMult}, 🙂 Content ×${CONFIG.economy.bands.contentMult},
+      😄 Joyful (${CONFIG.economy.bands.joyfulAt}+) ×${CONFIG.economy.bands.joyfulMult}, and a Joyful island's chest holds ${Math.round(CONFIG.economy.bands.joyfulChestBonus * 100)}% more.</p>
       <p>Tap any creature to see exactly what it earns and costs.</p>`)}
     ${sec('🧬 Fusing', `
-      <p>Pick two creatures in the <b>Den</b>. They are used up, and one new creature is born.
+      <p>Pick two creatures in the <b>Fusion Chamber</b>. They are used up, and one new creature is born.
       Every creature is an <b>element</b> × a <b>body</b> × a <b>class</b>.</p>
       ${elementCycleHtml()}
       <p class="dim">The odds are shown before you fuse, and the result is locked in the moment you press Fuse.</p>`)}
@@ -157,14 +163,18 @@ export function showHelp({ money = null } = {}) {
             <span class="dim">${t.desc}</span></div>`).join('')}
       </div>`)}
     ${sec('🥊 Sparring Ring', `
-      <p>Pick a creature in the <b>Ring</b> tab and fight a wild rival. Basic moves fire on their own and fill
-      the ⚡ energy bar. <b>Tap a special</b> to fire it on your next move.</p>
-      <p>Every creature has 4 moves: two from its element, two from its class (tap it to see them).
-      An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
-      <p>Wins pay 🪙 and 💠 while you have a paid win: ${allowanceRefillText('paidWins')}. Losing costs nothing.
+      <p>The <b>Ring</b> tab shows a wild rival and its big move first, then you choose who fights. Basic moves fire on
+      their own and charge your energy. Tap an action to use it on your next turn; tap it again to cancel.</p>
+      <p>Watch for the <b>warning</b>. Your class's <b>counter</b> lights up: tap it in time and it stops the big move and
+      leaves the rival exposed for extra damage. Spend spare energy on your other two actions, but keep enough for
+      the counter. An element that overcomes the other hits ×${CONFIG.battle.overcomeMult}.</p>
+      <p>Want another go at it? After a close call tap <b>Practise the counter</b>: the first warning waits for you.</p>
+      <p>Wins pay ${COIN} and ${ESS} while you have a paid win: ${allowanceRefillText('paidWins')}. Losing costs nothing.
+      Each rival teaches a fighter one win's XP, so keep meeting new ones: beat a rival and the next is free, or skip one
+      (${allowanceRefillText('newRivals')}).
       A creature earns nothing in its habitat while it fights.</p>`)}
-    ${sec('📤 Sharing', `
-      <p>Tap a creature, then 📤 Share, to send it to a friend. Import a friend's creature at the bottom of the Dex.</p>`)}
+    ${CONFIG.ui.sharing ? sec('📤 Sharing', `
+      <p>Tap a creature, then 📤 Share, to send it to a friend. Import a friend's creature at the bottom of the Bestiary.</p>`) : ''}
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button id="help-close" class="primary">Got it</button>
     </div>`);
@@ -177,4 +187,8 @@ export function showHelp({ money = null } = {}) {
 }
 export function wireHelpButton() {
   document.getElementById('btn-help')?.addEventListener('click', () => showHelp());
+  // Economy v14 (checklist 9): tapping a currency in the top bar says in one line what it's for and how to get it.
+  for (const m of MONEY) {
+    document.getElementById(`res-${m.key}`)?.addEventListener('click', () => toast(`${currencyIcon(m.icon)} ${m.line()}`, '', { low: true }));
+  }
 }

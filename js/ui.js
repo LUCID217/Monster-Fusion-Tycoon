@@ -4,21 +4,27 @@
 // themselves via registerTab(), so tabs can ship incrementally.
 // ============================================================================
 
+import { setMusicScene, sfx } from './music.js';
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
 import {
-  generateCreatureArt, peekCreatureArt, artKey, artImage as artImageFn, intendedArtKey, shownCode, stageOf,
+  generateCreatureArt, peekCreatureArt, artKey, intendedArtKey, shownCode, stageOf,
 } from './art.js';
 import { rarityColor, displayName, freshName, bodyLabel, levelOf, xpToNext, grown, grownStats, growthMult } from './creature.js';
-import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic } from './economy.js';
+import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic, perMin, bandOf, BAND_LABEL } from './economy.js';
 import { generationOf, lineageRecord } from './lineage.js';
+import { isFavourite, setFavourite } from './favourite.js';
+import { saveGame } from './save.js';
+import { artLimit } from './warm.js';
+import { iconize, stripEmoji, icon } from './ui_icons.js'; // launch fixes M3: a patched text gets its icons at once
+const HAS_EMOJI = /\p{Extended_Pictographic}/u;
 
 // ui_lineage.js registers its modal here on import (mirrors the tab
 // registry pattern — keeps ui.js from importing a ui_* module).
 let lineageOpener = null;
 export function setLineageOpener(fn) { lineageOpener = fn; }
 import { traitsOf, traitChips } from './traits.js';
-import { movesOf, moveInfo, moveDesc, moveCostOf, maxHpOf, energyGainOf, critChanceOf, battlePassives } from './battle.js';
+import { movesOf, moveInfoFor, moveDesc, moveCostOf, maxHpOf, energyGainOf, critChanceOf, battlePassives } from './battle.js';
 
 // --- Tab registry ------------------------------------------------------------
 
@@ -33,14 +39,27 @@ export let lastShownCreature = null;
 
 export function registerTab(name, renderFn) { tabRenderers[name] = renderFn; }
 
+// Ship item 16a: each tab keeps its own scroll. Leaving a tab remembers where it was; coming back puts it there again
+// (a first visit opens at the top); tapping the tab you are already on goes back to its top. Not saved.
+const tabScroll = {};
+
+const TAB_MUSIC = { den: 'fusion', ring: 'ring' }; // every other screen plays the theme (js/music.js)
+
 export function switchTab(name) {
+  if (name !== activeTab) { tabScroll[activeTab] = window.scrollY; clearLowToasts(); }
   activeTab = name;
+  setMusicScene(TAB_MUSIC[name] || 'theme');
   document.querySelectorAll('#tabs .tab').forEach(b =>
     b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('#main .panel').forEach(p =>
     p.classList.toggle('active', p.id === `tab-${name}`));
-  renderActiveTab();
+  const panel = document.getElementById(`tab-${name}`);
+  renderActiveTab({ show: true });
+  window.scrollTo(0, tabScroll[name] || 0); // no 'instant' behaviour: Chrome 89 refuses that value
+  repaintShown(panel);
+  panel?.dispatchEvent(new CustomEvent('tabshown')); // a screen restarts what stops while it is hidden
 }
+
 
 // Brief 072 (report 093 F1): a press that is still down when the tick rebuilds the tab used to land its release on a
 // new button, so no click fired (13% of 100 ms presses were lost). While a pointer is down inside the visible panel
@@ -64,10 +83,156 @@ document.documentElement.addEventListener('pointerleave', () => releasePress(nul
 window.addEventListener('blur', () => releasePress(null));
 document.addEventListener('visibilitychange', () => releasePress(null));
 
-/** Re-render only the visible tab (called every UI frame — keep renderers cheap). */
-export function renderActiveTab() {
+// --- Render on change (launch fixes M3, 20 Dec 2026) --------------------------------------------------------------
+// The 1 s tick used to rebuild the whole visible tab (one long task about every 3 s at CPU x4 on the island). Now a
+// renderer sets its markup through tabHTML(): on a tick, markup that is the same as what the element shows is left
+// alone, and markup that differs only in text or attribute values (coins, timers, chest bars) is patched in place on
+// the nodes the last full set made. Anything else (a tag added, removed or renamed) is a full rebuild, as before.
+// Every patch first checks that the node still holds the old value, so a node the page changed since falls back to a
+// full rebuild. Actions (renderActiveTab() without { tick: true }) always rebuild.
+let ticking = false;
+const tabShown = new WeakMap(); // element -> { html, tok, own, els } from its last full set
+const VOID = /^<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)\b/i;
+const split = html => html.split(/(<[^>]*>)/);
+let decoder = null;
+const decode = t => { if (!/&/.test(t)) return t; if (!decoder) decoder = document.createElement('textarea'); decoder.innerHTML = t; return decoder.value; };
+const attrsOf = tag => { const m = /^<([^\s/>]+)([^]*?)\/?>$/.exec(tag); if (!m) return null;
+  const out = new Map(); for (const a of m[2].matchAll(/([^\s="'/>]+)(?:="([^"]*)")?/g)) out.set(a[1], a[2] === undefined ? '' : decode(a[2])); return { name: m[1], attrs: out }; };
+
+/** Map each tag token of `tok` to its element's index in document order (text tokens map to null). */
+function ownersOf(tok) {
+  const own = new Array(tok.length).fill(null); let n = 0;
+  for (let i = 1; i < tok.length; i += 2) {
+    const t = tok[i];
+    if (t.startsWith('</') || t.startsWith('<!')) continue;
+    own[i] = n++;
+  }
+  return { own, n };
+}
+const ATTR_ICON = new Set(['title', 'aria-label', 'placeholder', 'alt']); // ui_icons.js strips emoji from these
+/** Swap the emoji of one text node for icons now (as the ui_icons observer would) and return the nodes it became. */
+function iconGroup(t) {
+  if (!HAS_EMOJI.test(t.data)) return [t];
+  const p = t.parentNode, before = t.previousSibling, after = t.nextSibling;
+  iconize(t);
+  const out = [];
+  for (let x = before ? before.nextSibling : p.firstChild; x && x !== after; x = x.nextSibling) out.push(x);
+  return out;
+}
+
+/** Patch `el` from its last full set to `html` (text and attribute values only). True when `el` now shows `html`. */
+function tryPatch(el, html, key = '') {
+  const rec = tabShown.get(el);
+  if (!rec || !el.isConnected || rec.key !== key) return false;
+  // The element still holds the nodes of its last full set (nothing else set its markup since, e.g. the den's brewing screen).
+  const kids = el.childNodes;
+  if (kids.length !== rec.kids.length || rec.kids.some((k, i) => kids[i] !== k)) return false;
+  if (rec.html === html) return true;
+  if (!rec.els) return false;
+  const tok = split(html);
+  if (tok.length !== rec.tok.length) return false;
+  const jobs = [];
+  for (let i = 0; i < tok.length; i++) {
+    const a = rec.tok[i], b = tok[i];
+    if (a === b) continue;
+    if (i % 2 === 0) { // text: the nodes this token became (icons included) are swapped for the new text's
+      const g = rec.groups && rec.groups[i];
+      if (!a || !b || !g || !g.length) return false;
+      const p = g[0].parentNode;
+      if (!p || g.some(x => x.parentNode !== p) || g.map(x => x.textContent).join('') !== rec.gtext[i]) return false;
+      jobs.push(() => {
+        const t = document.createTextNode(decode(b));
+        p.insertBefore(t, g[0]);
+        for (const x of g) x.remove();
+        const ng = iconGroup(t);
+        rec.groups[i] = ng; rec.gtext[i] = ng.map(x => x.textContent).join('');
+      });
+    } else { // a tag: same element and attribute names, new values
+      const A = attrsOf(a), B = attrsOf(b), e = rec.els[rec.own[i]];
+      if (!A || !B || A.name !== B.name || !e || !e.isConnected) return false;
+      // `disabled` may come or go (a button affordable again); any other attribute added or dropped is a rebuild.
+      const dA = A.attrs.has('disabled'), dB = B.attrs.has('disabled');
+      if (dA !== dB) {
+        if (e.hasAttribute('disabled') !== dA) return false;
+        jobs.push(() => e.toggleAttribute('disabled', dB));
+        A.attrs.delete('disabled'); B.attrs.delete('disabled');
+      }
+      if (A.attrs.size !== B.attrs.size) return false;
+      for (const [k, v] of B.attrs) {
+        if (!A.attrs.has(k)) return false;
+        const old = A.attrs.get(k);
+        if (old === v) continue;
+        if (k === 'id') return false; // a new id is a different element: rebuild
+        const cur = e.getAttribute(k);
+        if (cur !== old && !(ATTR_ICON.has(k) && cur === stripEmoji(old))) return false;
+        jobs.push(() => e.setAttribute(k, v));
+      }
+    }
+  }
+  for (const j of jobs) j();
+  rec.html = html; rec.tok = tok; rec.kids = [...el.childNodes];
+  return true;
+}
+
+/**
+ * Set a tab element's markup. Returns true when, on a tick, the element already shows it (or was patched to it): the
+ * caller then skips its wiring, because the nodes and their listeners are the ones from the last full set. Returns
+ * false after a full set (the caller wires as usual). `mayPatch` false forces a full set. `key` names what the caller
+ * adds after the markup (creature cards: cardsKey()); a different key is a full set.
+ */
+export function tabHTML(el, html, mayPatch = true, key = '') {
+  if (ticking && mayPatch && tryPatch(el, html, key)) return true;
+  el.innerHTML = html;
+  const tok = split(html), { own, n } = ownersOf(tok);
+  const els = [...el.querySelectorAll('*')];
+  const rec = { html, key, tok, own, els: els.length === n ? els : null, groups: null, gtext: null }; // parser fix-up: never patched
+  if (rec.els) {
+    // The text nodes in order, one per non-empty text token (else no text is patched), with their icons swapped now.
+    const texts = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let x = w.nextNode(); x; x = w.nextNode()) texts.push(x);
+    const idx = []; for (let i = 0; i < tok.length; i += 2) if (tok[i]) idx.push(i);
+    if (texts.length === idx.length) {
+      rec.groups = new Array(tok.length); rec.gtext = new Array(tok.length);
+      idx.forEach((ti, j) => { const g = iconGroup(texts[j]); rec.groups[ti] = g; rec.gtext[ti] = g.map(x => x.textContent).join(''); });
+    }
+  }
+  rec.kids = [...el.childNodes];
+  tabShown.set(el, rec);
+  return false;
+}
+/** What a list of creature cards shows, as a tabHTML() key: what a card draws (not values that drift every tick and no
+ *  card shows, like happiness or XP inside a level). */
+export function cardsKey(list) {
+  return list.filter(Boolean).map(c => JSON.stringify([c.id, displayName(c), c.element, c.type, c.cls, c.rarity, c.tier,
+    levelText(c), intendedArtKey(c), grownStats(c), c.traits, c.skills, isFavourite(c), perMin(incomeBreakdown(c).net)])).join('|');
+}
+
+/** True when, on a tick, every [el, html] pair already shows (or was patched to) its markup; nothing is set otherwise
+ *  needed beyond the patches. Use before tabHTML() when one renderer fills several elements and wires them together. */
+export function tabUnchanged(pairs) {
+  if (!ticking) return false;
+  for (const [el, html] of pairs) if (!el || !tryPatch(el, html)) return false;
+  return true;
+}
+
+// Safety net: a picture box released while off screen that is back in view without its picture (the observer
+// should have drawn it; the old every-second rebuild always healed it) makes this tick a full rebuild.
+function releasedInView(panel) {
+  for (const a of panel.querySelectorAll('.art[data-art-state="released"]')) {
+    const r = a.getBoundingClientRect();
+    if (r.width > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) return true;
+  }
+  return false;
+}
+
+/** Re-render only the visible tab. The 1 s tick passes { tick: true }: then unchanged markup is kept (see tabHTML). */
+export function renderActiveTab(opts) {
+  // `show`: the player came back to a screen. It is still built, so only what changed is patched, as on a tick (23 Dec 2026).
+  const show = !!(opts && opts.show === true);
+  let tick = show || !!(opts && opts.tick === true);
   const panel = document.getElementById(`tab-${activeTab}`);
   if (!panel) return;
+  if (tick && !show && releasedInView(panel)) tick = false; // see releasedInView
   if (pressesInPanel.size) { renderWaiting = true; return; } // brief 072: never rebuild under a finger
   // Don't clobber a text field the player is typing in (import box, etc.) —
   // the periodic tick re-render would wipe their input mid-keystroke.
@@ -83,7 +248,9 @@ export function renderActiveTab() {
     if (!imgs.has(k)) imgs.set(k, []);
     imgs.get(k).push(img);
   }
-  fn(panel);
+  ticking = tick;
+  try { fn(panel); } finally { ticking = false; }
+  document.getElementById("toasts")?.classList.toggle("above-collect", !!panel.querySelector("#home-host"));
   keepImages(panel, imgs);
   const after = panel.querySelectorAll('details');
   for (const i of openIdx) if (after[i]) after[i].open = true;
@@ -94,9 +261,13 @@ export function applyLook() {
   document.documentElement.classList.toggle('faux3d', CONFIG.ui.faux3d === true);
 }
 
+/** The tab bar: a tap on another tab switches to it (its scroll kept); a tap on the tab you are on scrolls it to its top. */
 export function wireTabs() {
   document.querySelectorAll('#tabs .tab').forEach(btn =>
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    btn.addEventListener('click', () => {
+      if (btn.dataset.tab === activeTab) { tabScroll[activeTab] = 0; renderActiveTab(); window.scrollTo(0, 0); return; } // instant: a smooth scroll would fight a scroll that follows it
+      switchTab(btn.dataset.tab);
+    }));
 }
 
 // --- Formatting --------------------------------------------------------------
@@ -133,22 +304,30 @@ export function esc(s) {
 
 // --- Resource bar ------------------------------------------------------------
 
-/** Swap the top-bar emoji for currency art once at boot (emoji stays if art is missing). */
+/** The twilight look (UI direction C, 20 Dec 2026; was the journal look of 17 Dec). The baked star tiles and the
+ * display font are separate files that load after the first paint, never in the first download: html.tex turns the
+ * star layers on and html.ff swaps the display font in once it has arrived (until then a matching serif fallback shows,
+ * so text is never invisible). Body text is the system sans, so it costs nothing. The one-file offline build has no
+ * files beside it, so it keeps the painted sky gradient and the fallback font. Called once at boot. */
 export function mountCurrencyIcons() {
-  for (const [id, key] of [['res-coins', 'coin'], ['res-essence', 'essence'], ['res-relics', 'relic']]) {
-    const el = document.getElementById(id), src = artImageFn?.('icon', key);
-    if (!el || !src || el.querySelector('img')) continue;
-    const first = el.firstChild;
-    if (first && first.nodeType === 3) first.textContent = ' ';
-    el.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" class="res-ico">`);
-  }
+  if (document.querySelector('meta[data-offline-file]')) return;
+  const root = document.documentElement;
+  const go = () => {
+    root.classList.add('tex');
+    const f = document.fonts;
+    if (!f || !f.load) return;
+    f.load('800 1em "MFT Display"').then(faces => { if (faces.length) root.classList.add('ff'); }, () => {});
+  };
+  requestAnimationFrame(() => setTimeout(go, 0));
 }
 
-/** A currency's art icon as inline HTML (the emoji if the art is missing). Brief 053. */
-export function currencyIcon(key, emoji) {
-  const src = artImageFn?.('icon', key);
-  return src ? `<img src="${src}" alt="${emoji}" class="res-ico">` : emoji;
+/** A currency icon (coin, essence, relic) as inline HTML: one component for every place a currency is shown. The picture
+ * is a CSS background (assets/ui/*-48/96.webp), so it is crisp at any device pixel ratio. Brief 053's PNG art retired. */
+const CUR_TEXT = { coin: '🪙', essence: '💠', relic: '🏺' }; // kept as hidden text: copy, find-in-page and the tests read it
+export function currencyIcon(key) {
+  return `<i class="cic cic-${key}" aria-hidden="true">${CUR_TEXT[key] || ''}</i>`;
 }
+export const COIN = currencyIcon('coin'), ESS = currencyIcon('essence'), REL = currencyIcon('relic');
 
 export function renderResources() {
   document.querySelector('#res-coins b').textContent = fmt(S.resources.coins);
@@ -164,7 +343,7 @@ export function renderResources() {
 
 // Brief 028: art is drawn only once its box is near the screen, and released again when it scrolls far
 // away, so a long list (Dex, Den, Menagerie) holds only the pictures in view. Boxes up to 128 device pixels
-// wide get the 128px thumbnail, bigger ones the 256px image (CONFIG.artDelivery); thumbnail lists (the Dex) always 128px.
+// wide get the 128px thumbnail, bigger ones the 512px image (CONFIG.artDelivery); thumbnail lists (the Dex) always 128px.
 //
 // Tabs rebuild their HTML on every income tick. So that a rebuild never redraws a picture (no new <image>,
 // no new decode, no loading-shape frame), each drawn art node is kept in a small pool keyed by creature id +
@@ -185,6 +364,14 @@ const arriving = new Map(); // brief 054: a download still coming (its arrival p
 const STILL_COMING = Symbol('still coming'); // decodeImage(): the decode timeout passed before the download ended
 
 const lruTouch = (map, k, v, max) => { map.delete(k); map.set(k, v); while (map.size > max) map.delete(map.keys().next().value); };
+// Decoded pictures: small ones (64 KB each) and big ones (1 MB) have a limit each, so the whole Book never pushes out a monster.
+const isThumb = url => url.includes('/128/');
+function touchDecoded(url, p) {
+  decodedImages.delete(url); decodedImages.set(url, p);
+  const small = isThumb(url), max = small ? artLimit('decodedThumbs') : artLimit('decodedCache');
+  let n = 0; for (const u of decodedImages.keys()) if (isThumb(u) === small) n++;
+  if (n > max) for (const u of decodedImages.keys()) if (isThumb(u) === small) { decodedImages.delete(u); break; }
+}
 // Creature id when it has one; Dex cells and lineage snapshots (no id) by their art identity instead.
 const poolId = (creature, thumb) => `${creature.id ?? artKey(creature, 0)}|${thumb ? 1 : 0}`;
 
@@ -220,15 +407,15 @@ function decodeImage(url) {
     const stalled = new Promise(ok => setTimeout(() => ok(STILL_COMING), CONFIG.artDelivery.decodeTimeoutMs));
     p = Promise.race([arrival, stalled]).then(how => how === STILL_COMING ? coming : how);
   }
-  lruTouch(decodedImages, url, p, CONFIG.artDelivery.decodedCache);
+  touchDecoded(url, p);
   return p;
 }
 
-/** The picture size a box needs (128 or 256), or null while the box has no width yet (built off-page). */
+/** The picture size a box needs (128 or 512), or null while the box has no width yet (built off-page). */
 function boxSize(el, thumb) {
   if (thumb) return 128;
   const px = (el.clientWidth || 0) * (window.devicePixelRatio || 1);
-  return px ? (px <= CONFIG.artDelivery.thumbMaxDevicePx ? 128 : 256) : null;
+  return px ? (px <= CONFIG.artDelivery.thumbMaxDevicePx ? 128 : 512) : null;
 }
 const artMarkup = result => result.kind === 'url' ? `<img src="${esc(result.url)}" alt="" style="width:100%;height:100%">` : result.svg;
 const markupUrls = svg => [...svg.matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
@@ -313,6 +500,9 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryAllNow(); });
 }
 
+/** A picture that came late eases in instead of popping. */
+function fadeIn(el) { el.classList.add('art-late'); setTimeout(() => el.classList.remove('art-late'), 260); }
+
 /** Put drawn art into its box and remember the node for reuse. */
 function showArt(el, creature, thumb, size, svg) {
   clearLoading(el);
@@ -323,7 +513,7 @@ function showArt(el, creature, thumb, size, svg) {
 }
 
 function paintArt(el, creature, thumb = false) {
-  const size = boxSize(el, thumb) ?? 256;
+  const size = boxSize(el, thumb) ?? 512;
   el.dataset.artSize = size;
   generateCreatureArt(creature, { size }).then(async result => {
     const svg = artMarkup(result);
@@ -339,6 +529,7 @@ function paintArt(el, creature, thumb = false) {
     failedArt.delete(poolId(creature, thumb));
     retryBoxes.delete(el);
     showArt(el, creature, thumb, size, svg);
+    fadeIn(el);
   }).catch(() => { /* art failing must never break play: the loading shape stays */ });
 }
 
@@ -353,7 +544,7 @@ function drawIfReady(el, creature, thumb) {
   if (!result) return false;
   const svg = artMarkup(result), urls = markupUrls(svg);
   if (!urls.every(u => decodedImages.get(u)?.ready)) return false;
-  for (const u of urls) lruTouch(decodedImages, u, decodedImages.get(u), CONFIG.artDelivery.decodedCache);
+  for (const u of urls) touchDecoded(u, decodedImages.get(u));
   el.dataset.artSize = size;
   el.dataset.artState = 'shown';
   showArt(el, creature, thumb, size, svg);
@@ -383,8 +574,24 @@ function observer() {
       // picture, so switching back to that screen shows it at once instead of the loading shape.
       else if (!isIntersecting && el.dataset.artState === 'shown' && (box.width > 0 || box.height > 0)) release(el);
     }
-  }, { rootMargin: CONFIG.artDelivery.rootMargin });
+  // scrollMargin: the same head start inside a sideways tray (its own edges cut a root margin off), where the browser has it.
+  }, { rootMargin: CONFIG.artDelivery.rootMargin, scrollMargin: CONFIG.artDelivery.rootMargin });
   return artObserver;
+}
+
+/** The player is back on this screen: every box in or near view that gave its picture away (to a card on another screen) or let
+ *  it go gets it back before the first frame, when the picture is still ready. The observer does the rest. */
+function repaintShown(panel) {
+  if (!panel) return;
+  for (const el of watched) {
+    if (el.dataset.artState === 'shown' || !panel.contains(el)) continue;
+    const job = pendingArt.get(el), r = el.getBoundingClientRect(), m = 300;
+    if (!job || !r.width || r.bottom < -m || r.top > innerHeight + m || r.right < -m || r.left > innerWidth + m) continue;
+    if (!mayPaint(job.creature, job.thumb)) continue;
+    const reuse = reusableArt(job.creature, job.thumb);
+    if (reuse) { clearLoading(el); el.replaceChildren(reuse.node); el.dataset.artSize = reuse.size; el.dataset.artState = 'shown'; }
+    else drawIfReady(el, job.creature, job.thumb);
+  }
 }
 
 /** Whether a box is on a screen the player can't see. A box in a tab panel is hidden when its panel isn't the
@@ -439,7 +646,7 @@ export function mountArt(el, creature, { thumb = false } = {}) {
 // pictures decoded at the size their cards use, and that size is remembered (lastSize), so a card drawn later,
 // on screen or off, finds everything ready and drawIfReady() puts the picture in before the first frame.
 
-/** The picture size (128 or 256) a creature card's art box needs here, measured on a hidden probe card so it
+/** The picture size (128 or 512) a creature card's art box needs here, measured on a hidden probe card so it
  *  follows the CSS and the screen's pixel ratio; one layout per warm, never per card. */
 function cardArtSize() {
   const card = document.createElement('div');
@@ -449,7 +656,7 @@ function cardArtSize() {
   document.body.appendChild(card);
   const size = boxSize(card.firstElementChild, false);
   card.remove();
-  return size ?? 256;
+  return size ?? 512;
 }
 
 /**
@@ -458,7 +665,7 @@ function cardArtSize() {
  * Pictures that failed or are waiting to retry are left to brief 039's retry. Resolves with how many were warmed;
  * never rejects. generateCreatureArt() stays the single async art boundary.
  */
-export async function warmArt(creatures, { thumb = false, max = CONFIG.artDelivery.warmMax } = {}) {
+export async function warmArt(creatures, { thumb = false, max = artLimit('warmMax') } = {}) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
   const size = thumb ? 128 : cardArtSize();
   const list = creatures.filter(c => !failedArt.has(poolId(c, thumb))).slice(0, Math.max(0, max));
@@ -478,17 +685,21 @@ export async function warmArt(creatures, { thumb = false, max = CONFIG.artDelive
 let dexWarmList = null;
 export function setDexWarmList(fn) { dexWarmList = fn; }
 
+/** The addresses of the creature pictures decoded so far (never one still on its way: it would be asked for twice). */
+export function warmedPictures() { return [...decodedImages].filter(([u, p]) => p.ready && u.includes('/creatures/')).map(([u]) => u); }
+
 let warmQueued = false;
-/** At the next idle moment: warm the keeper's own creatures, newest first (up to CONFIG.artDelivery.warmMax), then
- *  the Dex thumbnails of its last element tab, within what is left of the decoded-picture cache so the second
- *  never pushes out the first. Calls while one is queued are merged. Resolves when the warm is done. */
+/** At the next idle moment: warm the keeper's own creatures, newest first (up to artLimit('warmMax')), then
+ *  every found species in the Book (small pictures, with a limit of their own). Calls while one is queued are merged. Resolves when the warm is done. */
 export function warmSoon() {
   if (warmQueued) return warmQueued;
   warmQueued = new Promise(done => {
     const run = async () => {
       warmQueued = false;
-      const own = await warmArt(Object.values(S.creatures).reverse());
-      if (dexWarmList) await warmArt(dexWarmList(), { thumb: true, max: CONFIG.artDelivery.decodedCache - own });
+      await warmArt(Object.values(S.creatures).reverse());
+      // A few at a time, the open page first, so a full Book never floods the connection.
+      const book = dexWarmList ? dexWarmList().slice(0, artLimit('decodedThumbs')) : [];
+      for (let i = 0; i < book.length; i += 25) await warmArt(book.slice(i, i + 25), { thumb: true });
       done();
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: CONFIG.artDelivery.warmIdleMs });
@@ -515,11 +726,8 @@ function keepImages(panel, before) {
 let showcaseBuilder = null;
 export function setShowcaseBuilder(fn) { showcaseBuilder = fn; }
 
-/**
- * Show a creature in `host` (an empty box): a showcase card while CONFIG.cards.enabled is on, else the plain
- * picture (the box becomes the old `.art-big`). Returns the card element, or null for the plain picture.
- * opts go to the card (see ui_card.js): mini, locked, title, hint, meta, artClass, className.
- */
+/** A creature in the empty box `host`: a showcase card (opts: see ui_card.js), or with cards off the plain picture
+ *  (.art-big). Returns the card, or null. */
 export function mountShowcase(host, c, opts = {}) {
   if (CONFIG.cards.enabled && showcaseBuilder) {
     const { card, art } = showcaseBuilder(c, opts);
@@ -534,15 +742,20 @@ export function mountShowcase(host, c, opts = {}) {
   return null;
 }
 
-/** Brief 102: whether the menagerie grid and the Dex pages show list cards (CONFIG.cards.lists, under cards.enabled). */
+/** Ship item 5: the one full card alone in a window (Bestiary stages); back() runs on its Back button. */
+export function openCardView(c, meta, back) {
+  const m = openModal(`<div class="showcase-host" id="card-view-host"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="card-view-close">Back</button></div>`);
+  mountShowcase(m.querySelector('#card-view-host'), c, { full: true, meta });
+  m.querySelector('#card-view-close').onclick = back;
+}
+
+/** Brief 102: list cards in the menagerie and Dex (CONFIG.cards.lists under cards.enabled). */
 export function listCardsOn() {
   return !!(CONFIG.cards.enabled && CONFIG.cards.lists === true && showcaseBuilder);
 }
 
-/**
- * Brief 102: put a list card (ui_card.js, opts.list) for `c` into `host` and mount its picture through the art node
- * pool (thumb: the Dex's 128px picture). Still: no tilt, no listeners of its own. Returns the card element.
- */
+/** Brief 102: a still list card for `c` in `host`, picture through the art pool (thumb: 128 px). */
 export function mountListCard(host, c, { thumb = false, ...opts } = {}) {
   const { card, art } = showcaseBuilder(c, { ...opts, list: true });
   host.replaceChildren(card);
@@ -552,32 +765,43 @@ export function mountListCard(host, c, { thumb = false, ...opts } = {}) {
 
 // --- Creature card widget ----------------------------------------------------
 
-/**
- * Build a creature card element. opts: { onClick(c), selected, showNet, list }.
- * Used by menagerie, den parent picker, and reserve lists. Brief 102: with `list` (the menagerie) and list cards on,
- * the tile is a small showcase card; it keeps the .creature-card hooks (.art, .cname, .cmeta, .net).
- */
+/** A creature tile. opts: onClick(c), selected, showNet, list (brief 102: a list card, same hooks), onInfo(c) (ship
+ *  item 5: an "i" button opening the card, where a tap on the tile picks: the fusion list). */
+// Rarity pips (UI finishing pass): the same count as the card's plaque (ui_card.js rarityPips), 1 common .. 6 mythic.
+const pipsHtml = r => `<div class="sc-pips cc-pips" aria-hidden="true">${'<i></i>'.repeat(Math.max(1, CONFIG.rarity.order.indexOf(r) + 1))}</div>`;
+
 export function creatureCard(c, opts = {}) {
   const card = document.createElement('div');
   card.className = 'creature-card' + (opts.selected ? ' selected' : '');
   card.style.setProperty('--rarity', rarityColor(c));
+  card.dataset.rarity = CONFIG.rarity.colors[c.rarity] ? c.rarity : 'common'; // the journal tile's rim metal (style.css)
   card.dataset.code = shownCode(intendedArtKey(c)); // shown under the card only with the dev kit's "show codes" switch
+  if (isFavourite(c)) card.classList.add('is-fav');
+  const favHtml = isFavourite(c) ? `<span class="cc-fav" role="img" aria-label="Favourite">${icon('star')}</span>` : '';
   const { net } = incomeBreakdown(c);
   const netHtml = opts.showNet
-    ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</div>` : '';
+    ? `<div class="net num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}/min</div>` : '';
   if (opts.list && listCardsOn()) {
     card.classList.add('list-card');
     mountListCard(card, c, { artClass: 'art', foot: netHtml });
+    card.insertAdjacentHTML('beforeend', favHtml);
     if (opts.onClick) card.addEventListener('click', () => opts.onClick(c));
     return card;
   }
   card.innerHTML = `
     <div class="art"></div>
     <div class="cname">${esc(displayName(c))}</div>
-    <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> ${traitChips(c)}</div>
-    ${netHtml}`;
+    ${pipsHtml(card.dataset.rarity)}
+    <div class="cmeta">${elementIcons(c)} ${levelText(c)} · <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> ${traitChips(c)}</div>
+    ${netHtml}${favHtml}`;
   mountArt(card.querySelector('.art'), c);
   if (opts.onClick) card.addEventListener('click', () => opts.onClick(c));
+  if (opts.onInfo) {
+    const b = card.appendChild(document.createElement('button'));
+    b.className = 'cc-info';
+    b.textContent = 'i';
+    b.onclick = e => { e.stopPropagation(); opts.onInfo(c); };
+  }
   return card;
 }
 
@@ -619,10 +843,11 @@ function growthHtml(c) {
 /** A creature's 4 moves with energy costs, built from CONFIG.battle. */
 export function movesHtml(c) {
   return `<div class="moves">${movesOf(c).map(id => {
-    const m = moveInfo(id);
+    const m = moveInfoFor(c, id); // trainer lessons shape the element special (CONFIG.trainers)
+    const tag = m.lesson ? ` <span class="htag gold mv-lesson">${CONFIG.trainers.lessonLabels[m.lesson - 1]}</span>` : '';
     return `<div class="move${m.builder ? ' builder' : ''}"><span class="mi">${m.icon}</span>
-      <span class="mn"><b>${m.name}</b> <span class="dim">${m.builder ? 'auto' : `${moveCostOf(c, id)}⚡`}</span><br>
-      <span class="dim md">${esc(moveDesc(id))}</span></span></div>`;
+      <span class="mn"><b>${m.name}</b>${tag} <span class="dim">${m.builder ? 'auto' : `${moveCostOf(c, id)}⚡`}</span><br>
+      <span class="dim md">${esc(moveDesc(id, c))}</span></span></div>`;
   }).join('')}</div>`;
 }
 
@@ -644,8 +869,11 @@ const backdrop = () => document.getElementById('modal-backdrop');
 const modalEl = () => document.getElementById('modal');
 
 export function openModal(html) {
+  clearLowToasts({ hints: true }); // nothing low-priority sits over a window (a fight and its result are windows)
   modalEl().innerHTML = html;
+  if (backdrop().classList.contains('hidden')) sfx('open');
   backdrop().classList.remove('hidden');
+  modalEl().scrollTop = 0; // a new window opens at its top, with its card in view
   return modalEl();
 }
 export function closeModal() { backdrop().classList.add('hidden'); }
@@ -712,12 +940,15 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
     <div class="statbar"><span class="label">${label}</span>
       <div class="track"><div style="width:${Math.min(100, v / 2)}%"></div></div>
       <span class="num">${v}</span></div>`;
+  const owned = S.creatures[c.id] === c;
   const m = openModal(`
-    <div style="text-align:center">
+    <div style="text-align:center;position:relative">
+      ${owned ? `<button id="btn-fav" class="fav-star" aria-label="Favourite">${icon('star')}</button>` : ''}
       <div class="showcase-host" id="creature-showcase"></div>
+      ${owned ? '<div class="dim fav-note" id="fav-note" aria-live="polite"></div>' : ''}
       <h2 style="margin-bottom:2px">${esc(displayName(c))}</h2>
       <div class="cmeta dim">${elementIcons(c)} ${levelText(c)} ·
-        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span> · ${depthText(c)}
+        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span> · ${depthText(c)}
         ${c.mutated ? ' · <span class="gold">⚡ mutant</span>' : ''}</div>
       <div class="dim" style="font-size:.8rem;margin-top:3px">${speciesLine(c)}</div>
       ${CLASSES[c.cls] ? `<div class="dim" style="font-size:.76rem">${CLASSES[c.cls].icon} ${CLASSES[c.cls].label}: ${CLASSES[c.cls].role}</div>` : ''}
@@ -734,9 +965,9 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
       ${lineageOpener ? `<div style="margin-top:6px"><button id="btn-lineage" class="ghost">🌳 Lineage</button></div>` : ''}
     </div>
     ${growthHtml(c)}
-    <div style="margin:12px 0">
+    ${CONFIG.cards.enabled ? '' : `<div style="margin:12px 0">
       ${(gs => `${stat('Power', gs.power)}${stat('Charm', gs.charm)}${stat('Vitality', gs.vitality)}`)(grownStats(c))}
-    </div>
+    </div>`}
     ${traitsOf(c).length ? `<div class="section" style="margin-bottom:10px">
       ${traitsOf(c).map(t => `<div class="row spread" style="margin:2px 0">
         <span>${t.icon} <b>${t.name}</b> <span class="dim" style="font-size:.72rem">${t.boon ? '' : 'burden'}</span></span>
@@ -744,46 +975,94 @@ export function showCreatureModal(c, extraActionsHtml = '', wireExtra = null) {
     </div>` : ''}
     ${sparringSection(c)}
     <div class="section" style="margin-bottom:10px">
-      <div class="row spread"><span>😊 Happiness</span><b class="num">${hp}/100</b></div>
+      <div class="row spread"><span>😊 Happiness</span><b class="num">${c.habitatId !== null ? BAND_LABEL[bandOf(hp)] + ' · ' : ''}${hp}/100</b></div>
       <details style="margin:2px 0 8px">
         <summary class="dim" style="cursor:pointer;font-size:.8rem">Why? (happiness breakdown)</summary>
         <div style="font-size:.8rem;margin-top:4px">
           ${hb.parts.map(([label, v]) => `<div class="row spread">
             <span class="dim">${esc(label)}</span>
             <span class="num ${v > 0 ? 'good' : v < 0 ? 'bad' : 'dim'}">${v > 0 ? '+' : ''}${v}</span></div>`).join('')}
-          ${hp < CONFIG.economy.unhappyThreshold && c.habitatId !== null
-            ? `<div class="bad" style="margin-top:4px">Below ${CONFIG.economy.unhappyThreshold}: earns NOTHING until happier.</div>` : ''}
+          ${c.habitatId !== null ? `<div class="dim" style="margin-top:4px">Grumpy under ${CONFIG.economy.bands.grumpyBelow} earns ×${CONFIG.economy.bands.grumpyMult}, Content ×${CONFIG.economy.bands.contentMult}, Joyful at ${CONFIG.economy.bands.joyfulAt}+ earns ×${CONFIG.economy.bands.joyfulMult}.</div>` : ''}
         </div>
       </details>
-      <div class="row spread"><span class="good">Revenue</span><b class="num good">+${fmt(revenue)}/s</b></div>
-      <div class="row spread"><span class="bad">Upkeep</span><b class="num bad">−${fmt(maintenance)}/s</b></div>
+      <div class="row spread"><span class="good">Revenue</span><b class="num good">+${perMin(revenue)}/min</b></div>
+      <div class="row spread"><span class="bad">Upkeep</span><b class="num bad">−${perMin(maintenance)}/min</b></div>
       <div class="dim" style="font-size:.76rem;margin:2px 0 4px">
         ${inSanctuary(c)
-          ? `🕊️ Housed in a sanctuary — no upkeep while it stays here.${isExotic(c) ? ` The trade-off: ${c.rarity} creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary; an elemental habitat pays more but bills ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s base upkeep.` : ''}`
+          ? `🕊️ Housed in a sanctuary — no upkeep while it stays here.${isExotic(c) ? ` The trade-off: ${esc(c.rarity)} creatures only earn ${Math.round(CONFIG.habitats.sanctuaryExoticRevenueMult * 100)}% in a sanctuary; an elemental habitat pays more but eats ${fmt(CONFIG.economy.upkeepPerMinByRarity[c.rarity])}/min base upkeep from its island's chest.` : ''}`
           : maintenance === 0
-            ? `${c.rarity} creatures are free to keep — upkeep starts at uncommon and grows steeply with rarity.`
-            : `Upkeep bills in elemental habitats, while sulking, and in the reserve pen — but NOT in meadow sanctuaries. Base ${fmt(CONFIG.economy.rarityMaintenancePerSec[c.rarity])}/s for ${c.rarity}, reduced by vitality${c.cls === 'brute' ? ', ×' + CONFIG.classes.brute.maintMult + ' for a Brute' : ''}${(c.traits || []).length ? ', modified by traits' : ''}.`}
+            ? `${esc(c.rarity)} creatures are free to keep — upkeep starts at uncommon and grows steeply with rarity.`
+            : `Upkeep comes out of its island's chest (never your purse) in elemental habitats, but NOT in meadow sanctuaries. Base ${fmt(CONFIG.economy.upkeepPerMinByRarity[c.rarity])}/min for ${esc(c.rarity)}, reduced by vitality${c.cls === 'brute' ? ', ×' + CONFIG.classes.brute.maintMult + ' for a Brute' : ''}${(c.traits || []).length ? ', modified by traits' : ''}.`}
       </div>
-      <div class="row spread"><span>Net</span><b class="num ${net >= 0 ? 'good' : 'bad'}">${fmtSigned(net)}/s</b></div>
+      <div class="row spread"><span>Net</span><b class="num ${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${Math.abs(perMin(net))}/min</b></div>
     </div>
     ${extraActionsHtml}
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button id="modal-close">Close</button>
     </div>`);
-  mountShowcase(m.querySelector('#creature-showcase'), c);
+  mountShowcase(m.querySelector('#creature-showcase'), c, { full: true });
   m.querySelector('#modal-close').addEventListener('click', closeModal);
   m.querySelector('#btn-lineage')?.addEventListener('click', () => lineageOpener(c));
   if (wireExtra) wireExtra(m);
+  if (owned) wireFavourite(m, c);
   return m;
+}
+
+/** The star in the creature window: lock or unlock a favourite, and Sell follows it. */
+function wireFavourite(m, c) {
+  const star = m.querySelector('#btn-fav'), sell = m.querySelector('#btn-release');
+  const show = () => {
+    const on = isFavourite(c);
+    star.setAttribute('aria-pressed', String(on));
+    m.querySelector('#fav-note').textContent = on ? 'Favourite: safe from selling, fusion and being fed.' : 'Tap the star to keep it safe.';
+    if (sell) sell.disabled = on;
+  };
+  show();
+  star.addEventListener('click', () => {
+    const res = setFavourite(c.id, !isFavourite(c));
+    if (!res.ok) return toast(res.why, 'bad');
+    show(); saveGame(); renderActiveTab();
+  });
 }
 
 // --- Toasts ------------------------------------------------------------------
 
-export function toast(msg, cls = '') {
+// Low-priority toasts and Cinder's hints never sit over her tour, a hatch, a fusion, a fight or its result (22 Dec 2026).
+// main.js says when one of those is on screen. Everything else (refusals, purchases, save and storage warnings) always
+// shows at once and is never cleared early.
+let busyScreen = () => false;
+export function setBusyScreen(fn) { busyScreen = fn; }
+/** Whether something is on screen that hints and low-priority toasts must not cover. */
+export function screenBusy() { return busyScreen(); }
+
+const waiting = []; // low-priority toasts held until the screen is free: { msg, cls, still, until }
+
+/**
+ * Show a message. opts.low: low priority, dropped while the screen is busy and cleared by a tab change.
+ * opts.still (with low): hold it instead of dropping it, and show it later if still() is true then.
+ */
+export function toast(msg, cls = '', { low = false, still = null } = {}) {
+  if (low && screenBusy()) {
+    if (still) waiting.push({ msg, cls, still, until: Date.now() + CONFIG.ui.lowToastWaitMs });
+    return;
+  }
   const box = document.getElementById('toasts');
   const t = document.createElement('div');
-  t.className = 'toast ' + cls;
+  t.className = `toast ${cls}${low ? ' low' : ''}`;
   t.innerHTML = msg;
   box.appendChild(t);
+  if (cls === 'bad') sfx('bad'); else if (cls === 'gold') sfx('good');
   setTimeout(() => t.remove(), 4200);
+}
+
+/** Call once a tick: show the next held toast once the screen is free. */
+export function showHeldToast() {
+  if (!waiting.length || screenBusy()) return;
+  const w = waiting.shift();
+  if (Date.now() < w.until && w.still()) toast(w.msg, w.cls, { low: true });
+}
+
+/** Take low-priority toasts off the screen; with `hints`, Cinder's hints too (each comes back later, ui_money.js). */
+export function clearLowToasts({ hints = false } = {}) {
+  document.querySelectorAll(hints ? '#toasts .toast.low, #toasts .money-hint' : '#toasts .toast.low').forEach(t => t.remove());
 }

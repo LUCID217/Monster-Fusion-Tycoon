@@ -7,7 +7,7 @@
 import { newDeviceId } from './state.js';
 import { replaceSave, transferBlocked, saveBackups, noteTransferDone, exportBlocked, lockedSaveText, transferWouldRemove } from './save.js';
 import { exportFileText, exportFileName, exportCode, readTransfer, readBackupText, importSaveText, importCodeFromHash } from './transfer.js';
-import { openModal, closeModal, esc, fmt, toast, downloadText, copyText } from './ui.js';
+import { openModal, closeModal, esc, fmt, toast, downloadText, copyText, COIN, ESS, REL } from './ui.js';
 
 const BLOCKED_TEXT = {
   'no-storage': 'This browser can\'t store a save here, so nothing can be imported or restored.',
@@ -26,9 +26,10 @@ const EXPORT_OFF_TEXT = {
   'other-tab': 'The game was saved in another tab, so this tab\'s game is out of date. Reload this tab first, then export.',
 };
 
-/** Report 105 E1: the line a confirm adds when the backup pool is full, naming the backup that will be removed. */
-function poolLine() {
-  const gone = transferWouldRemove();
+/** Report 105 E1: the line a confirm adds when the backup pool is full, naming the backup that will be removed.
+ *  `restoring`: the text of the backup being restored. */
+function poolLine(restoring = null) {
+  const gone = transferWouldRemove(restoring);
   if (!gone) return '';
   const what = Number.isInteger(gone.creatures) ? `${fmt(gone.creatures)} creatures` : 'its creatures not counted';
   return `<div id="pool-full" class="dim" style="margin:8px 0">This browser keeps a few backups, so the oldest one, from <b>${esc(when(gone.t))}</b> (${what}), will be removed to make room.</div>`;
@@ -150,7 +151,7 @@ function askReplace(r) {
     <h2 style="margin-top:0">📥 This save holds</h2>
     <div id="imp-summary" style="margin:10px 0;line-height:1.6">
       🐾 <b>${fmt(s.creatures)}</b> creatures<br>
-      🪙 <b>${fmt(s.coins)}</b> coins · 💠 <b>${fmt(s.essence)}</b> essence · 🏺 <b>${fmt(s.relics)}</b> relics<br>
+      ${COIN} <b>${fmt(s.coins)}</b> coins · ${ESS} <b>${fmt(s.essence)}</b> essence · ${REL} <b>${fmt(s.relics)}</b> relics<br>
       <span class="dim">Save version ${s.version} · exported ${esc(when(s.exportedAt))}</span>
     </div>
     <div style="margin:10px 0"><b>Replace your current save?</b> Your current save is kept as a backup first, so you can restore it from ⚙️ → Restore backup.</div>
@@ -188,7 +189,7 @@ export function showRestoreModal() {
       <h3 style="margin-top:0">Are you sure?</h3>
       <div style="margin:10px 0">Restore the backup from <b>${esc(when(b.t))}</b> (${fmt(b.read.summary.creatures)} creatures)?
         Your current save is kept as a backup first.</div>
-      ${poolLine()}
+      ${poolLine(b.text)}
       <div class="row" style="justify-content:flex-end;gap:10px">
         <button id="cfm-no">Cancel</button>
         <button id="cfm-yes" class="primary">Restore it</button>
@@ -207,5 +208,7 @@ function finish(result, kind) {
 
 /** Called at boot after a reload for an import or restore. */
 export function sayTransferDone(kind) {
-  toast(kind === 'import' ? '📥 Save imported. Your previous save is kept as a backup.' : '🗂️ Backup restored. The save it replaced is kept as a backup.', 'gold');
+  toast(kind === 'import' ? '📥 Save imported. Your previous save is kept as a backup.'
+    : kind === 'cloud' ? '☁️ Cloud save loaded. Your previous save is kept as a backup.'
+      : '🗂️ Backup restored. The save it replaced is kept as a backup.', 'gold');
 }

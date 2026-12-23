@@ -65,7 +65,7 @@ sw=$(curl -sS -L --max-time 30 "$BASE/sw.js" 2>/dev/null)
 build_of() { printf '%s' "$1" | sed -n "s/^const BUILD = '\([^']*\)'.*/\1/p" | head -1; }
 build=$(build_of "$sw")
 vinyl=$(printf '%s' "$sw" | grep -o '"assets/game/[^"]*?v=[^"]*"' | head -1 | tr -d '"')
-creature=$(printf '%s' "$sw" | sed -n 's/^const ART_VERSIONS = {"\([^"]*\)":"\([^"]*\)".*/assets\/creatures\/256\/\1.webp?v=\2/p' | head -1)
+creature=$(printf '%s' "$sw" | sed -n 's/^const ART_VERSIONS = {"\([^"]*\)":"\([^"]*\)".*/assets\/creatures\/512\/\1.webp?v=\2/p' | head -1)
 if [ -z "$vinyl" ] || [ -z "$creature" ]; then
   echo "FAIL  could not read the picture list from $BASE/sw.js (is this a normal build? a kill-switch build has no list)"
   exit 1
@@ -86,7 +86,7 @@ check   page      /monster-fusion-tycoon.html
 check   worker    /sw.js
 check   creature  "/$creature"
 check   vinyl     "/$vinyl"
-missing missing   /assets/creatures/256/zz_nope.webp?v=00000000
+missing missing   /assets/creatures/512/zz_nope.webp?v=00000000
 missing missing   /assets/game/zz-nope.webp
 
 if [ $fail = 0 ]; then

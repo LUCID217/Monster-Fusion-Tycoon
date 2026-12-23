@@ -3,6 +3,7 @@
 // view-only import viewer, and #c= URL-hash handling on boot.
 // ============================================================================
 
+import { CONFIG } from './config.js';
 import { exportCreature, exportURL, decodeShareString } from './share.js';
 import { openModal, closeModal, mountArt, esc, toast, elementIcons, depthText } from './ui.js';
 import { rarityColor, displayName } from './creature.js';
@@ -49,7 +50,7 @@ export function showImportModal(decoded) {
       <div class="art-big"></div>
       <h2 style="color:${rarityColor(c)}">${esc(displayName(c))}</h2>
       <div class="dim">${elementIcons(c)} ${depthText(c)} ·
-        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${c.rarity}</span></div>
+        <span class="rarity-tag" style="--rarity:${rarityColor(c)}">${esc(c.rarity)}</span></div>
       <div class="dim" style="margin-top:4px">
         ⚔️ ${c.stats.power} · 💖 ${c.stats.charm} · 🛡️ ${c.stats.vitality}</div>
       ${c.parents ? `<div class="dim" style="margin-top:4px">Lineage: ${esc(c.parents[0])} × ${esc(c.parents[1])}</div>` : ''}
@@ -72,9 +73,11 @@ export function tryImportString(raw) {
 /** On boot: a #c=… hash means someone followed a share URL. */
 export function handleShareHash() {
   if (!location.hash.startsWith('#c=')) return;
-  const res = decodeShareString(location.hash);
   // Clear the hash either way so refresh doesn't re-trigger.
+  const hash = location.hash;
   history.replaceState(null, '', location.pathname + location.search);
+  if (!CONFIG.ui.sharing) return; // hidden for launch (CONFIG.ui.sharing): the link just opens the game
+  const res = decodeShareString(hash);
   if (res.ok) showImportModal(res.creature);
   else toast(res.why, 'bad');
 }

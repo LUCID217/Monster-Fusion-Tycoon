@@ -4,7 +4,7 @@
 # 2. fails if the COMMITTED bundle is stale (sources match HEAD but the fresh
 #    build doesn't match HEAD's dist), and notes when the bundle changed so it
 #    gets committed with the source change,
-# 3. checks the brief 028 budgets: the page under 1 MB, every creature picture under 60 KB,
+# 3. checks the brief 028 budgets: the page under 1 MB, every creature picture under its size's budget,
 # 4. runs the Playwright suite (needs the `playwright` package + Chromium).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +14,8 @@ cd "$(dirname "$0")/.."
 # this check 780 s (13 min) < tools/hook_check.sh 840 s < the Stop hook's own 900 s (.claude/settings.json).
 # The check measured 7 min 32 s on 2026-12-10 (139 tests; brief 072). MFT_RELEASE=1 adds the five
 # long-wait picture tests (tests/run.mjs RELEASE_ONLY) and gets 1500 s; it is run by hand, never by the hook.
-if [ "${MFT_RELEASE:-}" = "1" ]; then DEFAULT_LIMIT=1500; else DEFAULT_LIMIT=780; fi
+# 2026-12-18: the suite now takes ~950 s, so the default is 1200 s (that plus 25%); the Stop hook (840/900 s) now cuts a full run short.
+if [ "${MFT_RELEASE:-}" = "1" ]; then DEFAULT_LIMIT=1500; else DEFAULT_LIMIT=1200; fi
 if [ -z "${MFT_CHECK_TIMED:-}" ] && command -v timeout >/dev/null 2>&1; then
   export MFT_CHECK_TIMED=1
   set +e
@@ -34,7 +35,7 @@ fi
 DIST=dist/monster-fusion-tycoon.html
 bash tools/release_guard.sh   # brief 026: no provisional art on main
 bash tools/browser_floor.sh   # briefs 056, 061: nothing newer than Chrome 89 / iOS 16.4 in js/ or the service worker; floor line vs import map
-SOURCES=(js css index.html moved.html manifest.webmanifest tools/build-single.mjs tools/sw.template.js tools/sw.kill.js assets/creatures assets/app)
+SOURCES=(js css assets/music index.html moved.html manifest.webmanifest tools/build-single.mjs tools/strip-comments.mjs tools/sw.template.js tools/sw.kill.js assets/creatures assets/app)
 MOVED=dist-moved/index.html   # brief 085: the old address's hand-over build, rebuilt and checked with dist/
 before=$(git hash-object "$DIST" 2>/dev/null || echo none)
 moved_before=$(git hash-object "$MOVED" 2>/dev/null || echo none)
@@ -65,17 +66,17 @@ if git rev-parse --verify -q HEAD >/dev/null \
   fi
 fi
 # Brief 028 budgets.
-MAX_PAGE=$((1024 * 1024)); MAX_IMG=$((60 * 1024))
+MAX_PAGE=$((1024 * 1024))
 page=$(wc -c < "$DIST")
 if [ "$page" -gt "$MAX_PAGE" ]; then
   echo "FAIL: $DIST is $page bytes, over the 1 MB first-load budget (brief 028)." >&2
   exit 1
 fi
-big=$(find dist/assets/creatures -name '*.webp' -size +${MAX_IMG}c 2>/dev/null | head -5)
+big=$(for row in 128:60 512:100 1024:260; do find "dist/assets/creatures/${row%:*}" -name '*.webp' -size +$((${row#*:} * 1024))c 2>/dev/null; done | head -5)
 if [ -n "$big" ]; then
-  echo "FAIL: creature pictures over 60 KB (brief 028): $big" >&2
+  echo "FAIL: creature pictures over budget (tools/art/build_creature_art.py BUDGETS): $big" >&2
   exit 1
 fi
-echo "budgets: page $((page / 1024)) KiB (max 1024), creature pictures all <= 60 KiB" 
+echo "budgets: page $((page / 1024)) KiB (max 1024), creature pictures within 60/100/260 KiB" 
 node tests/run.mjs
 echo "CHECK: OK"

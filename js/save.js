@@ -7,20 +7,22 @@
 
 import { CONFIG } from './config.js';
 import { S, setState, freshState, newDeviceId } from './state.js';
-import { noteClock, clockBehind } from './limits.js';
+import { noteClock, awaySecondsSince } from './limits.js';
 import { syncIdCounter, speciesName, speciesSignature, pairOfTypes } from './creature.js';
 import { remapCreatureShape, remapElement } from './legacy.js';
 import { biomeName } from './economy.js';
 
 import { rollTraits } from './traits.js';
 import { saveKey } from './devflags.js'; // brief 027: the dev kit's separate save slot (real save otherwise)
-import { applyDexRebuild } from './dex.js';
+import { applyDexRebuild, isDexKey } from './dex.js';
 
 // The discovery milestone steps up to save v9 (brief 046: CONFIG's steps were scaled for the 375-species Dex).
 const DISCOVERY_STEPS_V9 = [3, 8, 20, 50, 120];
 // Steps that re-file data a keeper can see: the save as stored is copied to a timestamped backup before they run.
 // Brief 076: the 11 -> 12 step converts tap charges (paid for with essence), so it backs up first too.
-const BACKUP_BEFORE_STEPS = [9, 10, 11];
+// Economy brief A: the 13 -> 14 step pays the collect pool into the purse and turns a bought Auto-Collector into
+// Keepers, so it backs up first too. The 15 -> 16 step pays held tap charges back as essence, so it does too.
+const BACKUP_BEFORE_STEPS = [9, 10, 11, 13, 14, 15];
 
 // The v11 -> v12 allowances (brief 076), frozen here like TIER_LEVEL_V11: each starts with one refill's worth,
 // counted in its own period from the load time. Never read from CONFIG.limits, so a later change can't change
@@ -34,8 +36,18 @@ const LIMITS_V12 = {
 // The v12 -> v13 rotating shop (brief 087), frozen here like LIMITS_V12: the 4-hour rotation and 2 slots, never read
 // from CONFIG, so a later change can't change what this old step does.
 const SHOP_V13 = { rotationSeconds: 14400, slots: 2 };
+// The v13 -> v14 economy step (economy brief A), frozen here like SHOP_V13: the 4-hour window, and each class's two
+// moves as CONFIG.battle.classMoves had them on 17 Dec 2026 (every existing creature keeps all four of its moves).
+const ECONOMY_V14 = { windowSeconds: 14400, autoCollectorKeeper: 1 };
+const CLASS_MOVES_V14 = {
+  brute: ['heavySlam', 'armourBreak'], guardian: ['bulwark', 'taunt'], tender: ['mend', 'cleanse'],
+  seer: ['weaken', 'foresight'], trickster: ['energyDrain', 'switcheroo'],
+};
 // The v11 charge keys; every charge held becomes one ×5 charge (brief 076, report 093 F5).
 const CHARGES_V11 = ['tapX3', 'tapX5', 'tapX10'];
+
+// What a tap charge cost in essence when the charges were retired (v16), frozen here like the steps above.
+const CHARGE_ESSENCE_V16 = 10;
 
 // The v10 -> v11 starting level by fusion tier (brief 058, Eugene's E1): the level that keeps the picture each
 // creature showed under v10 (tiers 1-3 baby, 4-6 kid, 7+ teen). Frozen here, never read from STAGE_TIERS or
@@ -254,6 +266,87 @@ const MIGRATIONS = {
     save.version = 13;
     return save;
   },
+  // v13 -> v14: the economy (economy brief A, one-pager section 8; Eugene 17 Dec). Each habitat gains its chest:
+  // { keeper, pool: 0, kW: the window of the load time, kBanked: 0, tendW: null }. The global `collectPool` is paid
+  // into the purse (whole coins; never taken) and removed. A bought Auto-Collector becomes Keeper 1 on every island
+  // and `upgrades.autoCollector` is removed. `trainers` {} is added. Each creature's `skills` gains its class's two
+  // moves at rank 1 (kept if already there), so existing creatures keep all four moves. Balances otherwise untouched.
+  13: (save) => {
+    const w = Math.floor(Date.now() / 1000 / ECONOMY_V14.windowSeconds);
+    const auto = isPlainObject(save.upgrades) && save.upgrades.autoCollector === true;
+    if (isPlainObject(save.habitats)) {
+      for (const h of Object.values(save.habitats)) {
+        if (!isPlainObject(h)) continue;
+        if (!Number.isInteger(h.keeper) || h.keeper < 0) h.keeper = auto ? ECONOMY_V14.autoCollectorKeeper : 0;
+        if (!(typeof h.pool === 'number' && Number.isFinite(h.pool) && h.pool >= 0)) h.pool = 0;
+        if (!Number.isInteger(h.kW)) h.kW = w;
+        if (!(typeof h.kBanked === 'number' && Number.isFinite(h.kBanked) && h.kBanked >= 0)) h.kBanked = 0;
+        if (!Number.isInteger(h.tendW)) h.tendW = null;
+      }
+    }
+    const pool = typeof save.collectPool === 'number' && Number.isFinite(save.collectPool) ? Math.floor(save.collectPool) : 0;
+    if (pool > 0 && isPlainObject(save.resources) && typeof save.resources.coins === 'number' && Number.isFinite(save.resources.coins)) {
+      save.resources.coins += pool;
+    }
+    delete save.collectPool;
+    if (isPlainObject(save.upgrades)) delete save.upgrades.autoCollector;
+    if (!isPlainObject(save.trainers)) save.trainers = {};
+    if (isPlainObject(save.creatures)) {
+      for (const c of Object.values(save.creatures)) {
+        if (!isPlainObject(c)) continue;
+        const skills = Array.isArray(c.skills) ? c.skills : [];
+        for (const id of CLASS_MOVES_V14[c.cls] || []) {
+          if (!skills.some(k => isPlainObject(k) && k.id === id)) skills.push({ id, rank: 1 });
+        }
+        c.skills = skills;
+      }
+    }
+    save.version = 14;
+    return save;
+  },
+  // v14 -> v15: the trainers (trainers brief, Eugene 20 Dec 2026, "yes to all"). `trainers` becomes { taught: 0,
+  // hinted: false } (lessons taken: the first is free; Cinder's trainer hint not shown yet); the v14 `{}` held nothing.
+  // The XP pool is carried as it is: it is now the trainers' pool (a missing or broken value becomes 0, never less).
+  // Lessons live in creature.skills, so no creature changes: every monster keeps its four moves exactly as they were.
+  // Backed up first (BACKUP_BEFORE_STEPS): the pool's meaning changes for the keeper.
+  14: (save) => {
+    const old = isPlainObject(save.trainers) ? save.trainers : {};
+    save.trainers = {
+      taught: Number.isInteger(old.taught) && old.taught >= 0 ? old.taught : 0,
+      hinted: old.hinted === true,
+    };
+    if (!(typeof save.xpPool === 'number' && Number.isFinite(save.xpPool) && save.xpPool >= 0)) save.xpPool = 0;
+    save.version = 15;
+    return save;
+  },
+  // v15 -> v16: player protection (Eugene, 22 Dec 2026). Each creature gains `favourite` (false: nothing is locked for
+  // the keeper), `target` (the Bestiary goal, a Dex key) starts empty and `battle.coached` starts false. Tap charges are
+  // retired: every charge held, and the one an active fight had already used, is paid back at CHARGE_ESSENCE_V16
+  // essence, `items` goes, and that fight is closed (boot walks away from it anyway: no win, no loss). Paid once: the
+  // step's result has no charges and a later version, and until it is stored the save is still the v15 one it was.
+  // Backed up first (BACKUP_BEFORE_STEPS). The lineage ledger and a pending fusion are untouched.
+  15: (save) => {
+    for (const c of Object.values(isPlainObject(save.creatures) ? save.creatures : {})) {
+      if (isPlainObject(c)) c.favourite = false;
+    }
+    save.target = null;
+    const held = isPlainObject(save.items) && Number.isSafeInteger(save.items.tapX5) && save.items.tapX5 > 0 ? save.items.tapX5 : 0;
+    let charges = held;
+    if (isPlainObject(save.battle)) {
+      const active = save.battle.active;
+      if (isPlainObject(active) && isPlainObject(active.boost) && active.boost.charge === 'tapX5') charges += 1;
+      save.battle.active = null;
+      save.battle.coached = false;
+    }
+    delete save.items;
+    if (charges > 0) {
+      const purse = isPlainObject(save.resources) ? save.resources : {};
+      if (!Number.isFinite(purse.essence)) Object.assign(save, { resources: { ...purse, essence: 0 } });
+      save.resources.essence += charges * CHARGE_ESSENCE_V16;
+    }
+    save.version = 16;
+    return save;
+  },
 };
 
 /** True if localStorage is actually usable (private mode / quota can kill it). */
@@ -439,14 +532,33 @@ function backupReadable(text) {
   try { return checkSaveObject(JSON.parse(text)).ok; } catch { return false; }
 }
 
+/** Whether bringing a save of `version` up to date goes through a step that backs it up first. */
+const stepsBackUp = version => BACKUP_BEFORE_STEPS.some(v => v >= version && v < CONFIG.save.schemaVersion);
+
+/** `text` when loading it will need its backup kept (an old save about to be migrated), else null: a current one is
+ *  the live save itself once restored, so its backup may be the one that makes room. */
+function neededBackup(text) {
+  try { const v = saveVersionOf(JSON.parse(text).version) ?? 1; return stepsBackUp(v) ? text : null; } catch { return null; }
+}
+
+/** The key of a kept backup whose text is exactly `raw`, or null. */
+function backupHolding(key, raw) {
+  try {
+    const kept = listBackups(key).find(b => localStorage.getItem(b.key) === raw);
+    return kept ? kept.key : null;
+  } catch { return null; }
+}
+
 /** The backups (from listBackups, oldest first) a new backup prunes so the last CONFIG.save.maxBackups stay. In
- *  write order; with keepUnreadable, only backups that can be read are pruned (brief 085, report 105 E1). */
-function backupsToPrune(existing, keepUnreadable) {
+ *  write order; with keepUnreadable, only backups that can be read are pruned (brief 085, report 105 E1), and never
+ *  the one holding `keepText` (an old backup being restored: the next load reuses it, see adoptSave). */
+function backupsToPrune(existing, keepUnreadable, keepText = null) {
   let over = Math.max(0, existing.length - (CONFIG.save.maxBackups - 1));
   if (!keepUnreadable) return existing.slice(0, over);
   const out = [];
   for (const b of existing) {
     if (over <= 0) break;
+    if (keepText !== null && localStorage.getItem(b.key) === keepText) continue;
     if (backupReadable(localStorage.getItem(b.key))) { out.push(b); over--; }
   }
   return out;
@@ -464,12 +576,12 @@ function backupsToPrune(existing, keepUnreadable) {
  * pruned; the oldest readable ones go instead (none left: the pool runs one over). Every other backup keeps brief 036's
  * rule (oldest first, so a full store can make room for an unreadable save).
  */
-function writeBackup(key, raw, { keepUnreadable = false } = {}) {
+export function writeBackup(key, raw, { keepUnreadable = false, keepText = null } = {}) {
   if (lockIfNewerStored(key)) return null; // report 067 F6: a newer save was stored meanwhile
   try {
     const existing = listBackups(key);
     let t = Math.max(Date.now(), existing.length ? existing[existing.length - 1].t + 1 : 0);
-    for (const old of backupsToPrune(existing, keepUnreadable)) localStorage.removeItem(old.key);
+    for (const old of backupsToPrune(existing, keepUnreadable, keepText)) localStorage.removeItem(old.key);
     for (let i = 0; localStorage.getItem(`${key}.backup.${t}`) !== null; i++) {
       if (i > 10000) return null; // never loop forever on a strange store
       t++;
@@ -560,7 +672,22 @@ function migrateAndFill(save) {
   if (!isPlainObject(save.moneyHints)) merged.moneyHints.coins = merged.tutorial?.done === true;
   if (!Array.isArray(merged.habitatOrder)) merged.habitatOrder = [];
   merged.habitatOrder = merged.habitatOrder.filter(id => merged.habitats[id]);
+  cleanKeeperFields(merged);
   return merged;
+}
+
+/** v16 fields, on every load and import: a favourite is exactly true or false, the Bestiary goal is a species of the
+ *  Dex the keeper hasn't found yet (anything else is no goal), and retired tap charges are dropped, never paid here. */
+function cleanKeeperFields(state) {
+  for (const c of Object.values(state.creatures)) c.favourite = c.favourite === true;
+  if (!isDexKey(state.target) || Object.prototype.hasOwnProperty.call(state.discovered, state.target)) state.target = null;
+  state.battle.coached = state.battle.coached === true;
+  // The Ring's rival (ADR 0023): anything but a whole record is no rival, and the next visit meets a new one.
+  const r = state.battle.rival;
+  const whole = isPlainObject(r) && Number.isInteger(r.seed) && r.seed >= 0 && r.seed <= 0xffffffff && isPlainObject(r.xp);
+  state.battle.rival = !whole ? null : { seed: r.seed, beaten: r.beaten === true,
+    xp: Object.fromEntries(Object.entries(r.xp).filter(([id, n]) => state.creatures[id] && Number.isInteger(n) && n > 0)) };
+  delete state.items;
 }
 
 function adoptSave(save, raw) {
@@ -573,9 +700,10 @@ function adoptSave(save, raw) {
   // backup (brief 036 rules). If that copy can't be written the migration still runs (report 065 E4): the step
   // keeps the old form inside the save.
   const key = saveKey();
-  const backsUp = BACKUP_BEFORE_STEPS.some(v => v >= save.version && v < CONFIG.save.schemaVersion);
+  const backsUp = stepsBackUp(save.version);
   if (backsUp) {
-    migrationBackupKey = writeBackup(key, raw);
+    // A restored old backup is kept already: copying it again would push a second backup out of a full pool.
+    migrationBackupKey = backupHolding(key, raw) || writeBackup(key, raw);
     if (!migrationBackupKey) console.warn(`MFT: the backup before migrating ${key} could not be written; migrating anyway`);
   }
   // The moved-clock guard reads the latest time this save had seen as stored, not one a migration step stamps now.
@@ -598,9 +726,7 @@ function adoptSave(save, raw) {
  */
 function offlineSeconds(lastSeen, seenAtLoad) {
   const now = Date.now();
-  if (clockBehind(now)) return 0;
-  const last = Number.isFinite(lastSeen) ? lastSeen : now;
-  return Math.max(0, (now - Math.max(last, seenAtLoad === null ? 0 : seenAtLoad)) / 1000);
+  return awaySecondsSince(Number.isFinite(lastSeen) ? lastSeen : now, seenAtLoad, now);
 }
 
 /**
@@ -709,11 +835,12 @@ export function saveBackups() {
 }
 
 /** Brief 085 (report 105 E1): the kept backup an import or restore would remove to make room for its own backup of
- *  the current save ({ key, t, text, creatures }), or null when the pool has room. Never an unreadable backup. */
-export function transferWouldRemove() {
+ *  the current save ({ key, t, text, creatures }), or null when the pool has room. Never an unreadable backup, nor an
+ *  old one being restored (`restoring`, its text). */
+export function transferWouldRemove(restoring = null) {
   if (!HAS_STORAGE) return null;
   try {
-    const gone = backupsToPrune(listBackups(saveKey()), true)[0];
+    const gone = backupsToPrune(listBackups(saveKey()), true, neededBackup(restoring))[0];
     if (!gone) return null;
     const text = localStorage.getItem(gone.key);
     const check = checkSaveObject(JSON.parse(text));
@@ -750,7 +877,7 @@ export function replaceSave(text) {
   if (!saveGame()) return { ok: false, why: otherTabWrote ? 'other-tab' : saveLock ? 'saving-off' : 'write-failed' };
   let current;
   try { current = localStorage.getItem(key); } catch { return { ok: false, why: 'write-failed' }; }
-  const backupKey = current === null ? null : writeBackup(key, current, { keepUnreadable: true }); // report 105 E1
+  const backupKey = current === null ? null : writeBackup(key, current, { keepUnreadable: true, keepText: neededBackup(text) }); // report 105 E1
   if (current !== null && !backupKey) return { ok: false, why: saveLock ? 'saving-off' : 'backup-failed' };
   try {
     localStorage.setItem(key, text);
@@ -768,11 +895,12 @@ const TRANSFER_DONE = 'mft_transfer_done';
 export function noteTransferDone(kind) {
   try { sessionStorage.setItem(TRANSFER_DONE, kind); } catch { /* the reload still happens */ }
 }
-/** 'import' or 'restore' once, on the first load after noteTransferDone(); else null. */
+/** 'import', 'restore' or 'cloud' once, on the first load after noteTransferDone(); else null. */
 export function takeTransferDone() {
   try {
     const kind = sessionStorage.getItem(TRANSFER_DONE);
     sessionStorage.removeItem(TRANSFER_DONE);
-    return kind === 'import' || kind === 'restore' ? kind : null;
+    return kind === 'import' || kind === 'restore' || kind === 'cloud' ? kind : null;
   } catch { return null; }
 }
+

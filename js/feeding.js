@@ -15,6 +15,7 @@ import { speciesSignature } from './creature.js';
 import { hybridPairOf } from './art.js';
 import { rollTraits } from './traits.js';
 import { inSparringRing } from './economy.js';
+import { isFavourite, FAVOURITE_WHY } from './favourite.js';
 
 const rarityIdx = r => CONFIG.rarity.order.indexOf(r);
 
@@ -54,11 +55,18 @@ export function cantFeedWith(target, food) {
   if (why) return why;
   if (!food || !S.creatures[food.id]) return 'That duplicate is gone.';
   if (food.id === target.id) return 'A creature can\'t eat itself.';
-  if (speciesSignature(food, hybridPairOf(food)) !== speciesSignature(target, hybridPairOf(target))) return 'Only the same species can be fed.';
+  if (isFavourite(S.creatures[food.id])) return FAVOURITE_WHY;
+  if (!sameSpecies(food, target)) return 'Only the same species can be fed.';
   if (rarityIdx(food.rarity) < 0 || rarityIdx(food.rarity) > rarityIdx(target.rarity)) return 'A rarer duplicate can\'t be fed into this one.';
   if (inSparringRing(food)) return 'That duplicate is fighting in the Ring.';
   return null;
 }
+
+/** How many duplicates of `target` are left out of its feeding list only because they are favourites. */
+export function safeDuplicates(target) {
+  return Object.values(S.creatures).filter(c => c.id !== target.id && isFavourite(c) && sameSpecies(c, target)).length;
+}
+const sameSpecies = (a, b) => speciesSignature(a, hybridPairOf(a)) === speciesSignature(b, hybridPairOf(b));
 
 /** The owned creatures `target` could be fed right now (same species, not rarer, not fighting), least rare first. */
 export function feedCandidates(target) {
