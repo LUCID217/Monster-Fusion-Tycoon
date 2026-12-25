@@ -1923,3 +1923,14 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 #ring-rival-more button { min-height:44px; }
 .hm-rate small { display:block; font-size:.74rem; color:#ffe2a0; }
 .hm-rate small.full { color:#ffb9a6; font-weight:700; }
+
+/* Wide screens (24 Dec 2026): the paintings are tall, so on a computer the home island and the fusion reveal stood in a
+ * narrow strip with hard sides. The same painting now fills the screen behind them, out of focus, and the strip's sides melt
+ * into it. Phones and tablets held upright are untouched. */
+@media (min-width:900px) and (min-aspect-ratio:1/1) {
+  #fusion-reveal::after { content:''; position:absolute; inset:-40px; z-index:-2; background:linear-gradient(#0a1e4b55,#0a1e4b22 45%,#071838b0),var(--tw-zone-fusion) center 46% /cover; filter:blur(12px) saturate(1.1); }
+  #fusion-reveal::before { max-width:96vh; -webkit-mask-image:linear-gradient(to right,transparent,#000 30% 70%,transparent); mask-image:linear-gradient(to right,transparent,#000 30% 70%,transparent); }
+  #home-host.hm-stage { background-color:transparent; overflow:visible; }
+  #home-host.hm-stage::before { content:''; position:absolute; z-index:-2; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%); background:linear-gradient(#0a1f63e6 0,#17408ed9 24%,#4f56a8b8 38%,#c08aa8a6 50%,#b587aa9c 62%,#6c62a2b0 80%,#1b2a66e0); }
+  #home-host .hm-scenes { -webkit-mask-image:linear-gradient(to right,transparent,#000 26% 74%,transparent); mask-image:linear-gradient(to right,transparent,#000 26% 74%,transparent); }
+}
