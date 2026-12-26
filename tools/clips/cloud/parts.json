@@ -1,0 +1,80 @@
+{
+ "about": "Every part of the Monster Fusion wardrobe. Times are seconds of the take's own script. cam: [seconds into the piece, centre x, centre y, width] in page px, eased. split: the two parents, cropped from the real chamber. shade: a soft dark top that hides the broken name on the hatch card.",
+ "fusions": {
+  "mythic": {"scene": "mythic"},
+  "kitten1": {"chain": "chain-kitten", "step": "S1"}, "kitten2": {"chain": "chain-kitten", "step": "S2"}, "kitten3": {"chain": "chain-kitten", "step": "S3"},
+  "griffin2": {"chain": "chain-griffin", "step": "S2"}, "griffin3": {"chain": "chain-griffin", "step": "S3"},
+  "phoenix3": {"chain": "chain-phoenix", "step": "S3"},
+  "pegasus2": {"chain": "chain-pegasus", "step": "S2"}, "pegasus3": {"chain": "chain-pegasus", "step": "S3"},
+  "armour2": {"chain": "chain-armour", "step": "S2"}, "armour3": {"chain": "chain-armour", "step": "S3"},
+  "crystal3": {"chain": "chain-crystal", "step": "S3"}
+ },
+ "fusion_times": {"fuse": 1.0, "card": 1.8, "end": 3.5},
+ "templates": {
+  "fhook": [{"a": 0.55, "b": 1.0, "split": "rush"}, {"a": 1.0, "b": 1.8, "cam": [[0, 180, 330, 350], [0.8, 180, 330, 300]]}, {"a": 1.8, "b": 2.65, "cam": [[0, 180, 318, 344], [0.12, 180, 320, 322], [0.85, 180, 320, 304]]}],
+  "fparents": [{"a": 0.0, "b": 1.0, "split": "calm"}],
+  "freveal": [{"a": 1.5, "b": 1.8, "cam": [[0, 180, 330, 330], [0.3, 180, 330, 306]]}, {"a": 1.8, "b": 2.75, "cam": [[0, 180, 318, 344], [0.12, 180, 320, 324], [0.95, 180, 320, 304]]}],
+  "flast": [{"a": 1.4, "b": 1.8, "cam": [[0, 180, 330, 336], [0.4, 180, 330, 300]]}, {"a": 1.8, "b": 3.3, "cam": [[0, 180, 318, 346], [0.12, 180, 320, 326], [1.5, 180, 320, 296]]}]
+ },
+ "parts": [
+  {"id": "mft-hook-01-icepegasus", "use": [["mythic", "fhook"]]},
+  {"id": "mft-hook-02-rainbowgriffin", "use": [["griffin3", "fhook"]]},
+  {"id": "mft-hook-03-clockphoenix", "use": [["phoenix3", "fhook"]]},
+  {"id": "mft-hook-04-crystaldragon", "use": [["crystal3", "fhook"]]},
+  {"id": "mft-hook-05-tinykitten", "use": [["kitten3", "fhook"]]},
+  {"id": "mft-hook-06-legendegg", "segs": [
+    {"take": "eggs", "a": 6.6, "b": 8.12, "cam": [[0, 216, 384, 330], [0.55, 216, 380, 312], [1.1, 216, 376, 286], [1.2, 216, 384, 330], [1.52, 216, 384, 340]]},
+    {"take": "eggs", "a": 8.12, "b": 8.65, "shade": 218, "cam": [[0, 216, 366, 262], [0.53, 216, 368, 248]]}]},
+  {"id": "mft-hook-07-chestburst", "segs": [{"take": "home", "a": 0.75, "b": 2.8, "cam": [[0, 216, 570, 216], [0.35, 216, 570, 210], [0.75, 216, 520, 270], [2.05, 216, 440, 368]]}]},
+  {"id": "mft-hook-08-cubtolion", "segs": [
+    {"take": "grow", "a": 1.93, "b": 2.45, "cam": [[0, 216, 396, 350], [0.52, 216, 394, 330]]},
+    {"take": "grow", "a": 3.13, "b": 3.75, "cam": [[0, 216, 396, 350], [0.62, 216, 394, 326]]},
+    {"take": "grow", "a": 4.33, "b": 5.24, "cam": [[0, 216, 396, 356], [0.91, 216, 390, 312]]}]},
+  {"id": "mft-hook-09-worlddive", "segs": [
+    {"take": "world", "a": 0.7, "b": 1.1, "cam": [[0, 270, 480, 540], [0.4, 270, 470, 500]]},
+    {"take": "world", "a": 1.1, "b": 2.75, "cam": [[0, 101, 424, 153], [1.65, 262, 424, 150]]}]},
+  {"id": "mft-hook-10-lasthealth", "segs": [
+    {"take": "ring", "a": 20.15, "b": 20.9, "cam": [[0, 216, 384, 432], [0.75, 190, 350, 372]]},
+    {"take": "ring", "a": 21.35, "b": 22.65, "cam": [[0, 190, 350, 372], [0.25, 186, 348, 364], [0.3, 216, 384, 432], [1.3, 216, 340, 380]]}]},
+
+  {"id": "mft-pivot-01-frostegg", "segs": [{"take": "eggs", "a": 3.22, "b": 4.22, "cam": [[0, 216, 384, 350], [1.0, 216, 380, 318]]}]},
+  {"id": "mft-pivot-02-emptyspace", "segs": [{"take": "bookgap", "a": 0.1, "b": 1.1, "cam": [[0, 270, 480, 540], [0.65, 380, 650, 290], [1.0, 384, 654, 280]]}]},
+  {"id": "mft-pivot-03-iceisland", "segs": [{"take": "world", "a": 3.9, "b": 4.9, "cam": [[0, 330, 424, 153], [1.0, 412, 424, 150]]}]},
+  {"id": "mft-pivot-04-twofriends", "use": [["pegasus2", "fparents"]]},
+  {"id": "mft-pivot-05-lionandstone", "use": [["armour2", "fparents"]]},
+  {"id": "mft-pivot-06-lizardandtoy", "use": [["kitten2", "fparents"]]},
+
+  {"id": "mft-run-01-fiercetotiny", "use": [["kitten1", "freveal"], ["kitten2", "freveal"], ["kitten3", "flast"]]},
+  {"id": "mft-run-02-twopegasus", "use": [["pegasus2", "freveal"], ["pegasus3", "flast"]]},
+  {"id": "mft-run-03-armoured", "use": [["armour2", "freveal"], ["armour3", "flast"]]},
+  {"id": "mft-run-04-flowertorainbow", "use": [["griffin2", "freveal"], ["griffin3", "flast"]]},
+  {"id": "mft-run-05-threekinds", "segs": [
+    {"take": "home", "a": 0.95, "b": 1.85, "cam": [[0, 216, 570, 220], [0.5, 216, 530, 260], [0.9, 216, 500, 300]]},
+    {"take": "eggs", "a": 7.6, "b": 8.12, "cam": [[0, 216, 376, 300], [0.2, 216, 384, 330], [0.52, 216, 384, 340]]},
+    {"take": "eggs", "a": 8.12, "b": 8.8, "shade": 218, "cam": [[0, 216, 366, 262], [0.68, 216, 368, 246]]}], "then": [["mythic", "flast"]]},
+  {"id": "mft-run-06-comeback", "segs": [
+    {"take": "ring", "a": 15.85, "b": 16.85, "cam": [[0, 216, 384, 432], [1.0, 236, 350, 380]]},
+    {"take": "ring", "a": 20.15, "b": 20.95, "cam": [[0, 216, 384, 432], [0.8, 190, 350, 372]]},
+    {"take": "ring", "a": 21.3, "b": 22.95, "cam": [[0, 190, 350, 372], [0.3, 186, 348, 362], [0.35, 216, 384, 432], [1.65, 216, 335, 370]]}]},
+  {"id": "mft-run-07-pagefilled", "segs": [
+    {"take": "bookturn", "a": 0.72, "b": 1.32, "cam": [[0, 270, 480, 540], [0.6, 270, 520, 480]]},
+    {"take": "bookgap", "a": 2.8, "b": 3.95, "cam": [[0, 270, 480, 420], [0.2, 270, 480, 440], [1.15, 270, 470, 380]]},
+    {"take": "bookgap", "a": 5.0, "b": 6.35, "cam": [[0, 270, 480, 540], [0.75, 380, 650, 290], [1.35, 384, 654, 270]]}]},
+  {"id": "mft-run-08-islandfamilies", "segs": [
+    {"take": "home", "a": 3.15, "b": 4.05, "cam": [[0, 216, 400, 400], [0.9, 216, 410, 360]]},
+    {"take": "home", "a": 5.55, "b": 6.45, "cam": [[0, 216, 400, 400], [0.9, 216, 410, 360]]},
+    {"take": "home", "a": 6.75, "b": 7.65, "cam": [[0, 216, 400, 400], [0.9, 216, 410, 350]]},
+    {"take": "home", "a": 7.95, "b": 9.05, "cam": [[0, 216, 400, 400], [1.1, 216, 410, 340]]}]},
+  {"id": "mft-run-09-growing", "segs": [
+    {"take": "grow", "a": 1.93, "b": 2.85, "cam": [[0, 216, 396, 350], [0.92, 216, 394, 322]]},
+    {"take": "grow", "a": 3.13, "b": 4.05, "cam": [[0, 216, 396, 350], [0.92, 216, 394, 318]]},
+    {"take": "grow", "a": 4.33, "b": 5.75, "cam": [[0, 216, 396, 356], [1.42, 216, 390, 300]]}]}
+ ],
+ "recipes": [
+  {"id": "mft-c01", "hook": "mft-hook-01-icepegasus", "pivot": "mft-pivot-01-frostegg", "run": "mft-run-01-fiercetotiny", "words": "Fire lion + ice cat = ?"},
+  {"id": "mft-c02", "hook": "mft-hook-06-legendegg", "pivot": "mft-pivot-04-twofriends", "run": "mft-run-02-twopegasus", "words": "What's in this egg?"},
+  {"id": "mft-c03", "hook": "mft-hook-08-cubtolion", "pivot": "mft-pivot-02-emptyspace", "run": "mft-run-07-pagefilled", "words": "Watch him grow up."},
+  {"id": "mft-c04", "hook": "mft-hook-07-chestburst", "pivot": "mft-pivot-03-iceisland", "run": "mft-run-08-islandfamilies", "words": "Tap it. Go on."},
+  {"id": "mft-c05", "hook": "mft-hook-10-lasthealth", "pivot": "mft-pivot-05-lionandstone", "run": "mft-run-03-armoured", "words": "8 health left. One move."}
+ ]
+}

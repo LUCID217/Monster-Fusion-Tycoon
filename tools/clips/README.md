@@ -137,6 +137,10 @@ Run `selftest.mjs` **without** `CLIP_PROFILE`: it checks the weekly shape, then 
 
 `node tools/clips/smooth.mjs <mp4 or folder> --cut <id>/raw/cut.json --capture <id>/raw/capture.json [--min 58] [--diff 40]` decodes every frame and counts the frames that differ from the one before, per second, as a table: second, distinct / 60, and what the second is: **play**, **hold** (a planned hold: `cut.json` `holds`, a settled creature held still on purpose), **end card**, or a mix. The rule: in every second, at most 2 of the play frames repeat (58 of 60), and the frame count is duration × fps. Holds and the end card are listed, not failed. The exact count of stalls is the capture's `repeats` (hashes of the lossless source frames).
 
+## Filming on a rented Linux machine (27 Dec 2026, branch `film/linux-gpu`)
+
+`cloud/film-hour.sh` films every wardrobe part once (hooks, pivots, runs), side by side, and leaves clean films in `parts/`. The parts, camera moves and sample recipes are all in `cloud/parts.json`; the takes are the overnight scripts in `scripts/`. `cloud/assemble.py` puts parts, words, music and the poster card together afterwards, on any machine. The game comes from the commit in `cloud/GAME_COMMIT`. Nothing here is part of the game: never merge this branch to main.
+
 ## Brand files (brief 066)
 
 `brand/logo_2C.png` (900 px wide, transparent) and `brand/watermark_ets.png` are committed. They are made by `tools/brand/make_logo.mjs` (brief 065, drawn in code, no image model):
