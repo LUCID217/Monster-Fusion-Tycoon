@@ -1,0 +1,58 @@
+{
+ "name": "bookgap",
+ "run": "a",
+ "frames": 258,
+ "fps": 30,
+ "log": [
+  [
+   1.3,
+   "Shop",
+   null
+  ],
+  [
+   1.7,
+   "buy ember egg",
+   {
+    "k": 55,
+    "name": "Flarelark Trickster",
+    "rarity": "common",
+    "element": "ember",
+    "type": "avian",
+    "cls": "trickster",
+    "tried": 55,
+    "date": 1798113721800
+   }
+  ],
+  [
+   2.2,
+   "crack 1",
+   null
+  ],
+  [
+   2.57,
+   "crack 2",
+   null
+  ],
+  [
+   2.97,
+   "crack 3",
+   null
+  ],
+  [
+   4.5,
+   "yay",
+   null
+  ],
+  [
+   4.8,
+   "Bestiary",
+   null
+  ]
+ ],
+ "end": {
+  "species": 316,
+  "coins": 47520,
+  "text": "Goal reached! Flarelark Trickster is in your Bestiary."
+ },
+ "errors": []
+}

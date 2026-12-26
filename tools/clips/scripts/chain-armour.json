@@ -1,0 +1,62 @@
+{
+ "S1": {
+  "rarity": "rare",
+  "want": {
+   "rarity": "rare",
+   "element": "tide",
+   "cls": "seer"
+  },
+  "a": {
+   "element": "frost",
+   "type": "beast",
+   "cls": "seer",
+   "seed": 24001
+  },
+  "b": {
+   "element": "tide",
+   "type": "wyrm",
+   "cls": "seer",
+   "seed": 24002
+  }
+ },
+ "S2": {
+  "rarity": "rare",
+  "want": {
+   "rarity": "epic",
+   "element": "stone",
+   "cls": "guardian"
+  },
+  "a": {
+   "element": "ember",
+   "type": "wyrm",
+   "cls": "brute",
+   "seed": 32020
+  },
+  "b": {
+   "element": "stone",
+   "type": "construct",
+   "cls": "tender",
+   "seed": 32021
+  }
+ },
+ "S3": {
+  "rarity": "epic",
+  "want": {
+   "rarity": "legendary",
+   "element": "frost",
+   "cls": "guardian"
+  },
+  "a": {
+   "element": "stone",
+   "type": "beast",
+   "cls": "tender",
+   "seed": 24201
+  },
+  "b": {
+   "element": "frost",
+   "type": "construct",
+   "cls": "brute",
+   "seed": 24202
+  }
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "S1": {
+  "rarity": "rare",
+  "want": {
+   "rarity": "rare",
+   "element": "frost",
+   "cls": "guardian"
+  },
+  "a": {
+   "element": "stone",
+   "type": "avian",
+   "cls": "trickster",
+   "seed": 25001
+  },
+  "b": {
+   "element": "frost",
+   "type": "construct",
+   "cls": "seer",
+   "seed": 25002
+  }
+ },
+ "S2": {
+  "rarity": "rare",
+  "want": {
+   "rarity": "epic",
+   "element": "tide",
+   "cls": "brute"
+  },
+  "a": {
+   "element": "frost",
+   "type": "avian",
+   "cls": "seer",
+   "seed": 88453
+  },
+  "b": {
+   "element": "tide",
+   "type": "beast",
+   "cls": "tender",
+   "seed": 88454
+  }
+ },
+ "S3": {
+  "rarity": "epic",
+  "want": {
+   "rarity": "legendary",
+   "element": "grove",
+   "cls": "trickster"
+  },
+  "a": {
+   "element": "tide",
+   "type": "avian",
+   "cls": "seer",
+   "seed": 41039
+  },
+  "b": {
+   "element": "grove",
+   "type": "crawler",
+   "cls": "brute",
+   "seed": 41040
+  }
+ }
+}

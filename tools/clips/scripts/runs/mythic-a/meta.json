@@ -1,0 +1,41 @@
+{
+ "name": "mythic",
+ "run": "a",
+ "frames": 162,
+ "fps": 30,
+ "log": [
+  [
+   0.7,
+   "Fuse",
+   null
+  ],
+  [
+   2.9,
+   "fusion done",
+   [
+    "Skyfoal Trickster",
+    "mythic",
+    "frost"
+   ]
+  ]
+ ],
+ "end": {
+  "a": [
+   "Griffkit Brute",
+   "avian",
+   "legendary"
+  ],
+  "b": [
+   "Purrtrot Seer",
+   "crawler",
+   "legendary"
+  ],
+  "fusions": 21,
+  "odds": {
+   "mythic": 0.59,
+   "legendary": 0.36000000000000004,
+   "epic": 0.05
+  }
+ },
+ "errors": []
+}

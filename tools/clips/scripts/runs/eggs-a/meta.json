@@ -1,0 +1,111 @@
+{
+ "name": "eggs",
+ "run": "a",
+ "frames": 318,
+ "fps": 30,
+ "log": [
+  [
+   0.2,
+   "buy ember egg",
+   {
+    "k": 131,
+    "name": "Emberpurr Brute",
+    "rarity": "uncommon",
+    "element": "ember",
+    "type": "wyrm",
+    "cls": "brute",
+    "tried": 131,
+    "date": 1798113720300
+   }
+  ],
+  [
+   0.7,
+   "crack 1",
+   null
+  ],
+  [
+   1.13,
+   "crack 2",
+   null
+  ],
+  [
+   1.53,
+   "crack 3",
+   null
+  ],
+  [
+   3,
+   "yay",
+   null
+  ],
+  [
+   3.2,
+   "buy frost egg",
+   {
+    "k": 7,
+    "name": "Snowpurr Trickster",
+    "rarity": "uncommon",
+    "element": "frost",
+    "type": "wyrm",
+    "cls": "trickster",
+    "tried": 7,
+    "date": 1798113723300
+   }
+  ],
+  [
+   3.6,
+   "crack 1",
+   null
+  ],
+  [
+   4.03,
+   "crack 2",
+   null
+  ],
+  [
+   4.43,
+   "crack 3",
+   null
+  ],
+  [
+   5.9,
+   "yay",
+   null
+  ],
+  [
+   6.1,
+   "buy radiant egg",
+   {
+    "k": 332,
+    "name": "Surfwyn Guardian",
+    "rarity": "legendary",
+    "element": "tide",
+    "type": "crawler",
+    "cls": "guardian",
+    "tried": 332,
+    "date": 1798113726200
+   }
+  ],
+  [
+   6.7,
+   "crack 1",
+   null
+  ],
+  [
+   7.23,
+   "crack 2",
+   null
+  ],
+  [
+   7.73,
+   "crack 3",
+   null
+  ]
+ ],
+ "end": {
+  "species": 27,
+  "coins": 46338,
+  "text": "NEW! Surfwyn Guardian Guardian Lv 1 · Legendary Power 61 Charm 63 Vitality 80 A tide-born galloper that never leaves its post. Surfwyn Guardian Lv 1 · LEGENDARY · ✦ New species! It's waiting in your Reserve pen. Yay!"
+ },
+ "errors": []
+}

@@ -1,0 +1,617 @@
+{
+ "same": true,
+ "chains": {
+  "chain-armour.json": [
+   {
+    "step": "S1",
+    "a": {
+     "name": "Rimemira Seer",
+     "element": "frost",
+     "art": "beast_seer_baby_frost"
+    },
+    "b": {
+     "name": "Tidepurr Seer",
+     "element": "tide",
+     "art": "wyrm_seer_baby_tide"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Chimurr Seer",
+     "element": "tide",
+     "art": "hybrid_beast_wyrm_seer_tide",
+     "rarity": "rare",
+     "seed": 916837748,
+     "stats": {
+      "power": 56,
+      "charm": 53,
+      "vitality": 51
+     },
+     "traits": [
+      "sunborn"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.5799999999999998,
+    "elementOdds": 0.96
+   },
+   {
+    "step": "S2",
+    "a": {
+     "name": "Emberpurr Brute",
+     "element": "ember",
+     "art": "wyrm_brute_baby_ember"
+    },
+    "b": {
+     "name": "Gravelwick Tender",
+     "element": "stone",
+     "art": "construct_tender_baby_stone"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Ticklepaw Guardian",
+     "element": "stone",
+     "art": "hybrid_construct_wyrm_guardian_stone",
+     "rarity": "epic",
+     "seed": 2440647982,
+     "stats": {
+      "power": 62,
+      "charm": 69,
+      "vitality": 60
+     },
+     "traits": [
+      "nightbloom",
+      "gildedAura",
+      "ravenous"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.26,
+    "elementOdds": 0.96
+   },
+   {
+    "step": "S3",
+    "a": {
+     "name": "Cragmira Tender",
+     "element": "stone",
+     "art": "beast_tender_baby_stone"
+    },
+    "b": {
+     "name": "Icewick Brute",
+     "element": "frost",
+     "art": "construct_brute_baby_frost"
+    },
+    "parentRarity": "epic",
+    "child": {
+     "name": "Brasshorn Guardian",
+     "element": "frost",
+     "art": "hybrid_beast_construct_guardian_frost",
+     "rarity": "legendary",
+     "seed": 2491458324,
+     "stats": {
+      "power": 81,
+      "charm": 60,
+      "vitality": 57
+     },
+     "traits": [
+      "fertile",
+      "prodigy",
+      "hoarder"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.39,
+    "elementOdds": 0.96
+   }
+  ],
+  "chain-crystal.json": [
+   {
+    "step": "S1",
+    "a": {
+     "name": "Twigwick Guardian",
+     "element": "grove",
+     "art": "construct_guardian_baby_grove"
+    },
+    "b": {
+     "name": "Cindermira Seer",
+     "element": "ember",
+     "art": "beast_seer_baby_ember"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Brasshorn Tender",
+     "element": "ember",
+     "art": "hybrid_beast_construct_tender_ember",
+     "rarity": "rare",
+     "seed": 3463519136,
+     "stats": {
+      "power": 61,
+      "charm": 60,
+      "vitality": 75
+     },
+     "traits": [
+      "fertile"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.6199999999999999,
+    "elementOdds": 0.96
+   },
+   {
+    "step": "S2",
+    "a": {
+     "name": "Crystlark Guardian",
+     "element": "stone",
+     "art": "avian_guardian_baby_stone"
+    },
+    "b": {
+     "name": "Flurrywyn Trickster",
+     "element": "frost",
+     "art": "crawler_trickster_baby_frost"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Skyfoal Brute",
+     "element": "frost",
+     "art": "hybrid_avian_crawler_brute_frost",
+     "rarity": "epic",
+     "seed": 3477268610,
+     "stats": {
+      "power": 51,
+      "charm": 48,
+      "vitality": 59
+     },
+     "traits": [
+      "frugal",
+      "tidebound",
+      "fragile"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.56,
+    "elementOdds": 0.88
+   },
+   {
+    "step": "S3",
+    "a": {
+     "name": "Flarelark Seer",
+     "element": "ember",
+     "art": "avian_seer_baby_ember"
+    },
+    "b": {
+     "name": "Cragmira Brute",
+     "element": "stone",
+     "art": "beast_brute_baby_stone"
+    },
+    "parentRarity": "epic",
+    "child": {
+     "name": "Cloudhorn Trickster",
+     "element": "stone",
+     "art": "hybrid_avian_beast_trickster_stone",
+     "rarity": "legendary",
+     "seed": 2974364658,
+     "stats": {
+      "power": 72,
+      "charm": 76,
+      "vitality": 68
+     },
+     "traits": [
+      "prodigy",
+      "fertile",
+      "ravenous"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.43,
+    "elementOdds": 0.96
+   }
+  ],
+  "chain-griffin.json": [
+   {
+    "step": "S1",
+    "a": {
+     "name": "Icewick Guardian",
+     "element": "frost",
+     "art": "construct_guardian_baby_frost"
+    },
+    "b": {
+     "name": "Surfwyn Seer",
+     "element": "tide",
+     "art": "crawler_seer_baby_tide"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Cogcolt Tender",
+     "element": "tide",
+     "art": "hybrid_construct_crawler_tender_tide",
+     "rarity": "rare",
+     "seed": 1657608852,
+     "stats": {
+      "power": 56,
+      "charm": 58,
+      "vitality": 55
+     },
+     "traits": [
+      "gildedAura"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.6199999999999999,
+    "elementOdds": 0.96
+   },
+   {
+    "step": "S2",
+    "a": {
+     "name": "Tidepurr Tender",
+     "element": "tide",
+     "art": "wyrm_tender_baby_tide"
+    },
+    "b": {
+     "name": "Mossmira Seer",
+     "element": "grove",
+     "art": "beast_seer_baby_grove"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Chimurr Brute",
+     "element": "grove",
+     "art": "hybrid_beast_wyrm_brute_grove",
+     "rarity": "epic",
+     "seed": 1157032140,
+     "stats": {
+      "power": 61,
+      "charm": 65,
+      "vitality": 64
+     },
+     "traits": [
+      "fertile",
+      "nightbloom",
+      "fragile"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.3,
+    "elementOdds": 0.96
+   },
+   {
+    "step": "S3",
+    "a": {
+     "name": "Flarelark Trickster",
+     "element": "ember",
+     "art": "avian_trickster_baby_ember"
+    },
+    "b": {
+     "name": "Tidepurr Guardian",
+     "element": "tide",
+     "art": "wyrm_guardian_baby_tide"
+    },
+    "parentRarity": "epic",
+    "child": {
+     "name": "Griffkit Brute",
+     "element": "tide",
+     "art": "hybrid_avian_wyrm_brute_tide",
+     "rarity": "legendary",
+     "seed": 3971127918,
+     "stats": {
+      "power": 81,
+      "charm": 95,
+      "vitality": 63
+     },
+     "traits": [
+      "gildedAura",
+      "muse",
+      "tyrant"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.29,
+    "elementOdds": 0.33999999999999997
+   }
+  ],
+  "chain-kitten.json": [
+   {
+    "step": "S1",
+    "a": {
+     "name": "Cinderwyn Guardian",
+     "element": "ember",
+     "art": "crawler_guardian_baby_ember"
+    },
+    "b": {
+     "name": "Pebblepurr Trickster",
+     "element": "stone",
+     "art": "wyrm_trickster_baby_stone"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Purrtrot Brute",
+     "element": "stone",
+     "art": "hybrid_crawler_wyrm_brute_stone",
+     "rarity": "rare",
+     "seed": 1731781419,
+     "stats": {
+      "power": 43,
+      "charm": 44,
+      "vitality": 63
+     },
+     "traits": [
+      "nightbloom"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.6599999999999999,
+    "elementOdds": 0.88
+   },
+   {
+    "step": "S2",
+    "a": {
+     "name": "Mossmira Brute",
+     "element": "grove",
+     "art": "beast_brute_baby_grove"
+    },
+    "b": {
+     "name": "Sparkwick Seer",
+     "element": "ember",
+     "art": "construct_seer_baby_ember"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Brasshorn Trickster",
+     "element": "ember",
+     "art": "hybrid_beast_construct_trickster_ember",
+     "rarity": "epic",
+     "seed": 1989767118,
+     "stats": {
+      "power": 56,
+      "charm": 62,
+      "vitality": 43
+     },
+     "traits": [
+      "prodigy",
+      "frugal",
+      "ravenous"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.3,
+    "elementOdds": 0.96
+   },
+   {
+    "step": "S3",
+    "a": {
+     "name": "Leaflark Tender",
+     "element": "grove",
+     "art": "avian_tender_baby_grove"
+    },
+    "b": {
+     "name": "Emberpurr Tender",
+     "element": "ember",
+     "art": "wyrm_tender_baby_ember"
+    },
+    "parentRarity": "epic",
+    "child": {
+     "name": "Griffkit Tender",
+     "element": "ember",
+     "art": "hybrid_avian_wyrm_tender_ember",
+     "rarity": "legendary",
+     "seed": 3006868966,
+     "stats": {
+      "power": 96,
+      "charm": 84,
+      "vitality": 83
+     },
+     "traits": [
+      "tidebound",
+      "nightbloom",
+      "ravenous"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.39,
+    "elementOdds": 0.96
+   }
+  ],
+  "chain-pegasus.json": [
+   {
+    "step": "S1",
+    "a": {
+     "name": "Crystlark Trickster",
+     "element": "stone",
+     "art": "avian_trickster_baby_stone"
+    },
+    "b": {
+     "name": "Icewick Seer",
+     "element": "frost",
+     "art": "construct_seer_baby_frost"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Clocklark Guardian",
+     "element": "frost",
+     "art": "hybrid_avian_construct_guardian_frost",
+     "rarity": "rare",
+     "seed": 2169719860,
+     "stats": {
+      "power": 53,
+      "charm": 58,
+      "vitality": 53
+     },
+     "traits": [
+      "sunborn"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.47000000000000003,
+    "elementOdds": 0.88
+   },
+   {
+    "step": "S2",
+    "a": {
+     "name": "Frostlark Seer",
+     "element": "frost",
+     "art": "avian_seer_baby_frost"
+    },
+    "b": {
+     "name": "Reefmira Tender",
+     "element": "tide",
+     "art": "beast_tender_baby_tide"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Cloudhorn Brute",
+     "element": "tide",
+     "art": "hybrid_avian_beast_brute_tide",
+     "rarity": "epic",
+     "seed": 530750896,
+     "stats": {
+      "power": 57,
+      "charm": 45,
+      "vitality": 58
+     },
+     "traits": [
+      "prismHeart",
+      "sunborn",
+      "ravenous"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.45,
+    "elementOdds": 0.96
+   },
+   {
+    "step": "S3",
+    "a": {
+     "name": "Reeflark Seer",
+     "element": "tide",
+     "art": "avian_seer_baby_tide"
+    },
+    "b": {
+     "name": "Thistlewyn Brute",
+     "element": "grove",
+     "art": "crawler_brute_baby_grove"
+    },
+    "parentRarity": "epic",
+    "child": {
+     "name": "Skyfoal Trickster",
+     "element": "grove",
+     "art": "hybrid_avian_crawler_trickster_grove",
+     "rarity": "legendary",
+     "seed": 2150143687,
+     "stats": {
+      "power": 54,
+      "charm": 53,
+      "vitality": 86
+     },
+     "traits": [
+      "fertile",
+      "prismHeart",
+      "fragile"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.27999999999999997,
+    "elementOdds": 0.96
+   }
+  ],
+  "chain-phoenix.json": [
+   {
+    "step": "S1",
+    "a": {
+     "name": "Frostlark Guardian",
+     "element": "frost",
+     "art": "avian_guardian_baby_frost"
+    },
+    "b": {
+     "name": "Reefmira Brute",
+     "element": "tide",
+     "art": "beast_brute_baby_tide"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Cloudhorn Seer",
+     "element": "tide",
+     "art": "hybrid_avian_beast_seer_tide",
+     "rarity": "rare",
+     "seed": 1834132711,
+     "stats": {
+      "power": 56,
+      "charm": 59,
+      "vitality": 56
+     },
+     "traits": [
+      "fertile"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.6599999999999999,
+    "elementOdds": 0.96
+   },
+   {
+    "step": "S2",
+    "a": {
+     "name": "Twigwick Tender",
+     "element": "grove",
+     "art": "construct_tender_baby_grove"
+    },
+    "b": {
+     "name": "Cinderwyn Brute",
+     "element": "ember",
+     "art": "crawler_brute_baby_ember"
+    },
+    "parentRarity": "rare",
+    "child": {
+     "name": "Cogcolt Guardian",
+     "element": "ember",
+     "art": "hybrid_construct_crawler_guardian_ember",
+     "rarity": "epic",
+     "seed": 3506776178,
+     "stats": {
+      "power": 82,
+      "charm": 52,
+      "vitality": 62
+     },
+     "traits": [
+      "tidebound",
+      "prismHeart",
+      "hoarder"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.26,
+    "elementOdds": 0.96
+   },
+   {
+    "step": "S3",
+    "a": {
+     "name": "Leaflark Guardian",
+     "element": "grove",
+     "art": "avian_guardian_baby_grove"
+    },
+    "b": {
+     "name": "Sparkwick Brute",
+     "element": "ember",
+     "art": "construct_brute_baby_ember"
+    },
+    "parentRarity": "epic",
+    "child": {
+     "name": "Clocklark Seer",
+     "element": "ember",
+     "art": "hybrid_avian_construct_seer_ember",
+     "rarity": "legendary",
+     "seed": 2301087524,
+     "stats": {
+      "power": 65,
+      "charm": 61,
+      "vitality": 97
+     },
+     "traits": [
+      "prodigy",
+      "frugal",
+      "hoarder"
+     ],
+     "mutated": false
+    },
+    "rarityOdds": 0.24,
+    "elementOdds": 0.96
+   }
+  ]
+ }
+}

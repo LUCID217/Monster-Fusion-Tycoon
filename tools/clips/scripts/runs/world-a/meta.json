@@ -1,0 +1,18 @@
+{
+ "name": "world",
+ "run": "a",
+ "frames": 252,
+ "fps": 30,
+ "log": [
+  [
+   0.9,
+   "tap World",
+   null
+  ]
+ ],
+ "end": {
+  "species": 25,
+  "coins": 48570
+ },
+ "errors": []
+}

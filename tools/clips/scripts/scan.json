@@ -1,0 +1,177 @@
+{
+ "P1": {
+  "replay": {
+   "ds": 0,
+   "name": "Cloudhorn Guardian",
+   "rarity": "rare",
+   "element": "ember",
+   "odds": {
+    "legendary": 0.03,
+    "epic": 0.31,
+    "rare": 0.6099999999999999,
+    "uncommon": 0.05
+   }
+  },
+  "uncommon": {
+   "rare Cloudhorn Guardian": "13: 100,900,1000",
+   "uncommon Cloudhorn Guardian": "24: 200,300,400",
+   "common Cloudhorn Guardian": "3: 1200,1600,1900"
+  },
+  "rare": {
+   "epic Cloudhorn Guardian": "13: 100,900,1000",
+   "rare Cloudhorn Guardian": "24: 200,300,400",
+   "uncommon Cloudhorn Guardian": "3: 1200,1600,1900"
+  },
+  "epic": {
+   "legendary Cloudhorn Guardian": "12: 100,900,1000",
+   "epic Cloudhorn Guardian": "25: 200,300,400",
+   "rare Cloudhorn Guardian": "3: 1200,1600,1900"
+  }
+ },
+ "P2": {
+  "replay": {
+   "ds": 0,
+   "name": "Ticklepaw Brute",
+   "rarity": "epic",
+   "element": "tide",
+   "odds": {
+    "legendary": 0.03,
+    "epic": 0.31,
+    "rare": 0.6099999999999999,
+    "uncommon": 0.05
+   }
+  },
+  "uncommon": {
+   "rare Ticklepaw Brute": "15: 100,800,900",
+   "uncommon Ticklepaw Brute": "23: 200,300,400",
+   "common Ticklepaw Brute": "2: 1100,1800"
+  },
+  "rare": {
+   "epic Ticklepaw Brute": "15: 100,800,900",
+   "rare Ticklepaw Brute": "23: 200,300,400",
+   "uncommon Ticklepaw Brute": "2: 1100,1800"
+  },
+  "epic": {
+   "legendary Ticklepaw Brute": "15: 100,800,900",
+   "epic Ticklepaw Brute": "23: 200,300,400",
+   "rare Ticklepaw Brute": "2: 1100,1800"
+  }
+ },
+ "P3": {
+  "replay": {
+   "ds": 0,
+   "name": "Skyfoal Tender",
+   "rarity": "rare",
+   "element": "ember",
+   "odds": {
+    "legendary": 0.03,
+    "epic": 0.3,
+    "rare": 0.6199999999999999,
+    "uncommon": 0.05
+   }
+  },
+  "uncommon": {
+   "uncommon Skyfoal Tender": "24: 100,200,300",
+   "common Skyfoal Tender": "4: 700,1000,1400",
+   "rare Skyfoal Tender": "12: 800,1100,1300"
+  },
+  "rare": {
+   "rare Skyfoal Tender": "25: 100,200,300",
+   "uncommon Skyfoal Tender": "4: 700,1000,1400",
+   "epic Skyfoal Tender": "11: 800,1100,1300"
+  },
+  "epic": {
+   "epic Skyfoal Tender": "26: 100,200,300",
+   "rare Skyfoal Tender": "4: 700,1000,1400",
+   "legendary Skyfoal Tender": "10: 800,1100,1300"
+  }
+ },
+ "P4": {
+  "replay": {
+   "ds": 0,
+   "name": "Brasshorn Tender",
+   "rarity": "epic",
+   "element": "grove",
+   "odds": {
+    "mythic": 0.02,
+    "legendary": 0.24,
+    "epic": 0.69,
+    "rare": 0.05
+   }
+  },
+  "uncommon": {
+   "uncommon Brasshorn Tender": "24: 100,200,300",
+   "common Brasshorn Tender": "4: 600,900,1300",
+   "rare Brasshorn Tender": "12: 700,1000,1200"
+  },
+  "rare": {
+   "rare Brasshorn Tender": "25: 100,200,300",
+   "uncommon Brasshorn Tender": "4: 600,900,1300",
+   "epic Brasshorn Tender": "11: 700,1000,1200"
+  },
+  "epic": {
+   "epic Brasshorn Tender": "27: 100,200,300",
+   "rare Brasshorn Tender": "4: 600,900,1300",
+   "legendary Brasshorn Tender": "9: 700,1000,1200"
+  }
+ },
+ "P5": {
+  "replay": {
+   "ds": 0,
+   "name": "Purrtrot Trickster",
+   "rarity": "epic",
+   "element": "frost",
+   "odds": {
+    "mythic": 0.02,
+    "legendary": 0.39,
+    "epic": 0.5399999999999999,
+    "rare": 0.05
+   }
+  },
+  "uncommon": {
+   "uncommon Purrtrot Trickster": "24: 100,200,300",
+   "common Purrtrot Trickster": "4: 500,800,1200",
+   "rare Purrtrot Trickster": "12: 600,900,1100"
+  },
+  "rare": {
+   "rare Purrtrot Trickster": "25: 100,200,300",
+   "uncommon Purrtrot Trickster": "4: 500,800,1200",
+   "epic Purrtrot Trickster": "11: 600,900,1100"
+  },
+  "epic": {
+   "epic Purrtrot Trickster": "27: 100,200,300",
+   "rare Purrtrot Trickster": "4: 500,800,1200",
+   "legendary Purrtrot Trickster": "9: 600,900,1100"
+  }
+ },
+ "P6": {
+  "replay": {
+   "ds": 0,
+   "name": "Clocklark Guardian",
+   "rarity": "epic",
+   "element": "ember",
+   "odds": {
+    "mythic": 0.02,
+    "legendary": 0.48,
+    "epic": 0.45,
+    "rare": 0.05
+   }
+  },
+  "uncommon": {
+   "uncommon Clocklark Guardian": "22: 100,200,300",
+   "rare Clocklark Guardian": "16: 400,500,800",
+   "common Clocklark Guardian": "2: 700,1400"
+  },
+  "rare": {
+   "rare Clocklark Guardian": "22: 100,200,300",
+   "epic Clocklark Guardian": "16: 400,500,800",
+   "uncommon Clocklark Guardian": "2: 700,1400"
+  },
+  "epic": {
+   "epic Clocklark Guardian": "22: 100,200,300",
+   "legendary Clocklark Guardian": "16: 400,500,800",
+   "rare Clocklark Guardian": "2: 700,1400"
+  }
+ }
+}
+errors: []

@@ -1,0 +1,43 @@
+{
+ "name": "d2",
+ "run": "a",
+ "frames": 81,
+ "fps": 30,
+ "log": [
+  [
+   0.2,
+   "buy ember egg",
+   {
+    "k": 131,
+    "name": "Emberpurr Brute",
+    "rarity": "uncommon",
+    "element": "ember",
+    "type": "wyrm",
+    "cls": "brute",
+    "tried": 131,
+    "date": 1798113720300
+   }
+  ],
+  [
+   0.7,
+   "crack 1",
+   null
+  ],
+  [
+   1.13,
+   "crack 2",
+   null
+  ],
+  [
+   1.53,
+   "crack 3",
+   null
+  ]
+ ],
+ "end": {
+  "species": 25,
+  "coins": 47312,
+  "text": "Emberpurr Brute Brute Lv 1 · Uncommon Power 53 Charm 31 Vitality 36 An ember-hearted pouncer that hits first and naps later. Emberpurr Brute Lv 1 · UNCOMMON It's waiting in your Reserve pen. Yay!"
+ },
+ "errors": []
+}

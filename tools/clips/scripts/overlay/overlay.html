@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family:'Nunito'; src:url(Nunito.woff2) format('woff2'); font-weight:200 1000; }
+html,body { margin:0; width:360px; height:640px; overflow:hidden; background:transparent; font-family:'Nunito',sans-serif; }
+body > div { display:none; } body.hook #hook, body.plus #plus, body.cta #cta { display:block; }
+#hook { position:absolute; left:10px; right:10px; top:297px; height:46px; line-height:46px; border-radius:23px; background:#2A2238f0; border:0; box-shadow:0 0 0 3px #ffd36b,0 6px 18px #0009; text-align:center; color:#fff; font-weight:900; font-size:21.5px; white-space:nowrap; }
+#plus .bar { position:absolute; left:-10px; right:-10px; top:317px; height:6px; background:linear-gradient(#fff3b4,#f2b545 55%,#a8621c); box-shadow:0 0 0 1.5px #2A2238,0 0 14px #ffd36baa; }
+#plus .c { position:absolute; left:156px; top:296px; width:48px; height:48px; border-radius:50%; background:radial-gradient(circle at 40% 30%,#fff5aa,#ffb83d 75%); box-shadow:0 0 0 3px #2A2238,0 0 18px #ffd36b; }
+#plus .c::before,#plus .c::after { content:''; position:absolute; left:11px; top:20.5px; width:26px; height:7px; border-radius:4px; background:#54260e; } #plus .c::after { transform:rotate(90deg); }
+#cta { position:absolute; inset:0; overflow:hidden; background:#071b42; }
+#bg { position:absolute; inset:-20px; background:url(bg.webp) center/cover; animation:bgz 2s linear both; } @keyframes bgz { to { transform:scale(1.16); } }
+#rays { position:absolute; left:-220px; top:-70px; width:800px; height:800px; border-radius:50%; background:repeating-conic-gradient(#ffe9a84d 0 9deg,#ffe9a800 12deg 21deg,#ffe9a84d 24deg); -webkit-mask-image:radial-gradient(closest-side,#000 20%,transparent 85%); animation:rot 6s linear infinite; } @keyframes rot { to { transform:rotate(360deg); } }
+#sh { position:absolute; inset:0; background:linear-gradient(#0a1b4e99 0,#0a1b4e22 40%,#0a1b4e33 65%,#081640dd); }
+#logo { position:absolute; left:42px; top:14px; width:276px; animation:lg .5s cubic-bezier(.2,1.5,.4,1) both; filter:drop-shadow(0 4px 10px #04122caa); } @keyframes lg { from { transform:scale(.7); } }
+.m { position:absolute; filter:drop-shadow(0 10px 10px #04122caa); animation:pop .4s cubic-bezier(.2,1.6,.4,1) both, bob .62s ease-in-out infinite alternate; } .m img { width:100%; display:block; }
+.m1 { left:-6px; top:256px; width:162px; animation-delay:0s,-.1s; } .m2 { left:192px; top:256px; width:162px; animation-delay:.05s,-.4s; } .m3 { left:77px; top:286px; width:206px; animation-delay:.1s,-.25s; }
+@keyframes pop { from { transform:scale(.3) rotate(-10deg); } } @keyframes bob { from { translate:0 7px; rotate:-2.5deg; } to { translate:0 -9px; rotate:2.5deg; } }
+#play { position:absolute; left:55px; top:496px; width:250px; height:72px; line-height:70px; border-radius:36px; text-align:center; font-weight:1000; font-size:34px; color:#54260e; background:linear-gradient(#fff5aa,#ffd468 32%,#ffae34 94%,#ffd57a); box-shadow:0 0 0 3px #2A2238,0 7px 0 3px #aa571e,0 14px 24px #000a; animation:pulse .31s ease-in-out infinite alternate; } @keyframes pulse { from { transform:scale(.95); } to { transform:scale(1.07); } }
+#web { position:absolute; left:0; right:0; top:588px; text-align:center; color:#fff; font-weight:900; font-size:22px; text-shadow:0 2px 0 #2A2238,0 0 8px #000; }
+</style></head><body>
+<div id="hook">What happens if you fuse them?</div>
+<div id="plus"><div class="bar"></div><div class="c"></div></div>
+<div id="cta"><div id="bg"></div><div id="rays"></div><div id="sh"></div><img id="logo" src="logo.png"><div class="m m1"><img src="m1.webp"></div><div class="m m2"><img src="m2.webp"></div><div class="m m3"><img src="m3.webp"></div><div id="play">PLAY FREE</div><div id="web">in your browser</div></div>
+<script>document.body.className=new URLSearchParams(location.search).get('m')||'';</script></body></html>

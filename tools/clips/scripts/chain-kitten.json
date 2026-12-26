@@ -1,0 +1,62 @@
+{
+ "S1": {
+  "rarity": "rare",
+  "want": {
+   "rarity": "rare",
+   "element": "stone",
+   "cls": "brute"
+  },
+  "a": {
+   "element": "ember",
+   "type": "crawler",
+   "cls": "guardian",
+   "seed": 37839
+  },
+  "b": {
+   "element": "stone",
+   "type": "wyrm",
+   "cls": "trickster",
+   "seed": 37840
+  }
+ },
+ "S2": {
+  "rarity": "rare",
+  "want": {
+   "rarity": "epic",
+   "element": "ember",
+   "cls": "trickster"
+  },
+  "a": {
+   "element": "grove",
+   "type": "beast",
+   "cls": "brute",
+   "seed": 45858
+  },
+  "b": {
+   "element": "ember",
+   "type": "construct",
+   "cls": "seer",
+   "seed": 45859
+  }
+ },
+ "S3": {
+  "rarity": "epic",
+  "want": {
+   "rarity": "legendary",
+   "element": "ember",
+   "cls": "tender"
+  },
+  "a": {
+   "element": "grove",
+   "type": "avian",
+   "cls": "tender",
+   "seed": 101391
+  },
+  "b": {
+   "element": "ember",
+   "type": "wyrm",
+   "cls": "tender",
+   "seed": 101392
+  }
+ }
+}

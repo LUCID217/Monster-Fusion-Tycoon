@@ -1,0 +1,43 @@
+{
+ "name": "grow",
+ "run": "a",
+ "frames": 174,
+ "fps": 30,
+ "log": [
+  [
+   0.5,
+   "open Emberpurr Brute",
+   null
+  ],
+  [
+   1.9,
+   "baby card",
+   null
+  ],
+  [
+   2.9,
+   "back",
+   null
+  ],
+  [
+   3.1,
+   "kid card",
+   null
+  ],
+  [
+   4.1,
+   "back",
+   null
+  ],
+  [
+   4.3,
+   "teen card",
+   null
+  ]
+ ],
+ "end": {
+  "species": 25,
+  "coins": 48513
+ },
+ "errors": []
+}

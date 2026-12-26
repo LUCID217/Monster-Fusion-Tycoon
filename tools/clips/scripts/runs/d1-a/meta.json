@@ -1,0 +1,38 @@
+{
+ "name": "d1",
+ "run": "a",
+ "frames": 222,
+ "fps": 30,
+ "log": [
+  [
+   0.9,
+   "collect all",
+   null
+  ],
+  [
+   2.9,
+   "swipe to Ember",
+   null
+  ],
+  [
+   4.1,
+   "swipe to Stone",
+   null
+  ],
+  [
+   5.3,
+   "swipe to Frost",
+   null
+  ],
+  [
+   6.5,
+   "swipe to Tide",
+   null
+  ]
+ ],
+ "end": {
+  "species": 25,
+  "coins": 78680
+ },
+ "errors": []
+}

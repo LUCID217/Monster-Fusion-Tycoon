@@ -1,0 +1,43 @@
+{
+ "name": "home",
+ "run": "a",
+ "frames": 288,
+ "fps": 30,
+ "log": [
+  [
+   0.9,
+   "collect all",
+   null
+  ],
+  [
+   2.9,
+   "swipe to Ember",
+   null
+  ],
+  [
+   4.1,
+   "swipe to Stone",
+   null
+  ],
+  [
+   5.3,
+   "swipe to Frost",
+   null
+  ],
+  [
+   6.5,
+   "swipe to Tide",
+   null
+  ],
+  [
+   7.7,
+   "swipe to Grove",
+   null
+  ]
+ ],
+ "end": {
+  "species": 25,
+  "coins": 78719
+ },
+ "errors": []
+}

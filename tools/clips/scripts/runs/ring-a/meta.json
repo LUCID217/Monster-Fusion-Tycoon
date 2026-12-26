@@ -1,0 +1,19 @@
+{
+ "name": "ring",
+ "run": "a",
+ "frames": 735,
+ "fps": 30,
+ "log": [
+  [
+   0.7,
+   "Start sparring",
+   null
+  ]
+ ],
+ "end": {
+  "species": 25,
+  "coins": 48767,
+  "text": "🪙 💠 🪙 💠 1 BIG MOVE COUNTERED Victory! +35 🪙 +3 💠 +30 XP 436 XP to level 13 · signature move at 15 12 HP to spare. Next rival Rematch (no XP) Back to the Ring"
+ },
+ "errors": []
+}

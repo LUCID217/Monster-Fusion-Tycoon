@@ -1,0 +1,53 @@
+{
+ "name": "bookturn",
+ "run": "a",
+ "frames": 258,
+ "fps": 30,
+ "log": [
+  [
+   0.7,
+   "turn to Hybrids I",
+   null
+  ],
+  [
+   1.7,
+   "turn to Hybrids II",
+   null
+  ],
+  [
+   2.7,
+   "Stone",
+   null
+  ],
+  [
+   3.5,
+   "Frost",
+   null
+  ],
+  [
+   4.3,
+   "Tide",
+   null
+  ],
+  [
+   5.1,
+   "Grove",
+   null
+  ],
+  [
+   6,
+   "turn back",
+   null
+  ],
+  [
+   6.9,
+   "turn back",
+   null
+  ]
+ ],
+ "end": {
+  "species": 315,
+  "coins": 48570
+ },
+ "errors": []
+}
