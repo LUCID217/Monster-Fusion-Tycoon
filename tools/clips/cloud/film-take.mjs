@@ -11,6 +11,7 @@ import { join, extname, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SCENES } from '../scripts/scenes.mjs';
 import { P, shotsOf, fr } from './plan.mjs';
+import { STORIES, BOOK, clean } from './story.mjs';
 import { launchOpts, gpuReport, notNvidia } from './gpu.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -26,7 +27,7 @@ const fuseActs = [[FT.fuse * 1000, 'Fuse', async T => { const b = await T.page.l
     S.pendingFusion.resolveAt = Date.now(); const c = F.tryResolveFusion(), isNew = S.discovered[Cr.speciesSignature(c)]?.count === 1; D.onFusionResolved(c, isNew);
     return { name: Cr.displayName(c), rarity: c.rarity, element: c.element, cls: c.cls, isNew }; })]];
 function fusionScene() {
-  const base = { view: [360, 640], ms: FT.end * 1000, seed: 81, acts: fuseActs, begin: T => T.ev(den), end: T => T.ev(() => window.__tree) };
+  const base = { css: BOOK, view: [360, 640], ms: FT.end * 1000, seed: 81, acts: fuseActs, begin: T => T.ev(den), end: T => T.ev(() => window.__tree) };
   if (F.scene) return { ...base, prep: SCENES[F.scene].prep, want: { rarity: 'mythic' } };
   const pair = JSON.parse(readFileSync(join(HERE, '..', 'scripts', F.chain + '.json')))[F.step];
   return { ...base, want: pair.want, prep: async T => { await T.ev(async pair => {
@@ -39,9 +40,11 @@ function fusionScene() {
     window.__tree = { a: a.name, b: b.name, parents: pair.rarity, odds: Fu.fusionOdds(a, b).rarityOdds };
     D.planPair(a.id, b.id); Ui.renderResources(); Ui.switchTab('den'); window.scrollTo(0, 0); }, pair); await T.idle(600); await T.wait(1500); } };
 }
-const scene = F ? fusionScene() : { ...SCENES[name] };
-if (!F && !SCENES[name]) { console.error('no take ' + name); process.exit(1); }
-const [VW, VH] = scene.view || [432, 768], shots = shotsOf(name, [VW, VH], only);
+const ALL = { ...SCENES, ...STORIES, eggs: clean(SCENES.eggs), bookgap: clean(SCENES.bookgap, BOOK) }, scene = F ? fusionScene() : { ...ALL[name] };
+if (!F && !ALL[name]) { console.error('no take ' + name); process.exit(1); }
+const [VW, VH] = scene.view || [432, 768], probe = arg('probe')?.split(',').map(Number);
+// --probe 1.2,3.4: whole-page stills at those seconds and where the pictures stand, to plan a camera
+const shots = probe ? probe.map(t => ({ key: 'probe-' + t.toFixed(2), a: fr(t), b: fr(t) + 1, rect: [0, 0, VW, VH], px: VW })) : shotsOf(name, [VW, VH], only);
 if (!shots.length) { console.log('nothing to film'); process.exit(0); }
 const N = Math.max(...shots.map(s => s.b));
 
@@ -67,7 +70,7 @@ try {
   const ev = (fn, a) => page.evaluate(fn, a), sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.goto(ORIGIN + '/'); await page.waitForSelector('#tabs .tab', { timeout: 60000 }); await sleep(1500);
   for (const s of ['#help-close', '#tut-skip']) { const b = await page.$(s); if (b) { await b.click().catch(() => {}); await sleep(200); } }
-  await page.addStyleTag({ content: `*::-webkit-scrollbar { display:none !important; width:0 !important; } html, body { scrollbar-width:none !important; } #btn-mute, .money-hint${scene.toasts ? '' : ', #toasts'} { visibility:hidden !important; }` });
+  await page.addStyleTag({ content: `*::-webkit-scrollbar { display:none !important; width:0 !important; } html, body { scrollbar-width:none !important; } #btn-mute, .money-hint${scene.toasts ? '' : ', #toasts'} { visibility:hidden !important; } ${scene.css || ''}` });
   await ev(() => window.__clock.freeze());
   const step = () => ev(() => window.__clock.step()), idle = async ms => { for (let i = 0; i < Math.round(ms * 60 / 1000); i++) await step(); };
   let unsettled = 0;
@@ -88,6 +91,7 @@ try {
   for (let i = 0; i < N; i++) {
     while (acts.length && acts[0][0] <= i * 1000 / 60 + 0.01) { const [, label, fn] = acts.shift(), r = await fn(T); if (label) log.push([+(i / 60).toFixed(3), label, r ?? null]); if (label || r === 'up') { await ev(() => window.__clock.hold()); await settle(); } }
     await step();
+    if (probe?.some(t => fr(t) === i)) (res.boxes ||= {})[(i / 60).toFixed(2)] = await ev(() => Object.fromEntries(['#hatch-egg', '#hatch .sc-window', '#den-a .den-mon', '#den-b .den-mon', '.fr-card', '.fr-pic', '.fr-card h2'].map(q => { const b = document.querySelector(q)?.getBoundingClientRect(); return [q, b && b.width ? [b.x, b.y, b.width, b.height].map(Math.round) : null]; }).filter(x => x[1])));
     for (const s of shots) if (i >= s.a && i < s.b) {
       const f = join(OUT, 'shots', s.key, String(i - s.a).padStart(4, '0'));
       // drawn 1.15x finer than the finished picture at the closest point of the move, so the move never has to enlarge it

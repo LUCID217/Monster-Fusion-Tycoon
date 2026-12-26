@@ -2,7 +2,7 @@
 # Monster Fusion Tycoon: film every wardrobe part once, on a rented Linux machine with an NVIDIA card. One command, no input:
 #   git clone --depth 1 -b film/linux-gpu https://github.com/LUCID217/monster-fusion-tycoon /workspace/mft-film
 #   nohup bash /workspace/mft-film/tools/clips/cloud/film-hour.sh > /workspace/film-hour.log 2>&1 &
-# Does: install, prove the card, film 19 takes (six side by side), cut them into 25 clean parts, sound, check each part.
+# Does: install, prove the card, film 23 takes (six side by side), cut them into the clean parts and four finished stories, sound, check each part.
 # Writes, in $FILM_ROOT (default /workspace/film-hour):
 #   parts/          <part id>.mp4 (1080x1920, 60 a second, no words, no card), .wav (its game sounds), .json (its 100 ms check)
 #   results.json    rewritten after every step      logs/   one log per take and part      parts.tar   parts and results together
@@ -13,7 +13,7 @@
 # Rehearsal without a card (never for a finished film):  film-hour.sh --software --only-takes kitten3,eggs --scale 0.5 --no-install
 set -uo pipefail
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/film-hour.sh"; ARGS=("$@")
-SOFT=0; MIN=50; INSTALL=1; SCALE=1; SIDE=6; EXT=(); TAKES="home,eggs,ring,grow,mythic,world,kitten3,griffin3,bookgap,kitten2,pegasus2,armour2,phoenix3,crystal3,pegasus3,armour3,griffin2,kitten1,bookturn"
+SOFT=0; MIN=50; INSTALL=1; SCALE=1; SIDE=6; EXT=(); TAKES="story-griffin,story-phoenix,story-dragon,story-pegasus,home,eggs,ring,grow,mythic,world,kitten3,griffin3,bookgap,kitten2,pegasus2,armour2,phoenix3,crystal3,pegasus3,armour3,griffin2,kitten1,bookturn"
 while [ $# -gt 0 ]; do case "$1" in --software) SOFT=1;; --no-install) INSTALL=0;; --minutes) MIN="$2"; shift;; --only-takes) TAKES="$2"; shift;; --scale) SCALE="$2"; shift;; --side) SIDE="$2"; shift;; *) echo "unknown option $1"; exit 2;; esac; shift; done
 if [ -z "${FILM_ROOT:-}" ]; then [ -d /workspace ] && FILM_ROOT=/workspace/film-hour || FILM_ROOT="$HOME/film-hour"; fi; export FILM_ROOT; R="$FILM_ROOT"
 CLOUD="$(dirname "$SELF")"; REPO="$(cd "$CLOUD/../../.." && pwd)"; T="$R/tools"; W="$R/work"
