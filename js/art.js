@@ -126,18 +126,18 @@ function thumbReady(key) {
   if (!at || thumbUrls.has(key)) return Promise.resolve();
   const p = at[0];
   if (!thumbPacks.has(p)) {
-    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), CONFIG.artDelivery.decodeTimeoutMs);
-    thumbPacks.set(p, fetch(`${CREATURE_ART_DIR}/${T.packs[p]}`, { signal: stop.signal })
+    const arrived = fetch(`${CREATURE_ART_DIR}/${T.packs[p]}`)
       .then(res => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('pack ' + res.status))))
       .then(buf => {
         for (const [k, [q, off, len]] of Object.entries(T.at)) {
-          if (q !== p) continue;
+          if (q !== p || thumbUrls.has(k)) continue;
           const url = URL.createObjectURL(new Blob([buf.slice(off, off + len)], { type: 'image/webp' }));
           thumbUrls.set(k, url); thumbAddresses.add(url);
         }
-      })
-      .catch(() => { thumbPacks.delete(p); })
-      .finally(() => clearTimeout(timer)));
+      });
+    let timer;
+    const stalled = new Promise((_, no) => { timer = setTimeout(() => no(new Error('pack stalled')), CONFIG.artDelivery.decodeTimeoutMs); });
+    thumbPacks.set(p, Promise.race([arrived, stalled]).catch(() => { thumbPacks.delete(p); }).finally(() => clearTimeout(timer))); // one that comes late is still kept
   }
   return thumbPacks.get(p);
 }
