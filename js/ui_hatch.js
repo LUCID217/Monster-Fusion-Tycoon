@@ -248,6 +248,9 @@ export function showHatch(creature, { eggKey = 'mystery', isNew = false } = {}) 
     res.classList.remove('hidden');
     if (juice) res.classList.add(reduced ? 'fade' : 'pop');
     mountShowcase(el.querySelector('#hatch-art'), creature);
+    // The sticker sits on the picture's corner, under the header however tall it is, so it never covers the name (27 Dec 2026).
+    const badge = res.querySelector('.hatch-new'), pic = res.querySelector('.sc-window');
+    if (badge && pic) { let y = 0; for (let n = pic; n && n !== res; n = n.offsetParent) y += n.offsetTop; badge.style.setProperty('--at', `${y + 4}px`); }
     if (juice) {
       playRevealDing(Math.max(0, CONFIG.rarity.order.indexOf(creature.rarity)));
       const done = el.querySelector('#hatch-done');

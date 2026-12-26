@@ -75,8 +75,8 @@ export function creatureArtUrl(key, size = 512) {
   const e = CREATURE_ART[key];
   if (!e) return null;
   if (size === 1024) return CREATURE_ART_INLINE ? null : `${CREATURE_ART_DIR}/1024/${key}.webp?v=${e[1]}`;
-  const thumb = size === 128 && PORTAL_ART?.thumbs !== false;
-  return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${thumb ? 128 : 512}/${key}.webp?v=${e[1]}`;
+  if (size === 128 && PORTAL_ART) return thumbUrls.get(key) || creatureArtUrl(key); // out of its pack (thumbReady), else the 512 px file
+  return CREATURE_ART_INLINE?.[key] || `${CREATURE_ART_DIR}/${size === 128 ? 128 : 512}/${key}.webp?v=${e[1]}`;
 }
 
 /** Ship item 5: the full card's 1024 px picture (build_creature_art_hi.py), or null. */
@@ -87,7 +87,8 @@ export function creatureHiUrl(c) {
 
 // Portal packages (20 Dec 2026, tools/build-portals.sh): the portals cap the file count (itch.io 1,000, CrazyGames
 // 1,500), so a portal copy (`build-single.mjs --portal`) ships the 1024 px tier as a few pack files (pictures end to
-// end, with this index) and itch.io's copy draws thumbnails from the 512 px tier. The build fills this in for a
+// end, with this index). CrazyGames' 128 px thumbnails are packed the same way (27 Dec 2026: 625 files became 75), and
+// itch.io's copy draws them from the 512 px tier (thumbs: null). The build fills this in for a
 // portal copy only; on our own site it stays null and nothing below runs.
 export const PORTAL_ART = null;
 const hiPacks = new Map(); // pack index -> Promise<ArrayBuffer>, newest last (a few kept, oldest let go)
@@ -113,6 +114,35 @@ export async function creatureHiSrc(c) {
     return null;
   }
 }
+
+const thumbUrls = new Map();  // image key -> blob: address of its 128 px picture (about 7 KB each, kept for the visit)
+const thumbAddresses = new Set();
+const thumbPacks = new Map(); // pack index -> Promise, done once its pictures are in thumbUrls or it was given up
+
+/** Resolves once `key`'s thumbnail can be drawn. Never rejects: a pack that fails or stalls leaves the 512 px file to
+ *  stand in, and is asked for again next time. */
+function thumbReady(key) {
+  const T = PORTAL_ART?.thumbs, at = T?.at[key];
+  if (!at || thumbUrls.has(key)) return Promise.resolve();
+  const p = at[0];
+  if (!thumbPacks.has(p)) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), CONFIG.artDelivery.decodeTimeoutMs);
+    thumbPacks.set(p, fetch(`${CREATURE_ART_DIR}/${T.packs[p]}`, { signal: stop.signal })
+      .then(res => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('pack ' + res.status))))
+      .then(buf => {
+        for (const [k, [q, off, len]] of Object.entries(T.at)) {
+          if (q !== p) continue;
+          const url = URL.createObjectURL(new Blob([buf.slice(off, off + len)], { type: 'image/webp' }));
+          thumbUrls.set(k, url); thumbAddresses.add(url);
+        }
+      })
+      .catch(() => { thumbPacks.delete(p); })
+      .finally(() => clearTimeout(timer)));
+  }
+  return thumbPacks.get(p);
+}
+/** Whether an address is a 128 px picture (ui.js keeps those in a memory limit of their own). */
+export function isThumbUrl(url) { return url.includes('/128/') || thumbAddresses.has(url); }
 
 function artEntry(key) {
   const e = CREATURE_ART[key];
@@ -165,7 +195,8 @@ export function generateCreatureArt(creature, { size = 512 } = {}) {
     artCache.set(key, result);
     return result;
   };
-  if (resolveCreatureArt(creature)) return Promise.resolve().then(work);
+  const own = resolveCreatureArt(creature);
+  if (own) return (size === 128 ? thumbReady(own.key) : Promise.resolve()).then(work);
   // Small artificial latency keeps the async path honest in the UI.
   return new Promise(resolve => setTimeout(() => resolve(work()), 60));
 }

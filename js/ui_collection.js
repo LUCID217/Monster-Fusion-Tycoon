@@ -127,7 +127,7 @@ function renderBook(panel) {
     </div>
     <div class="dex-tabs">
       ${ELEMENT_CYCLE.map(el => `<button class="dex-tab ${el === dexEl ? 'active' : ''}" data-el="${el}" style="--el:${ELEMENTS[el].color}">
-        <span class="di">${ELEMENTS[el].icon}</span>${ELEMENTS[el].label}<span class="dim num" style="font-size:.68rem">${countFor(el)}/${DEX_PER_ELEMENT}</span></button>`).join('')}
+        <span class="di">${ELEMENTS[el].icon}</span>${ELEMENTS[el].label}<span class="dim num" style="font-size:.69rem">${countFor(el)}/${DEX_PER_ELEMENT}</span></button>`).join('')}
     </div>
     <div class="section dex-book" id="dex-book" style="--el:${E.color};--dex-turn:${CONFIG.ui.dexTurnMs}ms">
       <div class="dex-pagebar">

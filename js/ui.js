@@ -8,7 +8,7 @@ import { setMusicScene, sfx } from './music.js';
 import { CONFIG, ELEMENTS, CLASSES } from './config.js';
 import { S } from './state.js';
 import {
-  generateCreatureArt, peekCreatureArt, artKey, intendedArtKey, shownCode, stageOf,
+  generateCreatureArt, peekCreatureArt, isThumbUrl as isThumb, artKey, intendedArtKey, shownCode, stageOf,
 } from './art.js';
 import { rarityColor, displayName, freshName, bodyLabel, levelOf, xpToNext, grown, grownStats, growthMult } from './creature.js';
 import { incomeBreakdown, happinessBreakdown, inSanctuary, isExotic, perMin, bandOf, BAND_LABEL } from './economy.js';
@@ -365,7 +365,6 @@ const STILL_COMING = Symbol('still coming'); // decodeImage(): the decode timeou
 
 const lruTouch = (map, k, v, max) => { map.delete(k); map.set(k, v); while (map.size > max) map.delete(map.keys().next().value); };
 // Decoded pictures: small ones (64 KB each) and big ones (1 MB) have a limit each, so the whole Book never pushes out a monster.
-const isThumb = url => url.includes('/128/');
 function touchDecoded(url, p) {
   decodedImages.delete(url); decodedImages.set(url, p);
   const small = isThumb(url), max = small ? artLimit('decodedThumbs') : artLimit('decodedCache');

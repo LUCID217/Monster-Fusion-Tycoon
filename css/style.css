@@ -546,7 +546,7 @@ h3 { font-size: 1rem; }
 .hatch-result.fade { animation: hatchfade .3s ease both; }
 @keyframes hatchfade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes hatchpop { 0% { transform: scale(.55); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
-.hatch-new { position: absolute; top: 2px; right: 4%; transform: rotate(8deg); z-index: 3; /* on the picture's corner, clear of the title (marketing shots 20 Dec) */
+.hatch-new { position: absolute; top: var(--at, 2px); right: 4%; transform: rotate(8deg); z-index: 3; /* on the picture's corner, clear of the title (marketing shots 20 Dec) */
   background: #ffd36b; color: #2A2238; font-weight: 800; padding: 3px 14px; border-radius: 999px; border: 2px solid #2A2238; letter-spacing: .06em; }
 .hatch-egg.wobble { animation: eggwobble .4s ease; }
 .hatch-egg.burst { animation: eggburst .3s ease forwards; }
@@ -1402,6 +1402,12 @@ a { color: var(--crystal); }
 .show-card.list .sc-pips, .cc-pips { gap: 3px; }
 .cc-pips { display: flex; justify-content: center; margin: 1px 0 3px; }
 .show-card.dex-mini .sc-pips { display: none; }
+/* The open card's header (27 Dec 2026): a name never breaks inside a word. When it doesn't fit beside the pips and the class
+   chip, it takes the first line and they sit together under it. */
+.show-card:not(.mini) .sc-head { flex-wrap: wrap; row-gap: 3px; }
+.show-card:not(.mini) .sc-name { flex: 1 0 auto; max-width: 100%; overflow-wrap: break-word; }
+.show-card:not(.mini) .sc-pips { margin-left: 0; }
+.show-card:not(.mini) .sc-cls { margin-left: auto; }
 /* Names on list tiles (catalogue rename, 18 Dec 2026): body or family on one line, the class title under it, so every
    one of the 375 names shows whole at 390 px (the ellipsis stays only as a guard). */
 .show-card.list .sc-name { white-space: normal; overflow-wrap: normal; word-break: keep-all; font-size: .68rem; line-height: 1.15; padding: 1px 0; }
@@ -1933,4 +1939,10 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
   #home-host.hm-stage { background-color:transparent; overflow:visible; }
   #home-host.hm-stage::before { content:''; position:absolute; z-index:-2; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%); background:linear-gradient(#0a1f63e6 0,#17408ed9 24%,#4f56a8b8 38%,#c08aa8a6 50%,#b587aa9c 62%,#6c62a2b0 80%,#1b2a66e0); }
   #home-host .hm-scenes { -webkit-mask-image:linear-gradient(to right,transparent,#000 26% 74%,transparent); mask-image:linear-gradient(to right,transparent,#000 26% 74%,transparent); }
+}
+/* Computers, tablets and phones on their side: no text under 11 px (CrazyGames checks at 800x450; 27 Dec 2026). Upright phones keep
+   their tighter tiles. */
+@media (min-width: 700px) {
+  .show-card.list .sc-name, .show-card.list .sc-meta, .show-card.list .sc-mastered, .show-card.mini .stage-hint, .sc-cls, .sc-bar,
+  .dex-head small, .dex-tab .num, .lin-badge, .mv-lesson, .rg-key { font-size: .69rem; }
 }

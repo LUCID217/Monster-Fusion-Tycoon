@@ -39,7 +39,8 @@ const SDK_STUB = `window.__cg = [];
 let failures = 0;
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
 
-async function run(browser, name, dir, size) {
+async function run(browser, copy, dir, size) {
+  const name = copy.replace('-basic', ''), ads = copy === 'crazygames'; // crazygames-basic: the SDK, but no ads
   // The portal's page lives on another site than the game's files, with the iframe sandbox both portals allow. Both
   // sites are served from the package by Playwright (Chrome blocks a loopback page inside another loopback origin).
   const GAME = 'https://game.portal.test/';
@@ -158,7 +159,7 @@ async function run(browser, name, dir, size) {
   // natural break (after the grace sessions); the game mutes while it plays and gets the keeper's sound back.
   // itch.io: no ad code, no reward buttons.
   await f.click('#tabs .tab[data-tab="shop"]'); await f.waitForTimeout(400);
-  if (name === 'crazygames') {
+  if (ads) {
     const e0 = await f.evaluate(async () => (await import('state')).S.resources.essence);
     ok(await f.$('#ad-essence button[data-ad="essence"]'), 'no rewarded button in the CrazyGames copy');
     await f.click('#ad-essence button[data-ad="essence"]'); await f.waitForTimeout(600);
@@ -173,8 +174,12 @@ async function run(browser, name, dir, size) {
     ok(ads.muted === 'true' && await muteState() === false, 'the game was not muted during the ad, or the sound did not come back: ' + JSON.stringify(ads));
     ok(/stop,start$/.test(ads.calls), 'gameplayStop/Start not sent around the ad: ' + ads.calls);
   } else {
-    ok(!(await f.$('button[data-ad]')), 'a reward button in the itch.io copy');
-    ok(await f.evaluate(() => import('ads').then(() => 'loaded', () => 'absent')) === 'absent', 'the itch.io copy carries the ads module');
+    ok(!(await f.$('button[data-ad]')), `a reward button in the ${copy} copy`);
+    ok(await f.evaluate(() => import('ads').then(() => 'loaded', () => 'absent')) === 'absent', `the ${copy} copy carries the ads module`);
+    await f.click('#tabs .tab[data-tab="ring"]'); await f.waitForTimeout(300);
+    ok(!(await f.$('button[data-ad]')), `a reward button in the Ring of the ${copy} copy`);
+    ok(await f.evaluate(async () => (await import('ui_ads')).breakPoint('ring')) === false, 'a break showed an ad');
+    if (name === 'crazygames') ok(await f.evaluate(() => window.__cgAds.length) === 0, 'the Basic Launch copy asked for an ad');
   }
   const overflow = await f.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(overflow <= 1, 'sideways overflow: ' + overflow);
@@ -183,8 +188,156 @@ async function run(browser, name, dir, size) {
   await ctx.close();
 }
 
+// The SDK arriving late or never, and ads switched off (22 Dec 2026). CrazyGames copy only, phone size.
+const DISABLED_STUB = SDK_STUB + `;window.CrazyGames.SDK.ad.requestAd = (type, cb) => { window.__cgAds.push(type); cb.adError({ code: 'adsDisabled', message: 'Basic Launch' }); };`;
+async function sdkCase(browser, dir, { delay = 0, body = SDK_STUB, noThumbs = false, check }) {
+  const GAME = 'https://game.portal.test/';
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
+  const timers = [];
+  try {
+    await ctx.route(`${GAME}**`, async r => {
+      const path = decodeURIComponent(new URL(r.request().url()).pathname);
+      const file = normalize(join(dir, path));
+      if (noThumbs && path.includes('/thumbs/')) return r.fulfill({ status: 403, body: '' });
+      if (!file.startsWith(dir) || !existsSync(file)) return r.fulfill({ status: 403, body: '' });
+      r.fulfill({ status: 200, contentType: TYPES[extname(file)] || 'application/octet-stream', body: await readFile(file) });
+    });
+    await ctx.route(SDK_URL, r => {
+      const send = () => r.fulfill({ contentType: 'text/javascript', body }).catch(() => {});
+      if (delay === Infinity) return; // never answers
+      if (delay) timers.push(setTimeout(send, delay)); else return send();
+    });
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const t0 = Date.now();
+    await page.goto(`${GAME}index.html`, { waitUntil: 'commit' });
+    await page.waitForSelector('#tabs .tab', { timeout: 5000 }); // playable within 5 s whatever the SDK does
+    const playable = Date.now() - t0;
+    await page.waitForSelector('#tut-skip'); await page.click('#tut-skip');
+    await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForSelector('#buy-egg');
+    await check(page, playable);
+    const odd = errors.filter(e => !(noThumbs && /status of 403/.test(e)));
+    ok(odd.length === 0, 'console errors: ' + odd.join(' | '));
+  } finally { timers.forEach(clearTimeout); await ctx.close(); }
+}
+const REWARD = '#ad-essence button[data-ad="essence"]';
+// Review 22 Dec 2026: the home screen's ready-ahead monsters also work where big pictures come out of packs.
+async function homeAhead(page) {
+  await page.evaluate(async () => {
+    const { S } = await import('state'), E = await import('economy'), Cr = await import('creature');
+    S.resources.coins = 1e6;
+    for (const b of ['ember', 'frost']) E.buyHabitat(b);
+    for (const h of S.habitatOrder.slice(1)) { const c = Cr.makeBaseCreature({ element: S.habitats[h].biome, rarity: 'common', seed: 33 }); c.habitatId = h; S.creatures[c.id] = c; }
+    (await import('save')).saveGame();
+  });
+  await page.reload({ waitUntil: 'commit' }); await page.waitForSelector('#hm-next'); await page.waitForTimeout(3500);
+  const hops = await page.evaluate(async () => {
+    const out = [], make = URL.createObjectURL; let made = 0;
+    URL.createObjectURL = b => { made++; return make.call(URL, b); };
+    for (let i = 0; i < 6; i++) {
+      document.querySelector('#hm-next').click();
+      await new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q)));
+      const m = [...document.querySelectorAll('.hm-mon-in')];
+      out.push(!!document.querySelector('.hm-scenes img.on') && m.length > 0 && m.every(x => x.classList.contains('hi')));
+      await new Promise(q => setTimeout(q, 300));
+    }
+    return { out, made };
+  });
+  ok(hops.out.every(Boolean), 'an island or its monsters were not ready at the tap: ' + JSON.stringify(hops));
+  ok(hops.made === 0, `kept pictures were read out of their packs again: ${hops.made}`);
+}
+const essence = page => page.evaluate(async () => (await import('state')).S.resources.essence);
+// Packed thumbnails (27 Dec 2026): the 128 px pictures come out of packs, the same bytes as our own site's files, with no
+// request for a single thumbnail; a pack that can't be read leaves the 512 px file to stand in.
+async function drawThumbs(page) {
+  return page.evaluate(async () => {
+    const { makeBaseCreature } = await import('creature'), { mountArt } = await import('ui'), { resolveCreatureArt } = await import('art');
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;z-index:999;display:flex;flex-wrap:wrap;background:#fff'; document.body.append(box);
+    const out = [];
+    for (const element of ['ember', 'frost', 'tide']) for (const type of ['beast', 'avian', 'wyrm']) {
+      const c = makeBaseCreature({ element, type, cls: 'seer', rarity: 'common', seed: 9 }), el = document.createElement('div');
+      el.style.cssText = 'width:96px;height:96px'; box.append(el); mountArt(el, c, { thumb: true }); out.push([el, c]);
+    }
+    for (let i = 0; i < 80 && !out.every(([el]) => el.querySelector('image[data-key]')); i++) await new Promise(q => setTimeout(q, 100));
+    const res = [];
+    for (const [el, c] of out) {
+      const href = el.querySelector('image[data-key]')?.getAttribute('href') || '', img = new Image(); img.src = href; await img.decode().catch(() => {});
+      const bytes = href ? new Uint8Array(await (await fetch(href)).arrayBuffer()) : [];
+      let h = 0; for (const b of bytes) h = (h * 31 + b) | 0;
+      res.push({ key: resolveCreatureArt(c).key, blob: href.startsWith('blob:'), w: img.naturalWidth, n: bytes.length, h });
+    }
+    box.remove();
+    return res;
+  });
+}
+const SDK_CASES = [
+  ['thumbnails come out of their packs unchanged', { check: async page => {
+    const r = await drawThumbs(page);
+    for (const t of r) {
+      const file = await readFile(join(ROOT, 'assets', 'creatures', '128', `${t.key}.webp`));
+      let h = 0; for (const b of file) h = (h * 31 + b) | 0;
+      ok(t.blob && t.w === 128 && t.n === file.length && t.h === h, 'not the packed thumbnail: ' + JSON.stringify(t));
+    }
+  } }],
+  ['CrazyGames rules: every screen at 800x450 has no text under 11 px and no sideways scroll; page text is not selectable', { check: async page => {
+    await page.setViewportSize({ width: 800, height: 450 });
+    const small = [];
+    for (const tab of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
+      await page.evaluate(t => document.querySelector(`#tabs .tab[data-tab="${t}"]`).click(), tab); await page.waitForTimeout(500);
+      small.push(...await page.evaluate(t => {
+        const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          const e = n.parentElement, px = parseFloat(getComputedStyle(e).fontSize);
+          if (n.data.trim() && !/^(SCRIPT|STYLE)$/.test(e.tagName) && e.getClientRects().length && px > 0 && px < 11) out.push(`${t}: "${n.data.trim().slice(0, 20)}" ${px}px`); // 0 px: an icon's emoji kept for screen readers
+        }
+        if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`${t}: sideways scroll`);
+        return out;
+      }, tab));
+    }
+    ok(small.length === 0, small.slice(0, 5).join(' | '));
+    ok(await page.evaluate(() => getComputedStyle(document.body).userSelect) === 'none', 'page text can be selected');
+  } }],
+  ['a thumbnail pack that fails: the 512 px picture stands in', { noThumbs: true, check: async page => {
+    const r = await drawThumbs(page);
+    ok(r.every(t => !t.blob && t.w === 512), 'no stand-in: ' + JSON.stringify(r));
+  } }],
+  ['home screen: islands and monsters ready before the tap', { check: homeAhead }],
+  ['SDK script never answers: playable, no reward button', { delay: Infinity, check: async page => {
+    await page.waitForTimeout(1500);
+    ok(!(await page.$('button[data-ad]')), 'a reward button with no SDK');
+    ok(await page.evaluate(async () => (await import('ads')).breakPoint('ring')) === false, 'a break showed an ad with no SDK');
+  } }],
+  ['SDK script arrives after 10 s: gameplayStart sent, rewarded ad pays', { delay: 10000, check: async (page, playable) => {
+    ok(playable < 5000 && !(await page.$(REWARD)) && await page.evaluate(() => !window.CrazyGames), 'the SDK was already there');
+    await page.waitForSelector(REWARD, { timeout: 15000 });
+    ok(await page.evaluate(() => window.__cg.join(',')) === 'init,start', 'late SDK calls: ' + await page.evaluate(() => window.__cg.join(',')));
+    const e0 = await essence(page);
+    await page.click(REWARD); await page.waitForTimeout(600);
+    ok(await essence(page) === e0 + 10, 'the late SDK\'s rewarded ad did not pay 10');
+    ok(await page.evaluate(() => window.__cg.join(',')) === 'init,start,stop,start', 'calls around the ad: ' + await page.evaluate(() => window.__cg.join(',')));
+  } }],
+  ['adsDisabled on a rewarded tap: nothing paid, buttons gone for the session', { body: DISABLED_STUB, check: async page => {
+    await page.waitForSelector(REWARD);
+    const e0 = await essence(page);
+    await page.click(REWARD); await page.waitForTimeout(400);
+    // Past the ordinary 60 s no-fill wait the buttons must still be gone, and nothing more is asked.
+    const r = await page.evaluate(async () => { const a = await import('ads'), dn = Date.now; Date.now = () => dn() + 3600e3;
+      try { return [a.rewardedReady('essence'), a.rewardedReady('rivals'), await a.breakPoint('ring')]; } finally { Date.now = dn; } });
+    ok(r.every(v => v === false), 'ads still offered after adsDisabled: ' + r);
+    ok(!(await page.$('button[data-ad]')) && await essence(page) === e0, 'a button is left, or something was paid');
+    ok(await page.evaluate(() => window.__cgAds.join(',')) === 'rewarded', 'asked again after adsDisabled');
+  } }],
+  ['adsDisabled on a midgame break: the reward buttons go before any tap', { body: DISABLED_STUB, check: async page => {
+    await page.waitForSelector(REWARD);
+    await page.evaluate(async () => { const { CONFIG } = await import('config'); CONFIG.ads.interstitial.graceSessions = 0; await (await import('ads')).breakPoint('ring'); });
+    ok(await page.evaluate(() => window.__cgAds.join(',')) === 'midgame', 'no midgame request was made');
+    ok(!(await page.$('button[data-ad]')), 'a reward button is left after adsDisabled');
+  } }],
+];
+
 const browser = await chromium.launch();
-for (const name of ['crazygames', 'itch']) {
+for (const name of ['crazygames-basic', 'crazygames', 'itch']) {
   const dir = join(ROOT, 'out', name);
   if (!existsSync(join(dir, 'index.html'))) { console.error(`✗ ${name}: out/${name}/index.html missing (run bash tools/build-portals.sh)`); failures++; continue; }
   for (const size of [{ width: 412, height: 915 }, { width: 1366, height: 768 }]) {
@@ -193,6 +346,12 @@ for (const name of ['crazygames', 'itch']) {
     try { await run(browser, name, dir, size); console.log(`✓ ${label} (${((Date.now() - t0) / 1000).toFixed(1)} s)`); }
     catch (e) { failures++; console.log(`✗ ${label}: ${e.message.split('\n')[0]}`); }
   }
+}
+for (const [label, spec] of SDK_CASES) {
+  const dir = join(ROOT, 'out', 'crazygames');
+  if (!existsSync(join(dir, 'index.html'))) break; // already counted above
+  try { await sdkCase(browser, dir, spec); console.log(`✓ crazygames, ${label}`); }
+  catch (e) { failures++; console.log(`✗ crazygames, ${label}: ${e.message.split('\n')[0]}`); }
 }
 await browser.close();
 if (failures) { console.error(`${failures} portal test(s) failed`); process.exit(1); }

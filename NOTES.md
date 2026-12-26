@@ -5,6 +5,13 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+## CrazyGames copy 2026-12-27 (`mft/crazygames-2026-12-27`, from `9004331`)
+- The still-needed work of `mft/portal-2026-12-22` is in: SDK loads beside the game, `adsDisabled` hides the buttons, one rewarded request at a time, one mute owner (`holdMute`), a Basic Launch zip without ads, failed island paintings asked for again, big pictures kept by picture. Kept from main instead: an ad on screen is waited for however long it is, and only a real tap after the limit lets go. Dropped: the Ring-tour fight fix (the new Ring's tour ends before the fight starts).
+- CrazyGames zips: 925 of 1,500 files (1,475 before). The 128 px thumbnails are in 75 packs (`thumbs/*.bin`, js/art.js `thumbReady`), the same bytes; the 512 px file stands in if a pack fails.
+- Hatch and full card: a name never breaks inside a word; NEW! sits under the header. No text under 11 px from 700 px wide up.
+- Open for CrazyGames: covers (1920x1080, 800x1200, 800x800) and two silent 15-20 s videos; Automatic Progress Save (fine while a portal copy sells nothing) or the SDK's Data module before Full Launch.
+- No save, price, odds or ad ID change.
+
 ## Release review fixes 2026-12-23 (evening)
 Fresh review of feb456b: merge yes, 0 Critical/High (328 tests with MFT_RELEASE=1). Fixed before the merge: M1 save warnings wait until the title screen has gone; M2 phones with 4 GB or less, or that don't say (iPhone), hold fewer pictures ready (`CONFIG.artDelivery.low`, `js/warm.js` lowMemory/artLimit); L1 Save-Data skips the early theme download. No save change.
 
@@ -68,6 +75,10 @@ Two fresh reviewers audited a10c16f..9865ff4: safe to merge, nothing Critical or
 His Grok effect catalogues of 18 Dec had never been put in the game. Now 15 backdrops (3 per element, 480 px) replace the 5 old ones: `tools/art/build_element_fx.py` from `_final_art/fx/cells/`, then `build_game_art.py`. The monster is drawn a little smaller so the effect frames it; `.sc-hi` and `.hm-art` in style.css follow that spot. The old flat disc is gone. Old pictures: `_archive/fx-2026-12-22/`. No save change.
 
 ## Open, newest first
+
+- **2026-12-22 Review Lows (`mft/portal-2026-12-22`, on launch `902fe10`). No save change.** A menu tap mid-fight in the Ring tour leaves the fight; a tap on an open window is never a menu tap; a scene whose two pictures both fail shows the plain backdrop and is asked for again (5 s tick, or back online); neighbours warm only after this island's own pictures and an idle moment. Portal copies: big pictures are kept by picture, not by their new blob: address each time, so the ready-ahead cache works there and blob addresses are let go.
+- **2026-12-22 Portal copy, slow SDK and ads off (`mft/portal-2026-12-22`). No save change.** The CrazyGames SDK tag is `async`: `js/portal.js` attaches when it arrives (up to 60 s, `whenPortalSdk()`) and sends `gameplayStart` then, so a hanging script never delays the first screen. `adsDisabled` (Basic Launch) from any ad request hides the reward buttons for the page load; the SDK has no check before the first request. Tests: `tools/test-portals.mjs` (late, never, ads disabled). `build-portals.sh` makes two CrazyGames zips: `-crazygames-basic.zip` (`--no-ads`: no ads module, no reward buttons; upload this for Basic Launch) and `-crazygames.zip` (ads on, Full Launch).
+- **2026-12-21 Release review fixes.** M1 (home screen escapes the creature id) and L5 (CLAUDE.md rollback floor) went into the release candidate (`mft/launch-2026-12` = `68c666a`). On `mft/ads-followup` (from `68c666a`, not in the release; for the portal zips): M2 one rewarded request in flight, L1 rewarded timeout, L3 stuck web request freed, L4 no tick under an ad, L2 one mute owner (`holdMute()` in `sound.js`), ship item 11 tail bound (slowest seed ≤ 8 min). Open: L6 (moving the clock forward a day gives fresh reward views, by design). Before uploading the portal zips, build them from `mft/ads-followup` (or after it reaches launch).
 
 - **2026-12-21 Integration: ads into `mft/launch-2026-12` (release candidate, PR #32). No save-schema change. Production deploys: 0.** Launch `5290f91` (twilight UX batch) merged into `mft/ads-2026-12-21`, then the launch branch fast-forwarded. Ads ADR renumbered to 0020 (0019 is the studio-store ADR on another branch). `tools/test-portals.mjs` drives the six-action tour on the home screen (guided first fusion), and on the CrazyGames copy a rewarded ad and a midgame request through the SDK stand-in (muted during, sound and gameplayStop/Start back); itch copy has no ads module. Ship item 11 objectives test is exact (`clockInitSeeded`: seeded Math.random + virtual clock), 20 fixed seeds, all rules per seed, early pace on the median keeper (fusion_5 median 4.8 min, range 3.8-7.3); out of quarantine. Coral on the lightest slip: `--bad-slip` #ffa39e (4.66:1). Check 274/274 green, portals 4/4 green, page 863 KiB.
 

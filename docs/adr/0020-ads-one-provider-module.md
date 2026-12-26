@@ -8,7 +8,8 @@ the ads now"; design `docs/design/store-and-ads.md` section 5).
 (`fusion.js` stays synchronous and offline, hard rule 1). Providers:
 - **web** (our own site): Google H5 Games Ads (Ad Placement API: `adConfig`, `adBreak`). Off until
   `CONFIG.ads.web.client` holds the AdSense publisher id (Eugene enters it; agents never do).
-- **crazygames** (`--portal crazygames` build): the CrazyGames SDK v3 only (its script was already in that page's head).
+- **crazygames** (`--portal crazygames` build): the CrazyGames SDK v3 only (its script was already in that page's head;
+  async since 22 Dec 2026, so a slow SDK never delays the game). `adsDisabled` hides the reward buttons for the session.
 - **none**: itch.io (the itch build carries no ad code at all), unknown hosts, switches off, a blocked or failing
   script. No reward buttons, no breaks, zero console errors; the game plays the same.
 - **fake** (preview only): `?ads=fake` (also `fake-quick`, `fake-nofill`, `fake-error`) on localhost or a Netlify deploy
