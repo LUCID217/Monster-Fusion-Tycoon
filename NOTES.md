@@ -5,6 +5,10 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 
+## Title lettering 2026-12-27 (`mft/lettering-2026-12-27`, from `72c38b0`)
+- The title screen shows the approved lettering (gold on violet, "Monster Fusion Tycoon"): `assets/ui/title.webp`, 1100 px, 61 KB, its own file beside the page, precached. The text title is gone; the words are in `#start`'s label. No save, balance or code change. Page 1,008 KiB as before.
+- Not run yet: the full `tools/check.sh` (only the title screen, worker, source scan, palette and shipped-build tests).
+
 ## CrazyGames copy 2026-12-27 (`mft/crazygames-2026-12-27`, from `9004331`)
 - The still-needed work of `mft/portal-2026-12-22` is in: SDK loads beside the game, `adsDisabled` hides the buttons, one rewarded request at a time, one mute owner (`holdMute`), a Basic Launch zip without ads, failed island paintings asked for again, big pictures kept by picture. Kept from main instead: an ad on screen is waited for however long it is, and only a real tap after the limit lets go. Dropped: the Ring-tour fight fix (the new Ring's tour ends before the fight starts).
 - CrazyGames zips: 925 of 1,500 files (1,475 before). The 128 px thumbnails are in 75 packs (`thumbs/*.bin`, js/art.js `thumbReady`), the same bytes; the 512 px file stands in if a pack fails.
