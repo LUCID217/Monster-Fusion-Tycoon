@@ -69,13 +69,14 @@ export const STORIES = {
   'wide-griffin': { ...story({ a: { element: 'ember', type: 'avian', cls: 'trickster', rarity: 'uncommon' }, b: { element: 'tide', type: 'wyrm', cls: 'guardian', rarity: 'uncommon' }, child: { element: 'tide', cls: 'brute', rarity: 'rare' } }), view: [1280, 720] },
   'wide-dragon': { ...story({ a: { element: 'stone', type: 'beast', cls: 'brute', rarity: 'uncommon' }, b: { element: 'ember', type: 'avian', cls: 'seer', rarity: 'uncommon' }, child: { element: 'stone', cls: 'trickster', rarity: 'rare' } }), view: [1280, 720] },
 };
-// Other wide takes for the store video: the overnight scenes on a wide screen, pressed with the arrows instead of swipes.
-const press = q => T => T.ev(q => { const n = document.querySelector(q); if (!n) throw new Error('nothing at ' + q); n.click(); }, q), W = { view: [1280, 720], toasts: false };
+// Other takes for the store videos: the overnight scenes, whole on the screen, with only the page's top and bottom bars put away. Wide ones use the arrows, not swipes.
+const press = q => T => T.ev(q => { const n = document.querySelector(q); if (!n) throw new Error('nothing at ' + q); n.click(); }, q), BARS = '#topbar, #tabs { opacity:0 !important; }', MAP = BARS + ' .wld-label, .wld-blv { opacity:0 !important; }';
+const X = { toasts: false, css: BARS }, W = { ...X, view: [1280, 720] };
 Object.assign(STORIES, {
   'wide-home': { ...SCENES.home, ...W, acts: [[900, 'collect all', press('#btn-collect')], ...[2900, 4100, 5300, 6500, 7700].map(t => [t, 'next island', press('#hm-next')])] },
-  'wide-world': { ...SCENES.world, ...W, cam: undefined },
+  'wide-world': { ...SCENES.world, ...W, css: MAP, cam: undefined, acts: [...SCENES.world.acts, [960, '', T => T.ev(() => { const v = document.querySelector('#wld-viewport').getBoundingClientRect(); window.scrollBy(0, v.y + v.height / 2 - innerHeight / 2); })]] },
   'wide-ring': { ...SCENES.ring, ...W },
-  'wide-bookturn': { ...SCENES.bookturn, ...W, acts: SCENES.bookturn.acts.filter(a => /^(Stone|Frost|Tide|Grove)$/.test(a[1])) },
+  'port-home': { ...SCENES.home, ...X }, 'port-ring': { ...SCENES.ring, ...X }, 'port-world': { ...SCENES.world, ...X, css: MAP, cam: undefined }, 'port-bookturn': { ...SCENES.bookturn, ...X },
 });
 /** Older takes with an egg in them get the same clean look; their Yay is pressed through the page because the button is hidden. */
 export const BOOK = CLEAN.replace('.den-result, .den-title, .den-plate, .den-tray, #topbar, #tabs', '#tab-none');      // the book keeps its own bars
