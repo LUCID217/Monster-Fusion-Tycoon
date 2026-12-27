@@ -15,9 +15,11 @@ t=tempfile.mkdtemp(); sh=lambda *c:subprocess.run(c,check=True)
 frames=[json.load(open(f'{a.parts}/{i}.json'))['frames'] for i in ids]; play=sum(frames)
 inp=sum([['-i',f'{a.parts}/{i}.mp4'] for i in ids],[])
 sh('ffmpeg','-v','error','-y',*inp,'-filter_complex',''.join(f'[{i}:v]' for i in range(len(ids)))+f'concat=n={len(ids)}:v=1,scale=1080:1920:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709[v]','-map','[v]','-c:v','libx264','-preset','veryfast','-crf','8','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',t+'/clean.mp4')
-SR=48000; tot=round((play/60+a.card)*SR); fx=np.zeros((tot,2),np.float32); at=0
+SR=48000; tot=round((play/60+a.card)*SR); fan=[]; fx=np.zeros((tot,2),np.float32); at=0
 for i,f in zip(ids,frames):
-    w=wave.open(f'{a.parts}/{i}.wav'); x=np.frombuffer(w.readframes(w.getnframes()),np.int16).reshape(-1,2)/32768.; o=round(at/60*SR); x=x[:tot-o]; fx[o:o+len(x)]+=x; at+=f
+    w=wave.open(f'{a.parts}/{i}.wav'); x=np.frombuffer(w.readframes(w.getnframes()),np.int16).reshape(-1,2)/32768.; o=round(at/60*SR); x=x[:tot-o]; fx[o:o+len(x)]+=x; fan+=[at/60+float(q) for q in open(f'{a.parts}/{i}.fanfare.txt').read().split()]; at+=f
+if fan:      # once, whole, at half its game level (.75), on the last payoff
+    x=np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-i',os.path.join(os.path.dirname(a.music),'reveal.mp3'),'-f','s16le','-ac','2','-ar',str(SR),'-']),np.int16).reshape(-1,2)/32768.*.375; o=round(fan[-1]*SR); x=x[:tot-o]; fx[o:o+len(x)]+=x
 m=np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-ss',str(MUSIC),'-i',a.music,'-f','s16le','-ac','2','-ar',str(SR),'-']),np.int16).reshape(-1,2)[:tot]/32768.; m=np.pad(m,((0,tot-len(m)),(0,0)))
 B=SR//100; MG=1.0     # rule for this game: one track all the way, the main theme; the game's own sounds sit on top, never above its peak
 env=lambda x:np.sqrt((x[:len(x)//B*B].reshape(-1,B,2)**2).mean((1,2)))

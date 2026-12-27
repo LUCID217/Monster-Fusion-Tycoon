@@ -22,11 +22,14 @@ export const CLEAN = `#hatch-title, #hatch .hatch-new, .hatch-prompt, #hatch-dot
   #hatch { background:none !important; backdrop-filter:none !important; } #hatch .hatch-card, #fusion-reveal .fr-card { background:none !important; border-color:transparent !important; box-shadow:none !important; backdrop-filter:none !important; }
   #hatch .show-card { width:330px !important; max-width:none !important; margin:0 auto !important; } #hatch .hatch-card { padding-left:0 !important; padding-right:0 !important; }
   #hatch .sc-shadow, #hatch .sc-edge, #hatch .sc-glare, #hatch .sc-glint { display:none !important; } #hatch .sc-face, #hatch .sc-window, #hatch .sc-tilt { background:none !important; border-color:transparent !important; box-shadow:none !important; } #hatch .sc-window::before, #hatch .sc-window::after, #hatch .sc-face::before, #hatch .sc-face::after, #hatch .show-card::before, #hatch .show-card::after { display:none !important; }
+  @keyframes alive { 50% { transform:translateY(-7px) scale(1.022); } } #hatch .sc-art, #fusion-reveal .fr-art { animation:alive 1.7s ease-in-out infinite; transform-origin:50% 90%; }
+  #fusion-reveal[data-phase="helix"] { background:none !important; } #fusion-reveal[data-phase="helix"]::before { opacity:0 !important; }
+  #tab-den, #tab-den .den-scene, #tab-den .den-live { overflow:visible !important; clip-path:none !important; contain:none !important; }
   #tab-shop, .den-result, .den-title, .den-plate, .den-tray, #topbar, #tabs { opacity:0 !important; }`;      // the pictures stand in the game's own sky, without the panels
 export const BEAT = 60 / 108 * 1000;
 export function story({ a, b, child, seed = 91 }) {
-  const t1 = 700 + 2 * BEAT, t2 = 4500 + 2 * BEAT, fuse = 8700, card = fuse + BEAT;
-  return { view: [432, 768], seed, ms: card + 2700, css: CLEAN,
+  const t1 = 700 + 2 * BEAT, t2 = 4500 + 2 * BEAT, fuse = 8700, card = fuse + 2 * BEAT;
+  return { view: [432, 768], seed, ms: card + 2000, css: CLEAN,
     prep: async T => { await keeper(T); await T.ev(async () => { const { S } = await import('/js/state.js'); window.__mftFusionReveal = true; S.resources.coins = 60000; (await import('/js/ui.js')).switchTab('shop'); }); await T.idle(400); await T.wait(1500); },
     end: T => T.ev(() => window.__tree), want: child, acts: [
       [200, 'buy first egg', buy(a.element, a)], tap(700), tap(700 + BEAT), tap(t1), [t1 + 1900, 'yay', yay],
@@ -36,7 +39,20 @@ export function story({ a, b, child, seed = 91 }) {
         for (let d = 20; d < 600 && !hit; d++) { S.counters.fusions = d; const c = F.computeChild(p, q, F.childSeedFor(p, q)); if (Object.entries(want).every(([k, v]) => c[k] === v)) hit = d; }
         const o = F.fusionOdds(p, q); window.__tree = { a: [p.name, p.rarity], b: [q.name, q.rarity], fusions: hit, rarityOdds: o.rarityOdds, elementOdds: F.childElementOdds(p, q, o) }; if (!hit) throw new Error('no such child ' + JSON.stringify(window.__tree));
         D.planPair(p.id, q.id); Ui.switchTab('den'); window.scrollTo(0, 0); return window.__tree; }, child)],
-      [fuse, 'Fuse', T => T.ev(() => document.querySelector('#btn-fuse').click())],
+      [fuse, 'Fuse', T => T.ev(ms => {
+        // The game swaps the chamber for a full-screen helix in one picture. Here its two helixes are joined into one that grows: the big one starts
+        // exactly where the small one stands, and the two parents are drawn into it. This move is staged for the film; the fusion is the game's own.
+        const box = q => document.querySelector(q).getBoundingClientRect(), was = box('#den-a .den-mon'), core = box('.den-core'), floor = box('.den-stage').bottom;
+        document.querySelector('#btn-fuse').click();
+        const sc = document.querySelector('.den-scene'); sc.style.transform = `translateY(${floor - box('.den-stage').bottom}px)`; const dy = was.y - box('#den-a .den-mon').y;   // the waiting screen lays the chamber out lower: keep it where it was
+        const go = (el, k, o = {}) => el.animate(k, { duration: ms, fill: 'both', ...o }), cv = document.querySelector('#fusion-reveal .fr-canvas'), W = innerWidth, H = innerHeight;
+        const cx = core.x + core.width / 2, cy = core.y + core.height / 2, s0 = core.height * .89 / (H * .8 * .89), at = (x, y, s, n = 1) => `translate(${x - W / 2}px, ${y - H * .48}px) scale(${s * n}, ${s})`, n0 = Math.min(core.width * .31, core.height * .89 * .19) / (H * .8 * .89 * .19) / s0;   // n: the small one is a little slimmer
+        cv.style.transformOrigin = '50% 48%';
+        go(cv, [{ transform: at(cx, cy, s0, n0), filter: 'brightness(1)' }, { transform: at(cx, cy + 10, s0 * 1.2, (n0 + 1) / 2), filter: 'brightness(1.05)', offset: .35, easing: 'ease-in' }, { transform: at(W / 2, H * .47, 1.12), filter: 'brightness(1.55)' }]);
+        document.querySelector('.fusion-helix-mini').style.display = 'none';
+        for (const [q, d] of [['#den-a .den-mon', 1], ['#den-b .den-mon', -1]]) { const m = document.querySelector(q), b = box(q), x = cx - b.x - b.width / 2, y = cy - b.y - b.height / 2 + 20 - dy; m.style.setProperty('opacity', '1');
+          go(m, [{ transform: `translate(0px, ${dy}px)`, opacity: 1, filter: 'brightness(1)' }, { transform: `translate(${-7 * d}px, ${dy + 3}px) scale(1.03)`, opacity: 1, filter: 'brightness(1.08)', offset: .2, easing: 'cubic-bezier(.5,0,.8,.5)' }, { transform: `translate(${x * .78}px, ${dy + y * .7}px) scale(.72) rotate(${9 * d}deg)`, opacity: 1, filter: 'brightness(1.6)', offset: .62 }, { transform: `translate(${x}px, ${dy + y}px) scale(.3) rotate(${16 * d}deg)`, opacity: 0, filter: 'brightness(2.4)', offset: .8 }, { transform: `translate(${x}px, ${dy + y}px) scale(.3)`, opacity: 0, filter: 'brightness(2.4)' }]); }
+      }, 2 * BEAT)],
       [card, 'fusion done', T => T.ev(async () => { const { S } = await import('/js/state.js'), F = await import('/js/fusion.js'), Cr = await import('/js/creature.js'), D = await import('/js/ui_den.js');
         S.pendingFusion.resolveAt = Date.now(); const c = F.tryResolveFusion(), isNew = S.discovered[Cr.speciesSignature(c)]?.count === 1; D.onFusionResolved(c, isNew); return { name: Cr.displayName(c), rarity: c.rarity, element: c.element, cls: c.cls, isNew }; })]] };
 }
@@ -49,7 +65,17 @@ export const STORIES = {
   'story-dragon': story({ a: { element: 'stone', type: 'beast', cls: 'brute', rarity: 'uncommon' }, b: { element: 'ember', type: 'avian', cls: 'seer', rarity: 'uncommon' }, child: { element: 'stone', cls: 'trickster', rarity: 'rare' } }),
   // blue + green: a blue bird and a mossy foal make a flower pegasus
   'story-pegasus': story({ a: { element: 'tide', type: 'avian', cls: 'seer', rarity: 'uncommon' }, b: { element: 'grove', type: 'crawler', cls: 'brute', rarity: 'uncommon' }, child: { element: 'grove', cls: 'trickster', rarity: 'rare' } }),
+  // the griffin story again on a wide screen, for the store video
+  'wide-griffin': { ...story({ a: { element: 'ember', type: 'avian', cls: 'trickster', rarity: 'uncommon' }, b: { element: 'tide', type: 'wyrm', cls: 'guardian', rarity: 'uncommon' }, child: { element: 'tide', cls: 'brute', rarity: 'rare' } }), view: [1280, 720] },
 };
+// Other wide takes for the store video: the overnight scenes on a wide screen, pressed with the arrows instead of swipes.
+const press = q => T => T.ev(q => { const n = document.querySelector(q); if (!n) throw new Error('nothing at ' + q); n.click(); }, q), W = { view: [1280, 720], toasts: false };
+Object.assign(STORIES, {
+  'wide-home': { ...SCENES.home, ...W, acts: [[900, 'collect all', press('#btn-collect')], ...[2900, 4100, 5300, 6500, 7700].map(t => [t, 'next island', press('#hm-next')])] },
+  'wide-world': { ...SCENES.world, ...W, cam: undefined },
+  'wide-ring': { ...SCENES.ring, ...W },
+  'wide-bookturn': { ...SCENES.bookturn, ...W, acts: SCENES.bookturn.acts.filter(a => /^(Stone|Frost|Tide|Grove)$/.test(a[1])) },
+});
 /** Older takes with an egg in them get the same clean look; their Yay is pressed through the page because the button is hidden. */
 export const BOOK = CLEAN.replace('.den-result, .den-title, .den-plate, .den-tray, #topbar, #tabs', '#tab-none');      // the book keeps its own bars
 export const clean = (scene, css = CLEAN) => ({ ...scene, toasts: false, css, acts: scene.acts.map(([at, l, fn]) => l === 'yay' ? [at, l, yay] : [at, l, fn]) });

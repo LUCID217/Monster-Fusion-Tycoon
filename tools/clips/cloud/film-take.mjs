@@ -55,7 +55,7 @@ const server = createServer(async (req, rs) => {
   rs.writeHead(200, { 'content-type': MIME[extname(p)] || 'application/octet-stream' }); rs.end(await readFile(p));
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const ORIGIN = `http://127.0.0.1:${server.address().port}`, DSF = 1080 / VW * SCALE;
+const ORIGIN = `http://127.0.0.1:${server.address().port}`, DSF = (VW > VH ? 1920 : 1080) / VW * SCALE;
 let code = 1, browser;
 try {
   browser = await chromium.launch(launchOpts([`--force-device-scale-factor=${DSF}`, '--autoplay-policy=no-user-gesture-required']));
@@ -89,7 +89,7 @@ try {
   const ext = process.argv.includes('--jpg') ? 'jpg' : 'png'; let taken = 0, tf = Date.now();
   const grab = async (file, [x, y, w, h], outW) => { const r = await cdp.send('Page.captureScreenshot', { format: ext === 'jpg' ? 'jpeg' : 'png', ...(ext === 'jpg' ? { quality: 92 } : {}), optimizeForSpeed: true, clip: { x, y, width: w, height: h, scale: outW / w / DSF } }); const b = Buffer.from(r.data, 'base64'); await writeFile(file, b); taken++; return createHash('sha1').update(b).digest('hex').slice(0, 12); };
   for (let i = 0; i < N; i++) {
-    while (acts.length && acts[0][0] <= i * 1000 / 60 + 0.01) { const [, label, fn] = acts.shift(), r = await fn(T); if (label) log.push([+(i / 60).toFixed(3), label, r ?? null]); if (label || r === 'up') { await ev(() => window.__clock.hold()); await settle(); } }
+    while (acts.length && acts[0][0] <= i * 1000 / 60 + 0.5) { const [, label, fn] = acts.shift(), r = await fn(T); if (label) log.push([+(i / 60).toFixed(3), label, r ?? null]); if (label || r === 'up') { await ev(() => window.__clock.hold()); await settle(); } }
     await step();
     if (probe?.some(t => fr(t) === i)) (res.boxes ||= {})[(i / 60).toFixed(2)] = await ev(() => Object.fromEntries(['#hatch-egg', '#hatch .sc-window', '#den-a .den-mon', '#den-b .den-mon', '.fr-card', '.fr-pic', '.fr-card h2'].map(q => { const b = document.querySelector(q)?.getBoundingClientRect(); return [q, b && b.width ? [b.x, b.y, b.width, b.height].map(Math.round) : null]; }).filter(x => x[1])));
     for (const s of shots) if (i >= s.a && i < s.b) {

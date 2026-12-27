@@ -30,10 +30,10 @@ def piece(s):
     T=json.load(open(os.path.join(a.takes,s['take'],'take.json')))
     if not T.get('ok'): print('take not ok',s['take']); sys.exit(2)
     vw,vh=T['view']; A,B=fr(s['a']),fr(s['b']); R=None if s.get('split') else rect(s['cam'],vw,vh)
-    hit=[q for q in T['shots'] if q['a']<=A and q['b']>=B and (q['rect']=='split' if R is None else q['rect']!='split' and q['rect'][0]<=R[0]+1 and q['rect'][1]<=R[1]+1 and q['rect'][0]+q['rect'][2]>=R[0]+R[2]-1 and q['rect'][1]+q['rect'][3]>=R[1]+R[3]-1)]
+    hit=[q for q in T['shots'] if q['a']<=A and q['b']>=B-12 and (q['rect']=='split' if R is None else q['rect']!='split' and q['rect'][0]<=R[0]+1 and q['rect'][1]<=R[1]+1 and q['rect'][0]+q['rect'][2]>=R[0]+R[2]-1 and q['rect'][1]+q['rect'][3]>=R[1]+R[3]-1)]
     if not hit: print('not filmed:',a.part,s['take'],s['a'],s['b']); sys.exit(2)
     if R: R=hit[0]['rect']
-    F0=A-hit[0]['a']
+    F0=A-hit[0]['a']; last=hit[0]['b']-hit[0]['a']-1      # a piece may hold its last picture for up to 12 more while it slides away
     D=os.path.join(a.takes,s['take'],'shots',hit[0]['key']); ext=T['ext']
     for i in range(B-A):
         t=i/60; L=(B-A-i)/60
@@ -42,14 +42,14 @@ def piece(s):
             inn=(1-o3(t/.36)) if rush else (1-o3(t/.45))*.55; go=max(0,1-L/.18)**2
             z=1.0+.30*inn+.10*t+.24*go; im=Image.new('RGB',(W,H)); hh=H//2
             for j,q in enumerate('ab'):
-                src=Image.open(f'{D}/{i+F0:04d}{q}.{ext}').convert('RGB'); w=src.width*152/190/z; h=w*hh/W; sx=(1 if j==0 else -1)*(22*inn-7*go)*src.width/190
+                src=Image.open(f'{D}/{min(i+F0,last):04d}{q}.{ext}').convert('RGB'); w=src.width*152/190/z; h=w*hh/W; sx=(1 if j==0 else -1)*(22*inn-7*go)*src.width/190
                 x=min(src.width-w,max(0,(src.width-w)/2+sx)); y=min(src.height-h,max(0,(src.height-h)/2))
                 im.paste(src.resize((W,hh),Image.LANCZOS,box=(x,y,x+w,y+h)),(0,j*hh))
             dd=ImageDraw.Draw(im); dd.rectangle((0,hh-round(5*K),W,hh+round(5*K)),fill=(255,214,102)); pp=plus
             if go>0: q=round(plus.width*(1+.5*go)); pp=plus.resize((q,q),Image.LANCZOS)
             im.paste(pp,((W-pp.width)//2,hh-pp.height//2),pp); x=np.asarray(im)
         else:
-            cx,cy,cw=cam_at(s['cam'],t); src=Image.open(f'{D}/{i+F0:04d}.{ext}').convert('RGB'); k=src.width/R[2]; cw=min(cw,R[2],R[3]*9/16); ch=cw*16/9
+            cx,cy,cw=cam_at(s['cam'],t); src=Image.open(f'{D}/{min(i+F0,last):04d}.{ext}').convert('RGB'); k=src.width/R[2]; cw=min(cw,R[2],R[3]*9/16); ch=cw*16/9
             bx=min(R[2]-cw,max(0,cx-cw/2-R[0]))*k; by=min(R[3]-ch,max(0,cy-ch/2-R[1]))*k
             top=by/k+R[1]; x=np.asarray(src.resize((W,H),Image.LANCZOS,box=(bx,by,min(src.width,bx+cw*k),min(src.height,by+ch*k))))
             if s.get('shade'): m=shade(round(((s['shade']+4)-top)/ch*H)); x=(x*(1-m)+NAVY*m+.5).astype(np.uint8)
@@ -62,9 +62,10 @@ def joined():
         for i,x in enumerate(g):
             if i<d:      # shared frames: the old picture slides out to the left as the new one pushes in, or melts into it
                 u=(i+.5)/d; e=u*u*u*(u*(6*u-15)+10); o=old[i]
+                if s['in'].get('soft'): es=lambda v:1-(1-min(1,v)**1.7)**2.7; e=es(u); du=es(u+1/d)-e
                 if s['in']['type']=='slide':
                     q=round(e*W); x=np.concatenate([o,x],1)[:,q:q+W]
-                    v=min(W//14,round(30*u*u*(1-u)*(1-u)/d*W*.5))      # a little motion blur, as a real pan has
+                    v=min(W//14,round((du if s['in'].get('soft') else 30*u*u*(1-u)*(1-u)/d)*W*.5))      # a little motion blur, as a real pan has
                     if v>3:
                         c=np.cumsum(np.pad(x,((0,0),(v//2+1,v-v//2-1),(0,0)),'edge').astype(np.uint32),1); x=((c[:,v:]-c[:,:-v])//v).astype(np.uint8); x=np.pad(x,((0,0),(0,W-x.shape[1]),(0,0)),'edge') if x.shape[1]<W else x[:,:W]
                 else: x=(o*(1-e)+x*e+.5).astype(np.uint8)

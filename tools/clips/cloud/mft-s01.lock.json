@@ -1,0 +1,251 @@
+{
+ "clip": "mft-s01, the two-egg griffin. Approved by Eugene 27 Dec 2026: the Monster Fusion style. Do not change these values; make a new story instead.",
+ "game_commit": "18f4e079584d06e91f1b5c25904601df0d74afb6",
+ "take": "story-griffin (story.mjs), page 432x768, seed 91, start instant 1798113600000",
+ "eggs_and_child": [
+  [
+   0.2,
+   "buy first egg",
+   {
+    "k": 81,
+    "name": "Flarelark Trickster",
+    "rarity": "uncommon",
+    "seed": 1905592185
+   }
+  ],
+  [
+   4.1,
+   "buy second egg",
+   {
+    "k": 100,
+    "name": "Tidepurr Guardian",
+    "rarity": "uncommon",
+    "seed": 2478762632
+   }
+  ],
+  [
+   7.3,
+   "both to the chamber",
+   {
+    "a": [
+     "Flarelark Trickster",
+     "uncommon"
+    ],
+    "b": [
+     "Tidepurr Guardian",
+     "uncommon"
+    ],
+    "fusions": 37,
+    "rarityOdds": {
+     "epic": 0.04,
+     "rare": 0.33,
+     "uncommon": 0.5799999999999998,
+     "common": 0.05
+    },
+    "elementOdds": {
+     "tide": 0.33999999999999997,
+     "ember": 0.33999999999999997,
+     "stone": 0.10666666666666667,
+     "frost": 0.10666666666666667,
+     "grove": 0.10666666666666667
+    }
+   }
+  ],
+  [
+   9.817,
+   "fusion done",
+   {
+    "name": "Griffkit Brute",
+    "rarity": "rare",
+    "element": "tide",
+    "cls": "brute",
+    "isNew": true
+   }
+  ]
+ ],
+ "camera_and_joins": {
+  "sEggA": [
+   {
+    "a": 0.7,
+    "b": 3.066666666666667,
+    "cam": [
+     [
+      0,
+      216,
+      405,
+      326
+     ],
+     [
+      1.1,
+      216,
+      405,
+      296
+     ],
+     [
+      1.25,
+      216,
+      406,
+      346
+     ],
+     [
+      1.7,
+      216,
+      406,
+      340
+     ],
+     [
+      2.367,
+      216,
+      402,
+      306
+     ]
+    ]
+   }
+  ],
+  "sEggBslide": [
+   {
+    "a": 4.35,
+    "b": 7.0833,
+    "cam": [
+     [
+      0,
+      216,
+      405,
+      326
+     ],
+     [
+      1.25,
+      216,
+      405,
+      296
+     ],
+     [
+      1.4,
+      216,
+      406,
+      346
+     ],
+     [
+      1.85,
+      216,
+      406,
+      340
+     ],
+     [
+      2.733,
+      216,
+      404,
+      308
+     ]
+    ],
+    "in": {
+     "type": "slide",
+     "d": 0.3
+    }
+   }
+  ],
+  "sChild": [
+   {
+    "a": 9.8167,
+    "b": 11.4833,
+    "cam": [
+     [
+      0,
+      216,
+      384,
+      432
+     ],
+     [
+      0.14,
+      216,
+      424,
+      388
+     ],
+     [
+      1.667,
+      216,
+      418,
+      318
+     ]
+    ]
+   }
+  ],
+  "sPairslide": [
+   {
+    "a": 8.05,
+    "b": 9.8167,
+    "cam": [
+     [
+      0,
+      216,
+      392,
+      414
+     ],
+     [
+      0.85,
+      216,
+      390,
+      384
+     ],
+     [
+      1.7667,
+      216,
+      378,
+      330
+     ]
+    ],
+    "in": {
+     "type": "slide",
+     "d": 0.45,
+     "soft": true
+    }
+   }
+  ]
+ },
+ "beat_sheet_s": {
+  "0.00": "red egg already cracked and moving, hook words on",
+  "0.57": "tap, crack",
+  "1.12": "RED burst, full band enters",
+  "1.50": "fire bird alone, breathing",
+  "2.07": "slide (0.30 s) to a blue egg",
+  "2.78": "tap, crack",
+  "3.33": "BLUE burst",
+  "3.72": "tiger cub alone, breathing",
+  "4.35": "soft slide (0.45 s): both together on opposite sides",
+  "5.00": "helix lights up; both are drawn in; it grows and brightens without a break",
+  "6.12": "the child bursts in, on the tune's leap",
+  "7.78": "poster card",
+  "10.11": "end, on the home chord"
+ },
+ "music": {
+  "file": "assets/music/theme.mp3",
+  "sha256": "e8dbfc8f49e75146",
+  "from_s": 16.92,
+  "beats_a_minute": 108,
+  "fanfare": "reveal.mp3 once, whole, half its game level, on the child",
+  "loudness": "-14 LUFS, one steady gain"
+ },
+ "words": "Red egg + blue egg = ?",
+ "card_s": 2.33,
+ "frames": {
+  "play": 467,
+  "card": 140
+ },
+ "files_sha256": {
+  "story.mjs": "3b0d142e123e99e3",
+  "parts.json": "2170c92a10310012",
+  "plan.mjs": "d6a529fa7fb26035",
+  "film-take.mjs": "6ee1513c9741a66d",
+  "clock-fixed.js": "2853e885272ef8fb",
+  "sound-log.js": "41babe9b0ac5f791",
+  "sound.mjs": "023d2f55e52e1271",
+  "build_part.py": "10c876c9daa08310",
+  "assemble.py": "7f7299deed57ea9b"
+ },
+ "rebuild": [
+  "node film-take.mjs --take story-griffin --www GAME --out TAKES/story-griffin",
+  "python3 build_part.py --part mft-story-01-griffin --takes TAKES --out PARTS",
+  "node sound.mjs --takes TAKES --www GAME --out PARTS --only mft-story-01-griffin",
+  "python3 assemble.py --story mft-s01 --parts PARTS --cta ../cta/cta.py --music GAME/assets/music/theme.mp3 --out OUT"
+ ]
+}
