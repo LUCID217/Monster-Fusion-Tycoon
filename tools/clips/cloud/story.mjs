@@ -23,7 +23,7 @@ export const CLEAN = `#hatch-title, #hatch .hatch-new, .hatch-prompt, #hatch-dot
   #hatch .show-card { width:330px !important; max-width:none !important; margin:0 auto !important; } #hatch .hatch-card { padding-left:0 !important; padding-right:0 !important; }
   #hatch .sc-shadow, #hatch .sc-edge, #hatch .sc-glare, #hatch .sc-glint { display:none !important; } #hatch .sc-face, #hatch .sc-window, #hatch .sc-tilt { background:none !important; border-color:transparent !important; box-shadow:none !important; } #hatch .sc-window::before, #hatch .sc-window::after, #hatch .sc-face::before, #hatch .sc-face::after, #hatch .show-card::before, #hatch .show-card::after { display:none !important; }
   @keyframes alive { 50% { transform:translateY(-7px) scale(1.022); } } #hatch .sc-art, #fusion-reveal .fr-art { animation:alive 1.7s ease-in-out infinite; transform-origin:50% 90%; }
-  #fusion-reveal[data-phase="helix"] { background:none !important; } #fusion-reveal[data-phase="helix"]::before { opacity:0 !important; }
+  #fusion-reveal[data-phase="helix"]::after { display:none !important; } #fusion-reveal[data-phase="helix"] { background:none !important; } #fusion-reveal[data-phase="helix"]::before { opacity:0 !important; }
   #tab-den, #tab-den .den-scene, #tab-den .den-live { overflow:visible !important; clip-path:none !important; contain:none !important; }
   #tab-shop, .den-result, .den-title, .den-plate, .den-tray, #topbar, #tabs { opacity:0 !important; }`;      // the pictures stand in the game's own sky, without the panels
 export const BEAT = 60 / 108 * 1000;
@@ -67,6 +67,7 @@ export const STORIES = {
   'story-pegasus': story({ a: { element: 'tide', type: 'avian', cls: 'seer', rarity: 'uncommon' }, b: { element: 'grove', type: 'crawler', cls: 'brute', rarity: 'uncommon' }, child: { element: 'grove', cls: 'trickster', rarity: 'rare' } }),
   // the griffin story again on a wide screen, for the store video
   'wide-griffin': { ...story({ a: { element: 'ember', type: 'avian', cls: 'trickster', rarity: 'uncommon' }, b: { element: 'tide', type: 'wyrm', cls: 'guardian', rarity: 'uncommon' }, child: { element: 'tide', cls: 'brute', rarity: 'rare' } }), view: [1280, 720] },
+  'wide-dragon': { ...story({ a: { element: 'stone', type: 'beast', cls: 'brute', rarity: 'uncommon' }, b: { element: 'ember', type: 'avian', cls: 'seer', rarity: 'uncommon' }, child: { element: 'stone', cls: 'trickster', rarity: 'rare' } }), view: [1280, 720] },
 };
 // Other wide takes for the store video: the overnight scenes on a wide screen, pressed with the arrows instead of swipes.
 const press = q => T => T.ev(q => { const n = document.querySelector(q); if (!n) throw new Error('nothing at ' + q); n.click(); }, q), W = { view: [1280, 720], toasts: false };

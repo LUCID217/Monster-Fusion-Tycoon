@@ -95,7 +95,7 @@ grep -q ' 42$' "$R/state/fails" && { echo "a browser left the NVIDIA card" > "$R
 
 # ── 4. cut the parts and their sound ──
 mark cut; WIDTH=$(python3 -c "print(round(1080*$SCALE/2)*2)"); BAD=0
-readarray -t IDS < <(node --input-type=module -e "import('$CLOUD/plan.mjs').then(m => { const t = '$TAKES'.split(','); for (const p of m.parts) if (p.segs.every(s => t.includes(s.take))) console.log(p.id); })")
+readarray -t IDS < <(node --input-type=module -e "import('$CLOUD/plan.mjs').then(m => { const t = '$TAKES'.split(','); for (const p of m.parts) if (!p.id.includes('store') && (p.segs.every(s => t.includes(s.take)))) console.log(p.id); })")
 cut() { timeout 300 python3 "$CLOUD/build_part.py" --part "$1" --takes "$W/takes" --out "$R/parts" --width "$WIDTH" > "$R/logs/part-$1.log" 2>&1; local rc=$?; tail -1 "$R/logs/part-$1.log"; [ $rc = 0 ] || echo "$1 $rc" >> "$R/state/part-fails"; }
 run cut $K "${IDS[@]}"
 mark sound; timeout 300 node "$CLOUD/sound.mjs" --takes "$W/takes" --www "$W/www" --out "$R/parts" > "$R/logs/sound.log" 2>&1 || echo "sound failed" >> "$R/state/part-fails"; tail -1 "$R/logs/sound.log"

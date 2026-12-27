@@ -87,16 +87,17 @@ try {
   const t0 = await ev(() => performance.now()), cdp = await ctx.newCDPSession(page), acts = [...scene.acts].sort((p, q) => p[0] - q[0]), log = [], hashes = {};
   for (const s of shots) { mkdirSync(join(OUT, 'shots', s.key), { recursive: true }); hashes[s.key] = []; }
   const ext = process.argv.includes('--jpg') ? 'jpg' : 'png'; let taken = 0, tf = Date.now();
-  const grab = async (file, [x, y, w, h], outW) => { const r = await cdp.send('Page.captureScreenshot', { format: ext === 'jpg' ? 'jpeg' : 'png', ...(ext === 'jpg' ? { quality: 92 } : {}), optimizeForSpeed: true, clip: { x, y, width: w, height: h, scale: outW / w / DSF } }); const b = Buffer.from(r.data, 'base64'); await writeFile(file, b); taken++; return createHash('sha1').update(b).digest('hex').slice(0, 12); };
+  const grab = async (file, [x, y, w, h], outW) => { const r = await cdp.send('Page.captureScreenshot', { format: ext === 'jpg' ? 'jpeg' : 'png', ...(ext === 'jpg' ? { quality: 92 } : {}), optimizeForSpeed: true, clip: { x, y: y + top, width: w, height: h, scale: outW / w / DSF } }); const b = Buffer.from(r.data, 'base64'); await writeFile(file, b); taken++; return createHash('sha1').update(b).digest('hex').slice(0, 12); };
+  let top = 0;
   for (let i = 0; i < N; i++) {
     while (acts.length && acts[0][0] <= i * 1000 / 60 + 0.5) { const [, label, fn] = acts.shift(), r = await fn(T); if (label) log.push([+(i / 60).toFixed(3), label, r ?? null]); if (label || r === 'up') { await ev(() => window.__clock.hold()); await settle(); } }
-    await step();
+    await step(); if (shots.some(s => i === s.a)) top = await ev(() => scrollY);      // the picture is taken from the top of the page, not of the window
     if (probe?.some(t => fr(t) === i)) (res.boxes ||= {})[(i / 60).toFixed(2)] = await ev(() => Object.fromEntries(['#hatch-egg', '#hatch .sc-window', '#den-a .den-mon', '#den-b .den-mon', '.fr-card', '.fr-pic', '.fr-card h2'].map(q => { const b = document.querySelector(q)?.getBoundingClientRect(); return [q, b && b.width ? [b.x, b.y, b.width, b.height].map(Math.round) : null]; }).filter(x => x[1])));
     for (const s of shots) if (i >= s.a && i < s.b) {
       const f = join(OUT, 'shots', s.key, String(i - s.a).padStart(4, '0'));
       // drawn 1.15x finer than the finished picture at the closest point of the move, so the move never has to enlarge it
       if (s.rect === 'split') hashes[s.key].push(await grab(f + 'a.' + ext, [Math.max(0, mon[0][0] - 95), mon[0][1] - 84, 190, 169], 1440 * SCALE) + await grab(f + 'b.' + ext, [Math.min(VW - 190, mon[1][0] - 95), mon[1][1] - 84, 190, 169], 1440 * SCALE));
-      else hashes[s.key].push(await grab(f + '.' + ext, s.rect, Math.round(s.rect[2] / s.px * 1080 * 1.15 * SCALE)));
+      else hashes[s.key].push(await grab(f + '.' + ext, s.rect, Math.round(s.rect[2] / s.px * (s.base || 1080) * 1.15 * SCALE)));
     }
   }
   res.ms_per_picture = Math.round((Date.now() - tf) / taken); res.pictures = taken; res.end = scene.end ? await scene.end(T) : null; res.log = log; res.errors = errors; res.unsettled = unsettled;

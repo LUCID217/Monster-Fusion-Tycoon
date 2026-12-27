@@ -5,11 +5,12 @@ import argparse,json,os,subprocess,sys,math
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
 p=argparse.ArgumentParser(); p.add_argument('--part',required=True); p.add_argument('--takes',required=True); p.add_argument('--out',required=True); p.add_argument('--width',type=int,default=1080); p.add_argument('--crf',default='12'); a=p.parse_args()
-HERE=os.path.dirname(os.path.abspath(__file__)); W=a.width; H=W*16//9; K=W/1080
+HERE=os.path.dirname(os.path.abspath(__file__))
 plan=json.loads(subprocess.check_output(['node','--input-type=module','-e',f"import('{HERE}/plan.mjs').then(m=>console.log(JSON.stringify(m.parts.find(p=>p.id==='{a.part}')))) "]))
+AR=plan.get('ar',16/9); W=a.width if AR>=1 else round(a.width*8/9)*2; H=round(W*AR/2)*2; K=W/1080
 fr=lambda t:int(math.floor(t*60+.5))
 def rect(cam,vw,vh):
-    x0=min(c[1]-c[3]/2 for c in cam);x1=max(c[1]+c[3]/2 for c in cam);y0=min(c[2]-c[3]*8/9 for c in cam);y1=max(c[2]+c[3]*8/9 for c in cam)
+    x0=min(c[1]-c[3]/2 for c in cam);x1=max(c[1]+c[3]/2 for c in cam);y0=min(c[2]-c[3]*AR/2 for c in cam);y1=max(c[2]+c[3]*AR/2 for c in cam)
     x0=max(0,math.floor(x0));y0=max(0,math.floor(y0));x1=min(vw,math.ceil(x1));y1=min(vh,math.ceil(y1)); return [x0,y0,x1-x0,y1-y0]
 def cam_at(c,t):
     k=0
@@ -49,7 +50,7 @@ def piece(s):
             if go>0: q=round(plus.width*(1+.5*go)); pp=plus.resize((q,q),Image.LANCZOS)
             im.paste(pp,((W-pp.width)//2,hh-pp.height//2),pp); x=np.asarray(im)
         else:
-            cx,cy,cw=cam_at(s['cam'],t); src=Image.open(f'{D}/{min(i+F0,last):04d}.{ext}').convert('RGB'); k=src.width/R[2]; cw=min(cw,R[2],R[3]*9/16); ch=cw*16/9
+            cx,cy,cw=cam_at(s['cam'],t); src=Image.open(f'{D}/{min(i+F0,last):04d}.{ext}').convert('RGB'); k=src.width/R[2]; cw=min(cw,R[2],R[3]/AR); ch=cw*AR
             bx=min(R[2]-cw,max(0,cx-cw/2-R[0]))*k; by=min(R[3]-ch,max(0,cy-ch/2-R[1]))*k
             top=by/k+R[1]; x=np.asarray(src.resize((W,H),Image.LANCZOS,box=(bx,by,min(src.width,bx+cw*k),min(src.height,by+ch*k))))
             if s.get('shade'): m=shade(round(((s['shade']+4)-top)/ch*H)); x=(x*(1-m)+NAVY*m+.5).astype(np.uint8)
@@ -73,7 +74,7 @@ def joined():
             else: yield x; n0+=1
         old=tail
 for x in joined():
-    g=np.asarray(Image.fromarray(x).resize((135,240),Image.BOX).convert('L'),np.float32)
+    g=np.asarray(Image.fromarray(x).resize((135,240) if AR>=1 else (240,135),Image.BOX).convert('L'),np.float32)
     if prev is not None: mv.append(float(np.abs(g-prev).mean())); same+=mv[-1]==0
     else: mv.append(0.)
     prev=g; li.append(float(g.mean())); enc.stdin.write(x.tobytes()); n+=1
