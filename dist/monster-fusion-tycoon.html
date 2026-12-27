@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="mft-build" content="b9c1b1a6fb">
+<meta name="mft-build" content="09e584b860">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Fusion Tycoon</title>
 <!-- Inline favicon: the app icon (assets/app/icon-192.png at 32 px), inline so no fetch and no favicon.ico 404. -->
@@ -1917,7 +1917,8 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 
 /* The title screen. */
 #start { position:fixed; inset:0; z-index:9000; display:flex; flex-direction:column; align-items:center; justify-content:space-between; overflow:hidden; cursor:pointer; outline:none; text-align:center;
-  padding:calc(15vh + env(safe-area-inset-top)) 16px calc(13vh + env(safe-area-inset-bottom)); background:#0a1b4e var(--tw-meadow) center /cover no-repeat; transition:opacity .6s ease, transform .6s ease; -webkit-tap-highlight-color:transparent; }
+  /* The title starts under the painting's moon: its foot is 23.2% down the picture, which covers the screen centred. */
+  padding:calc(max(15vh, 52vh - max(26.8vh, 47.6vw)) + env(safe-area-inset-top)) 16px calc(13vh + env(safe-area-inset-bottom)); background:#0a1b4e var(--tw-meadow) center /cover no-repeat; transition:opacity .6s ease, transform .6s ease; -webkit-tap-highlight-color:transparent; }
 #start.gone { opacity:0; transform:scale(1.06); pointer-events:none; }
 /* The game's own lettering (27 Dec 2026), 1100 px wide; the words are in #start's label. */
 .st-title { position:relative; width:min(92vw,560px,120vh); aspect-ratio:1100 / 296; background:url(assets/ui/title.webp?v=bc65fd36) center /contain no-repeat; }

@@ -6,7 +6,8 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 ## Title lettering 2026-12-27 (`mft/lettering-2026-12-27`, from `72c38b0`)
-- The title screen shows the approved lettering (gold on violet, "Monster Fusion Tycoon"): `assets/ui/title.webp`, 1100 px, 61 KB, its own file beside the page, precached. The text title is gone; the words are in `#start`'s label. No save, balance or code change. Page 1,008 KiB as before.
+- The title screen shows the approved lettering (gold on violet, "Monster Fusion Tycoon"): `assets/ui/title.webp`, 1100 px, 61 KB, its own file beside the page, precached. The text title is gone; the words are in `#start`'s label. No save, balance or code change. Page 1,009 KiB.
+- The title starts under the painting's moon at every screen shape (the padding on `#start` follows the picture's scaling).
 - Not run yet: the full `tools/check.sh` (only the title screen, worker, source scan, palette and shipped-build tests).
 
 ## CrazyGames copy 2026-12-27 (`mft/crazygames-2026-12-27`, from `9004331`)
