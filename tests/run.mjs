@@ -8834,6 +8834,27 @@ const listLook = page => page.evaluate(() => {
   };
 });
 
+await test('28 Dec sluggish: Collect and a redraw keep the reserve cards already on the page; a changed creature redraws them; a waiting picture off screen never animates', async () => {
+  const { page, ctx, errors, ids } = await listCardsPage(390, 844);
+  const s = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'), { renderActiveTab } = await import('/js/ui.js');
+    const cards = () => [...document.querySelectorAll('#reserve-grid .creature-card')], r = {};
+    const first = cards(); renderActiveTab(); const again = cards();
+    r.count = first.length; r.kept = again.length === first.length && again.every((c, i) => c === first[i]);
+    const c = Object.values(S.creatures).find(x => x.habitatId === null); c.nickname = 'Zed'; c.name = 'Zed'; c.level = (c.level || 1) + 3; renderActiveTab();
+    r.redrawn = cards().length === first.length && cards()[0] !== first[0];
+    delete S.creatures[c.id]; renderActiveTab(); r.gone = cards().length === first.length - 1;
+    const box = document.createElement('div'); box.className = 'art art-loading'; box.dataset.artState = 'waiting'; document.body.append(box);
+    r.off = getComputedStyle(box).animationName; box.dataset.artState = 'shown'; r.on = getComputedStyle(box).animationName; box.remove();
+    return r;
+  });
+  assert(s.count > 1 && s.kept, `the same cards stay when nothing changed: ${JSON.stringify(s)}`);
+  assert(s.redrawn && s.gone, `a changed or removed creature redraws them: ${JSON.stringify(s)}`);
+  assert(s.off === 'none' && /artshimmer/.test(s.on), `the shimmer runs only on screen: ${JSON.stringify(s)}`);
+  await page.click('#reserve-grid .creature-card:last-child'); await page.waitForSelector('#move-select');
+  assert(!errors.length, errors.join('; ')); await ctx.close();
+});
+
 await test('brief 102: the menagerie shows a list card per creature (name with ellipsis, element frame, rarity, net), still (no tilt, glare, foil or glint; rarity in the rim metal); a tap opens that creature; at 390 px as many per row as the old tiles or one fewer; the switch off (or cards off) gives the old tiles', async () => {
   const { page, ctx, errors, ids } = await listCardsPage(390, 844);
   const on = await listLook(page);

@@ -185,3 +185,7 @@ His Grok effect catalogues of 18 Dec had never been put in the game. Now 15 back
 - Barcode-scan creature hatching paired with NFC sticker collectibles. Not scheduled.
 - Hidden secret recipes after the 125 base species (shown as ??? dex slots). Hybrid classes are parked with them.
 - Small art polish: Crawler and Construct accent streaks look faint.
+
+## 28 Dec 2026, 17:25: the sluggish feel (Eugene: "a little sluggish, a little slow")
+A fresh checker timed live against this branch: no slower than live; the drag was already live and grows with the number of monsters owned. Fixed: pictures waiting off screen no longer animate (every frame redrew them); Collect and island swipes keep the reserve cards instead of rebuilding them. On its scratch copy with 40 monsters, idle work fell from about 1,365 to 424 ms per 3 s, Collect's script 189 to 44 ms, a swipe's 128 to 34 ms. By day the monsters' shadow is a deeper plum. No save, odds, price or gameplay change.
+Still open: the fusion helix ignores taps for 2.5 s (`tapCloseAfterMs`, Eugene's call); Tidepurr's tail cut straight, white specks under Leaflark, pale rim on Cindermira.
