@@ -11554,7 +11554,7 @@ await test('audit (22 Dec): the hatch button is on screen on a sideways phone; t
   await ctx.close();
 });
 
-await test('fusion reveal (22 Dec): the new monster fills the card with its sharp picture, its name is light, and the button is on screen, also on a small and a sideways phone', async () => {
+await test('fusion reveal (22 Dec): the new monster fills the card with its sharp picture, its name is easy to read in both looks, and the button is on screen, also on a small and a sideways phone', async () => {
   for (const [w, h, min] of [[390, 844, 280], [360, 640, 240], [740, 360, 100]]) {
     const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
     await homeSetup(page, 1, 0);
@@ -11566,8 +11566,11 @@ await test('fusion reveal (22 Dec): the new monster fills the card with its shar
     await page.waitForSelector('#fusion-reveal .sc-hi.ready');
     await page.waitForTimeout(700); // the card's pop
     const r = await page.evaluate(() => { const q = s => document.querySelector('#fusion-reveal ' + s); const b = q('.fr-ok').getBoundingClientRect();
-      return { newTop: q('.fr-new').getBoundingClientRect().top, pic: q('.fr-pic').getBoundingClientRect().width, okBottom: b.bottom, name: getComputedStyle(q('h2')).color.match(/\d+/g).slice(0, 3).map(Number) }; });
-    assert(r.newTop >= 0 && r.pic >= min && r.okBottom <= h && Math.min(...r.name) > 150, `${w}x${h}: ` + JSON.stringify(r));
+      return { newTop: q('.fr-new').getBoundingClientRect().top, pic: q('.fr-pic').getBoundingClientRect().width, okBottom: b.bottom, name: ['day', 'night'].map(m => { document.documentElement.classList.toggle('night', m === 'night'); // against the card's own colours: --paper stands for them (ADR 0026)
+        const lum = c => { const [x, y, z] = c.map(v => v / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * x + .7152 * y + .0722 * z; };
+        const paper = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim().slice(1).match(/../g).map(v => parseInt(v, 16));
+        const [hi, lo] = [lum(getComputedStyle(q('h2')).color.match(/\d+/g).slice(0, 3).map(Number)), lum(paper)].sort((m1, m2) => m2 - m1); return (hi + .05) / (lo + .05); }) }; });
+    assert(r.newTop >= 0 && r.pic >= min && r.okBottom <= h && Math.min(...r.name) >= 4.5, `${w}x${h}: ` + JSON.stringify(r));
     assert(errors.length === 0, errors.join('\n'));
     await ctx.close();
   }

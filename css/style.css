@@ -1584,7 +1584,6 @@ a { color: var(--crystal); }
   --rule:rgba(181,215,255,.27); --rim-soft:rgba(255,224,164,.32);
   --on-gold:#54260e; --gold-md:#ffce60; --gold-lo:#ffad35; --gold-hi:#fff3ac;
   --tw-hud:url(../assets/ui/hud.webp); --tw-meadow:url(../assets/ui/meadow.webp); --zone-ember:url(../assets/ui/zone-ember.webp); --zone-stone:url(../assets/ui/zone-stone.webp); --zone-frost:url(../assets/ui/zone-frost.webp); --zone-tide:url(../assets/ui/zone-tide.webp); --zone-grove:url(../assets/ui/zone-grove.webp); --zone-meadow:url(../assets/ui/meadow.webp); --zone-meadow-sm:url(../assets/ui/zone-meadow-sm.webp); --zone-ember-sm:url(../assets/ui/zone-ember-sm.webp); --zone-stone-sm:url(../assets/ui/zone-stone-sm.webp); --zone-frost-sm:url(../assets/ui/zone-frost-sm.webp); --zone-tide-sm:url(../assets/ui/zone-tide-sm.webp); --zone-grove-sm:url(../assets/ui/zone-grove-sm.webp); --tw-zone-fusion:url(../assets/ui/zone-fusion.webp); --tw-zone-stone:url(../assets/ui/zone-stone.webp);
-  --live-left:url(../assets/ui/live-left.webp); --live-right:url(../assets/ui/live-right.webp); --live-puff1:url(../assets/ui/live-puff1.webp); --live-puff2:url(../assets/ui/live-puff2.webp); --live-puff3:url(../assets/ui/live-puff3.webp); --live-castle-sky:url(../assets/ui/live-castle-sky.webp); --live-castle:url(../assets/ui/live-castle.webp);
   --btn:linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .04) 60%), rgba(19, 51, 96, .86); --chip:linear-gradient(#335284e6,#102954ee); --bar:linear-gradient(#051634,#041b42f7); --pill:linear-gradient(168deg,#395984,#122d59 84%); --tabs:linear-gradient(165deg,#47658e,#0e244d 75%);
   --tab:linear-gradient(#ffffff18,#3863a117); --tab-on:linear-gradient(#ac835555,#d790385c); --tile:radial-gradient(ellipse at bottom,#37578f,#0a234b); --tile-on:radial-gradient(ellipse at bottom,#436da2,#14305c); --egg-tile:radial-gradient(ellipse at 50% 42%,#41669c,#0d234a);
   --face-badge:radial-gradient(#4d74ab,#0d234a); --pick-on:linear-gradient(#5d6b83,#705734); --toast:linear-gradient(#244775,#112851); --card-face:linear-gradient(170deg, #345b93 0%, #163668 55%, #0d2143 100%); --card-face-sm:linear-gradient(170deg, #32578d, #102853);
@@ -1608,7 +1607,6 @@ a { color: var(--crystal); }
 html:not(.night) {
   color-scheme:light;
   --tw-meadow:url(../assets/ui/day-meadow.webp); --zone-ember:url(../assets/ui/day-zone-ember.webp); --zone-stone:url(../assets/ui/day-zone-stone.webp); --zone-frost:url(../assets/ui/day-zone-frost.webp); --zone-tide:url(../assets/ui/day-zone-tide.webp); --zone-grove:url(../assets/ui/day-zone-grove.webp); --zone-meadow:url(../assets/ui/day-meadow.webp); --zone-meadow-sm:url(../assets/ui/day-zone-meadow-sm.webp); --zone-ember-sm:url(../assets/ui/day-zone-ember-sm.webp); --zone-stone-sm:url(../assets/ui/day-zone-stone-sm.webp); --zone-frost-sm:url(../assets/ui/day-zone-frost-sm.webp); --zone-tide-sm:url(../assets/ui/day-zone-tide-sm.webp); --zone-grove-sm:url(../assets/ui/day-zone-grove-sm.webp); --tw-zone-fusion:url(../assets/ui/day-zone-fusion.webp); --tw-zone-stone:url(../assets/ui/day-zone-stone.webp);
-  --live-left:url(../assets/ui/day-live-left.webp); --live-right:url(../assets/ui/day-live-right.webp); --live-puff1:url(../assets/ui/day-live-puff1.webp); --live-puff2:url(../assets/ui/day-live-puff2.webp); --live-puff3:url(../assets/ui/day-live-puff3.webp); --live-castle-sky:url(../assets/ui/day-live-castle-sky.webp); --live-castle:url(../assets/ui/day-live-castle.webp);
   --sky-0:#4a96c4; --sky-1:#8a8fdc; --sky-2:#d8a5d8; --sky-3:#f3b9a8;
   --ink:#3f2a4d; --ink-dim:#5f4668; --brass:#8a4708; --brass-hi:#7a3558; --gold:#8a4708; --good:#0b5f3c; --bad:#9e1c27; --bad-slip:#981a25; --essence:#0b6277; --relic:#6b3d9a; --crystal:#ffc25a; --crystal-2:#ff9d8a;
   --paper:#ffeadc; --paper-2:#fff1e6; --paper-3:#ffe0cf; --surface-lo:#ffeadc; --card-lo:#ffeadc; --vellum:rgba(214,166,184,.28);
@@ -1897,16 +1895,16 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 .live i { position:absolute; display:block; }
 .lv { left:calc(var(--x) * var(--u)); top:calc(var(--y) * var(--u)); width:calc(var(--w) * var(--u)); height:calc(var(--h) * var(--u)); will-change:transform,opacity; }
 .lv-bank { top:calc(38 * var(--u)); background:center /100% 100% no-repeat; animation:lv-bank 34s ease-in-out var(--age,0s) infinite alternate; }
-.lv-bank.left { left:0; width:calc(38 * var(--u)); height:calc(31 * var(--u)); --s:1; background-image:var(--live-left); }
-.lv-bank.right { left:calc(60 * var(--u)); top:calc(33 * var(--u)); width:calc(40 * var(--u)); height:calc(35 * var(--u)); --s:-1; background-image:var(--live-right); animation-duration:41s; }
+.lv-bank.left { left:0; width:calc(38 * var(--u)); height:calc(31 * var(--u)); --s:1; background-image:url(../assets/ui/live-left.webp); }
+.lv-bank.right { left:calc(60 * var(--u)); top:calc(33 * var(--u)); width:calc(40 * var(--u)); height:calc(35 * var(--u)); --s:-1; background-image:url(../assets/ui/live-right.webp); animation-duration:41s; }
 @keyframes lv-bank { from { transform:translateX(calc(var(--s) * .3 * var(--u))) scale(1.01); } to { transform:translateX(calc(var(--s) * 3.4 * var(--u))) scale(1.05); } }
 .lv-puff { left:0; background:center /100% 100% no-repeat; animation:lv-puff var(--d) linear calc(var(--t,0s) + var(--age,0s)) infinite; }
-.lv-puff.p1 { background-image:var(--live-puff1); } .lv-puff.p2 { background-image:var(--live-puff2); } .lv-puff.p3 { background-image:var(--live-puff3); }
+.lv-puff.p1 { background-image:url(../assets/ui/live-puff1.webp); } .lv-puff.p2 { background-image:url(../assets/ui/live-puff2.webp); } .lv-puff.p3 { background-image:url(../assets/ui/live-puff3.webp); }
 @keyframes lv-puff { from { transform:translateX(calc(var(--from) * var(--u))); opacity:0; } 10%, 90% { opacity:.8; } to { transform:translateX(calc(var(--to) * var(--u))); opacity:0; } }
 .lv-castle { left:calc(71 * var(--u)); top:calc(68 * var(--u)); width:calc(22 * var(--u)); height:calc(16 * var(--u)); }
 .lv-castle > i { inset:0; background:center /100% 100% no-repeat; }
-.lv-castle-sky { background-image:var(--live-castle-sky); }
-.lv-castle-isle { background-image:var(--live-castle); animation:lv-bob 9s ease-in-out var(--age,0s) infinite alternate; will-change:transform; }
+.lv-castle-sky { background-image:url(../assets/ui/live-castle-sky.webp); }
+.lv-castle-isle { background-image:url(../assets/ui/live-castle.webp); animation:lv-bob 9s ease-in-out var(--age,0s) infinite alternate; will-change:transform; }
 @keyframes lv-bob { from { transform:translateY(calc(-.55 * var(--u))); } to { transform:translateY(calc(.65 * var(--u))); } }
 .lv-glow { background:radial-gradient(closest-side,var(--c),transparent); animation:lv-glow var(--d) ease-in-out calc(var(--t,0s) + var(--age,0s)) infinite; }
 @keyframes lv-glow { 0%, 100% { opacity:.12; } 38% { opacity:.62; } 47% { opacity:.42; } 58% { opacity:.7; } }
@@ -2025,3 +2023,11 @@ html:not(.night) :is(.show-card, .creature-card) { --win:radial-gradient(circle 
 [aria-checked=true] > .nm-switch { background:#f0a93a; } [aria-checked=true] > .nm-switch::after { transform:translateX(18px); }
 /* Night falls (js/mode.js): the old evening fades over the new one. */
 #mode-fade { position:fixed; inset:0; z-index:9500; pointer-events:none; background:linear-gradient(#22185a,#7a4a8c 60%,#e58a78); opacity:0; }
+/* The living sky by day. Written out, not by name: a picture behind a variable is asked for again on every new element. */
+html:not(.night) .lv-castle-sky { background-image:url(../assets/ui/day-live-castle-sky.webp); }
+html:not(.night) .lv-castle-isle { background-image:url(../assets/ui/day-live-castle.webp); }
+html:not(.night) .lv-bank.left { background-image:url(../assets/ui/day-live-left.webp); }
+html:not(.night) .lv-bank.right { background-image:url(../assets/ui/day-live-right.webp); }
+html:not(.night) .lv-puff.p1 { background-image:url(../assets/ui/day-live-puff1.webp); }
+html:not(.night) .lv-puff.p2 { background-image:url(../assets/ui/day-live-puff2.webp); }
+html:not(.night) .lv-puff.p3 { background-image:url(../assets/ui/day-live-puff3.webp); }
