@@ -259,6 +259,9 @@ export function renderActiveTab(opts) {
 /** Brief 091: the faux 3D menus are CSS scoped to html.faux3d; CONFIG.ui.faux3d decides whether it is set. */
 export function applyLook() {
   document.documentElement.classList.toggle('faux3d', CONFIG.ui.faux3d === true);
+  // Look test (28 Dec 2026, branch look/bright-twilight): ?look=a or ?look=b tries a brighter palette (end of style.css). Without it nothing changes.
+  const look = new URLSearchParams(location.search).get('look');
+  if (look === 'a' || look === 'b') document.documentElement.dataset.look = look;
 }
 
 /** The tab bar: a tap on another tab switches to it (its scroll kept); a tap on the tab you are on scrolls it to its top. */

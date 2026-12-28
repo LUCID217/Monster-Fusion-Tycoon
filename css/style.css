@@ -1946,3 +1946,74 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
   .show-card.list .sc-name, .show-card.list .sc-meta, .show-card.list .sc-mastered, .show-card.mini .stage-hint, .sc-cls, .sc-bar,
   .dex-head small, .dex-tab .num, .lin-badge, .mv-lesson, .rg-key { font-size: .69rem; }
 }
+
+/* ==== Look test (28 Dec 2026): two brighter twilights, only with ?look=a or ?look=b (applyLook, js/ui.js). Colours only.
+ * The paintings are graded, not repainted: --k-sky is screened over them, so navy lifts to dusk while the island, already lit, stays put.
+ * For a release, bake the grade into the pictures instead: a blend over a moving scene costs phones frames. */
+html[data-look=a] { /* Golden dusk: still evening, cream text, the lights turned up */
+  --k-sky:linear-gradient(#3f86ab 0%,#7b76b4 17%,#9a6684 30%,#5a3038 41%,#000 49%,#000 66%,#a0607a 82%,#cf8a78 100%);
+  --k-panel:linear-gradient(172deg,#246c85,#44679a 46%,#9c4f6b); --k-solid:#4a6c98; --k-well:#1f3f6a59; --k-chip:linear-gradient(#2b718c,#3b6690); --k-edge:#7a3d58;
+  --k-bar:linear-gradient(#256f8b,#37779a); --k-tabs:linear-gradient(165deg,#a5597a,#8d5a86); --k-tab-on:linear-gradient(#b5642f,#a04f2c);
+  --k-ink:#fffaf0; --k-dim:#fff1e2; --k-head:#fff3cf; --k-accent:#ffeaa8; --k-shadow:0 1px 2px #1d2c4c99; --k-rim:#ffdf9f; --k-line:#ffffff40;
+  --k-glow:radial-gradient(closest-side,#f4feff,#a9e6f0a6 52%,#8fd6e600); --k-wash:linear-gradient(#5fa9c4a8,#c493bca8 50%,#ffad8ea8); --k-win:radial-gradient(circle at 50% 48%,#fff8ea,#ffdcc4 62%,#d9b3d0);
+}
+html[data-look=b] { /* Open sky: the hour before, light cards, plum text; nearest the old bright clips */
+  color-scheme:light;
+  --k-sky:linear-gradient(#8fcbd6 0%,#c3bfe4 17%,#dba9c0 31%,#8a5a5c 41%,#000 49%,#000 66%,#dd9aa0 82%,#f3bb9c 100%);
+  --k-panel:linear-gradient(172deg,#fff7e6,#ffe6d6 50%,#f0d3ee); --k-solid:#ffeadc; --k-well:#e9cfdc80; --k-chip:linear-gradient(#fffaf3,#ffe9de); --k-edge:#d9a58c;
+  --k-bar:linear-gradient(#d3eaee,#e2e3f3); --k-tabs:linear-gradient(165deg,#fff3e2,#f8d6de); --k-tab-on:linear-gradient(#ffe3a6,#ffcf8a);
+  --k-ink:#3f2a4d; --k-dim:#5f4668; --k-head:#7a3558; --k-accent:#8a4708; --k-shadow:0 1px 0 #ffffffb0; --k-rim:#eeb566; --k-line:#b98aa055;
+  --k-glow:radial-gradient(closest-side,#ffffff,#ffe6c8a8 55%,#ffe0c000); --k-wash:linear-gradient(#bfe0e6cc,#e6cfe6cc 50%,#ffd6bfcc); --k-win:radial-gradient(circle at 50% 48%,#ffffff,#d9f1ee 62%,#bfdfe4);
+}
+html[data-look] {
+  --ink:var(--k-ink); --ink-dim:var(--k-dim); --brass:var(--k-accent); --brass-hi:var(--k-head); --gold:var(--k-accent); --rule:var(--k-line); --rim-soft:var(--k-rim);
+  --paper:var(--k-solid); --paper-2:var(--k-solid); --paper-3:var(--k-solid); --surface-lo:var(--k-solid); --card-lo:var(--k-solid); --vellum:var(--k-well);
+  --glass:var(--k-panel); --glass-2:var(--k-chip); --glass-3:var(--k-chip); --depth-edge-color:var(--k-edge); --depth-shadow-rgb:90,50,80;
+}
+html[data-look=b] { --good:#0f6b45; --bad:#b3262f; --bad-slip:#b3262f; --essence:#0b6277; --relic:#6b3d9a; }
+/* The paintings, lifted. */
+html[data-look] .hm-scenes::after, html[data-look] #live-back::after { content:''; position:absolute; inset:0; z-index:2; background:var(--k-sky); mix-blend-mode:screen; }
+html[data-look] #home-host .hm-scenes { filter:brightness(1.08) saturate(1.14); }
+html[data-look] body::before, html[data-look].tex body::before { background:var(--k-sky),var(--tw-meadow) center 27% /cover no-repeat; background-blend-mode:screen; }
+html[data-look] #home-host.hm-stage { background-color:#a58fc0; }
+html[data-look] #fusion-reveal { background:#a98bb8; }
+html[data-look] #fusion-reveal::before { background:var(--k-sky),var(--tw-zone-fusion) center /cover; background-blend-mode:screen; }
+html[data-look] #hatch, html[data-look] #modal-backdrop { background:var(--k-wash); }
+/* The bars, chips and buttons. */
+html[data-look] #topbar { background:var(--k-bar); box-shadow:0 3px 14px #7a4a6a40; }
+html[data-look] :is(#topbar .res, #btn-mute, .hm-chip, .hm-nav, .hm-staff, #hm-goal) { background:var(--k-chip); color:var(--k-ink); border:1px solid var(--k-rim); text-shadow:var(--k-shadow); box-shadow:inset 0 1px #ffffff66,0 3px 8px #7a4a6a40; }
+html[data-look] button:not(.primary, .hatch-egg, .hm-mon, .hm-ground, .tab, .hm-chip, .hm-nav, #btn-mute, #btn-menu, .den-slot, .ghost) { background:var(--k-chip); color:var(--k-ink); text-shadow:var(--k-shadow); }
+html[data-look] button.primary { text-shadow:0 1px 0 #fff6d299; }
+html[data-look] :is(.hm-tag small, #hm-goal small) { color:var(--k-dim); }
+html[data-look] .hm-face b { background:radial-gradient(#fff3dc,#f3b98f); }
+html[data-look] #tabs { background:var(--k-tabs); border-color:var(--k-rim); box-shadow:inset 0 2px #ffffff80,0 4px 18px #7a4a6a66; }
+html[data-look] #tabs .tab { color:var(--k-ink); text-shadow:var(--k-shadow); border-color:var(--k-line); background:none; }
+html[data-look] #tabs .tab.active { background:var(--k-tab-on); border-color:#fff2c4; box-shadow:0 0 11px #ffcb7388; }
+/* The island's name and rate sit on a small plate of their own: over a lighter sky, bare text cannot hold. */
+html[data-look] .hm-top .hm-name { justify-self:center; padding:3px 14px 6px; border-radius:16px; background:var(--k-chip); border:1px solid var(--k-rim); color:var(--k-ink); text-shadow:var(--k-shadow); box-shadow:0 3px 8px #7a4a6a40; }
+html[data-look] .hm-top .hm-name b { color:var(--k-head); text-shadow:var(--k-shadow); }
+html[data-look] .hm-top :is(.hm-rate:not(.bad), .hm-rate small:not(.full)) { color:var(--k-ink); }
+html[data-look] #hm-zones { top:calc(3% + 88px); }
+/* The panels, and the light the creature stands in. */
+html[data-look] :is(.section, #menu, #modal, #hatch .hatch-card, #tut-bubble, #fusion-reveal .fr-card) { background:var(--k-panel); color:var(--k-ink); border-color:var(--k-rim); box-shadow:inset 0 2px #ffffff80,0 4px var(--k-edge),0 14px 34px #6a3a5a59; }
+html[data-look] :is(h1, h2, h3, .hatch-title) { color:var(--k-head); text-shadow:var(--k-shadow); }
+html[data-look] #hatch .hatch-prompt { color:var(--k-ink); }
+html[data-look] #hatch-egg { background:none; }
+html[data-look] #hatch-egg::before, html[data-look] #fusion-reveal .fr-pic::before { content:''; position:absolute; inset:-3%; z-index:-1; background:var(--k-glow); }
+html[data-look] #hatch-egg, html[data-look] #fusion-reveal .fr-pic { isolation:isolate; }
+html[data-look] #hatch .hatch-dots span:not(.on) { background:var(--k-line); }
+html[data-look] #hatch .hatch-dots span.on { background:#ffb63d; }
+html[data-look] .rarity-tag { background:#3a2b52; color:#fff; border-color:var(--rarity); }
+/* The showcase card. Its name plates are a shade deeper, so the cream name holds 4.5:1 (today's green and blue ones do not). */
+html[data-look] :is(.show-card, .creature-card)[data-rarity=uncommon] { --plaque:linear-gradient(#22794a,#17603a); }
+html[data-look] :is(.show-card, .creature-card)[data-rarity=rare] { --plaque:linear-gradient(#2f68c4,#1c4596); }
+html[data-look] :is(.show-card, .creature-card)[data-rarity=mythic] { --plaque:linear-gradient(#c23350,#8a1430); }
+html[data-look] .show-card .sc-face { background:var(--k-panel) padding-box,var(--metal) border-box; box-shadow:0 0 0 1px #7a4a6a80,0 0 18px -4px var(--fr); }
+html[data-look] .show-card .sc-edge { background:var(--k-edge); box-shadow:none; }
+html[data-look] .show-card .sc-window { background:var(--k-win) padding-box,var(--metal) border-box; box-shadow:0 0 0 1px #7a4a6a80,0 2px 6px #6a3a5a40; }
+html[data-look] .show-card .sc-window::after { box-shadow:inset 0 1px 0 #ffffff80; }
+html[data-look] .show-card :is(.sc-meta, .sc-blurb) { background:var(--k-well); color:var(--k-ink); border-color:var(--k-line); }
+html[data-look] .show-card :is(.sc-bar span, .sc-bar em) { color:var(--k-ink); text-shadow:none; }
+html[data-look] .show-card .sc-rarity { color:var(--k-ink); }
+html[data-look] .show-card .sc-bar i { background:var(--k-well); border-color:var(--k-line); }
+html[data-look] .show-card .sc-bar b { background:linear-gradient(90deg,#ff9d8a,#ffc25a); box-shadow:none; }
