@@ -14,12 +14,12 @@
 
 import { CONFIG } from './config.js';
 import { storeGet, storeSet, saveGame } from './save.js';
-import { muted, setMuted, onMuteChange } from './sound.js';
+import { muted, holdMute, onMuteChange } from './sound.js';
 import { grant } from './wallet.js';
 import { todayStr } from './objectives.js';
 import { dayMayTurn, allowanceLeft, useAllowance, refillAllowance } from './limits.js';
 import { devHost } from './devflags.js';
-import { portalName, portalSdk, gameplayStart, gameplayStop } from './portal.js';
+import { portalName, portalSdk, whenPortalSdk, gameplayStart, gameplayStop } from './portal.js';
 
 const WEB_SCRIPT = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'; // ADR 0020: the one allowed script
 export const PLACEMENTS = ['essence'];
@@ -28,6 +28,8 @@ let provider = 'none';
 let fakeMode = '';         // 'fake', 'fake-quick' (every break shows), 'fake-nofill', 'fake-error'
 let hooks = { busy: () => true, pause() {}, resume() {}, changed() {} };
 let adOpen = false;        // a full-screen ad is up right now
+let rewardSeq = 0;         // which reward request is the newest
+let rewardBusy = false;    // a rewarded ad was asked for and hasn't settled (release review M2: one tap, one ad)
 let breaks = 0;            // natural breaks since the last interstitial shown (this page load)
 let shownThisSession = 0;
 let started = false;
@@ -62,6 +64,9 @@ export function rewardLeft(placement) {
 /** The ad-free pass hook: true once a keeper has paid to remove ads (no pass exists yet). */
 export function adFree() { return false; }
 
+/** True while a full-screen ad is up (main.js keeps the tick stopped). */
+export function adShowing() { return adOpen; }
+
 /** Which provider this page uses ('web', 'crazygames', 'fake' or 'none'). */
 export function adProvider() { return provider; }
 
@@ -77,7 +82,7 @@ function pickProvider() {
   let host = '', q = '';
   try { const u = new URL(location.href); host = u.hostname; q = u.searchParams.get('ads') || ''; } catch { /* no URL */ }
   if (/^fake(-quick|-nofill|-error)?$/.test(q) && devHost(host) && !portal) { fakeMode = q; return 'fake'; }
-  if (portal === 'crazygames') return portalSdk() ? 'crazygames' : 'none';
+  if (portal === 'crazygames') return 'crazygames'; // its script may still be on the way: no buttons until cgInit() has it
   if (portal) return 'none';
   const W = CONFIG.ads.web;
   if (W.enabled && /^ca-pub-\d{10,20}$/.test(W.client) && /^https?:$/.test(location.protocol)) return 'web';
@@ -100,14 +105,13 @@ export function startAds(h) {
 // --- Pause and mute while an ad is up --------------------------------------------------------------------------
 
 // `kind` ('reward' or 'break') says whose ad is up, so a break that reports back late never ends a rewarded ad.
-let ownMute = null, adKind = null, stopEscape = null;
+let adKind = null, stopEscape = null;
 function beforeAd(kind) {
   if (adOpen) return;
   adOpen = true;
   adKind = kind;
   stopEscape = escapeStuckAd(kind);
-  ownMute = muted();
-  setMuted(true, { device: false }); // the keeper's stored choice is untouched
+  holdMute('ad', true); // the keeper's stored choice is untouched
   try { hooks.pause(); } catch { /* the game never breaks on an ad */ }
   gameplayStop();
 }
@@ -117,7 +121,7 @@ function beforeAd(kind) {
  * page or sits in its own frame), so the game comes back. Returns the function that calls this off.
  */
 function escapeStuckAd(kind) {
-  const back = e => { if (e.isTrusted) { afterAd(kind); changed(); } };
+  const back = e => { if (e.isTrusted) { afterAd(kind); letGo(); changed(); } };
   const kinds = ['pointerdown', 'keydown'];
   const timer = setTimeout(() => kinds.forEach(k => document.addEventListener(k, back, true)), CONFIG.ads.breakTimeoutSec * 1000);
   return () => { clearTimeout(timer); kinds.forEach(k => document.removeEventListener(k, back, true)); };
@@ -127,8 +131,7 @@ function afterAd(kind) {
   adOpen = false;
   adKind = null;
   stopEscape();
-  setMuted(ownMute, { device: false }); // exactly the keeper's own setting comes back
-  ownMute = null;
+  holdMute('ad', false); // the keeper's own setting comes back (a portal's mute, if still on, keeps holding)
   try { hooks.resume(); } catch { /* the game never breaks on an ad */ }
   if (document.visibilityState !== 'hidden') gameplayStart();
 }
@@ -138,11 +141,11 @@ const changed = () => { try { hooks.changed(); } catch { /* the game never break
 
 /** True when a tap on `placement`'s button can deliver an ad (and its reward) right now. */
 export function rewardedReady(placement) {
-  if (rewardLeft(placement) <= 0 || adOpen) return false;
+  if (rewardBusy || rewardLeft(placement) <= 0 || adOpen) return false;
   if (adFree()) return true;
   if (provider === 'fake') return fakeMode !== 'fake-nofill';
   if (provider === 'web') return !!web.showAdFn && !web.blocked;
-  if (provider === 'crazygames') return cg.ok && !cg.adblock && Date.now() >= cg.waitUntil;
+  if (provider === 'crazygames') return cg.ok && !cg.off && !cg.adblock && Date.now() >= cg.waitUntil;
   return false;
 }
 
@@ -173,10 +176,20 @@ export function showRewarded(placement) {
   if (adFree()) return Promise.resolve(payReward(placement) ? { ok: true } : { ok: false, why: NO_AD });
   let run;
   if (provider === 'fake') run = fakeRun(true);
-  else if (provider === 'web') run = webReward();
+  else if (provider === 'web') run = webReward(placement);
   else if (provider === 'crazygames') run = cgRun('rewarded');
   else return Promise.resolve({ ok: false, why: NO_AD });
-  return run.then(status => {
+  rewardBusy = true;
+  const mine = ++rewardSeq;
+  changed();
+  // Exactly like a break: one that never opens lets go after breakTimeoutSec; one on screen is waited for. However late
+  // the provider reports back, its ad ends here and a watched ad still pays (once, within the daily limit).
+  let timer;
+  const ended = run.then(status => {
+    clearTimeout(timer);
+    // Timed out long ago and a newer reward ad is up: this one still pays if it was watched, and touches nothing else.
+    if (mine !== rewardSeq) { const paid = status === 'viewed' && payReward(placement); changed(); return paid ? { ok: true } : { ok: false, why: NO_AD }; }
+    rewardBusy = false;
     afterAd('reward'); // whatever the provider said, the game is back
     let res;
     if (status === 'viewed') res = payReward(placement) ? { ok: true } : { ok: false, why: NO_AD };
@@ -188,6 +201,12 @@ export function showRewarded(placement) {
     changed();
     return res;
   });
+  const neverOpened = new Promise(res => { timer = setTimeout(() => {
+    if (adOpen && adKind === 'reward') return;
+    letGo(); changed();
+    res({ ok: false, why: NO_AD });
+  }, CONFIG.ads.breakTimeoutSec * 1000); });
+  return Promise.race([ended, neverOpened]);
 }
 
 // --- Interstitials at natural breaks ------------------------------------------------------------------------------
@@ -197,7 +216,7 @@ export function showRewarded(placement) {
  * Shows an interstitial only if every rule allows it; resolves when the game is back (true if an ad showed).
  */
 export function breakPoint(name) {
-  if (provider === 'none' || adFree() || adOpen) return Promise.resolve(false);
+  if (provider === 'none' || adFree() || adOpen || rewardBusy) return Promise.resolve(false);
   let busy = true;
   try { busy = hooks.busy(); } catch { busy = true; }
   if (busy || document.visibilityState === 'hidden') return Promise.resolve(false);
@@ -225,8 +244,25 @@ export function breakPoint(name) {
   });
   // A provider that never opens an ad lets go after breakTimeoutSec. An ad on screen is waited for, however long it is:
   // the game never comes back underneath it.
-  const neverOpened = new Promise(res => { timeout = setTimeout(() => { if (!breakAdUp()) res(false); }, CONFIG.ads.breakTimeoutSec * 1000); });
+  const neverOpened = new Promise(res => { timeout = setTimeout(() => { if (!breakAdUp()) { if (rewardBusy) web.nextOpen = false; else letGo(); res(false); } }, CONFIG.ads.breakTimeoutSec * 1000); });
   return Promise.race([ended, neverOpened]);
+}
+
+/** A request nobody answered is let go (release review L1, L3): the reward buttons and breaks work again, and the web
+ *  provider forgets the stuck request and asks for a new offer. */
+function letGo() {
+  rewardBusy = false;
+  if (provider !== 'web') return;
+  web.nextOpen = false;
+  web.offerOpen = false;
+  web.showAdFn = null;
+  const p = web.pending; web.pending = null;
+  web.lateId = p ? web.offerId : 0; // the reward somebody asked for: if its ad opens after all and is watched, it still pays
+  web.latePlacement = p ? p.placement : null;
+  web.offerId += 1; // otherwise a late answer to the stuck request is ignored
+  if (p) p.resolve('timeout');
+  clearTimeout(web.retryTimer);
+  web.retryTimer = setTimeout(webOffer, 1000);
 }
 
 /** An interstitial actually started: it counts toward the pacing (across reloads for the gap). */
@@ -242,7 +278,7 @@ function countShown() {
 // With no consent message after consentWaitSec, test mode goes on (Google's test ads) and live mode requests nothing.
 
 const web = { loading: false, canRequest: false, ready: false, blocked: false, consent: false, showAdFn: null,
-  offerId: 0, offerOpen: false, retry: 0, retryTimer: 0, nextOpen: false, pending: null };
+  offerId: 0, offerOpen: false, retry: 0, retryTimer: 0, nextOpen: false, pending: null, lateId: 0, latePlacement: null };
 
 function webInit() {
   if (web.loading) return;
@@ -280,6 +316,7 @@ function webOffer() {
   clearTimeout(web.retryTimer);
   if (!web.ready || web.blocked || web.offerOpen || web.nextOpen || adOpen) return;
   const id = ++web.offerId;
+  let watched = false; // this offer's own ad, whenever it answers
   web.offerOpen = true;
   try {
     window.adBreak({
@@ -287,10 +324,14 @@ function webOffer() {
       beforeAd: () => beforeAd('reward'),
       afterAd: () => {},  // the game comes back once the outcome is settled (showRewarded)
       beforeReward: showAdFn => { if (id !== web.offerId) return; web.showAdFn = showAdFn; changed(); },
-      adDismissed: () => { if (web.pending) web.pending.status = 'dismissed'; },
-      adViewed: () => { if (web.pending) web.pending.status = 'viewed'; }, // the only "watched it" a web reward trusts
+      adDismissed: () => { if (web.pending && id === web.offerId) web.pending.status = 'dismissed'; },
+      adViewed: () => { watched = true; if (web.pending && id === web.offerId) web.pending.status = 'viewed'; }, // the only "watched it" a web reward trusts
       adBreakDone: info => {
-        if (id !== web.offerId) return;
+        if (id !== web.offerId) { // let go long ago: its ad ends here, and pays once if it was watched
+          afterAd('reward');
+          if (watched && id === web.lateId) { web.lateId = 0; payReward(web.latePlacement); changed(); }
+          return;
+        }
         web.offerOpen = false;
         web.showAdFn = null;
         const p = web.pending; web.pending = null;
@@ -306,11 +347,11 @@ function webOffer() {
   } catch { web.offerOpen = false; web.blocked = true; }
 }
 
-function webReward() {
+function webReward(placement) {
   const show = web.showAdFn;
   web.showAdFn = null;
   return new Promise(resolve => {
-    web.pending = { resolve, status: null };
+    web.pending = { resolve, placement, status: null };
     try { show(); } catch { web.pending = null; resolve('error'); }
   });
 }
@@ -336,12 +377,15 @@ function webNext(name) {
 
 // --- crazygames: the CrazyGames SDK v3 ------------------------------------------------------------------------------
 
-const cg = { ok: false, adblock: false, waitUntil: 0 };
+// off: the SDK said ads are disabled for this session (Basic Launch, Kids mode): no more requests, no reward buttons.
+// The SDK has no way to ask beforehand (docs checked 22 Dec 2026): the first refused request, midgame or rewarded, tells us.
+const cg = { ok: false, off: false, adblock: false, waitUntil: 0 };
+const CG_OFF = ['adsDisabled', 'adsDisabledBasicLaunch']; // the second is the code's former name
 
 function cgInit() {
-  const p = portalSdk();
-  if (!p) return;
-  p.ready.then(async () => {
+  whenPortalSdk().then(async p => {
+    if (!p) return; // no SDK: the game plays on without ads
+    await p.ready;
     try {
       if (p.sdk.environment === 'disabled' || !p.sdk.ad || typeof p.sdk.ad.requestAd !== 'function') return;
       try { cg.adblock = !!(await p.sdk.ad.hasAdblock()); } catch { cg.adblock = false; }
@@ -353,13 +397,13 @@ function cgInit() {
 
 function cgRun(type) {
   const p = portalSdk();
-  if (!p || !cg.ok) return Promise.resolve('error');
+  if (!p || !cg.ok || cg.off) return Promise.resolve('error');
   return new Promise(resolve => {
     try {
       p.sdk.ad.requestAd(type, {
         adStarted: () => { beforeAd(type === 'midgame' ? 'break' : 'reward'); if (type === 'midgame') countShown(); },
         adFinished: () => resolve('viewed'),
-        adError: () => resolve('error'), // also no fill: nothing paid, nothing spent
+        adError: e => { if (CG_OFF.includes(e?.code)) cg.off = true; resolve('error'); }, // also no fill: nothing paid, nothing spent
       });
     } catch { resolve('error'); }
   });

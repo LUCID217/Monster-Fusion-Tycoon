@@ -293,6 +293,7 @@ tour with Cinder* replays it any time, from the top, lesson included.
 ```
 monster-fusion-tycoon/
   index.html         — page shell, tab layout, modal/toast containers
+  js/mode.js         — Golden Dusk (the default look) and Night mode (a switch in Settings; a device setting, not in the save; ADR 0026)
   css/style.css      — all styling (theme via CSS custom properties; the shared depth tokens `--depth-*` / `--light-*` and the faux 3D menus block, brief 091, docs/design/faux-3d.md)
   js/
     config.js        — THE tuning file: every balance knob, grouped & commented

@@ -68,6 +68,7 @@ function render(panel) {
   const H = CONFIG.habitats;
   const canExpand = S.habitatOrder.length < H.maxHabitats;
   const reserve = reserveCreatures();
+  let keptGrid = null; // the reserve cards already on the page, when none of them changed
 
   // Ship item 17: the home screen is one habitat full screen with its own floating Collect; the away report, the
   // guide and the Advisor wait below it.
@@ -184,6 +185,10 @@ function render(panel) {
       });
     }
     if (same) return;
+    // Collect and an island swipe change nothing in the reserve: its cards move over as they are, not rebuilt.
+    const reserveKey = `${JSON.stringify(CONFIG.cards)}|${cardsKey(reserve)}`;
+    if (reserveKey === lastReserve.key && reserve.every((c, i) => c === lastReserve.list[i])) keptGrid = botEl.querySelector('#reserve-grid');
+    lastReserve = { key: reserveKey, list: reserve };
     tabHTML(botEl, html, false);
   } else {
     const cardKey = cardKeyOf(shown, reserve), keep = cardKey === lastCardKey;
@@ -227,7 +232,8 @@ function render(panel) {
 
   // -- wire: reserve creatures
   const grid = panel.querySelector('#reserve-grid');
-  if (grid) for (const c of reserve) grid.appendChild(creatureCard(c, { showNet: true, list: true, onClick: openCreature }));
+  if (grid && keptGrid) grid.replaceWith(keptGrid);
+  else if (grid) for (const c of reserve) grid.appendChild(creatureCard(c, { showNet: true, list: true, onClick: openCreature }));
 }
 
 /** Collect every island's chest (the hero's Collect and the home screen's floating one). */
@@ -246,6 +252,7 @@ function collectTap(e, panel) {
 // Launch fixes M3: what the creature cards on this screen show (each creature's data and its net per minute). A tick
 // keeps the screen only while this is unchanged.
 let lastCardKey = '';
+let lastReserve = { key: null, list: [] };
 function cardKeyOf(hids, reserve) {
   return cardsKey([...hids.flatMap(hid => creaturesInHabitat(hid)), ...reserve]);
 }

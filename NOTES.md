@@ -3,7 +3,28 @@
 What is open and what still holds, newest first. `README.md` is the design reference; history lives in git and `_reports/` (brief 072 cut this file to open items). Each run updates it.
 
 
+## Golden Dusk and Night mode 2026-12-28 (`look/bright-twilight`, ADR 0026)
+- Everybody starts on Golden Dusk; today's look is Night mode in Settings (`js/mode.js`, `mft_mode` beside the save). No save, odds, price or gameplay change.
+- Two colour sets under one set of names in `css/style.css`; `day-*` paintings baked by `tools/art/bake_dusk.py`; the build now drops the CSS comments.
+- The CrazyGames covers and the store zips made before this show the old look.
+- Every screen in either mode: `node tools/look/screens.mjs <out> day|night`, then `python3 tools/look/contrast.py <out>`.
+- Cinder's tours lay nothing over the world by day: a ring of light and her lifted card lead the eye. Night keeps its veil. A new player's walk, every step of both tours: `node tools/look/newplayer.mjs <out> day|night`.
+- Not tried on a real phone.
 
+## CrazyGames copy 2026-12-28 (`mft/crazygames-2026-12-27`)
+- Release check green (335 of 335), Basic zip built and played, covers made. Only the two preview videos are missing. Handoff: `_reports/2026-12-28-crazygames-handoff.md`.
+
+## Title lettering 2026-12-27 (`mft/lettering-2026-12-27`, from `72c38b0`)
+- The title screen shows the approved lettering (gold on violet, "Monster Fusion Tycoon"): `assets/ui/title.webp`, 1100 px, 61 KB, its own file beside the page, precached. The text title is gone; the words are in `#start`'s label. No save, balance or code change. Page 1,009 KiB.
+- The title starts under the painting's moon at every screen shape (the padding on `#start` follows the picture's scaling).
+- Full `tools/check.sh` with `MFT_RELEASE=1` passed on 28 Dec (335 of 335).
+
+## CrazyGames copy 2026-12-27 (`mft/crazygames-2026-12-27`, from `9004331`)
+- The still-needed work of `mft/portal-2026-12-22` is in: SDK loads beside the game, `adsDisabled` hides the buttons, one rewarded request at a time, one mute owner (`holdMute`), a Basic Launch zip without ads, failed island paintings asked for again, big pictures kept by picture. Kept from main instead: an ad on screen is waited for however long it is, and only a real tap after the limit lets go. Dropped: the Ring-tour fight fix (the new Ring's tour ends before the fight starts).
+- CrazyGames zips: 925 of 1,500 files (1,475 before). The 128 px thumbnails are in 75 packs (`thumbs/*.bin`, js/art.js `thumbReady`), the same bytes; the 512 px file stands in if a pack fails.
+- Hatch and full card: a name never breaks inside a word; NEW! sits under the header. No text under 11 px from 700 px wide up.
+- Open for CrazyGames: covers (1920x1080, 800x1200, 800x800) and two silent 15-20 s videos; Automatic Progress Save (fine while a portal copy sells nothing) or the SDK's Data module before Full Launch.
+- No save, price, odds or ad ID change.
 
 ## Release review fixes 2026-12-23 (evening)
 Fresh review of feb456b: merge yes, 0 Critical/High (328 tests with MFT_RELEASE=1). Fixed before the merge: M1 save warnings wait until the title screen has gone; M2 phones with 4 GB or less, or that don't say (iPhone), hold fewer pictures ready (`CONFIG.artDelivery.low`, `js/warm.js` lowMemory/artLimit); L1 Save-Data skips the early theme download. No save change.
@@ -68,6 +89,10 @@ Two fresh reviewers audited a10c16f..9865ff4: safe to merge, nothing Critical or
 His Grok effect catalogues of 18 Dec had never been put in the game. Now 15 backdrops (3 per element, 480 px) replace the 5 old ones: `tools/art/build_element_fx.py` from `_final_art/fx/cells/`, then `build_game_art.py`. The monster is drawn a little smaller so the effect frames it; `.sc-hi` and `.hm-art` in style.css follow that spot. The old flat disc is gone. Old pictures: `_archive/fx-2026-12-22/`. No save change.
 
 ## Open, newest first
+
+- **2026-12-22 Review Lows (`mft/portal-2026-12-22`, on launch `902fe10`). No save change.** A menu tap mid-fight in the Ring tour leaves the fight; a tap on an open window is never a menu tap; a scene whose two pictures both fail shows the plain backdrop and is asked for again (5 s tick, or back online); neighbours warm only after this island's own pictures and an idle moment. Portal copies: big pictures are kept by picture, not by their new blob: address each time, so the ready-ahead cache works there and blob addresses are let go.
+- **2026-12-22 Portal copy, slow SDK and ads off (`mft/portal-2026-12-22`). No save change.** The CrazyGames SDK tag is `async`: `js/portal.js` attaches when it arrives (up to 60 s, `whenPortalSdk()`) and sends `gameplayStart` then, so a hanging script never delays the first screen. `adsDisabled` (Basic Launch) from any ad request hides the reward buttons for the page load; the SDK has no check before the first request. Tests: `tools/test-portals.mjs` (late, never, ads disabled). `build-portals.sh` makes two CrazyGames zips: `-crazygames-basic.zip` (`--no-ads`: no ads module, no reward buttons; upload this for Basic Launch) and `-crazygames.zip` (ads on, Full Launch).
+- **2026-12-21 Release review fixes.** M1 (home screen escapes the creature id) and L5 (CLAUDE.md rollback floor) went into the release candidate (`mft/launch-2026-12` = `68c666a`). On `mft/ads-followup` (from `68c666a`, not in the release; for the portal zips): M2 one rewarded request in flight, L1 rewarded timeout, L3 stuck web request freed, L4 no tick under an ad, L2 one mute owner (`holdMute()` in `sound.js`), ship item 11 tail bound (slowest seed ≤ 8 min). Open: L6 (moving the clock forward a day gives fresh reward views, by design). Before uploading the portal zips, build them from `mft/ads-followup` (or after it reaches launch).
 
 - **2026-12-21 Integration: ads into `mft/launch-2026-12` (release candidate, PR #32). No save-schema change. Production deploys: 0.** Launch `5290f91` (twilight UX batch) merged into `mft/ads-2026-12-21`, then the launch branch fast-forwarded. Ads ADR renumbered to 0020 (0019 is the studio-store ADR on another branch). `tools/test-portals.mjs` drives the six-action tour on the home screen (guided first fusion), and on the CrazyGames copy a rewarded ad and a midgame request through the SDK stand-in (muted during, sound and gameplayStop/Start back); itch copy has no ads module. Ship item 11 objectives test is exact (`clockInitSeeded`: seeded Math.random + virtual clock), 20 fixed seeds, all rules per seed, early pace on the median keeper (fusion_5 median 4.8 min, range 3.8-7.3); out of quarantine. Coral on the lightest slip: `--bad-slip` #ffa39e (4.66:1). Check 274/274 green, portals 4/4 green, page 863 KiB.
 
@@ -160,3 +185,13 @@ His Grok effect catalogues of 18 Dec had never been put in the game. Now 15 back
 - Barcode-scan creature hatching paired with NFC sticker collectibles. Not scheduled.
 - Hidden secret recipes after the 125 base species (shown as ??? dex slots). Hybrid classes are parked with them.
 - Small art polish: Crawler and Construct accent streaks look faint.
+
+## 28 Dec 2026, 17:25: the sluggish feel (Eugene: "a little sluggish, a little slow")
+A fresh checker timed live against this branch: no slower than live; the drag was already live and grows with the number of monsters owned. Fixed: pictures waiting off screen no longer animate (every frame redrew them); Collect and island swipes keep the reserve cards instead of rebuilding them. On its scratch copy with 40 monsters, idle work fell from about 1,365 to 424 ms per 3 s, Collect's script 189 to 44 ms, a swipe's 128 to 34 ms. By day the monsters' shadow is a deeper plum. No save, odds, price or gameplay change.
+Still open: the fusion helix ignores taps for 2.5 s (`tapCloseAfterMs`, Eugene's call); Tidepurr's tail cut straight, white specks under Leaflark, pale rim on Cindermira.
+
+## 28 Dec 2026, 19:00: one last batch before the merge (Eugene: one merge, not one change one merge)
+- Fusion: picking a parent keeps every other tray card; the tab no longer measures the page twice when it opens. The helix can be tapped away after 1 s (was 2.5).
+- Web reward ads (switched off today): one that opens after the time limit and is watched now pays, once; a break that never answers no longer cancels a reward ad on screen; a late CrazyGames answer no longer restarts the game under a newer ad.
+- Cinder's currency hints wait 12 s after a tour, so the new monster at home is seen first.
+Left for the next batch (art, all already live): Tidepurr's tail cut straight, pale specks under Leaflark and a mossy Beast, pale rim on Cindermira.

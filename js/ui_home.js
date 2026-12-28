@@ -5,8 +5,9 @@ import { S, creaturesInHabitat } from './state.js';
 import { mountArt, esc, fmt, COIN, REL, openModal, closeModal, toast, renderResources } from './ui.js';
 import { chestsTotal, habitatPerSec, perMin, chestCap, keeperNextCost, keeperUnlocked, buyKeeper } from './economy.js';
 import { trainerPresent } from './trainers.js';
-import { KEEPER_ART, TRAINER_ART, ISLAND_PICTURE, ISLAND_FX } from './world_art.js';
-import { creatureHiSrc } from './art.js';
+import { KEEPER_ART, TRAINER_ART, islandSrc, ISLAND_FX } from './world_art.js';
+import { onModeChange } from './mode.js';
+import { creatureHiSrc, creatureHiUrl } from './art.js';
 import { displayName } from './creature.js';
 import { storeGet, storeSet, saveGame } from './save.js';
 import { zoneOfBiome, menagerieView, worldOn } from './ui_world.js';
@@ -201,6 +202,8 @@ function residentsOf(hid) {
 // --- Scenery and big pictures, ready before they are needed (Eugene 22 Dec: "0.5-1.5 sec load time between changes") ---
 // This habitat's scene and its neighbours' are kept as decoded <img> layers, and the neighbours' residents' big pictures
 // are decoded too, so an arrow, swipe or Zones tap only fades. A scene not here yet shows its 300 px copy at once.
+const SCENE_RETRY_MS = 5000; // a scene that failed is asked for again after this long
+let retryAt = 0;             // 0 = nothing to ask for again
 const SCENES_KEPT = 4, HI_KEPT = 16; // full scenes are ~9 MB each decoded, big creature pictures ~4 MB
 let scenesEl = null, bodyEl = null, wantZone = '';
 const layers = new Map(), smalls = new Map(), hiPics = new Map();
@@ -224,7 +227,7 @@ function layer(zone) {
   l.img.setAttribute('aria-hidden', 'true');
   scenesEl.appendChild(l.img);
   l.done.then(ok => {
-    if (ok) { if (wantZone === zone) lightUp(zone); } else { layers.delete(zone); l.img.remove(); } // asked for again next time
+    if (ok) { if (wantZone === zone) lightUp(zone); } else { layers.delete(zone); l.img.remove(); sceneFailed(zone); }
   });
   return l;
 }
@@ -232,7 +235,7 @@ function small(zone) {
   if (!smalls.has(zone)) {
     const p = picture(sceneUrl(zone, true));
     smalls.set(zone, p);
-    p.done.then(ok => { if (!ok) smalls.delete(zone); else if (wantZone === zone && !layers.get(zone)?.ready) soften(zone); });
+    p.done.then(ok => { if (!ok) { smalls.delete(zone); sceneFailed(zone); } else if (wantZone === zone && !layers.get(zone)?.ready) soften(zone); });
   }
   return smalls.get(zone);
 }
@@ -240,6 +243,16 @@ function soften(zone) {
   scenesEl.style.backgroundImage = `url("${sceneUrl(zone, true)}")`;
   for (const l of layers.values()) l.img.classList.remove('on');
 }
+/** Golden Dusk and Night have paintings of their own: let go of the old set and ask for the new one. */
+onModeChange(() => {
+  for (const l of layers.values()) l.img.remove();
+  layers.clear(); smalls.clear(); backdrops = null; warmed = ''; retryAt = 0;
+  if (!scenesEl) return;
+  scenesEl.style.backgroundImage = '';
+  const zone = wantZone; wantZone = '';
+  if (zone) showScene(zone);
+  sig = ''; if (host?.isConnected) cb.onChange?.();
+});
 function lightUp(zone) { for (const [z, l] of layers) l.img.classList.toggle('on', z === zone); }
 /** The moving bits over this island's painting, behind the creatures. */
 function showLive(zone, W, Hh) {
@@ -248,20 +261,59 @@ function showLive(zone, W, Hh) {
   if (box.dataset.zone !== zone) { box.dataset.zone = zone; box.innerHTML = liveHtml(zone); }
   coverBox(box, zone, W, Hh);
 }
+/** A picture of `zone` failed. With neither one here, the plain backdrop shows, never the previous island; both are
+ *  asked for again on a tick (retryScene) or as soon as the phone is back online. */
+function sceneFailed(zone) {
+  if (zone !== wantZone) return;
+  retryAt = Date.now() + SCENE_RETRY_MS;
+  if (layers.has(zone) || smalls.has(zone)) return; // the other one is here or still coming
+  scenesEl.style.backgroundImage = '';
+  for (const l of layers.values()) l.img.classList.remove('on');
+}
+function retryScene() {
+  if (!retryAt || Date.now() < retryAt || navigator.onLine === false || !host?.isConnected) return;
+  retryAt = 0;
+  showScene(wantZone);
+}
+window.addEventListener('online', () => { if (retryAt) { retryAt = 1; retryScene(); } });
 function showScene(zone) {
   if (zone === wantZone && layers.get(zone)?.ready) return;
+  if (zone !== wantZone) retryAt = 0;
   wantZone = zone;
   if (layer(zone).ready) lightUp(zone);
   else if (small(zone).ready) soften(zone); // otherwise the last island stays until either picture is here
 }
-/** A creature's big picture, decoded and kept for the next visit. */
-function hiPicture(src) {
-  let p = hiPics.get(src);
-  if (p) hiPics.delete(src); else { p = picture(src); p.done.then(ok => { if (!ok) hiPics.delete(src); }); }
-  hiPics.set(src, p);
-  while (hiPics.size > HI_KEPT) hiPics.delete(hiPics.keys().next().value);
+/** A creature's big picture, decoded and kept for the next visit; null if it has none. Kept by the picture's own
+ *  address: a portal copy reads it out of a pack, which gives a new blob: address every time it is asked. */
+function hiPicture(c) {
+  const key = creatureHiUrl(c);
+  if (!key) return null;
+  let p = hiPics.get(key);
+  if (p) hiPics.delete(key);
+  else {
+    const fresh = p = { img: null, ready: false, src: '' };
+    p.done = creatureHiSrc(c).then(src => {
+      if (!src) return false;
+      const q = picture(src);
+      fresh.src = src; fresh.img = q.img;
+      return q.done;
+    }).catch(() => false).then(ok => {
+      fresh.ready = ok;
+      if (!ok) { if (hiPics.get(key) === fresh) hiPics.delete(key); letGo(fresh); }
+      return ok;
+    });
+  }
+  hiPics.set(key, p);
+  while (hiPics.size > HI_KEPT) { const [k, old] = hiPics.entries().next().value; hiPics.delete(k); old.done.then(() => letGo(old)); }
   return p;
 }
+function letGo(p) { if (p.src.startsWith('blob:')) URL.revokeObjectURL(p.src); }
+/** The next idle moment, or after CONFIG.artDelivery.warmIdleMs at the latest (Safari has no idle callback). */
+function idle() {
+  const ms = CONFIG.artDelivery.warmIdleMs;
+  return new Promise(go => { if (typeof requestIdleCallback === 'function') requestIdleCallback(() => go(), { timeout: ms }); else setTimeout(go, ms); });
+}
+const bigPictures = hid => Promise.all(residentsOf(hid).map(c => hiPicture(c)?.done));
 let warmed = '', backdrops = null;
 /** Once this island is up: its neighbours, then every small copy, then the Fusion and Ring backdrops. */
 async function warmAround(hid) {
@@ -270,17 +322,19 @@ async function warmAround(hid) {
   const key = [hid, ...near.map(id => id + residentsOf(id).map(c => c.id + c.level))].join();
   if (key === warmed) return;
   warmed = key;
-  await layers.get(wantZone)?.done;
+  await Promise.all([layers.get(wantZone)?.done, bigPictures(hid)]); // what the player is looking at comes first
+  await idle();
+  if (warmed !== key) return;
   await Promise.all(Object.keys(scenes).map(z => small(z).done));
   for (const id of near) {
     if (warmed !== key) return; // the player has moved on
     layer(sceneOf(id));
-    await Promise.all(residentsOf(id).map(async c => { try { const src = await creatureHiSrc(c); if (src) await hiPicture(src).done; } catch { /* asked for on arrival */ } }));
+    await bigPictures(id);
   }
   if (warmed !== key) return;
   if (!backdrops) { // the Fusion and Ring backdrops and the World map
     backdrops = ['fusion', 'stone'].map(z => picture(getComputedStyle(document.documentElement).getPropertyValue(`--tw-zone-${z}`).trim().replace(/^url\(\s*["']?|["']?\s*\)$/g, '')));
-    for (const src of [ISLAND_PICTURE.src, ISLAND_FX.src]) backdrops.push(picture(src));
+    for (const src of [islandSrc(), ISLAND_FX.src]) backdrops.push(picture(src));
   }
   layer(sceneOf(hid));
   for (const [z, l] of layers) { if (layers.size <= SCENES_KEPT) break; if (z !== wantZone) { layers.delete(z); l.img.remove(); } }
@@ -348,20 +402,19 @@ function build(hid) {
 // The stage's creatures are big: after the card picture, the full card's 1024 px picture takes over once decoded
 // (in a box of its own beside the card picture's, which the art module may redraw at any time).
 function upgradePicture(box, c) {
-  Promise.resolve(creatureHiSrc(c)).then(src => {
-    if (!src || !box.isConnected) return;
-    const put = p => {
-      if (!box.isConnected) return;
-      box.replaceChildren(p.img.isConnected ? p.img.cloneNode() : p.img); // two of one species share a picture
-      box.parentElement.classList.add('hi');
-    };
-    const p = hiPicture(src);
-    if (p.ready) put(p); else p.done.then(ok => { if (ok) put(p); });
-  }).catch(() => {});
+  const p = hiPicture(c);
+  if (!p) return;
+  const put = () => {
+    if (!box.isConnected) return;
+    box.replaceChildren(p.img.isConnected ? p.img.cloneNode() : p.img); // two of one species share a picture
+    box.parentElement.classList.add('hi');
+  };
+  if (p.ready) put(); else p.done.then(ok => { if (ok) put(); });
 }
 
 /** The two numbers that change on a tick: the chest total on Collect and the habitat's rate. */
 function patch(hid) {
+  retryScene();
   const btn = host.querySelector('#btn-collect');
   const inChests = Math.floor(chestsTotal());
   const label = `${S.habitatOrder.length > 1 ? 'Collect all' : 'Collect'} ${COIN} ${fmt(inChests)}`;

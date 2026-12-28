@@ -6,6 +6,7 @@
 // ============================================================================
 import { ART } from './art_assets.js';
 import { CONFIG } from './config.js';
+import { onModeChange } from './mode.js';
 
 // CSS variables, so a phone and a computer each get the copy their own stylesheet uses.
 const FIRST = ['--tw-zone-fusion', '--tw-meadow', '--zone-tide'], LATER = ['--zone-ember', '--zone-stone', '--zone-frost', '--zone-grove'];
@@ -42,5 +43,6 @@ export function warmScreens() {
   })();
   return started;
 }
+onModeChange(() => { if (started) { kept.length = 0; started = null; warmScreens(); } }); // the other set of paintings
 /** For tests: how many pictures are held ready. */
 export function warmCount() { return kept.length; }

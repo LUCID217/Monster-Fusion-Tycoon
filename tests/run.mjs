@@ -707,6 +707,8 @@ await test('ship item 11: a fresh save completes the first objectives in order w
   const median = xs => { const v = [...xs].sort((x, y) => x - y); return (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2; };
   console.log(`    ship item 11 sim (20 seeds): median eggs_3 ${median(early.eggs_3)}, discovery_9 ${median(early.discovery_9)}, fusion_5 ${median(early.fusion_5)} min (fusion_5 range ${Math.min(...early.fusion_5)}-${Math.max(...early.fusion_5)})`);
   for (const id of Object.keys(early)) assert(median(early[id]) <= 5, `milestone ${id}: the typical keeper (median of 20 seeds) is late: ${early[id].join(', ')}`);
+  // The tail too (release review): even the slowest of the 20 seeds makes its fifth fusion within 8 minutes.
+  assert(Math.max(...early.fusion_5) <= 8, `fusion_5: the slowest seed is past 8 minutes: ${early.fusion_5.join(', ')}`);
   await shipItem11Maxed(page, errors);
   await ctx.close();
 });
@@ -842,7 +844,10 @@ await test('brief 053: each currency hint shows once, never during Cinder\'s tou
   assert(after.essence > before.essence && after.coins > before.coins, `collect should pay coins and essence: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
   assert((await moneyHint(page)).length === 0, 'a currency hint showed during Cinder\'s main tour: ' + await moneyHint(page));
   // Skipping the tour leaves coins unexplained; the gift and the collect are noticed: coins first, then essence.
-  await page.click('#tut-skip');
+  // First the keeper looks at their island in peace (28 Dec 2026).
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.ui.moneyHintAfterTourMs = 2500; });
+  await page.waitForTimeout(1200); await page.click('#tut-skip'); await page.waitForTimeout(1000);
+  assert((await moneyHint(page)).length === 0, 'the hint covered the island right after the tour');
   await page.waitForSelector('.money-hint', { timeout: 3000 });
   assert((await moneyHint(page)).join() === 'coins', 'the coin hint should show first, alone: ' + await moneyHint(page));
   assert((await st()).hints.coins === true, 'the coin hint is marked seen as it shows');
@@ -4680,6 +4685,75 @@ await test('shipped build over http (1): the service worker installs, precaches 
   } finally { await ctx.close(); stop(); }
 });
 
+await test('golden dusk and night mode (ADR 0026): everybody starts on day, the switch works by keyboard and tap, is remembered beside the save, and only the paintings in use load', async () => {
+  const asked = [], routes = ctx => ctx.on('request', r => asked.push(new URL(r.url()).pathname));
+  const paint = page => page.evaluate(() => ({ night: document.documentElement.classList.contains('night'), checked: document.getElementById('btn-night').getAttribute('aria-checked'),
+    scene: document.querySelector('.hm-scenes img.on')?.src || '', ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(), key: localStorage.getItem('mft_mode') }));
+  const { page, ctx, errors } = await openPage(BASE, { home: true, routes });
+  try {
+    await page.waitForSelector('.hm-scenes img.on');
+    const day = await paint(page);
+    assert(!day.night && day.checked === 'false' && day.key === null && /\/day-meadow/.test(day.scene), 'a new game should open on Golden Dusk: ' + JSON.stringify(day));
+    await page.waitForTimeout(2500);
+    const both = asked.filter(p => /\/assets\/(ui|world)\/(meadow|zone-|live-|island-r1)/.test(p));
+    assert(both.length === 0, 'night paintings loaded on a day screen: ' + both.join(' '));
+    // By keyboard: the gear, then the switch. The menu stays open so the switch is seen to move.
+    await page.focus('#btn-menu'); await page.keyboard.press('Enter');
+    await page.focus('#btn-night'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.documentElement.classList.contains('night') && !document.getElementById('mode-fade') && /\/meadow/.test(document.querySelector('.hm-scenes img.on')?.src || ''));
+    const night = await paint(page);
+    assert(night.checked === 'true' && night.key === 'night' && night.ink !== day.ink, 'the switch should turn Night mode on: ' + JSON.stringify(night));
+    assert(await page.isVisible('#btn-night'), 'the menu should stay open');
+    const save = await page.evaluate(async () => { (await import('/js/save.js')).saveGame(); return localStorage.getItem('mft_save'); });
+    assert(save && !/mft_mode|"night"/.test(save), 'the choice must stay out of the save');
+    // Remembered, and there before the game's own code runs.
+    await page.route(/\/js\/main\.js/, r => setTimeout(() => r.continue(), 600));
+    await page.reload({ waitUntil: 'commit' }); await page.waitForSelector('#topbar');
+    assert(await page.evaluate(() => document.documentElement.classList.contains('night')), 'Night mode should be there at the first paint');
+    await page.waitForSelector('.hm-scenes img.on');
+    // Two quick taps end where they began; one tap brings the day back.
+    await page.click('#btn-menu'); await page.click('#btn-night'); await page.click('#btn-night'); await page.waitForTimeout(1600);
+    assert((await paint(page)).night, 'a second tap during the fade should turn it back');
+    await page.click('#btn-night');
+    await page.waitForFunction(() => !document.documentElement.classList.contains('night') && /\/day-meadow/.test(document.querySelector('.hm-scenes img.on')?.src || ''));
+    assert((await paint(page)).key === null, 'day should leave nothing stored');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
+await test('first screen (Eugene, 28 Dec 2026): by day nothing darkens the world while Cinder talks, with or without a target; Night keeps its veil; the chest never covers the word on Collect', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, keepTutorial: true });
+  try {
+    const veil = night => page.evaluate(night => { document.documentElement.classList.toggle('night', night);
+      const dim = getComputedStyle(document.getElementById('tut-dim')), spot = getComputedStyle(document.getElementById('tut-spot'));
+      return { dim: dim.backgroundColor + dim.backgroundImage, sheet: /9999px/.test(spot.boxShadow) }; }, night);
+    await page.waitForSelector('#tut-next');
+    const day = await veil(false), night = await veil(true); await veil(false);
+    assert(day.dim === 'rgba(0, 0, 0, 0)none' && !day.sheet, 'the day world is darkened: ' + JSON.stringify(day));
+    assert(night.dim !== day.dim && night.sheet, 'Night should keep its veil: ' + JSON.stringify(night));
+    await page.click('#tut-next'); await page.waitForSelector('#tut-spot:not(.hidden)');
+    for (const label of [null, 'all']) {
+      const gap = await page.evaluate(async label => {
+        if (label) { const { S } = await import('/js/state.js'); const e = (await import('/js/economy.js')).makeHabitat('ember'); S.habitats[e.id] = e; S.habitatOrder.push(e.id); for (const id of S.habitatOrder) S.habitats[id].pool = 6e7; (await import('/js/ui.js')).renderActiveTab(); }
+        const b = document.getElementById('btn-collect'), c = getComputedStyle(b, '::before'), r = document.createRange(); r.selectNodeContents(b);
+        return r.getBoundingClientRect().left - (b.getBoundingClientRect().left + parseFloat(c.left) + parseFloat(c.width));
+      }, label);
+      assert(gap >= 6, `the chest is ${gap.toFixed(0)}px from the word on Collect${label ? ' all' : ''}`);
+    }
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
+await test('night mode with storage blocked (ADR 0026): the game opens on day and the switch still works', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, init: { fn: () => { for (const k of ['getItem', 'setItem', 'removeItem']) Storage.prototype[k] = () => { throw new DOMException('blocked', 'SecurityError'); }; } } });
+  try {
+    assert(!await page.evaluate(() => document.documentElement.classList.contains('night')), 'it should open on day');
+    await page.click('#btn-menu'); await page.click('#btn-night');
+    await page.waitForFunction(() => document.documentElement.classList.contains('night'));
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
 await test('add to home screen: the shipped page links a manifest whose icons load (192 and 512), one apple-touch-icon, standalone', async () => {
   const { stop, base } = await shippedServer();
   const { ctx, page, errors } = await shippedOpen(base);
@@ -4907,8 +4981,8 @@ async function shippedSeeded(base, seedBase) {
   return o;
 }
 /** Reload without waiting for the load event (held picture requests would hold it), back on the habitat screen. */
-async function shippedReloadHeld(page) {
-  await page.reload({ waitUntil: 'commit' });
+async function shippedReloadHeld(page, from = null) { // from: open this address instead (the old page was closed first)
+  if (from) await page.goto(from, { waitUntil: 'commit' }); else await page.reload({ waitUntil: 'commit' });
   await shippedBoot(page);
   await page.click('#tabs .tab[data-tab="menagerie"]');
   await page.evaluate(() => { window.__noReload = true; });
@@ -4990,9 +5064,14 @@ await test('shipped build over http (043 F1b): picture downloads held 6 s then s
   const o = await shippedSeeded(base, 757500);
   try {
     const { decodeTimeoutMs } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+    // 28 Dec 2026 (flaky under load): the seeding page is still warming its creatures' pictures. A reload with the hold
+    // already on let that old page start a held download the new page then asked for again ("asked for twice"), or left the
+    // connections full. So the old page is closed first and its last requests are answered, then the hold starts.
+    await o.page.goto('about:blank');
+    for (let n = -1; n !== st.log.length;) { n = st.log.length; await new Promise(r => setTimeout(r, 750)); }
     st.pic = 'holdsend';
     const logAt = st.log.length;
-    await shippedReloadHeld(o.page);
+    await shippedReloadHeld(o.page, base);
     const worst = { dead: 0, blank: 0, broken: 0 };
     await watchArt(o.page, st, worst, async () => await pageMs(o.page) > decodeTimeoutMs + 1500, 10000);
     const during = await artLook(o.page, st);
@@ -8758,6 +8837,39 @@ const listLook = page => page.evaluate(() => {
   };
 });
 
+await test('25 ms rule: picking a parent keeps every other card in the Fusion tray; the picked one is redrawn as picked', async () => {
+  const { page, ctx, errors } = await listCardsPage(390, 844);
+  await page.click('#tabs .tab[data-tab="den"]'); await page.waitForSelector('#den-roster .creature-card');
+  const s = await page.evaluate(async () => {
+    const cards = () => [...document.querySelectorAll('#den-roster .creature-card')], a = cards();
+    a[1].click(); const b = cards(), r = { n: a.length, same: b.filter((x, i) => x === a[i]).length, order: b.length === a.length, picked: b[1] !== a[1] && b[1].classList.contains('selected') };
+    b[1].click(); const c = cards(); r.back = !c[1].classList.contains('selected') && c.filter((x, i) => x === b[i]).length; c[2].click(); r.works = cards()[2].classList.contains('selected');
+    return r; });
+  assert(s.n > 3 && s.order && s.same === s.n - 1 && s.picked && s.back === s.n - 1 && s.works, JSON.stringify(s));
+  assert(!errors.length, errors.join('; ')); await ctx.close();
+});
+
+await test('28 Dec sluggish: Collect and a redraw keep the reserve cards already on the page; a changed creature redraws them; a waiting picture off screen never animates', async () => {
+  const { page, ctx, errors, ids } = await listCardsPage(390, 844);
+  const s = await page.evaluate(async () => {
+    const { S } = await import('/js/state.js'), { renderActiveTab } = await import('/js/ui.js');
+    const cards = () => [...document.querySelectorAll('#reserve-grid .creature-card')], r = {};
+    const first = cards(); renderActiveTab(); const again = cards();
+    r.count = first.length; r.kept = again.length === first.length && again.every((c, i) => c === first[i]);
+    const c = Object.values(S.creatures).find(x => x.habitatId === null); c.nickname = 'Zed'; c.name = 'Zed'; c.level = (c.level || 1) + 3; renderActiveTab();
+    r.redrawn = cards().length === first.length && cards()[0] !== first[0];
+    delete S.creatures[c.id]; renderActiveTab(); r.gone = cards().length === first.length - 1;
+    const box = document.createElement('div'); box.className = 'art art-loading'; box.dataset.artState = 'waiting'; document.body.append(box);
+    r.off = getComputedStyle(box).animationName; box.dataset.artState = 'shown'; r.on = getComputedStyle(box).animationName; box.remove();
+    return r;
+  });
+  assert(s.count > 1 && s.kept, `the same cards stay when nothing changed: ${JSON.stringify(s)}`);
+  assert(s.redrawn && s.gone, `a changed or removed creature redraws them: ${JSON.stringify(s)}`);
+  assert(s.off === 'none' && /artshimmer/.test(s.on), `the shimmer runs only on screen: ${JSON.stringify(s)}`);
+  await page.click('#reserve-grid .creature-card:last-child'); await page.waitForSelector('#move-select');
+  assert(!errors.length, errors.join('; ')); await ctx.close();
+});
+
 await test('brief 102: the menagerie shows a list card per creature (name with ellipsis, element frame, rarity, net), still (no tilt, glare, foil or glint; rarity in the rim metal); a tap opens that creature; at 390 px as many per row as the old tiles or one fewer; the switch off (or cards off) gives the old tiles', async () => {
   const { page, ctx, errors, ids } = await listCardsPage(390, 844);
   const on = await listLook(page);
@@ -9855,7 +9967,7 @@ await test('fusion reveal: timings (tap closes after 2.5 s, closes itself after 
     return { full: C.rarity.order.map(r => revealTiming(r, false)), reduced: C.rarity.order.map(r => revealTiming(r, true)), fb: C.ui.fusionReveal.finishBurst };
   });
   assert(t.fb === false, 'finishBurst should default to false (straight to the card)');
-  assert(t.full.every(x => x.tapCloseAfterMs === 2500 && x.maxOpenMs === 10000 && x.burstMs === 1500), JSON.stringify(t.full[0]));
+  assert(t.full.every(x => x.tapCloseAfterMs === 1000 && x.maxOpenMs === 10000 && x.burstMs === 1500), JSON.stringify(t.full[0]));
   for (let i = 1; i < t.full.length; i++) assert(t.full[i].sparkles > t.full[i - 1].sparkles, `burst not bigger at rarity ${i}`);
   assert(t.reduced.every(x => x.maxOpenMs === 1500 && x.sparkles === 0), 'reduced motion is not short and burst-free');
   assert(errors.length === 0, errors.join('\n'));
@@ -10699,7 +10811,7 @@ await test('keepers on the islands: the bob is a smooth compositor animation wit
 
 // --- Egg hatch juice (Eugene, 17 Dec 2026: "more juice for the egg cracks"; CONFIG.ui.hatchJuice, js/ui_hatch.js) ---
 const hatchShots = process.env.MFT_SHOTS || null;
-const openHatchTest = async (page, { isNew = true, rarity = 'uncommon', element = 'tide' } = {}) => page.evaluate(async ({ isNew, rarity, element }) => {
+const showHatchTest = async (page, { isNew = true, rarity = 'uncommon', element = 'tide' } = {}) => page.evaluate(async ({ isNew, rarity, element }) => {
   const { makeBaseCreature } = await import('/js/creature.js'); const { showHatch } = await import('/js/ui_hatch.js');
   window.__hatchDone = false;
   showHatch(makeBaseCreature({ element, rarity, seed: 4242 }), { eggKey: element, isNew }).then(() => { window.__hatchDone = true; });
@@ -10733,7 +10845,7 @@ for (const w of [360, 390, 412]) {
     const over = await page.evaluate(() => document.querySelector('#modal').scrollWidth - document.querySelector('#modal').clientWidth);
     assert(over <= 1, 'trainer window overflow ' + over);
     await page.evaluate(async () => (await import('/js/ui.js')).closeModal());
-    await openHatchTest(page);
+    await showHatchTest(page);
     for (let i = 0; i < 6 && (await page.$eval('#hatch', h => h.dataset.phase)) === 'crack'; i++) { await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(80); }
     await page.waitForFunction(() => document.getElementById('hatch').dataset.phase === 'result', null, { timeout: 5000 });
     await page.waitForTimeout(600);
@@ -10749,7 +10861,7 @@ for (const w of [360, 390, 412]) {
 
 await test('egg hatch juice: each tap cracks further and throws chips, the last splits the shell with a flash and sparkles, the card pops once (390x844 DPR 3 shots)', async () => {
   const { page, ctx, errors } = await openPage(BASE, { scale: 3 });
-  await openHatchTest(page);
+  await showHatchTest(page);
   let st = await hatchState(page);
   assert(st.stage === 0 && st.phase === 'crack' && st.cracksOn === 0 && st.canvas, 'a fresh egg is uncracked with its particle layer: ' + JSON.stringify(st));
   let lastOn = 0, lastFx = 0;
@@ -10784,7 +10896,7 @@ await test('egg hatch juice: each tap cracks further and throws chips, the last 
 
 await test('egg hatch juice: after the first crack a tap anywhere skips to the card; a tap during the burst skips it too', async () => {
   const { page, ctx, errors } = await openPage();
-  await openHatchTest(page, { isNew: false });
+  await showHatchTest(page, { isNew: false });
   await page.click('#hatch', { position: { x: 10, y: 10 }, force: true });
   assert((await hatchState(page)).stage === 0 && (await hatchState(page)).phase === 'crack', 'no skip before the first crack');
   await page.click('#hatch-egg', { force: true });
@@ -10792,7 +10904,7 @@ await test('egg hatch juice: after the first crack a tap anywhere skips to the c
   let st = await hatchState(page);
   assert(st.phase === 'result' && st.stage === 1 && st.cards === 1 && !st.isNewBadge, 'a tap after the first crack skips to the card: ' + JSON.stringify(st));
   await page.click('#hatch-done');
-  await openHatchTest(page, { isNew: false });
+  await showHatchTest(page, { isNew: false });
   for (let i = 0; i < 3; i++) await page.click('#hatch-egg', { force: true });
   assert((await hatchState(page)).phase === 'burst', 'third tap starts the burst');
   await page.click('#hatch', { position: { x: 10, y: 10 }, force: true });
@@ -10806,7 +10918,7 @@ await test('egg hatch juice: after the first crack a tap anywhere skips to the c
 await test('egg hatch juice: reduced motion has no chips, sparkles, flash or split; the egg fades and the card fades in', async () => {
   const { page, ctx, errors } = await openPage();
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openHatchTest(page);
+  await showHatchTest(page);
   for (let i = 1; i <= 3; i++) {
     await page.click('#hatch-egg', { force: true }); await page.waitForTimeout(40);
     const st = await hatchState(page);
@@ -10856,6 +10968,9 @@ await test('egg hatch juice: the hatched creature, price and counters are identi
     const out = await page.evaluate(async juice => {
       const { S } = await import('/js/state.js'); const { CONFIG } = await import('/js/config.js');
       CONFIG.ui.hatchJuice.enabled = juice;
+      // 28 Dec 2026 (flaky under load): ids end in a page-wide counter that the shop's own stock also moves as it redraws,
+      // so a slower page gave the same creature another id. Both runs count from the same number; everything is still compared.
+      (await import('/js/creature.js')).syncIdCounter(1e6);
       const ids0 = new Set(Object.keys(S.creatures)), c0 = S.resources.coins;
       const dn = Date.now, mr = Math.random; Date.now = () => 1.8e12; Math.random = () => 0.4321; // the same fresh seed both runs
       try { document.getElementById('buy-egg').click(); } finally { Date.now = dn; Math.random = mr; }
@@ -10935,16 +11050,20 @@ await test('twilight look: no old palette tokens, no parchment or leather, the c
   await check('toast', 4);
   // Contrast (WCAG AA, 4.5:1): body text and dim text on the lightest glass, labels on the glass and gold buttons.
   // --paper/--paper-2 are the glass's opaque look-alikes at its lightest point over the sky; #5a4c98 is the top of a glass button.
-  const contrast = await page.evaluate(() => {
+  // In both looks (ADR 0026); a button's own colour is --btn, #ffe9de at its deepest by day.
+  for (const night of [false, true]) {
+  const contrast = await page.evaluate(night => {
+    document.documentElement.classList.toggle('night', night);
     const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     const lum = hex => { const c = hex.replace('#', '').match(/../g).map(x => parseInt(x, 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
     const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
     // Coral warnings: --bad on a panel, --bad-slip on the lightest slip under the finger (--paper-3).
     return { ink: ratio(v('--ink'), v('--paper')), dim: ratio(v('--ink-dim'), v('--paper')), dimCard: ratio(v('--ink-dim'), v('--paper-2')),
-      glassButton: ratio(v('--ink'), '#5a4c98'), gold: ratio(v('--on-gold'), v('--gold-md')), goldLo: ratio(v('--on-gold'), v('--gold-lo')), goldText: ratio(v('--brass-hi'), v('--paper')),
+      glassButton: ratio(v('--ink'), night ? '#5a4c98' : '#ffe9de'), gold: ratio(v('--on-gold'), v('--gold-md')), goldLo: ratio(v('--on-gold'), v('--gold-lo')), goldText: ratio(v('--brass-hi'), v('--paper')),
       coral: ratio(v('--bad'), v('--paper')), coralOnSlip: ratio(v('--bad-slip'), v('--paper-3')) };
-  });
-  for (const [k, r] of Object.entries(contrast)) if (r < 4.5) all.push(`contrast ${k} is ${r.toFixed(2)}:1 (under 4.5)`);
+  }, night);
+  for (const [k, r] of Object.entries(contrast)) if (r < 4.5) all.push(`contrast ${night ? 'night' : 'day'} ${k} is ${r.toFixed(2)}:1 (under 4.5)`);
+  }
   assert(all.length === 0, all.join('\n  '));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
@@ -11066,12 +11185,12 @@ await test('ship item 8: the portal adapter is silent without an SDK and reports
   await ctx.close();
   // The shipped page never names the SDK; the portal build adds it and turns the offline worker off.
   const shipped = readFileSync(join(ROOT, 'dist', 'monster-fusion-tycoon.html'), 'utf8');
-  assert(!/crazygames-sdk|<script src="https?:/.test(shipped), 'the shipped page loads a portal SDK or an external script');
+  assert(!/crazygames-sdk|<script [^>]*src="https?:/.test(shipped), 'the shipped page loads a portal SDK or an external script');
   const out = mkdtempSync(join(tmpdir(), 'mft-portal-'));
   try {
     execFileSync('node', [join(ROOT, 'tools', 'build-single.mjs'), '--portal', 'crazygames', '--out', out], { cwd: ROOT });
     const p = readFileSync(join(out, 'index.html'), 'utf8');
-    assert(/<script src="https:\/\/sdk\.crazygames\.com\/crazygames-sdk-v3\.js"><\/script>/.test(p) && /name="mft-portal" content="crazygames"/.test(p) && /data-no-sw="1"/.test(p), 'portal copy is missing the SDK, its name or the no-worker flag');
+    assert(/<script async data-portal-sdk src="https:\/\/sdk\.crazygames\.com\/crazygames-sdk-v3\.js"><\/script>/.test(p) && /name="mft-portal" content="crazygames"/.test(p) && /data-no-sw="1"/.test(p), 'portal copy is missing the SDK, its name or the no-worker flag');
     assert(!existsSync(join(out, 'sw.js')), 'the portal copy ships the offline worker');
   } finally { rmSync(out, { recursive: true, force: true }); }
 });
@@ -11354,6 +11473,29 @@ await test('menu (Eugene 22 Dec): a menu tap always answers: it leaves the Ring 
   await ctx.close();
 });
 
+await test('home (review 22 Dec, Low c): with both scene pictures failing, the plain backdrop shows, never the previous island; the scene comes on a later tick, or at once when back online', async () => {
+  let block = /zone-(ember|frost)/;
+  const { page, ctx, errors } = await openPage(BASE, { home: true, routes: c => c.route(/zone-(ember|frost)[^/]*\.webp/, r => (block.test(r.request().url()) ? r.abort() : r.continue())) });
+  await homeSetup(page, 2, 3); // Meadow, Ember, Frost
+  await page.waitForTimeout(800);
+  const look = () => page.evaluate(() => ({ zone: document.getElementById('home-host').dataset.zone, on: [...document.querySelectorAll('.hm-scenes img.on')].map(i => i.src).join(), bg: getComputedStyle(document.querySelector('.hm-scenes')).backgroundImage }));
+  assert((await look()).on || (await look()).bg !== 'none', 'the Meadow is not showing');
+  await page.click('#hm-next'); await page.waitForTimeout(700);
+  let l = await look();
+  assert(l.zone === 'ember' && !l.on && l.bg === 'none', 'the previous island is still showing: ' + JSON.stringify(l));
+  block = /zone-frost/;
+  await page.waitForFunction(() => /zone-ember/.test(document.querySelector('.hm-scenes img.on')?.src || ''), null, { timeout: 15000 }); // by itself, on a tick
+  await page.click('#hm-next'); await page.waitForTimeout(700);
+  l = await look();
+  assert(l.zone === 'frost' && !l.on && l.bg === 'none', 'the previous island is still showing: ' + JSON.stringify(l));
+  block = /^$/;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(() => /zone-frost/.test(document.querySelector('.hm-scenes img.on')?.src || ''), null, { timeout: 2500 }); // sooner than the 5 s retry
+  const odd = errors.filter(e => !/Failed to load resource/.test(e));
+  assert(!odd.length, odd.join(' | '));
+  await ctx.close();
+});
+
 await test('home (Eugene 22 Dec): the next and previous islands and their monsters are ready before the tap; a change shows at once; at most 4 full scenes are kept', async () => {
   const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
   await homeSetup(page, 2, 4);
@@ -11471,7 +11613,7 @@ await test('audit (22 Dec): the hatch button is on screen on a sideways phone; t
   await ctx.close();
 });
 
-await test('fusion reveal (22 Dec): the new monster fills the card with its sharp picture, its name is light, and the button is on screen, also on a small and a sideways phone', async () => {
+await test('fusion reveal (22 Dec): the new monster fills the card with its sharp picture, its name is easy to read in both looks, and the button is on screen, also on a small and a sideways phone', async () => {
   for (const [w, h, min] of [[390, 844, 280], [360, 640, 240], [740, 360, 100]]) {
     const { page, ctx, errors } = await openPage(BASE, { home: true, width: 390 });
     await homeSetup(page, 1, 0);
@@ -11483,8 +11625,11 @@ await test('fusion reveal (22 Dec): the new monster fills the card with its shar
     await page.waitForSelector('#fusion-reveal .sc-hi.ready');
     await page.waitForTimeout(700); // the card's pop
     const r = await page.evaluate(() => { const q = s => document.querySelector('#fusion-reveal ' + s); const b = q('.fr-ok').getBoundingClientRect();
-      return { newTop: q('.fr-new').getBoundingClientRect().top, pic: q('.fr-pic').getBoundingClientRect().width, okBottom: b.bottom, name: getComputedStyle(q('h2')).color.match(/\d+/g).slice(0, 3).map(Number) }; });
-    assert(r.newTop >= 0 && r.pic >= min && r.okBottom <= h && Math.min(...r.name) > 150, `${w}x${h}: ` + JSON.stringify(r));
+      return { newTop: q('.fr-new').getBoundingClientRect().top, pic: q('.fr-pic').getBoundingClientRect().width, okBottom: b.bottom, name: ['day', 'night'].map(m => { document.documentElement.classList.toggle('night', m === 'night'); // against the card's own colours: --paper stands for them (ADR 0026)
+        const lum = c => { const [x, y, z] = c.map(v => v / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * x + .7152 * y + .0722 * z; };
+        const paper = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim().slice(1).match(/../g).map(v => parseInt(v, 16));
+        const [hi, lo] = [lum(getComputedStyle(q('h2')).color.match(/\d+/g).slice(0, 3).map(Number)), lum(paper)].sort((m1, m2) => m2 - m1); return (hi + .05) / (lo + .05); }) }; });
+    assert(r.newTop >= 0 && r.pic >= min && r.okBottom <= h && Math.min(...r.name) >= 4.5, `${w}x${h}: ` + JSON.stringify(r));
     assert(errors.length === 0, errors.join('\n'));
     await ctx.close();
   }
@@ -12636,6 +12781,106 @@ await test('Bestiary goal: reaching it on another tab says nothing until the fus
   await ctx.close();
 });
 
+await test('release review M2: on the CrazyGames copy two quick taps on a reward button make one rewarded request, pay once and use one daily view (SDK starts the ad 400 ms after the request)', async () => {
+  const out = mkdtempSync(join(tmpdir(), 'mft-ads-m2-'));
+  try {
+    execFileSync('node', [join(ROOT, 'tools', 'build-single.mjs'), '--portal', 'crazygames', '--out', out], { cwd: ROOT });
+    const GAME = 'https://game.portal.test/';
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.route(`${GAME}**`, async r => {
+      const path = decodeURIComponent(new URL(r.request().url()).pathname);
+      const file = join(out, path === '/' ? 'index.html' : path);
+      if (!file.startsWith(out) || !existsSync(file)) return r.fulfill({ status: 404, body: '' });
+      r.fulfill({ status: 200, contentType: MIME[extname(file)] || 'application/octet-stream', body: await readFile(file) });
+    });
+    await ctx.route('https://sdk.crazygames.com/crazygames-sdk-v3.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.__cgAds = [];
+      window.CrazyGames = { SDK: { environment: 'crazygames', init: async () => {}, game: { gameplayStart() {}, gameplayStop() {} },
+        ad: { hasAdblock: async () => false, requestAd: (type, cb) => { window.__cgAds.push(type); setTimeout(() => { cb.adStarted(); setTimeout(() => cb.adFinished(), 100); }, 400); } } } };` }));
+    await ctx.addInitScript(() => { try { localStorage.setItem('mft_ui.menagerieView', 'island'); } catch { /* */ } });
+    const page = await ctx.newPage(); const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(GAME + 'index.html'); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(500);
+    if (await page.$('#help-close')) await page.click('#help-close');
+    if (await page.$('#tut-skip')) await page.click('#tut-skip');
+    await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(400);
+    const e0 = await page.evaluate(async () => (await import('state')).S.resources.essence);
+    await page.evaluate(() => { const b = document.querySelector('#ad-essence button[data-ad]'); b.click(); b.click(); });
+    await page.waitForTimeout(150);
+    const second = await page.$('#ad-essence button[data-ad]');
+    if (second) await second.click().catch(() => {});
+    await page.waitForTimeout(1200);
+    const r = await page.evaluate(async () => ({ ads: window.__cgAds.join(','), ess: (await import('state')).S.resources.essence, used: JSON.parse(localStorage.getItem('mft_ads')).used.essence }));
+    assert(r.ads === 'rewarded' && r.ess === e0 + 10 && r.used === 1, 'double tap: ' + JSON.stringify({ ...r, e0 }));
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  } finally { rmSync(out, { recursive: true, force: true }); }
+});
+
+await test('28 Dec review (PR #42): a web reward ad that opens after the time limit and is watched pays once; a break that never answers does not cancel a reward ad on screen', async () => {
+  const SLOW = `(function () { window.__next = 0; var q = window.adsbygoogle || [];
+    function handle(o) { if (o.onReady) { setTimeout(o.onReady, 10); return; } if (!o.type) return;
+      if (o.type === 'reward') setTimeout(function () { o.beforeReward(function () { window.__start = function () { o.beforeAd(); }; window.__finish = function () { o.adViewed(); o.afterAd(); o.adBreakDone({ breakStatus: 'viewed' }); }; }); }, 10);
+      if (o.type === 'next') window.__next++; /* a break that never answers */ }
+    window.adsbygoogle = { push: handle }; q.forEach(handle);
+    setTimeout(function () { (window.googlefc && window.googlefc.callbackQueue || []).forEach(function (c) { c.CONSENT_DATA_READY && c.CONSENT_DATA_READY(); }); }, 50); })();`;
+  const { page, ctx, errors } = await openPage(BASE, { init: adsSeed({ day: 'TODAY', used: {}, sessions: 5, lastAt: 0 }), routes: async c => {
+    await adsConfig(src => WEB_CLIENT(src).replace('breakTimeoutSec: 120,', 'breakTimeoutSec: 1,'))(c);
+    await c.route(/pagead2\.googlesyndication\.com/, r => r.fulfill({ contentType: 'text/javascript', body: SLOW }));
+  } });
+  assert(await adsProvider(page) === 'web', 'web provider expected');
+  await page.waitForTimeout(500); await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  const e0 = await essence(page), used = () => page.evaluate(() => JSON.parse(localStorage.getItem('mft_ads')).used.essence);
+  await page.click('#ad-essence button[data-ad]'); await page.waitForTimeout(1400); // the limit runs out first
+  await page.evaluate(() => { const f = window.__finish; window.__start(); f(); f(); }); await page.waitForTimeout(200);
+  const e1 = await essence(page);
+  assert(e1 > e0 && await used() === 1, `a late watched ad pays once: ${e0} -> ${e1}, used ${await used()}`);
+  assert(!await page.evaluate(async () => (await import('/js/ads.js')).adShowing()), 'the game is back after it');
+  // A break that never answers, then a reward ad: the break's limit runs out while the ad is up.
+  await page.waitForTimeout(1300);
+  for (let i = 0; i < 3; i++) await page.evaluate(async () => { (await import('/js/ads.js')).breakPoint('ring'); });
+  assert(await page.evaluate(() => window.__next) === 1, 'the third break asked for an ad');
+  await page.click('#ad-essence button[data-ad]'); await page.evaluate(() => window.__start()); await page.waitForTimeout(1300);
+  assert(await page.evaluate(async () => (await import('/js/ads.js')).adShowing()), 'the reward ad is still up after the break gave up');
+  await page.evaluate(() => window.__finish()); await page.waitForTimeout(200);
+  assert(await essence(page) - e1 === e1 - e0 && await used() === 2, `and it pays: ${e1} -> ${await essence(page)}, used ${await used()}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | ')); await ctx.close();
+});
+
+await test('release review L1, L3: a provider that never finishes (web stand-in): after the time limit a real tap brings the game and the keeper\'s sound back, the reward pays nothing, a stuck break frees the next reward offer', async () => {
+  const NEVER = `(function () { window.__g = []; var q = window.adsbygoogle || [];
+    function handle(o) { if (o.onReady) { setTimeout(o.onReady, 10); return; } if (!o.type) return; window.__g.push(o.type);
+      if (o.type === 'reward') setTimeout(function () { o.beforeReward(function () { o.beforeAd(); /* never finishes */ }); }, 10);
+      if (o.type === 'next') o.beforeAd(); /* never finishes */ }
+    window.adsbygoogle = { push: handle }; q.forEach(handle);
+    setTimeout(function () { (window.googlefc && window.googlefc.callbackQueue || []).forEach(function (c) { c.CONSENT_DATA_READY && c.CONSENT_DATA_READY(); }); }, 50); })();`;
+  const { page, ctx, errors } = await openPage(BASE, { init: adsSeed({ day: 'TODAY', used: {}, sessions: 5, lastAt: 0 }), routes: async c => {
+    await adsConfig(src => WEB_CLIENT(src).replace('breakTimeoutSec: 120,', 'breakTimeoutSec: 1,'))(c);
+    await c.route(/pagead2\.googlesyndication\.com/, r => r.fulfill({ contentType: 'text/javascript', body: NEVER }));
+  } });
+  assert(await adsProvider(page) === 'web', 'web provider expected');
+  await page.waitForTimeout(500);
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  const e0 = await essence(page);
+  await page.click('#ad-essence button[data-ad]'); await page.waitForTimeout(300);
+  assert(await page.evaluate(async () => (await import('/js/sound.js')).muted()), 'the game should be muted while the ad is up');
+  await page.waitForTimeout(1500);
+  assert(await page.evaluate(async () => (await import('/js/ads.js')).adShowing()), 'the game came back under an ad still on screen');
+  await page.keyboard.press('Shift'); await page.waitForTimeout(100);
+  const after = await page.evaluate(async () => { const A = await import('/js/ads.js'); return { open: A.adShowing(), muted: (await import('/js/sound.js')).muted(), used: JSON.parse(localStorage.getItem('mft_ads')).used.essence }; });
+  assert(!after.open && !after.muted && after.used === 0 && await essence(page) === e0, 'a timed-out reward: ' + JSON.stringify(after));
+  const ticks = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const a = S.clock.maxSeen; await new Promise(r => setTimeout(r, 2300)); return S.clock.maxSeen > a; });
+  assert(ticks, 'the game tick did not come back after the tap');
+  // A stuck break: three breaks show one 'next' that never ends; after the timeout a new reward offer is asked for.
+  for (let i = 0; i < 3; i++) await page.evaluate(async () => { (await import('/js/ads.js')).breakPoint('ring'); });
+  await page.waitForTimeout(1300);
+  await page.keyboard.press('Shift'); await page.waitForTimeout(1300);
+  const st = await page.evaluate(async () => { const A = await import('/js/ads.js'); return { next: A.adsState().web.nextOpen, g: window.__g.join(','), open: A.adShowing() }; });
+  assert(!st.next && !st.open && /next,.*reward$/.test(st.g), 'after a stuck break: ' + JSON.stringify(st));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 // --- Playtest 23 Dec 2026: the soundtrack, the sharp pictures and the Fusion Chamber ------------------------------
 await test('soundtrack (23 Dec 2026): the theme alone is ready before the first touch and silent until it, then a loop per screen, the 🔊 switch and Music: off silence it, the choice is kept beside the save', async () => {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } }), page = await ctx.newPage(), errors = [];
@@ -12980,6 +13225,89 @@ await test('Ring ad (ADR 0023): the refill placement pays the skips back to full
   assert(out.left === 2 && out.none === false && out.same && out.essence === 3, JSON.stringify(out));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();
+});
+
+await test('release review L4, L2: a tab hidden and shown again during an ad keeps the tick stopped until the ad ends; CrazyGames\' own mute turning on during an ad stays on after it and gives the keeper\'s sound back when it turns off', async () => {
+  const { page, ctx, errors } = await openPage(BASE + '?ads=fake', { init: { fn: () => {
+    const listeners = []; const settings = { muteAudio: false };
+    window.__cgSetMute = on => { settings.muteAudio = on; listeners.forEach(f => f({ ...settings })); };
+    window.CrazyGames = { SDK: { init: async () => {}, game: { settings, addSettingsChangeListener: f => listeners.push(f), gameplayStart() {}, gameplayStop() {} } } };
+  }, arg: null } });
+  await adsProvider(page);
+  await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  await page.click('#ad-essence button[data-ad]'); await page.waitForSelector('#ad-fake');
+  const vis = v => page.evaluate(v => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  await vis('hidden'); await page.waitForTimeout(100); await vis('visible');
+  const under = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const a = S.clock.maxSeen; await new Promise(r => setTimeout(r, 1500)); return S.clock.maxSeen === a; });
+  assert(under, 'the tick restarted under the ad after the tab was shown again');
+  await page.evaluate(() => window.__cgSetMute(true));
+  await page.waitForSelector('#ad-fake', { state: 'detached', timeout: 5000 }); await page.waitForTimeout(300);
+  const m1 = await page.evaluate(async () => (await import('/js/sound.js')).muted());
+  assert(m1, 'CrazyGames\' mute (on during the ad) was dropped when the ad ended');
+  const ticks = await page.evaluate(async () => { const { S } = await import('/js/state.js'); const a = S.clock.maxSeen; await new Promise(r => setTimeout(r, 2300)); return S.clock.maxSeen > a; });
+  assert(ticks, 'the tick did not come back after the ad');
+  await page.evaluate(() => window.__cgSetMute(false));
+  const m2 = await page.evaluate(async () => ({ muted: (await import('/js/sound.js')).muted(), stored: localStorage.getItem('mft_muted') }));
+  assert(!m2.muted && m2.stored === null, 'the keeper\'s sound did not come back: ' + JSON.stringify(m2));
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('card names (27 Dec 2026): at 360 and 390 px no species name on the hatch card or the full card ever breaks inside a word or spills out of its header, at any rarity, and NEW! never covers it', async () => {
+  for (const width of [360, 390]) {
+    const { page, ctx, errors } = await openPage(BASE, { width });
+    const r = await page.evaluate(async () => {
+      const { makeBaseCreature, displayName } = await import('/js/creature.js'); const { mountShowcase } = await import('/js/ui.js');
+      const { showHatch, closeHatch } = await import('/js/ui_hatch.js'); const { ELEMENTS, TYPES, CLASSES } = await import('/js/config.js');
+      await document.fonts.ready;
+      /** What is wrong with this card's header: a word on two lines, or something outside the plaque. */
+      const wrong = card => {
+        const head = card.querySelector('.sc-head').getBoundingClientRect(), name = card.querySelector('.sc-name'), out = [];
+        const walk = document.createTreeWalker(name, NodeFilter.SHOW_TEXT); let lines = new Set();
+        for (let t = walk.nextNode(); t; t = walk.nextNode()) for (const m of t.data.matchAll(/\S+/g)) {
+          const g = document.createRange(); g.setStart(t, m.index); g.setEnd(t, m.index + m[0].length);
+          const tops = new Set([...g.getClientRects()].map(q => Math.round(q.top)));
+          tops.forEach(y => lines.add(y));
+          if (tops.size > 1) out.push(`"${m[0]}" is in ${tops.size} pieces`);
+        }
+        if (lines.size > 2) out.push(`${lines.size} lines`);
+        for (const e of card.querySelectorAll('.sc-name, .sc-pips, .sc-cls')) { const q = e.getBoundingClientRect(); if (q.left < head.left - .5 || q.right > head.right + .5 || q.top < head.top - .5 || q.bottom > head.bottom + .5) out.push(`${e.className} is outside the header`); }
+        return out;
+      };
+      const bodies = Object.keys(TYPES), pairs = bodies.flatMap((a, i) => bodies.slice(i + 1).map(b => [a, b].sort().join('_')));
+      const all = [];
+      for (const element of Object.keys(ELEMENTS)) for (const cls of Object.keys(CLASSES).filter(k => k !== 'none')) {
+        for (const type of bodies) all.push(makeBaseCreature({ element, type, cls, rarity: 'common', seed: 5 }));
+        for (const dexPair of pairs) all.push({ ...makeBaseCreature({ element, type: dexPair.split('_')[0], cls, rarity: 'common', seed: 5 }), id: undefined, dexPair });
+      }
+      const bad = [];
+      const hits = (p, q) => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top;
+      // The real hatch screen, with the reveal's pop finished, once; then every name through the same slot.
+      showHatch(all[0], { isNew: true });
+      document.querySelector('#hatch-result').classList.remove('hidden');
+      document.querySelector('#hatch-result').style.animation = 'none';
+      const slot = document.querySelector('#hatch-art');
+      for (const c of all) for (const rarity of ['common', 'mythic']) for (const full of [false, true]) {
+        slot.innerHTML = '';
+        const card = mountShowcase(slot, { ...c, rarity }, { full });
+        const w = wrong(card); if (w.length) bad.push(`${displayName(c)} (${rarity}${full ? ', full' : ''}): ${w.join(', ')}`);
+      }
+      // The NEW! sticker never covers the name: the longest one, hatched for real.
+      closeHatch();
+      const long = all.reduce((p, c) => (displayName(c).length > displayName(p).length ? c : p));
+      showHatch({ ...long, rarity: 'mythic' }, { isNew: true });
+      for (let i = 0; i < 8 && !document.querySelector('#hatch .show-card'); i++) { document.querySelector('#hatch-egg').click(); await new Promise(q => setTimeout(q, 120)); }
+      for (let i = 0; i < 40 && !document.querySelector('#hatch .show-card'); i++) await new Promise(q => setTimeout(q, 100));
+      await new Promise(q => setTimeout(q, 700));
+      const sticker = document.querySelector('.hatch-new'), head = document.querySelector('#hatch .sc-head');
+      if (!sticker || !head) bad.push('no sticker or card on the hatch screen'); else if (hits(sticker.getBoundingClientRect(), head.getBoundingClientRect())) bad.push('NEW! covers the header');
+      return { n: all.length, bad, names: new Set(all.map(displayName)).size };
+    });
+    assert(r.n === 375 && r.names === 175, `every species should be checked: ${r.n}, ${r.names} names`);
+    assert(r.bad.length === 0, `${r.bad.length} broken headers at ${width}px: ${r.bad.slice(0, 4).join(' | ')}`);
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    await ctx.close();
+  }
 });
 
 await browser.close();
