@@ -28,8 +28,8 @@ The zips land in `out/` (not in git). On a slow machine the default 1,500 s limi
 ## Flaky tests
 | Test | Why | State |
 |---|---|---|
-| `043 F1b` (pictures held 6 s) | The old page was still loading pictures when the hold began, so its request was counted as a second ask | Fixed. Under load: 4 of 11 failed before, 0 of 8 after |
-| `egg hatch juice ... identical` | Compared a creature id that ends in a page-wide counter, which moves with time | Fixed. Under load: 3 of 6 failed before, 0 of 8 after |
+| `043 F1b` (pictures held 6 s) | The old page was still loading pictures when the hold began, so its request was counted as a second ask | Fixed. Under load: 5 of 15 failed before, 0 of 8 after |
+| `egg hatch juice ... identical` | Compared a creature id that ends in a page-wide counter, which moves with time | Fixed. Under load: 3 of 10 failed before, 0 of 8 after |
 | Portal test, phone size, last tour step | Looked once for Auto-place after 0.3 s and missed it | Fixed. 2 failures seen before; 9 of 9 and a full portal run passed after |
 | `waiting for a fusion` | Failed once on 27 Dec on a loaded machine. Expects the clock to read 1:04 to 1:06, so a slow machine may miss it (not proven) | Not changed. Not seen failing on 28 Dec |
 | `039 B`, `043 F1a`, `043 F3, F4` | On the quarantine list in `tests/run.mjs` | Not changed. All passed on 28 Dec |
