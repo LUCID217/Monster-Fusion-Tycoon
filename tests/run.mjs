@@ -4718,6 +4718,29 @@ await test('golden dusk and night mode (ADR 0026): everybody starts on day, the 
   } finally { await ctx.close(); }
 });
 
+await test('first screen (Eugene, 28 Dec 2026): by day nothing darkens the world while Cinder talks, with or without a target; Night keeps its veil; the chest never covers the word on Collect', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, keepTutorial: true });
+  try {
+    const veil = night => page.evaluate(night => { document.documentElement.classList.toggle('night', night);
+      const dim = getComputedStyle(document.getElementById('tut-dim')), spot = getComputedStyle(document.getElementById('tut-spot'));
+      return { dim: dim.backgroundColor + dim.backgroundImage, sheet: /9999px/.test(spot.boxShadow) }; }, night);
+    await page.waitForSelector('#tut-next');
+    const day = await veil(false), night = await veil(true); await veil(false);
+    assert(day.dim === 'rgba(0, 0, 0, 0)none' && !day.sheet, 'the day world is darkened: ' + JSON.stringify(day));
+    assert(night.dim !== day.dim && night.sheet, 'Night should keep its veil: ' + JSON.stringify(night));
+    await page.click('#tut-next'); await page.waitForSelector('#tut-spot:not(.hidden)');
+    for (const label of [null, 'all']) {
+      const gap = await page.evaluate(async label => {
+        if (label) { const { S } = await import('/js/state.js'); const e = (await import('/js/economy.js')).makeHabitat('ember'); S.habitats[e.id] = e; S.habitatOrder.push(e.id); for (const id of S.habitatOrder) S.habitats[id].pool = 6e7; (await import('/js/ui.js')).renderActiveTab(); }
+        const b = document.getElementById('btn-collect'), c = getComputedStyle(b, '::before'), r = document.createRange(); r.selectNodeContents(b);
+        return r.getBoundingClientRect().left - (b.getBoundingClientRect().left + parseFloat(c.left) + parseFloat(c.width));
+      }, label);
+      assert(gap >= 6, `the chest is ${gap.toFixed(0)}px from the word on Collect${label ? ' all' : ''}`);
+    }
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
 await test('night mode with storage blocked (ADR 0026): the game opens on day and the switch still works', async () => {
   const { page, ctx, errors } = await openPage(BASE, { home: true, init: { fn: () => { for (const k of ['getItem', 'setItem', 'removeItem']) Storage.prototype[k] = () => { throw new DOMException('blocked', 'SecurityError'); }; } } });
   try {

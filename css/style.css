@@ -1714,7 +1714,7 @@ h2, .hatch-title { color:var(--head); font-family:var(--font-display); font-size
 .hm-chip, .hm-nav { background:var(--chip); border:1px solid #b9daf37a; padding:4px; box-shadow:inset 0 1px #fff3,0 3px 8px rgba(var(--shade), .349); }
 #hm-zones { position:absolute; left:50%; transform:translateX(-50%); top:calc(3% + 74px); padding:6px 15px; z-index:250; }
 .hm-nav { top:66%; height:48px; margin-top:-24px; }
-#btn-collect.hm-collect { top:auto; bottom:5%; width:max-content; min-width:64%; max-width:88%; padding:10px 16px 10px 42px; border-radius:22px; font:700 clamp(1.25rem,6vw,1.65rem) var(--font-display); transform:translateX(-50%); }
+#btn-collect.hm-collect { top:auto; bottom:5%; width:max-content; min-width:64%; max-width:88%; padding:10px 18px 10px 60px; border-radius:22px; white-space:nowrap; font:700 clamp(1.25rem,6vw,1.65rem) var(--font-display); transform:translateX(-50%); }
 #btn-collect.hm-collect::before { position:absolute; left:-16px; top:50%; transform:translateY(-50%); width:64px; height:64px; background-position:100% 100%; filter:drop-shadow(0 3px 3px #78310088); }
 #btn-collect.hm-collect:disabled { opacity:.94; filter:saturate(.7); }
 .tw-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0; }
@@ -2031,3 +2031,11 @@ html:not(.night) .lv-bank.right { background-image:url(../assets/ui/day-live-rig
 html:not(.night) .lv-puff.p1 { background-image:url(../assets/ui/day-live-puff1.webp); }
 html:not(.night) .lv-puff.p2 { background-image:url(../assets/ui/day-live-puff2.webp); }
 html:not(.night) .lv-puff.p3 { background-image:url(../assets/ui/day-live-puff3.webp); }
+/* Cinder's tours by day (Eugene, 28 Dec 2026): a new player's first sight of the world stays bright, so nothing is laid over it. A ring of
+   light round what she points at and her own lifted card lead the eye instead. The ring breathes by opacity and transform only. */
+html:not(.night) #tut-dim { background:none; }
+html:not(.night) #tut-spot { animation:none; box-shadow:0 0 0 3px #fffdf2,0 0 0 7px #ff9a1f,0 0 12px 7px #ffd76e80; }
+html:not(.night) #tut-spot::after { content:''; position:absolute; inset:-7px; border-radius:inherit; box-shadow:0 0 0 4px #ffb13d; animation:tut-ring 1.5s ease-out infinite; }
+@keyframes tut-ring { from { opacity:.95; transform:scale(1); } to { opacity:0; transform:scale(1.05,1.22); } }
+html:not(.night) #tut-bubble { border:2px solid #ffae34; box-shadow:inset 0 2px #ffffffd0,0 0 0 3px #fff6dccc,0 4px #d9a58c,0 0 34px 6px #ffd98a99,0 18px 40px rgba(110,58,92,.45); }
+@media (prefers-reduced-motion: reduce) { html:not(.night) #tut-spot::after { animation:none; opacity:0; } }

@@ -12,6 +12,10 @@ Branch `look/bright-twilight`, from `mft/crazygames-2026-12-27` (`3fb6fa91`). De
 The same but for: a wider Settings menu with the new switch, deeper name plates on uncommon, rare, epic and mythic cards, a deeper red tab number, a lighter red
 in windows (all for 4.5:1), and shades of near-black shadow and cream that were merged (not visible).
 
+## After the first look (same day)
+- By day the tours no longer darken the world: a ring of light and Cinder's lifted card lead the eye instead. Every step of both tours walked by tapping (`tools/look/newplayer.mjs`).
+- The chest on Collect no longer covers the first letter, both modes, 320 px wide and up.
+
 ## Not done
 - Not tried on a real phone. Store covers and clips still show the old look.
 

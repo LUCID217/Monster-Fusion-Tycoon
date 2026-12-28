@@ -8,6 +8,7 @@ What is open and what still holds, newest first. `README.md` is the design refer
 - Two colour sets under one set of names in `css/style.css`; `day-*` paintings baked by `tools/art/bake_dusk.py`; the build now drops the CSS comments.
 - The CrazyGames covers and the store zips made before this show the old look.
 - Every screen in either mode: `node tools/look/screens.mjs <out> day|night`, then `python3 tools/look/contrast.py <out>`.
+- Cinder's tours lay nothing over the world by day: a ring of light and her lifted card lead the eye. Night keeps its veil. A new player's walk, every step of both tours: `node tools/look/newplayer.mjs <out> day|night`.
 - Not tried on a real phone.
 
 ## CrazyGames copy 2026-12-28 (`mft/crazygames-2026-12-27`)
