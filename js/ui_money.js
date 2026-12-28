@@ -25,6 +25,7 @@ const LINES = {
     They're precious, so don't break them for essence!`,
 };
 
+let quietUntil = 0;        // a tour just ended: the keeper looks at their island first
 let last = null;           // resources as last seen this session
 const waiting = new Set(); // currencies gained but not explained yet (shown in MONEY order)
 let shown = null;          // the hint on screen, if any: { el, key, read }
@@ -42,6 +43,8 @@ export function checkMoneyHints() {
     if (!shown.read && !repeated.has(shown.key)) { repeated.add(shown.key); waiting.add(shown.key); }
     shown = null;
   }
+  if (document.getElementById('tut')) quietUntil = Date.now() + CONFIG.ui.moneyHintAfterTourMs;
+  if (Date.now() < quietUntil) return;
   if (shown || !waiting.size || screenBusy() || document.querySelector('#toasts .money-hint')) return;
   const next = MONEY.find(m => waiting.has(m.key)); // one at a time; the rest wait until this one is gone
   waiting.delete(next.key);
@@ -51,7 +54,7 @@ export function checkMoneyHints() {
 }
 
 /** Forget the session's snapshot (a wipe or Start over replaces S). */
-export function resetMoneyHints() { last = null; waiting.clear(); repeated.clear(); shown?.el.remove(); shown = null; }
+export function resetMoneyHints() { last = null; waiting.clear(); repeated.clear(); quietUntil = 0; shown?.el.remove(); shown = null; }
 
 function show(m) {
   const box = document.getElementById('toasts');

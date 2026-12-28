@@ -22,18 +22,19 @@ import { mirrorInRing } from './art_facing.js';
 import { resolveCreatureArt } from './art.js';
 import { playFusionReveal, revealEnabled, openFusionHelix, prewarmReveal, runMiniHelix, reducedMotion } from './ui_fusion_reveal.js';
 
-registerTab('den', render);
+registerTab('den', panel => { byTap = false; try { render(panel); } finally { byTap = true; } });
 // Back on this screen without a redraw: the clouds carry on, the helix turns again, and nobody on a stand pops in twice.
 document.getElementById('tab-den')?.addEventListener('tabshown', e => {
   const p = e.currentTarget, cv = p.querySelector('.den-core');
   keepTime(p.querySelector('.den-live'));
-  if (cv && !S.pendingFusion) turnHelix(cv); // the waiting screen starts its own
+  if (cv && !S.pendingFusion) requestAnimationFrame(() => turnHelix(cv)); // next frame: measuring now would lay the whole tab out twice; the waiting screen starts its own
 });
 
 // Den-local selection state (not saved — it's just UI).
 let pickA = null, pickB = null;
 let slotAt = 'a';        // the stand the next tapped monster goes to (tap a stand to choose it)
 const standing = { a: null, b: null }; // who the last redraw showed on each stand: only a new arrival pops in
+let byTap = true;        // false while the tab bar or the tick redraws: the tray's place is then known, not measured
 let trayAt = 0;          // how far along the tray is scrolled, kept when the chamber redraws
 let queuedReveal = null; // { id, isNew }: a fusion that resolved off the den plays its reveal when the den opens
 let sortBy = 'newest';   // roster sort: newest | level | tier | rarity | power
@@ -96,7 +97,9 @@ function render(panel) {
   }
 
   const oldTray = panel.querySelector('#den-roster');
-  if (oldTray) trayAt = oldTray.scrollLeft;
+  if (oldTray && byTap) trayAt = oldTray.scrollLeft;
+  // The tray's cards still on the page: one whose creature and pick are unchanged moves over as it is (25 ms rule, 28 Dec 2026).
+  const kept = new Map([...(oldTray?.children || [])].filter(n => n.trayCard).map(n => [n.trayCard.c.id, n]));
   const stand = (id, c, n) => `<div class="den-slot ${c ? 'filled' : ''} ${slotAt === id ? 'active' : ''}" id="den-${id}" role="button" tabindex="0" aria-label="${c ? `Parent ${n}: ${esc(displayName(c))}. Tap to send it back` : `Parent ${n}: empty`}">
           ${c ? `<div class="den-mon"></div><div class="den-plate"><b>${esc(displayName(c))}</b><small>${levelText(c)}</small></div>`
     : `<span class="tw-egg"></span><span class="den-plate">Parent ${n}</span>`}</div>`;
@@ -161,8 +164,11 @@ function render(panel) {
 
   // The tray: every monster, side by side.
   const grid = panel.querySelector('#den-roster');
+  const cardLook = JSON.stringify(CONFIG.cards);
   for (const c of roster) {
-    grid.appendChild(creatureCard(c, {
+    const key = `${cardLook}|${cardsKey([c])}|${c.id === pickA || c.id === pickB}`, old = kept.get(c.id);
+    if (old && old.trayCard.c === c && old.trayCard.key === key) { grid.appendChild(old); continue; }
+    const card = creatureCard(c, {
       selected: c.id === pickA || c.id === pickB,
       onInfo: cc => showCreatureModal(cc),
       onClick: cc => {
@@ -176,9 +182,12 @@ function render(panel) {
         }
         render(panel);
       },
-    }));
+    });
+    card.trayCard = { c, key };
+    grid.appendChild(card);
   }
-  grid.scrollLeft = trayAt;
+  if (trayAt) grid.scrollLeft = trayAt;
+  grid.addEventListener('scroll', () => { trayAt = grid.scrollLeft; }, { passive: true });
   grid.addEventListener('wheel', e => { // a mouse wheel moves along the tray
     if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || grid.scrollWidth <= grid.clientWidth) return;
     const to = grid.scrollLeft + e.deltaY;

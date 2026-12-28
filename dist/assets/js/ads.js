@@ -12,6 +12,7 @@ let provider = 'none';
 let fakeMode = '';
 let hooks = { busy: () => true, pause() {}, resume() {}, changed() {} };
 let adOpen = false;
+let rewardSeq = 0;
 let rewardBusy = false;
 let breaks = 0;
 let shownThisSession = 0;
@@ -121,14 +122,16 @@ export function showRewarded(placement) {
   if (adFree()) return Promise.resolve(payReward(placement) ? { ok: true } : { ok: false, why: NO_AD });
   let run;
   if (provider === 'fake') run = fakeRun(true);
-  else if (provider === 'web') run = webReward();
+  else if (provider === 'web') run = webReward(placement);
   else if (provider === 'crazygames') run = cgRun('rewarded');
   else return Promise.resolve({ ok: false, why: NO_AD });
   rewardBusy = true;
+  const mine = ++rewardSeq;
   changed();
   let timer;
   const ended = run.then(status => {
     clearTimeout(timer);
+    if (mine !== rewardSeq) { const paid = status === 'viewed' && payReward(placement); changed(); return paid ? { ok: true } : { ok: false, why: NO_AD }; }
     rewardBusy = false;
     afterAd('reward');
     let res;
@@ -173,7 +176,7 @@ export function breakPoint(name) {
     changed();
     return shown;
   });
-  const neverOpened = new Promise(res => { timeout = setTimeout(() => { if (!breakAdUp()) { letGo(); res(false); } }, CONFIG.ads.breakTimeoutSec * 1000); });
+  const neverOpened = new Promise(res => { timeout = setTimeout(() => { if (!breakAdUp()) { if (rewardBusy) web.nextOpen = false; else letGo(); res(false); } }, CONFIG.ads.breakTimeoutSec * 1000); });
   return Promise.race([ended, neverOpened]);
 }
 function letGo() {
@@ -182,8 +185,10 @@ function letGo() {
   web.nextOpen = false;
   web.offerOpen = false;
   web.showAdFn = null;
-  web.offerId += 1;
   const p = web.pending; web.pending = null;
+  web.lateId = p ? web.offerId : 0;
+  web.latePlacement = p ? p.placement : null;
+  web.offerId += 1;
   if (p) p.resolve('timeout');
   clearTimeout(web.retryTimer);
   web.retryTimer = setTimeout(webOffer, 1000);
@@ -194,7 +199,7 @@ function countShown() {
   const r = todayRec(); r.lastAt = Date.now(); writeRec(r);
 }
 const web = { loading: false, canRequest: false, ready: false, blocked: false, consent: false, showAdFn: null,
-  offerId: 0, offerOpen: false, retry: 0, retryTimer: 0, nextOpen: false, pending: null };
+  offerId: 0, offerOpen: false, retry: 0, retryTimer: 0, nextOpen: false, pending: null, lateId: 0, latePlacement: null };
 function webInit() {
   if (web.loading) return;
   web.loading = true;
@@ -228,6 +233,7 @@ function webOffer() {
   clearTimeout(web.retryTimer);
   if (!web.ready || web.blocked || web.offerOpen || web.nextOpen || adOpen) return;
   const id = ++web.offerId;
+  let watched = false;
   web.offerOpen = true;
   try {
     window.adBreak({
@@ -235,10 +241,14 @@ function webOffer() {
       beforeAd: () => beforeAd('reward'),
       afterAd: () => {},
       beforeReward: showAdFn => { if (id !== web.offerId) return; web.showAdFn = showAdFn; changed(); },
-      adDismissed: () => { if (web.pending) web.pending.status = 'dismissed'; },
-      adViewed: () => { if (web.pending) web.pending.status = 'viewed'; },
+      adDismissed: () => { if (web.pending && id === web.offerId) web.pending.status = 'dismissed'; },
+      adViewed: () => { watched = true; if (web.pending && id === web.offerId) web.pending.status = 'viewed'; },
       adBreakDone: info => {
-        if (id !== web.offerId) { afterAd('reward'); return; }
+        if (id !== web.offerId) {
+          afterAd('reward');
+          if (watched && id === web.lateId) { web.lateId = 0; payReward(web.latePlacement); changed(); }
+          return;
+        }
         web.offerOpen = false;
         web.showAdFn = null;
         const p = web.pending; web.pending = null;
@@ -253,11 +263,11 @@ function webOffer() {
     });
   } catch { web.offerOpen = false; web.blocked = true; }
 }
-function webReward() {
+function webReward(placement) {
   const show = web.showAdFn;
   web.showAdFn = null;
   return new Promise(resolve => {
-    web.pending = { resolve, status: null };
+    web.pending = { resolve, placement, status: null };
     try { show(); } catch { web.pending = null; resolve('error'); }
   });
 }

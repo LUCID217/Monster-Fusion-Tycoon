@@ -698,7 +698,7 @@ export const CONFIG = {
     fusionReveal: {
       enabled: true,
       // Tap Fuse: a full-screen helix opens at once; the fusion's timer, odds, result and cost are untouched.
-      tapCloseAfterMs: 2500,    // taps are ignored this long, then a tap closes the helix (the fusion keeps running)
+      tapCloseAfterMs: 1000,    // taps are ignored this long, then a tap closes the helix (the fusion keeps running)
       maxOpenMs: 10000,         // left alone it closes itself after this long, or turns into the card if the fusion finishes first
       // On completion. false: straight to the card (ding, sparkles, NEW!). true: a short full-screen helix burst, then the card.
       // To compare: set finishBurst: true here, then `node tools/build-single.mjs && node tools/build-single.mjs --moved`.
@@ -733,6 +733,7 @@ export const CONFIG = {
     },
     brokeWarnEveryMs: 60000,    // the "treasury is empty" toast shows at most once per this long
     lowToastWaitMs: 60000,      // a held low-priority toast is dropped if the screen stays busy this long
+    moneyHintAfterTourMs: 12000, // …and waits this long after a tour: the new monster at home comes first
     moneyHintMs: 15000,         // brief 053: Cinder's one-time currency hint stays this long unless tapped away
     // Storybook Dex (brief 046): turning a page by swipe or drag.
     dexSwipeFraction: 0.18,     // a drag past this share of the page's width turns the page; less springs back

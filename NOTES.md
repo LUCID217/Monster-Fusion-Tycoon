@@ -189,3 +189,9 @@ His Grok effect catalogues of 18 Dec had never been put in the game. Now 15 back
 ## 28 Dec 2026, 17:25: the sluggish feel (Eugene: "a little sluggish, a little slow")
 A fresh checker timed live against this branch: no slower than live; the drag was already live and grows with the number of monsters owned. Fixed: pictures waiting off screen no longer animate (every frame redrew them); Collect and island swipes keep the reserve cards instead of rebuilding them. On its scratch copy with 40 monsters, idle work fell from about 1,365 to 424 ms per 3 s, Collect's script 189 to 44 ms, a swipe's 128 to 34 ms. By day the monsters' shadow is a deeper plum. No save, odds, price or gameplay change.
 Still open: the fusion helix ignores taps for 2.5 s (`tapCloseAfterMs`, Eugene's call); Tidepurr's tail cut straight, white specks under Leaflark, pale rim on Cindermira.
+
+## 28 Dec 2026, 19:00: one last batch before the merge (Eugene: one merge, not one change one merge)
+- Fusion: picking a parent keeps every other tray card; the tab no longer measures the page twice when it opens. The helix can be tapped away after 1 s (was 2.5).
+- Web reward ads (switched off today): one that opens after the time limit and is watched now pays, once; a break that never answers no longer cancels a reward ad on screen; a late CrazyGames answer no longer restarts the game under a newer ad.
+- Cinder's currency hints wait 12 s after a tour, so the new monster at home is seen first.
+Left for the next batch (art, all already live): Tidepurr's tail cut straight, pale specks under Leaflark and a mossy Beast, pale rim on Cindermira.

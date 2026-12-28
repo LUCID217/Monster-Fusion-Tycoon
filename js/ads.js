@@ -28,6 +28,7 @@ let provider = 'none';
 let fakeMode = '';         // 'fake', 'fake-quick' (every break shows), 'fake-nofill', 'fake-error'
 let hooks = { busy: () => true, pause() {}, resume() {}, changed() {} };
 let adOpen = false;        // a full-screen ad is up right now
+let rewardSeq = 0;         // which reward request is the newest
 let rewardBusy = false;    // a rewarded ad was asked for and hasn't settled (release review M2: one tap, one ad)
 let breaks = 0;            // natural breaks since the last interstitial shown (this page load)
 let shownThisSession = 0;
@@ -175,16 +176,19 @@ export function showRewarded(placement) {
   if (adFree()) return Promise.resolve(payReward(placement) ? { ok: true } : { ok: false, why: NO_AD });
   let run;
   if (provider === 'fake') run = fakeRun(true);
-  else if (provider === 'web') run = webReward();
+  else if (provider === 'web') run = webReward(placement);
   else if (provider === 'crazygames') run = cgRun('rewarded');
   else return Promise.resolve({ ok: false, why: NO_AD });
   rewardBusy = true;
+  const mine = ++rewardSeq;
   changed();
   // Exactly like a break: one that never opens lets go after breakTimeoutSec; one on screen is waited for. However late
   // the provider reports back, its ad ends here and a watched ad still pays (once, within the daily limit).
   let timer;
   const ended = run.then(status => {
     clearTimeout(timer);
+    // Timed out long ago and a newer reward ad is up: this one still pays if it was watched, and touches nothing else.
+    if (mine !== rewardSeq) { const paid = status === 'viewed' && payReward(placement); changed(); return paid ? { ok: true } : { ok: false, why: NO_AD }; }
     rewardBusy = false;
     afterAd('reward'); // whatever the provider said, the game is back
     let res;
@@ -240,7 +244,7 @@ export function breakPoint(name) {
   });
   // A provider that never opens an ad lets go after breakTimeoutSec. An ad on screen is waited for, however long it is:
   // the game never comes back underneath it.
-  const neverOpened = new Promise(res => { timeout = setTimeout(() => { if (!breakAdUp()) { letGo(); res(false); } }, CONFIG.ads.breakTimeoutSec * 1000); });
+  const neverOpened = new Promise(res => { timeout = setTimeout(() => { if (!breakAdUp()) { if (rewardBusy) web.nextOpen = false; else letGo(); res(false); } }, CONFIG.ads.breakTimeoutSec * 1000); });
   return Promise.race([ended, neverOpened]);
 }
 
@@ -252,8 +256,10 @@ function letGo() {
   web.nextOpen = false;
   web.offerOpen = false;
   web.showAdFn = null;
-  web.offerId += 1; // a late answer to the stuck request is ignored
   const p = web.pending; web.pending = null;
+  web.lateId = p ? web.offerId : 0; // the reward somebody asked for: if its ad opens after all and is watched, it still pays
+  web.latePlacement = p ? p.placement : null;
+  web.offerId += 1; // otherwise a late answer to the stuck request is ignored
   if (p) p.resolve('timeout');
   clearTimeout(web.retryTimer);
   web.retryTimer = setTimeout(webOffer, 1000);
@@ -272,7 +278,7 @@ function countShown() {
 // With no consent message after consentWaitSec, test mode goes on (Google's test ads) and live mode requests nothing.
 
 const web = { loading: false, canRequest: false, ready: false, blocked: false, consent: false, showAdFn: null,
-  offerId: 0, offerOpen: false, retry: 0, retryTimer: 0, nextOpen: false, pending: null };
+  offerId: 0, offerOpen: false, retry: 0, retryTimer: 0, nextOpen: false, pending: null, lateId: 0, latePlacement: null };
 
 function webInit() {
   if (web.loading) return;
@@ -310,6 +316,7 @@ function webOffer() {
   clearTimeout(web.retryTimer);
   if (!web.ready || web.blocked || web.offerOpen || web.nextOpen || adOpen) return;
   const id = ++web.offerId;
+  let watched = false; // this offer's own ad, whenever it answers
   web.offerOpen = true;
   try {
     window.adBreak({
@@ -317,10 +324,14 @@ function webOffer() {
       beforeAd: () => beforeAd('reward'),
       afterAd: () => {},  // the game comes back once the outcome is settled (showRewarded)
       beforeReward: showAdFn => { if (id !== web.offerId) return; web.showAdFn = showAdFn; changed(); },
-      adDismissed: () => { if (web.pending) web.pending.status = 'dismissed'; },
-      adViewed: () => { if (web.pending) web.pending.status = 'viewed'; }, // the only "watched it" a web reward trusts
+      adDismissed: () => { if (web.pending && id === web.offerId) web.pending.status = 'dismissed'; },
+      adViewed: () => { watched = true; if (web.pending && id === web.offerId) web.pending.status = 'viewed'; }, // the only "watched it" a web reward trusts
       adBreakDone: info => {
-        if (id !== web.offerId) { afterAd('reward'); return; } // let go long ago: nothing pays, but its ad ends here
+        if (id !== web.offerId) { // let go long ago: its ad ends here, and pays once if it was watched
+          afterAd('reward');
+          if (watched && id === web.lateId) { web.lateId = 0; payReward(web.latePlacement); changed(); }
+          return;
+        }
         web.offerOpen = false;
         web.showAdFn = null;
         const p = web.pending; web.pending = null;
@@ -336,11 +347,11 @@ function webOffer() {
   } catch { web.offerOpen = false; web.blocked = true; }
 }
 
-function webReward() {
+function webReward(placement) {
   const show = web.showAdFn;
   web.showAdFn = null;
   return new Promise(resolve => {
-    web.pending = { resolve, status: null };
+    web.pending = { resolve, placement, status: null };
     try { show(); } catch { web.pending = null; resolve('error'); }
   });
 }

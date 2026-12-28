@@ -844,7 +844,10 @@ await test('brief 053: each currency hint shows once, never during Cinder\'s tou
   assert(after.essence > before.essence && after.coins > before.coins, `collect should pay coins and essence: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
   assert((await moneyHint(page)).length === 0, 'a currency hint showed during Cinder\'s main tour: ' + await moneyHint(page));
   // Skipping the tour leaves coins unexplained; the gift and the collect are noticed: coins first, then essence.
-  await page.click('#tut-skip');
+  // First the keeper looks at their island in peace (28 Dec 2026).
+  await page.evaluate(async () => { (await import('/js/config.js')).CONFIG.ui.moneyHintAfterTourMs = 2500; });
+  await page.waitForTimeout(1200); await page.click('#tut-skip'); await page.waitForTimeout(1000);
+  assert((await moneyHint(page)).length === 0, 'the hint covered the island right after the tour');
   await page.waitForSelector('.money-hint', { timeout: 3000 });
   assert((await moneyHint(page)).join() === 'coins', 'the coin hint should show first, alone: ' + await moneyHint(page));
   assert((await st()).hints.coins === true, 'the coin hint is marked seen as it shows');
@@ -8834,6 +8837,18 @@ const listLook = page => page.evaluate(() => {
   };
 });
 
+await test('25 ms rule: picking a parent keeps every other card in the Fusion tray; the picked one is redrawn as picked', async () => {
+  const { page, ctx, errors } = await listCardsPage(390, 844);
+  await page.click('#tabs .tab[data-tab="den"]'); await page.waitForSelector('#den-roster .creature-card');
+  const s = await page.evaluate(async () => {
+    const cards = () => [...document.querySelectorAll('#den-roster .creature-card')], a = cards();
+    a[1].click(); const b = cards(), r = { n: a.length, same: b.filter((x, i) => x === a[i]).length, order: b.length === a.length, picked: b[1] !== a[1] && b[1].classList.contains('selected') };
+    b[1].click(); const c = cards(); r.back = !c[1].classList.contains('selected') && c.filter((x, i) => x === b[i]).length; c[2].click(); r.works = cards()[2].classList.contains('selected');
+    return r; });
+  assert(s.n > 3 && s.order && s.same === s.n - 1 && s.picked && s.back === s.n - 1 && s.works, JSON.stringify(s));
+  assert(!errors.length, errors.join('; ')); await ctx.close();
+});
+
 await test('28 Dec sluggish: Collect and a redraw keep the reserve cards already on the page; a changed creature redraws them; a waiting picture off screen never animates', async () => {
   const { page, ctx, errors, ids } = await listCardsPage(390, 844);
   const s = await page.evaluate(async () => {
@@ -9952,7 +9967,7 @@ await test('fusion reveal: timings (tap closes after 2.5 s, closes itself after 
     return { full: C.rarity.order.map(r => revealTiming(r, false)), reduced: C.rarity.order.map(r => revealTiming(r, true)), fb: C.ui.fusionReveal.finishBurst };
   });
   assert(t.fb === false, 'finishBurst should default to false (straight to the card)');
-  assert(t.full.every(x => x.tapCloseAfterMs === 2500 && x.maxOpenMs === 10000 && x.burstMs === 1500), JSON.stringify(t.full[0]));
+  assert(t.full.every(x => x.tapCloseAfterMs === 1000 && x.maxOpenMs === 10000 && x.burstMs === 1500), JSON.stringify(t.full[0]));
   for (let i = 1; i < t.full.length; i++) assert(t.full[i].sparkles > t.full[i - 1].sparkles, `burst not bigger at rarity ${i}`);
   assert(t.reduced.every(x => x.maxOpenMs === 1500 && x.sparkles === 0), 'reduced motion is not short and burst-free');
   assert(errors.length === 0, errors.join('\n'));
@@ -12800,6 +12815,36 @@ await test('release review M2: on the CrazyGames copy two quick taps on a reward
     assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
     await ctx.close();
   } finally { rmSync(out, { recursive: true, force: true }); }
+});
+
+await test('28 Dec review (PR #42): a web reward ad that opens after the time limit and is watched pays once; a break that never answers does not cancel a reward ad on screen', async () => {
+  const SLOW = `(function () { window.__next = 0; var q = window.adsbygoogle || [];
+    function handle(o) { if (o.onReady) { setTimeout(o.onReady, 10); return; } if (!o.type) return;
+      if (o.type === 'reward') setTimeout(function () { o.beforeReward(function () { window.__start = function () { o.beforeAd(); }; window.__finish = function () { o.adViewed(); o.afterAd(); o.adBreakDone({ breakStatus: 'viewed' }); }; }); }, 10);
+      if (o.type === 'next') window.__next++; /* a break that never answers */ }
+    window.adsbygoogle = { push: handle }; q.forEach(handle);
+    setTimeout(function () { (window.googlefc && window.googlefc.callbackQueue || []).forEach(function (c) { c.CONSENT_DATA_READY && c.CONSENT_DATA_READY(); }); }, 50); })();`;
+  const { page, ctx, errors } = await openPage(BASE, { init: adsSeed({ day: 'TODAY', used: {}, sessions: 5, lastAt: 0 }), routes: async c => {
+    await adsConfig(src => WEB_CLIENT(src).replace('breakTimeoutSec: 120,', 'breakTimeoutSec: 1,'))(c);
+    await c.route(/pagead2\.googlesyndication\.com/, r => r.fulfill({ contentType: 'text/javascript', body: SLOW }));
+  } });
+  assert(await adsProvider(page) === 'web', 'web provider expected');
+  await page.waitForTimeout(500); await page.click('#tabs .tab[data-tab="shop"]'); await page.waitForTimeout(300);
+  const e0 = await essence(page), used = () => page.evaluate(() => JSON.parse(localStorage.getItem('mft_ads')).used.essence);
+  await page.click('#ad-essence button[data-ad]'); await page.waitForTimeout(1400); // the limit runs out first
+  await page.evaluate(() => { const f = window.__finish; window.__start(); f(); f(); }); await page.waitForTimeout(200);
+  const e1 = await essence(page);
+  assert(e1 > e0 && await used() === 1, `a late watched ad pays once: ${e0} -> ${e1}, used ${await used()}`);
+  assert(!await page.evaluate(async () => (await import('/js/ads.js')).adShowing()), 'the game is back after it');
+  // A break that never answers, then a reward ad: the break's limit runs out while the ad is up.
+  await page.waitForTimeout(1300);
+  for (let i = 0; i < 3; i++) await page.evaluate(async () => { (await import('/js/ads.js')).breakPoint('ring'); });
+  assert(await page.evaluate(() => window.__next) === 1, 'the third break asked for an ad');
+  await page.click('#ad-essence button[data-ad]'); await page.evaluate(() => window.__start()); await page.waitForTimeout(1300);
+  assert(await page.evaluate(async () => (await import('/js/ads.js')).adShowing()), 'the reward ad is still up after the break gave up');
+  await page.evaluate(() => window.__finish()); await page.waitForTimeout(200);
+  assert(await essence(page) - e1 === e1 - e0 && await used() === 2, `and it pays: ${e1} -> ${await essence(page)}, used ${await used()}`);
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | ')); await ctx.close();
 });
 
 await test('release review L1, L3: a provider that never finishes (web stand-in): after the time limit a real tap brings the game and the keeper\'s sound back, the reward pays nothing, a stuck break frees the next reward offer', async () => {
