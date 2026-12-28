@@ -37,6 +37,7 @@ import './ui_card.js';    // registers the showcase card into ui.js (briefs 047,
 import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js';
+import { wireMode } from './mode.js'; // Golden Dusk and Night mode
 import { wireMusic, readyMusic } from './music.js';   // the soundtrack and the menu sounds
 import { warmScreens } from './warm.js';
 import { openStart, startShown } from './ui_start.js'; // the title screen
@@ -159,6 +160,7 @@ function boot() {
     document.body.appendChild(badge);
   }
 
+  wireMode();
   wireTabs();
   wireModal();
 

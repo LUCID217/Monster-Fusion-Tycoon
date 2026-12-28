@@ -3,6 +3,13 @@
 What is open and what still holds, newest first. `README.md` is the design reference; history lives in git and `_reports/` (brief 072 cut this file to open items). Each run updates it.
 
 
+## Golden Dusk and Night mode 2026-12-28 (`look/bright-twilight`, ADR 0026)
+- Everybody starts on Golden Dusk; today's look is Night mode in Settings (`js/mode.js`, `mft_mode` beside the save). No save, odds, price or gameplay change.
+- Two colour sets under one set of names in `css/style.css`; `day-*` paintings baked by `tools/art/bake_dusk.py`; the build now drops the CSS comments.
+- The CrazyGames covers and the store zips made before this show the old look.
+- Every screen in either mode: `node tools/look/screens.mjs <out> day|night`, then `python3 tools/look/contrast.py <out>`.
+- Not tried on a real phone.
+
 ## CrazyGames copy 2026-12-28 (`mft/crazygames-2026-12-27`)
 - Release check green (335 of 335), Basic zip built and played, covers made. Only the two preview videos are missing. Handoff: `_reports/2026-12-28-crazygames-handoff.md`.
 

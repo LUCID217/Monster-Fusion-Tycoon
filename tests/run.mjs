@@ -4682,6 +4682,52 @@ await test('shipped build over http (1): the service worker installs, precaches 
   } finally { await ctx.close(); stop(); }
 });
 
+await test('golden dusk and night mode (ADR 0026): everybody starts on day, the switch works by keyboard and tap, is remembered beside the save, and only the paintings in use load', async () => {
+  const asked = [], routes = ctx => ctx.on('request', r => asked.push(new URL(r.url()).pathname));
+  const paint = page => page.evaluate(() => ({ night: document.documentElement.classList.contains('night'), checked: document.getElementById('btn-night').getAttribute('aria-checked'),
+    scene: document.querySelector('.hm-scenes img.on')?.src || '', ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(), key: localStorage.getItem('mft_mode') }));
+  const { page, ctx, errors } = await openPage(BASE, { home: true, routes });
+  try {
+    await page.waitForSelector('.hm-scenes img.on');
+    const day = await paint(page);
+    assert(!day.night && day.checked === 'false' && day.key === null && /\/day-meadow/.test(day.scene), 'a new game should open on Golden Dusk: ' + JSON.stringify(day));
+    await page.waitForTimeout(2500);
+    const both = asked.filter(p => /\/assets\/(ui|world)\/(meadow|zone-|live-|island-r1)/.test(p));
+    assert(both.length === 0, 'night paintings loaded on a day screen: ' + both.join(' '));
+    // By keyboard: the gear, then the switch. The menu stays open so the switch is seen to move.
+    await page.focus('#btn-menu'); await page.keyboard.press('Enter');
+    await page.focus('#btn-night'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.documentElement.classList.contains('night') && !document.getElementById('mode-fade') && /\/meadow/.test(document.querySelector('.hm-scenes img.on')?.src || ''));
+    const night = await paint(page);
+    assert(night.checked === 'true' && night.key === 'night' && night.ink !== day.ink, 'the switch should turn Night mode on: ' + JSON.stringify(night));
+    assert(await page.isVisible('#btn-night'), 'the menu should stay open');
+    const save = await page.evaluate(async () => { (await import('/js/save.js')).saveGame(); return localStorage.getItem('mft_save'); });
+    assert(save && !/mft_mode|"night"/.test(save), 'the choice must stay out of the save');
+    // Remembered, and there before the game's own code runs.
+    await page.route(/\/js\/main\.js/, r => setTimeout(() => r.continue(), 600));
+    await page.reload({ waitUntil: 'commit' }); await page.waitForSelector('#topbar');
+    assert(await page.evaluate(() => document.documentElement.classList.contains('night')), 'Night mode should be there at the first paint');
+    await page.waitForSelector('.hm-scenes img.on');
+    // Two quick taps end where they began; one tap brings the day back.
+    await page.click('#btn-menu'); await page.click('#btn-night'); await page.click('#btn-night'); await page.waitForTimeout(1600);
+    assert((await paint(page)).night, 'a second tap during the fade should turn it back');
+    await page.click('#btn-night');
+    await page.waitForFunction(() => !document.documentElement.classList.contains('night') && /\/day-meadow/.test(document.querySelector('.hm-scenes img.on')?.src || ''));
+    assert((await paint(page)).key === null, 'day should leave nothing stored');
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
+await test('night mode with storage blocked (ADR 0026): the game opens on day and the switch still works', async () => {
+  const { page, ctx, errors } = await openPage(BASE, { home: true, init: { fn: () => { for (const k of ['getItem', 'setItem', 'removeItem']) Storage.prototype[k] = () => { throw new DOMException('blocked', 'SecurityError'); }; } } });
+  try {
+    assert(!await page.evaluate(() => document.documentElement.classList.contains('night')), 'it should open on day');
+    await page.click('#btn-menu'); await page.click('#btn-night');
+    await page.waitForFunction(() => document.documentElement.classList.contains('night'));
+    assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
 await test('add to home screen: the shipped page links a manifest whose icons load (192 and 512), one apple-touch-icon, standalone', async () => {
   const { stop, base } = await shippedServer();
   const { ctx, page, errors } = await shippedOpen(base);
@@ -10945,16 +10991,20 @@ await test('twilight look: no old palette tokens, no parchment or leather, the c
   await check('toast', 4);
   // Contrast (WCAG AA, 4.5:1): body text and dim text on the lightest glass, labels on the glass and gold buttons.
   // --paper/--paper-2 are the glass's opaque look-alikes at its lightest point over the sky; #5a4c98 is the top of a glass button.
-  const contrast = await page.evaluate(() => {
+  // In both looks (ADR 0026); a button's own colour is --btn, #ffe9de at its deepest by day.
+  for (const night of [false, true]) {
+  const contrast = await page.evaluate(night => {
+    document.documentElement.classList.toggle('night', night);
     const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     const lum = hex => { const c = hex.replace('#', '').match(/../g).map(x => parseInt(x, 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
     const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
     // Coral warnings: --bad on a panel, --bad-slip on the lightest slip under the finger (--paper-3).
     return { ink: ratio(v('--ink'), v('--paper')), dim: ratio(v('--ink-dim'), v('--paper')), dimCard: ratio(v('--ink-dim'), v('--paper-2')),
-      glassButton: ratio(v('--ink'), '#5a4c98'), gold: ratio(v('--on-gold'), v('--gold-md')), goldLo: ratio(v('--on-gold'), v('--gold-lo')), goldText: ratio(v('--brass-hi'), v('--paper')),
+      glassButton: ratio(v('--ink'), night ? '#5a4c98' : '#ffe9de'), gold: ratio(v('--on-gold'), v('--gold-md')), goldLo: ratio(v('--on-gold'), v('--gold-lo')), goldText: ratio(v('--brass-hi'), v('--paper')),
       coral: ratio(v('--bad'), v('--paper')), coralOnSlip: ratio(v('--bad-slip'), v('--paper-3')) };
-  });
-  for (const [k, r] of Object.entries(contrast)) if (r < 4.5) all.push(`contrast ${k} is ${r.toFixed(2)}:1 (under 4.5)`);
+  }, night);
+  for (const [k, r] of Object.entries(contrast)) if (r < 4.5) all.push(`contrast ${night ? 'night' : 'day'} ${k} is ${r.toFixed(2)}:1 (under 4.5)`);
+  }
   assert(all.length === 0, all.join('\n  '));
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   await ctx.close();

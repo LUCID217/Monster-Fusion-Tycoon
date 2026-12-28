@@ -38,6 +38,9 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// Offline, a Night painting never shown before: its precached Golden Dusk copy stands in, never an empty sky.
+const dayTwin = path => caches.match(path.replace('-hi.webp', '.webp').replace(/\/(assets\/(?:ui|world))\/(?!day-)/, '/$1/day-'), { ignoreSearch: true });
+
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -96,7 +99,7 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
       const hit = await caches.match(req);
       if (hit) return hit;
-      const original = () => caches.match(url.pathname.replace('-hi.webp', '.webp'), { ignoreSearch: true });
+      const original = async () => (await caches.match(url.pathname.replace('-hi.webp', '.webp'), { ignoreSearch: true })) || dayTwin(url.pathname);
       try {
         const res = await fetch(req);
         if (!res.ok) return (await original()) || res;
@@ -107,5 +110,9 @@ self.addEventListener('fetch', event => {
     })());
     return;
   }
-  event.respondWith(caches.match(req).then(hit => hit || fetch(req)));
+  // Night mode's paintings are not precached: kept the first time they are shown, so Night works offline from then on.
+  event.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
+    if (res.ok && /\/assets\/(ui|world)\/[^/]+\.webp$/.test(url.pathname)) { const copy = res.clone(); event.waitUntil(caches.open(SHELL).then(c => c.put(req, copy)).catch(() => {})); }
+    return res;
+  }, async () => (await dayTwin(url.pathname)) || Response.error())));
 });

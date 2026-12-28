@@ -64,7 +64,8 @@ export const WORLD_ART = {
 //   wander:  up to six spots (feet) where the zone's creatures bob, inside poly.
 //   label:   the zone label's top centre (just under the chunk's front edge).
 export const ISLAND_PICTURE = {
-  src: 'assets/world/island-r1.webp',
+  src: 'assets/world/island-r1.webp',         // Night mode
+  day: 'assets/world/day-island-r1.webp',     // Golden Dusk: the same picture with its sky lit (tools/art/bake_dusk.py world)
   size: [1792, 942],
   zones: {
     meadow: {
@@ -106,6 +107,8 @@ export const ISLAND_PICTURE = {
   },
 };
 /** The painted island's world size in units: 640 wide like the cog, so buildings and creatures keep their size. */
+/** The island picture for the mode in use (null when there is none: the drawn cog stands in). */
+export const islandSrc = () => ISLAND_PICTURE.src && (document.documentElement.classList.contains('night') ? ISLAND_PICTURE.src : ISLAND_PICTURE.day);
 export const ISLAND_PICTURE_WORLD = { w: 640, h: Math.round(640 * ISLAND_PICTURE.size[1] / ISLAND_PICTURE.size[0] * 100) / 100 };
 
 // --- The island's ambient animation (Eugene, 17 Dec 2026; assets/world/island-fx.js, ISLAND_ART.md "Animation") ---------------

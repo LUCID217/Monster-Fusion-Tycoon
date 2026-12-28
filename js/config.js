@@ -616,6 +616,8 @@ export const CONFIG = {
   },
 
   ui: {
+    // Night mode (js/mode.js): a device setting beside the save, like the mute switch. Unset = Golden Dusk, for everybody.
+    mode: { key: 'mft_mode', fadeMs: 1400 },
     // Launch (Eugene 17 Dec 2026): the creature share string is hidden for launch: no Share button, no "Import a
     // friend's creature" box, no Sharing help section, and a #c=… share link is ignored. The code stays (share.js,
     // ui_share.js). Presentation, not balance. `true` brings every entry point back.

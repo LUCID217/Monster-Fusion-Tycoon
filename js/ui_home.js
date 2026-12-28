@@ -5,7 +5,8 @@ import { S, creaturesInHabitat } from './state.js';
 import { mountArt, esc, fmt, COIN, REL, openModal, closeModal, toast, renderResources } from './ui.js';
 import { chestsTotal, habitatPerSec, perMin, chestCap, keeperNextCost, keeperUnlocked, buyKeeper } from './economy.js';
 import { trainerPresent } from './trainers.js';
-import { KEEPER_ART, TRAINER_ART, ISLAND_PICTURE, ISLAND_FX } from './world_art.js';
+import { KEEPER_ART, TRAINER_ART, islandSrc, ISLAND_FX } from './world_art.js';
+import { onModeChange } from './mode.js';
 import { creatureHiSrc, creatureHiUrl } from './art.js';
 import { displayName } from './creature.js';
 import { storeGet, storeSet, saveGame } from './save.js';
@@ -242,6 +243,16 @@ function soften(zone) {
   scenesEl.style.backgroundImage = `url("${sceneUrl(zone, true)}")`;
   for (const l of layers.values()) l.img.classList.remove('on');
 }
+/** Golden Dusk and Night have paintings of their own: let go of the old set and ask for the new one. */
+onModeChange(() => {
+  for (const l of layers.values()) l.img.remove();
+  layers.clear(); smalls.clear(); backdrops = null; warmed = ''; retryAt = 0;
+  if (!scenesEl) return;
+  scenesEl.style.backgroundImage = '';
+  const zone = wantZone; wantZone = '';
+  if (zone) showScene(zone);
+  sig = ''; if (host?.isConnected) cb.onChange?.();
+});
 function lightUp(zone) { for (const [z, l] of layers) l.img.classList.toggle('on', z === zone); }
 /** The moving bits over this island's painting, behind the creatures. */
 function showLive(zone, W, Hh) {
@@ -323,7 +334,7 @@ async function warmAround(hid) {
   if (warmed !== key) return;
   if (!backdrops) { // the Fusion and Ring backdrops and the World map
     backdrops = ['fusion', 'stone'].map(z => picture(getComputedStyle(document.documentElement).getPropertyValue(`--tw-zone-${z}`).trim().replace(/^url\(\s*["']?|["']?\s*\)$/g, '')));
-    for (const src of [ISLAND_PICTURE.src, ISLAND_FX.src]) backdrops.push(picture(src));
+    for (const src of [islandSrc(), ISLAND_FX.src]) backdrops.push(picture(src));
   }
   layer(sceneOf(hid));
   for (const [z, l] of layers) { if (layers.size <= SCENES_KEPT) break; if (z !== wantZone) { layers.delete(z); l.img.remove(); } }

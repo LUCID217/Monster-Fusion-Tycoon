@@ -267,7 +267,7 @@ if (OFFLINE) {
     const path = `assets/world/${f}?v=${sha(bytes)}`;
     put(join(outDir, 'assets', 'world', f), bytes);
     worldKeep.add(f);
-    if (sources.world_art.includes(`'assets/world/${f}'`)) { sources.world_art = sources.world_art.split(`'assets/world/${f}'`).join(`'${path}'`); gameFiles.push(path); }
+    if (sources.world_art.includes(`'assets/world/${f}'`)) { sources.world_art = sources.world_art.split(`'assets/world/${f}'`).join(`'${path}'`); if (!existsSync(join(worldDir, `day-${f}`))) gameFiles.push(path); }
   }
   if (existsSync(join(outDir, 'assets', 'world'))) prune(join(outDir, 'assets', 'world'), worldKeep);
 }
@@ -282,7 +282,7 @@ for (const sub of ['ui', 'fonts']) {
     if (!/\.(webp|woff2)$/.test(f)) continue;
     const bytes = readFileSync(join(dir, f));
     if (OFFLINE) {
-      const inline = sub === 'ui' ? /^(coin|essence|relic)-|^(coin|hud|meadow|zone-[a-z-]+)\.webp$/.test(f) : /^(Fraunces|Nunito)\.woff2$/.test(f);
+      const inline = sub === 'ui' ? /^(coin|essence|relic)-|^(coin|hud|(day-)?meadow|(day-)?zone-[a-z-]+)\.webp$/.test(f) : /^(Fraunces|Nunito)\.woff2$/.test(f);
       if (inline) uiUrls[`../assets/${sub}/${f}`] = `data:${sub === 'ui' ? 'image/webp' : 'font/woff2'};base64,${bytes.toString('base64')}`;
       continue;
     }
@@ -290,7 +290,9 @@ for (const sub of ['ui', 'fonts']) {
     put(join(outDir, 'assets', sub, f), bytes);
     keep.add(f);
     uiUrls[`../assets/${sub}/${f}`] = path;
-    if (!f.endsWith('-hi.webp')) gameFiles.push(path); // the sharp paintings load on the screens that need them, never precached
+    // Night mode's paintings (a picture with a day- twin) load when a player switches to it (27 of them; the worker keeps what is shown).
+    const nightOnly = existsSync(join(dir, `day-${f}`));
+    if (!f.endsWith('-hi.webp') && !nightOnly) gameFiles.push(path); // the sharp paintings load on the screens that need them, never precached
   }
   if (!OFFLINE) prune(join(outDir, 'assets', sub), keep);
 }
@@ -373,7 +375,8 @@ if (!OFFLINE && !PORTAL) {
   prune(join(outDir, 'assets', 'js'), lazyKeep);
 }
 
-let css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
+let css = readFileSync(join(root, 'css', 'style.css'), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\n/gm, ''); // comments stay in the source, as with the modules
 for (const [from, to] of Object.entries(uiUrls)) css = css.split(`url(${from})`).join(`url(${to})`);
 // CrazyGames' technical rules (27 Dec 2026): a long press or drag never selects the page's text. Boxes with text to copy still can.
 if (PORTAL) css += '\nbody { -webkit-user-select: none; user-select: none; }\ninput, textarea, pre, code { -webkit-user-select: text; user-select: text; }\n';

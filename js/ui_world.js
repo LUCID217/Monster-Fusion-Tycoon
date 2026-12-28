@@ -21,7 +21,8 @@ import { S, creaturesInHabitat } from './state.js';
 import { mountArt, esc } from './ui.js';
 import { storeGet, storeSet } from './save.js';
 import { displayName } from './creature.js';
-import { WORLD, WORLD_ART, ISLAND, ISLAND_PICTURE, ISLAND_PICTURE_WORLD, ISLAND_FX, TRAINER_ART, KEEPER_ART } from './world_art.js';
+import { onModeChange } from './mode.js';
+import { WORLD, WORLD_ART, ISLAND, ISLAND_PICTURE, islandSrc, ISLAND_PICTURE_WORLD, ISLAND_FX, TRAINER_ART, KEEPER_ART } from './world_art.js';
 import { trainerPresent, presentTrainers } from './trainers.js';
 import { frame as etsaoFrame, effectDpr, frameBudgetMs } from './etsao.js';
 
@@ -96,10 +97,11 @@ export function islandPictureReady() {
     const im = new Image();
     im.onload = () => ok(im.naturalWidth);
     im.onerror = () => { picMissing = true; ok(0); if (stage) { cam = { x: 0, y: 0, z: 1 }; rebuild(); } };
-    im.src = ISLAND_PICTURE.src;
+    im.src = islandSrc();
   });
   return picProbe;
 }
+onModeChange(() => { picProbe = null; if (stage?.isConnected) rebuild(); }); // Golden Dusk and Night each have a picture
 /** Even-odd ray test: is (x, y) inside the polygon? */
 export function inPolygon(x, y, poly) {
   let inside = false;
@@ -505,7 +507,7 @@ function rebuild() {
     <div class="wld-viewport${pic ? ' art' : ''}" id="wld-viewport">
       <div class="wld-backdrop">${backdropHtml()}</div>
       <div class="wld-cam${pic ? ' art' : ''}" id="wld-cam" style="width:${W.w}px;height:${W.h}px">
-        ${pic ? `<div class="wld-art" style="background-image:url('${esc(ISLAND_PICTURE.src)}')"></div><canvas class="wld-fx" aria-hidden="true"></canvas>` : islandSvg(locked)}
+        ${pic ? `<div class="wld-art" style="background-image:url('${esc(islandSrc())}')"></div><canvas class="wld-fx" aria-hidden="true"></canvas>` : islandSvg(locked)}
         ${hitSvg(byZone, locked)}
         ${parts.map(p => p.under).join('')}
         ${parts.map(p => p.over).join('')}
