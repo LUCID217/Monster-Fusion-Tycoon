@@ -4909,8 +4909,8 @@ async function shippedSeeded(base, seedBase) {
   return o;
 }
 /** Reload without waiting for the load event (held picture requests would hold it), back on the habitat screen. */
-async function shippedReloadHeld(page) {
-  await page.reload({ waitUntil: 'commit' });
+async function shippedReloadHeld(page, from = null) { // from: open this address instead (the old page was closed first)
+  if (from) await page.goto(from, { waitUntil: 'commit' }); else await page.reload({ waitUntil: 'commit' });
   await shippedBoot(page);
   await page.click('#tabs .tab[data-tab="menagerie"]');
   await page.evaluate(() => { window.__noReload = true; });
@@ -4992,9 +4992,14 @@ await test('shipped build over http (043 F1b): picture downloads held 6 s then s
   const o = await shippedSeeded(base, 757500);
   try {
     const { decodeTimeoutMs } = await o.page.evaluate(async () => (await import('config')).CONFIG.artDelivery);
+    // 28 Dec 2026 (flaky under load): the seeding page is still warming its creatures' pictures. A reload with the hold
+    // already on let that old page start a held download the new page then asked for again ("asked for twice"), or left the
+    // connections full. So the old page is closed first and its last requests are answered, then the hold starts.
+    await o.page.goto('about:blank');
+    for (let n = -1; n !== st.log.length;) { n = st.log.length; await new Promise(r => setTimeout(r, 750)); }
     st.pic = 'holdsend';
     const logAt = st.log.length;
-    await shippedReloadHeld(o.page);
+    await shippedReloadHeld(o.page, base);
     const worst = { dead: 0, blank: 0, broken: 0 };
     await watchArt(o.page, st, worst, async () => await pageMs(o.page) > decodeTimeoutMs + 1500, 10000);
     const during = await artLook(o.page, st);
@@ -10858,6 +10863,9 @@ await test('egg hatch juice: the hatched creature, price and counters are identi
     const out = await page.evaluate(async juice => {
       const { S } = await import('/js/state.js'); const { CONFIG } = await import('/js/config.js');
       CONFIG.ui.hatchJuice.enabled = juice;
+      // 28 Dec 2026 (flaky under load): ids end in a page-wide counter that the shop's own stock also moves as it redraws,
+      // so a slower page gave the same creature another id. Both runs count from the same number; everything is still compared.
+      (await import('/js/creature.js')).syncIdCounter(1e6);
       const ids0 = new Set(Object.keys(S.creatures)), c0 = S.resources.coins;
       const dn = Date.now, mr = Math.random; Date.now = () => 1.8e12; Math.random = () => 0.4321; // the same fresh seed both runs
       try { document.getElementById('buy-egg').click(); } finally { Date.now = dn; Math.random = mr; }

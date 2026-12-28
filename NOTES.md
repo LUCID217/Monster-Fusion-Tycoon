@@ -3,7 +3,13 @@
 What is open and what still holds, newest first. `README.md` is the design reference; history lives in git and `_reports/` (brief 072 cut this file to open items). Each run updates it.
 
 
+## CrazyGames copy 2026-12-28 (`mft/crazygames-2026-12-27`)
+- Release check green (335 of 335), Basic zip built and played, covers made. Only the two preview videos are missing. Handoff: `_reports/2026-12-28-crazygames-handoff.md`.
 
+## Title lettering 2026-12-27 (`mft/lettering-2026-12-27`, from `72c38b0`)
+- The title screen shows the approved lettering (gold on violet, "Monster Fusion Tycoon"): `assets/ui/title.webp`, 1100 px, 61 KB, its own file beside the page, precached. The text title is gone; the words are in `#start`'s label. No save, balance or code change. Page 1,009 KiB.
+- The title starts under the painting's moon at every screen shape (the padding on `#start` follows the picture's scaling).
+- Full `tools/check.sh` with `MFT_RELEASE=1` passed on 28 Dec (335 of 335).
 
 ## CrazyGames copy 2026-12-27 (`mft/crazygames-2026-12-27`, from `9004331`)
 - The still-needed work of `mft/portal-2026-12-22` is in: SDK loads beside the game, `adsDisabled` hides the buttons, one rewarded request at a time, one mute owner (`holdMute`), a Basic Launch zip without ads, failed island paintings asked for again, big pictures kept by picture. Kept from main instead: an ad on screen is waited for however long it is, and only a real tap after the limit lets go. Dropped: the Ring-tour fight fix (the new Ring's tour ends before the fight starts).

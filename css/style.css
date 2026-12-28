@@ -1899,10 +1899,11 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 
 /* The title screen. */
 #start { position:fixed; inset:0; z-index:9000; display:flex; flex-direction:column; align-items:center; justify-content:space-between; overflow:hidden; cursor:pointer; outline:none; text-align:center;
-  padding:calc(15vh + env(safe-area-inset-top)) 16px calc(13vh + env(safe-area-inset-bottom)); background:#0a1b4e var(--tw-meadow) center /cover no-repeat; transition:opacity .6s ease, transform .6s ease; -webkit-tap-highlight-color:transparent; }
+  /* The title starts under the painting's moon: its foot is 23.2% down the picture, which covers the screen centred. */
+  padding:calc(max(15vh, 52vh - max(26.8vh, 47.6vw)) + env(safe-area-inset-top)) 16px calc(13vh + env(safe-area-inset-bottom)); background:#0a1b4e var(--tw-meadow) center /cover no-repeat; transition:opacity .6s ease, transform .6s ease; -webkit-tap-highlight-color:transparent; }
 #start.gone { opacity:0; transform:scale(1.06); pointer-events:none; }
-.st-title { position:relative; font-family:var(--font-display); font-weight:900; line-height:.92; font-size:clamp(3.4rem,17vw,8rem); color:#fff2c7; letter-spacing:-.01em; text-shadow:0 3px 0 #c9772b,0 6px 0 #7a3a10,0 12px 26px #031642; }
-.st-title span { display:block; }
+/* The game's own lettering (27 Dec 2026), 1100 px wide; the words are in #start's label. */
+.st-title { position:relative; width:min(92vw,560px,120vh); aspect-ratio:1100 / 296; background:url(../assets/ui/title.webp) center /contain no-repeat; }
 .st-go { position:relative; padding:16px 38px; border-radius:22px; font:700 clamp(1.3rem,5.6vw,1.7rem) var(--font-display); color:#54260e; background:linear-gradient(#fff3ac,#ffce60 45%,#ffad35); box-shadow:inset 0 2px #fff9,0 5px 0 #b3661a,0 12px 24px #03164299; opacity:0; }
 #start.ready .st-go { opacity:1; animation:st-go 1.8s ease-in-out .4s infinite; transition:opacity .4s; }
 @keyframes st-go { 50% { transform:scale(1.045); } }

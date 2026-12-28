@@ -377,6 +377,8 @@ let css = readFileSync(join(root, 'css', 'style.css'), 'utf8');
 for (const [from, to] of Object.entries(uiUrls)) css = css.split(`url(${from})`).join(`url(${to})`);
 // CrazyGames' technical rules (27 Dec 2026): a long press or drag never selects the page's text. Boxes with text to copy still can.
 if (PORTAL) css += '\nbody { -webkit-user-select: none; user-select: none; }\ninput, textarea, pre, code { -webkit-user-select: text; user-select: text; }\n';
+// CrazyGames' 11 px minimum (28 Dec 2026): the number on a tab was 10.56 px.
+if (PORTAL) css += '.tab .badge { font-size: 11px; }\n';
 let html = readFileSync(join(root, 'index.html'), 'utf8');
 
 html = html.replace(

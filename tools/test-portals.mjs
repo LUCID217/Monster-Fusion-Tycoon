@@ -108,6 +108,8 @@ async function run(browser, copy, dir, size) {
   for (let i = 0; i < 60 && !(await f.$('#tut-go')); i++) { await closeReveal(); await f.waitForTimeout(400); }
   for (let i = 0; i < 10 && await f.$('#fusion-reveal'); i++) { await closeReveal(); await f.waitForTimeout(400); }
   await go(); // back to the island
+  // Either the button to tap, or (nobody left to place) Cinder's last step: looking once, 0.3 s in, missed a late button (28 Dec 2026).
+  await f.waitForSelector('#btn-autoplace, #tut-next', { timeout: 8000 });
   if (await f.$('#btn-autoplace')) { await f.click('#btn-autoplace'); await f.waitForTimeout(300); }
   await f.waitForSelector('#tut-next', { timeout: 8000 }); await f.click('#tut-next'); await f.waitForTimeout(300);
   const tour = await f.evaluate(async () => { const { S } = await import('state'); return { done: S.tutorial.done, fusions: S.counters.fusions, overlay: !!document.getElementById('tut') }; });
@@ -283,6 +285,10 @@ const SDK_CASES = [
   ['CrazyGames rules: every screen at 800x450 has no text under 11 px and no sideways scroll; page text is not selectable', { check: async page => {
     await page.setViewportSize({ width: 800, height: 450 });
     const small = [];
+    // A fresh game has nothing to claim, so the tabs show no number: put one on, or its size is never looked at (28 Dec 2026).
+    await page.evaluate(() => { const b = document.createElement('span'); b.className = 'badge'; b.id = 'badge-probe'; b.textContent = '3'; document.querySelector('#tabs .tab').append(b); });
+    const badge = await page.$eval('#badge-probe', b => { const px = parseFloat(getComputedStyle(b).fontSize), seen = b.getClientRects().length > 0; b.remove(); return { px, seen }; });
+    ok(badge.seen && badge.px >= 11, 'the number on a tab is under 11 px: ' + JSON.stringify(badge));
     for (const tab of ['menagerie', 'den', 'shop', 'ring', 'collection', 'objectives']) {
       await page.evaluate(t => document.querySelector(`#tabs .tab[data-tab="${t}"]`).click(), tab); await page.waitForTimeout(500);
       small.push(...await page.evaluate(t => {
