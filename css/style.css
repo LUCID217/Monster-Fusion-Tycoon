@@ -1852,8 +1852,8 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 #tab-den .fusing .den-stage { --ends:130px; }
 @media(min-width:900px) {
   #tab-den .den-scene { background:none; }
-  #tab-den .den-stage::before, #tab-den .den-live { -webkit-mask-image:linear-gradient(to right,transparent 3%,#000 18% 82%,transparent 97%),var(--sink); -webkit-mask-composite:source-in;
-    mask-image:linear-gradient(to right,transparent 3%,#000 18% 82%,transparent 97%),var(--sink); mask-composite:intersect; }
+  #tab-den .den-stage::before, #tab-den .den-live { -webkit-mask-image:linear-gradient(to right,transparent 2%,#000 22% 78%,transparent 98%),var(--sink); -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(to right,transparent 2%,#000 22% 78%,transparent 98%),var(--sink); mask-composite:intersect; }
 }
 .den-title { margin:0; text-align:center; font-size:1.35rem; color:var(--ink-on); text-shadow:0 2px 8px rgba(var(--text-shade), 1),0 0 2px rgba(var(--text-shade), 1); }
 #tab-den .den-stage { position:relative; flex:1 0 auto; margin-bottom:34px; display:grid; grid-template-columns:1fr clamp(64px,18vw,150px) 1fr; align-items:end; gap:0; padding:0; border-radius:0; background:none; min-height:clamp(210px,36vh,420px); }
@@ -1997,12 +1997,12 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
   #fusion-reveal::before { max-width:96vh; -webkit-mask-image:linear-gradient(to right,transparent,#000 30% 70%,transparent); mask-image:linear-gradient(to right,transparent,#000 30% 70%,transparent); }
   #home-host.hm-stage { --side:26%; }
 }
-/* One sky down the whole Island page (Eugene, 30 Dec 2026: "this horrible line in my beautiful monster domain"). The tint beside
+/* One sky down the whole Island page, and the Fusion Chamber's (Eugene, 30 Dec 2026: "this horrible line in my beautiful monster domain"). The tint beside
  * the island used to end with the stage, so scrolling showed its edge from side to side. Now it lies on the page's own sky, which never scrolls
- * (body.at-home: js/ui.js), and the painting melts into it at its sides and its foot. */
+ * (body.own-sky: js/ui.js), and the painting melts into it at its sides and its foot. */
 @media (min-width:540px) {
-  html body.at-home::before { background:var(--wide-sky) 0 59px /100% calc(100% - 59px) no-repeat,var(--page-veil),var(--tw-meadow) center 27% /cover no-repeat; }
-  body.at-home #live-back::after { background:var(--wide-sky) 0 59px /100% calc(100% - 59px) no-repeat,var(--page-veil); }
+  html body.own-sky::before { background:var(--wide-sky) 0 59px /100% calc(100% - 59px) no-repeat,var(--page-veil),var(--tw-meadow) center 27% /cover no-repeat; }
+  body.own-sky #live-back::after { background:var(--wide-sky) 0 59px /100% calc(100% - 59px) no-repeat,var(--page-veil); }
   #home-host.hm-stage { background-color:transparent; overflow:visible; }
   #home-host .hm-scenes { --melt:linear-gradient(to right,transparent,#000 var(--side,10%),#000 calc(100% - var(--side,10%)),transparent),linear-gradient(#000 76%,transparent 99%);
     -webkit-mask-image:var(--melt); -webkit-mask-composite:source-in; mask-image:var(--melt); mask-composite:intersect; }

@@ -1,4 +1,4 @@
-<!doctype html><meta charset=utf-8><title>seam</title><style>body{margin:0;font:11px monospace;background:#000;color:#fff}#g{display:grid;gap:4px}.v{overflow:hidden;position:relative}iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}</style><div id=g></div><script type=module>
+<!doctype html><meta charset=utf-8><title>seam</title><style>body{margin:0;font:11px monospace;background:#000;color:#fff}#g{display:grid;gap:4px}.v{overflow:hidden;position:relative}iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}</style><div id=g aria-hidden=true></div><script type=module>
 /* temporary: ?w&h&c&n=1&old=1&css=...&s=island~0,island~700,isle2~600,fusion~0,picked~end,fusing~0 */
 const q=new URLSearchParams(location.search),W=+q.get('w')||1920,H=+q.get('h')||1080,cols=+q.get('c')||2,g=document.getElementById('g');g.style.gridTemplateColumns=`repeat(${cols},1fr)`;
 const zz=ms=>new Promise(r=>setTimeout(r,ms));
@@ -10,12 +10,13 @@ async function one(spec){
  const f=document.createElement('iframe');f.style.width=W+'px';f.style.height=H+'px';f.style.transform=`scale(${k})`;f.src=(q.get('old')?'/fit-old.html':'/fit-game.html')+(q.get('n')?'?night=1':'');v.append(f);
  await new Promise(r=>f.onload=r);const w=f.contentWindow,d=w.document;
  if(q.get('css')){const s=d.createElement('style');s.textContent=q.get('css');d.head.append(s);}
- for(let i=0;i<80&&!d.querySelector('#hm-world');i++)await zz(250);await zz(800);
+ for(let i=0;i<80&&!d.querySelector('#hm-world');i++)await zz(250);await zz(800);{const g=[...d.querySelectorAll('button')].find(b=>b.textContent==='Got it');g?.click();}
  const m=/^isle(\d)$/.exec(n);let miss='';
  const list=m?Array(+m[1]).fill('#hm-next'):steps[n];
  for(const s of list){ if(s[0]==='!'){d.querySelector(s.slice(1))?.remove();continue;} const e=d.querySelector(s); if(!e)miss+=' '+s;else e.click(); await zz(1100);}
  await zz(700);w.scrollTo(0,sc==='end'?1e6:+sc);await zz(900);
  const D=d.documentElement;w.scrollTo(40,w.scrollY);const slid=w.scrollX;w.scrollTo(0,w.scrollY);
+ [...d.querySelectorAll('button')].find(b=>b.textContent==='Got it')?.click();await zz(500);
  p.textContent=`${spec} ${W}x${H}${q.get('n')?' night':''}${q.get('old')?' OLD':''} y=${Math.round(w.scrollY)}/${D.scrollHeight-H} slides=${slid} cls=${d.body.className}${miss&&' MISSING'+miss}`;
 }
 for(const n of (q.get('s')||'island~0').split(','))await one(n);
