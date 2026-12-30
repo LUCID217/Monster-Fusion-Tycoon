@@ -5,8 +5,10 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 ## Night mode wording 2026-12-30 (`claude/project-thread-od5fx5`)
 - The line under Night mode is a pair, and says what a tap brings: "Nigh-nighs, little monsters" by day, "Wakey wakey, little monsters" by night. The menu grows to keep the line whole from 351 px wide up. The words are `MODE_LINES` in `js/mode.js`; `index.html` holds the day one. English only, like the rest of the game. No save, odds or gameplay change.
-- PC: the island screen scrolled sideways by about half a scrollbar (the wide sky is 100vw, which counts the scrollbar). `html { overflow-x:hidden }` and `body { overflow-x:clip }` in the wide-screen block. The test suite can't see this one: headless Chromium draws no scrollbars.
-- Looked at on the deploy preview: 18 screens at 3440x1440, 8 at 1920x1080 in Night mode, 14 at 390x844. Nothing else runs off. On a phone the Book's small tiles shorten monster names; on an ultrawide the game keeps to a centre column.
+- One sky (Eugene: "this horrible line in my beautiful monster domain"). The tint beside the island ended with the stage, so scrolling showed its edge from side to side; the live game had it too. The tint (`--wide-sky`) now lies on the page's fixed sky, under `body.own-sky` (`js/ui.js`: the Island and Fusion screens), and the paintings melt into it at their sides and foot. Upright phones have no mask (it costs a slow phone every frame): the painting's foot and the page under it meet in one colour, `--foot`. The Fusion Chamber's hard edges and the thin rule under its title went the same way.
+- The sideways scroll on a PC (the sky was 100vw wide, which counts the scrollbar) is gone with that box. The test suite can't see that one: headless Chromium draws no scrollbars.
+- Not solved: once, on both the live game and the preview, the background behind a new monster stood white for a few seconds in the cloud test browser. Nothing in the code paints it white, and it did not come back in three more fusions. If a player sees it, note the device.
+- Looked at on the deploy preview, by day and by night, at the top and scrolled: 3440x1440, 1920x1080, 768x1024, 390x844 and 844x390. On a phone the Book's small tiles shorten monster names; on an ultrawide the game keeps to a centre column.
 - `tools/check.sh` was not run in full: the cloud session had no browser for it. Run it with the next release.
 
 ## Golden Dusk and Night mode 2026-12-28 (`look/bright-twilight`, ADR 0026)

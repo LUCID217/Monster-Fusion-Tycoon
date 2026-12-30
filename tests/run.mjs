@@ -4763,6 +4763,16 @@ await test('night mode wording (Eugene, 30 Dec 2026): a matching pair on the swi
   }
 });
 
+await test('one sky (Eugene, 30 Dec 2026): the tint beside the island lies on the page, not on a box that ends as you scroll; nothing there is as wide as 100vw (a PC\'s scrollbar makes that slide)', () => {
+  const css = readFileSync(join(ROOT, 'css/style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].trim(), body: m[2] }));
+  const tint = rules.filter(r => /background:[^;]*var\(--wide-sky\)/.test(r.body));
+  assert(tint.length === 2 && tint.every(r => r.sel.includes('body.own-sky')), 'the tint belongs to the page alone: ' + tint.map(r => r.sel).join(' | '));
+  const wide = rules.filter(r => /#home-host|\.den-/.test(r.sel) && /(^|[;\s])width:100vw/.test(r.body));
+  assert(!wide.length, '100vw counts the scrollbar: ' + wide.map(r => r.sel).join(' | '));
+  assert(/classList\.toggle\("own-sky"/.test(readFileSync(join(ROOT, 'js/ui.js'), 'utf8')), 'ui.js marks the pages that wear the tint');
+});
+
 await test('night mode with storage blocked (ADR 0026): the game opens on day and the switch still works', async () => {
   const { page, ctx, errors } = await openPage(BASE, { home: true, init: { fn: () => { for (const k of ['getItem', 'setItem', 'removeItem']) Storage.prototype[k] = () => { throw new DOMException('blocked', 'SecurityError'); }; } } });
   try {
