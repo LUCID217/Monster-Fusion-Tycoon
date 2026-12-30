@@ -1,4 +1,4 @@
-<!doctype html><meta charset=utf-8><title>fit</title><style>body{margin:0;font:13px monospace;background:#fff}#g{display:grid;gap:6px;padding:4px}.c{border:1px solid #888}.v{overflow:hidden;position:relative}iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}pre{margin:2px;white-space:pre-wrap;max-height:90px;overflow:hidden}</style><div id=g></div><script type=module>
+<!doctype html><meta charset=utf-8><title>fit</title><style>body{margin:0;font:13px monospace;background:#fff}#g{display:grid;gap:6px;padding:4px}.c{border:1px solid #888}.v{overflow:hidden;position:relative}button{display:none}iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}pre{margin:2px;white-space:pre-wrap;max-height:90px;overflow:hidden}</style><div id=g></div><script type=module>
 const q=new URLSearchParams(location.search),W=+q.get('w')||1920,H=+q.get('h')||1080,cols=+q.get('c')||3,names=(q.get('s')||'island').split(','),night=q.get('n')?'?night=1':'';
 const g=document.getElementById('g');g.style.gridTemplateColumns=`repeat(${cols},1fr)`;
 const zz=ms=>new Promise(r=>setTimeout(r,ms));
@@ -17,7 +17,7 @@ async function one(n){
  const nm=e=>(e.id?'#'+e.id:e.tagName.toLowerCase()+'.'+String(e.className.baseVal??e.className).split(' ').slice(0,2).join('.'));
  const out=[],cut=[],tall=[];
  for(const e of d.body.querySelectorAll('*')){ if(e.closest('svg')&&e.tagName!=='svg'||!vis(e))continue;const r=e.getBoundingClientRect(),s=w.getComputedStyle(e);
-  if(r.width<2||r.height<2)continue;
+  if(r.width<2||r.height<2||e.classList.contains('cic'))continue;
   if((r.right>cw+1||r.left<-1)&&s.pointerEvents!=='none'){let hid=false;for(let a=e.parentElement;a&&a!==d.body;a=a.parentElement)if(w.getComputedStyle(a).overflowX!=='visible'){hid=true;break;}if(!hid)out.push(nm(e)+' '+Math.round(r.left)+'..'+Math.round(r.right));}
   if(e.scrollWidth>e.clientWidth+1&&s.overflowX==='hidden'&&e.children.length===0&&e.textContent.trim())cut.push(nm(e)+' "'+e.textContent.trim().slice(0,24)+'" +'+(e.scrollWidth-e.clientWidth));
   if(e.scrollWidth>e.clientWidth+1&&s.overflowX==='visible'&&s.display!=='inline'&&e.children.length===0&&e.textContent.trim()&&e.clientWidth)cut.push('spill '+nm(e)+' "'+e.textContent.trim().slice(0,24)+'" +'+(e.scrollWidth-e.clientWidth));

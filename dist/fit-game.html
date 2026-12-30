@@ -4,7 +4,7 @@
 const s={getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{m.set(k,String(v))},removeItem:k=>{m.delete(k)},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}};
 Object.defineProperty(window,"localStorage",{value:s,configurable:true});window.__mftNoStart=true;})()</script>
 <meta charset="utf-8">
-<meta name="mft-build" content="6cea837bd5">
+<meta name="mft-build" content="ea472b5100">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Fusion Tycoon</title>
 <!-- Inline favicon: the app icon (assets/app/icon-192.png at 32 px), inline so no fetch and no favicon.ico 404. -->
@@ -1763,7 +1763,7 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
   #fusion-reveal::after { content:''; position:absolute; inset:-40px; z-index:-2; background:var(--reveal-wide),var(--tw-zone-fusion) center 46% /cover; filter:blur(12px) saturate(1.1); }
   #fusion-reveal::before { max-width:96vh; -webkit-mask-image:linear-gradient(to right,transparent,#000 30% 70%,transparent); mask-image:linear-gradient(to right,transparent,#000 30% 70%,transparent); }
   #home-host.hm-stage { background-color:transparent; overflow:visible; }
-  html { overflow-x:hidden; } 
+  html { overflow-x:hidden; } body { overflow-x:clip; } 
   #home-host.hm-stage::before { content:''; position:absolute; z-index:-2; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%); background:var(--wide-sky); }
   #home-host .hm-scenes { -webkit-mask-image:linear-gradient(to right,transparent,#000 26% 74%,transparent); mask-image:linear-gradient(to right,transparent,#000 26% 74%,transparent); }
 }

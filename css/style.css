@@ -1989,7 +1989,7 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
   #fusion-reveal::after { content:''; position:absolute; inset:-40px; z-index:-2; background:var(--reveal-wide),var(--tw-zone-fusion) center 46% /cover; filter:blur(12px) saturate(1.1); }
   #fusion-reveal::before { max-width:96vh; -webkit-mask-image:linear-gradient(to right,transparent,#000 30% 70%,transparent); mask-image:linear-gradient(to right,transparent,#000 30% 70%,transparent); }
   #home-host.hm-stage { background-color:transparent; overflow:visible; }
-  html { overflow-x:hidden; } /* 100vw counts the scrollbar, so the full-width sky below made a PC page scroll sideways by its width */
+  html { overflow-x:hidden; } body { overflow-x:clip; } /* 100vw counts the scrollbar, so the full-width sky below made a PC page scroll sideways */
   #home-host.hm-stage::before { content:''; position:absolute; z-index:-2; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%); background:var(--wide-sky); }
   #home-host .hm-scenes { -webkit-mask-image:linear-gradient(to right,transparent,#000 26% 74%,transparent); mask-image:linear-gradient(to right,transparent,#000 26% 74%,transparent); }
 }
