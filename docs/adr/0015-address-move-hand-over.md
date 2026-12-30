@@ -1,6 +1,6 @@
 # 0015: The address move hands the save over in the URL fragment; the old site is frozen
 
-**Date:** 2026-12-11 · **Status:** Accepted (Eugene, plan report 100 E3; brief 085) · **Builds on:** ADR 0012, ADR 0014
+**Date:** 2026-12-11 · **Status:** Accepted (Eugene, plan report 100 E3; brief 085); the address replaced by ADR 0027 · **Builds on:** ADR 0012, ADR 0014
 
 **Decision:** the game moves to `https://monsterfusion.ebontidestudios.com` (`moved.html`'s `mft-moved-to` meta), its own subdomain,
 because saves live per site address and a folder on the studio site would share storage with everything else there.

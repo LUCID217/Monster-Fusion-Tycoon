@@ -1,23 +1,13 @@
-# Netlify: publish the single-file bundle. dist/ holds only the built game,
-# so linking this repo to the Netlify site deploys every merge to main.
-# Brief 085: the game's site serves https://monsterfusion.ebontidestudios.com (custom domain on the Netlify site).
-# The old site (monster-fusion-0125bf.netlify.app) publishes dist-moved/ instead (the hand-over page; README "Deploy"):
-# it sets its own base and publish directory to dist-moved in its Netlify settings, so this file doesn't apply to it.
+# ADR 0027: the game itself is published by the studio site (ets-site, folder play/monster-fusion-tycoon), so everything
+# goes live with one merge there. This repo's Netlify site is the game's old address, monsterfusion.ebontidestudios.com,
+# and serves only dist-moved/: the page that sends people to the new address with their save.
+# "ignore" ends the build before it starts (no deploy, no credits) unless the merge changed that page.
 [build]
-  publish = "dist"
+  publish = "dist-moved"
   command = ""
+  ignore = "git diff --quiet HEAD^ HEAD -- dist-moved netlify.toml"
 
-[[redirects]]
-  from = "/"
-  to = "/monster-fusion-tycoon.html"
-  status = 200
-
-# Cache headers are written by tools/build-single.mjs into dist/_headers (brief 040): [[headers]] here
-# were not applied on the deploy preview (report 053 F1). Check the live result with tools/check_deploy.sh.
-
-# Brief 096 (ADR 0018): the cash store's server side, Netlify Functions in netlify/functions/ (create-checkout,
-# stripe-webhook, store). They refuse everything unless the site's environment variables switch them on
-# (PAYMENTS_ENABLED=true) with a Stripe TEST key; secrets live only in those variables.
+# The cash store's server side (ADR 0018), switched off. When it is switched on it runs from ets-site (ets-site PR 23).
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

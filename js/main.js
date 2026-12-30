@@ -8,9 +8,9 @@ import { CONFIG, ART_ALLOW_PROVISIONAL } from './config.js';
 import { S } from './state.js';
 import {
   loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey, lockedSaveText, discardLockedSave,
-  onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab, takeTransferDone,
+  onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab, takeTransferDone, storedSaveText,
 } from './save.js';
-import { showExportModal, showImportModal, showRestoreModal, sayTransferDone, handleImportHash } from './ui_transfer.js';
+import { showExportModal, showImportModal, showRestoreModal, sayTransferDone, handleImportHash, askOldHome } from './ui_transfer.js';
 import { makeBaseCreature, speciesSignature } from './creature.js';
 import { ensureStarterHabitat, applyOfflineProgress, placeCreature, holdChestsForTap } from './economy.js';
 import { setAwayReport } from './ui_menagerie.js';
@@ -140,6 +140,7 @@ onSavingSwitchedOff(showSavingOff);
 
 function boot() {
   applyLook(); // brief 091: faux 3D menus on or off (CONFIG.ui.faux3d)
+  const newHere = storedSaveText() === null;
   const offlineSec = loadGame(); // 0 when the clock was moved back past the save's maxSeen (brief 076)
   const transferDone = takeTransferDone(); // brief 082: this load follows an import or a restore
   noteClock();
@@ -253,11 +254,13 @@ function boot() {
   if (!takeReloadedForOtherTab()) saveGame();
   else saveOnceInUse(); // brief 072, review 096 F2: a reload for another tab's save writes back only once in use
   handleShareHash(); // a #c=… share URL opens the import viewer
-  const importing = handleImportHash(); // brief 085: a #import=… save code from the old address opens Import save
+  // ADR 0027: a save from the old address is loaded without asking while nobody has played here.
+  const untouched = () => S.counters.fusions === 0 && (newHere || !S.tutorial?.done);
+  const importing = handleImportHash(untouched); // brief 085: a #import=… save code from the old address
   // First visit (or a tour left half-way): Cinder walks the keeper through every core action (not over an import or a sign-in).
   // The tour waits for the title screen: it filters taps, so it must not run underneath (23 Dec 2026).
   let enter; const entered = new Promise(r => { enter = r; });
-  const tour = async signIn => { await entered; if (!location.hash && !importing && !signIn && !S.tutorial.done) startTutorial(); };
+  const tour = async signIn => { await entered; if (!location.hash && !(await importing) && !signIn && !S.tutorial.done) startTutorial(); };
   // A portal copy never shows the Store or sign-in (portal rules: no outside payments; portal packages 20 Dec 2026).
   if (CONFIG.accounts.enabled && !portalName()) import('./ui_store.js').then(m => tour(m.startOnline()), () => tour(false));
   else tour(false);
@@ -267,6 +270,7 @@ function boot() {
   readyMusic();
   warmScreens(); // every screen's painting, eggs and sprites, from the title screen on
   openStart(() => { enter(); saySaveNews(); if (document.visibilityState !== 'hidden') gameplayStart(); }); // the game is in the player's hands
+  askOldHome({ untouched, whenFree: () => new Promise(r => { const t = setInterval(() => { if (!keeperBusy()) { clearInterval(t); r(); } }, 1000); }) });
   startAdsSoon({ busy: keeperBusy, pause: pauseForAd, resume: resumeAfterAd });
 }
 

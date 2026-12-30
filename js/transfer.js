@@ -160,6 +160,9 @@ export function handOverUrl(address, code) {
   return address.split('#')[0] + IMPORT_HASH + code;
 }
 
+/** A save's fingerprint (ADR 0027): the old address keeps offering the same frozen save, and this recognises it. */
+export function saveSum(save) { return checksum(JSON.stringify(save)); }
+
 /** The save code carried by a `#import=` fragment, or null when the fragment is something else. */
 export function importCodeFromHash(hash) {
   if (typeof hash !== 'string' || !hash.startsWith(IMPORT_HASH)) return null;

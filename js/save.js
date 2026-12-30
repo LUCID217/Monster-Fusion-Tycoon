@@ -890,6 +890,23 @@ export function replaceSave(text) {
   return { ok: true, backupKey };
 }
 
+// ADR 0027: the save this browser brought (or was offered) from the game's old address, so the same one never asks twice.
+const CARRIED = 'mft_carried';
+/** { sum, taken } of the last save offered from an old address (sum 'none': the old address had none), or null. */
+export function carriedSave() {
+  if (!HAS_STORAGE) return null;
+  try { const c = JSON.parse(localStorage.getItem(CARRIED)); return c && typeof c === 'object' ? c : null; } catch { return null; }
+}
+export function noteCarried(sum, taken) {
+  try { localStorage.setItem(CARRIED, JSON.stringify({ sum, taken })); } catch { /* it asks again next time */ }
+}
+/** Device settings that sit beside the save, brought along where this address has none of its own. */
+export function adoptSettings(from) {
+  for (const k of ['mft_mode', 'mft_muted', 'mft_music']) {
+    try { if (from && typeof from[k] === 'string' && localStorage.getItem(k) === null) localStorage.setItem(k, from[k].slice(0, 16)); } catch { /* the default */ }
+  }
+}
+
 // After an import or restore this page reloads; the next load says what happened (sessionStorage: this tab only).
 const TRANSFER_DONE = 'mft_transfer_done';
 export function noteTransferDone(kind) {
@@ -900,7 +917,7 @@ export function takeTransferDone() {
   try {
     const kind = sessionStorage.getItem(TRANSFER_DONE);
     sessionStorage.removeItem(TRANSFER_DONE);
-    return kind === 'import' || kind === 'restore' || kind === 'cloud' ? kind : null;
+    return kind === 'import' || kind === 'restore' || kind === 'cloud' || kind === 'moved' ? kind : null;
   } catch { return null; }
 }
 
