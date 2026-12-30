@@ -507,7 +507,7 @@ await test('hard rules: static source scan (CLAUDE.md rules 1, 6, 7)', async () 
   }
   // Brief 085: moved.html (the old address's hand-over page) is scanned too. Its one allowed address is the new home it
   // links to, in its mft-moved-to meta (a navigation, never a fetch); the comment naming the old address is stripped.
-  const MOVED_TO = '<meta name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/">';
+  const MOVED_TO = '<meta name="mft-moved-to" content="https://ebontidestudios.com/play/monster-fusion-tycoon/">';
   for (const f of ['index.html', 'css/style.css', 'moved.html']) {
     let raw = await readFile(join(ROOT, f), 'utf8');
     if (f === 'moved.html') raw = raw.replace(/<!--[\s\S]*?-->/g, '').replace(MOVED_TO, '');
@@ -4424,7 +4424,7 @@ await test('dist bundle loads over file:// with zero console errors', async () =
   await ctx.close();
 });
 
-await test('brief 040/044: dist/_headers ships the cache rules (assets, sw.js and the page all no-cache; never immutable), and netlify.toml no longer holds [[headers]]', async () => {
+await test('brief 040/044: dist/_headers ships the cache rules (assets, sw.js and the page all no-cache; never immutable), and netlify.toml holds no [[headers]]', async () => {
   const f = join(ROOT, 'dist', '_headers');
   assert(existsSync(f), 'dist/_headers missing: run node tools/build-single.mjs');
   const rules = {};
@@ -4442,7 +4442,7 @@ await test('brief 040/044: dist/_headers ships the cache rules (assets, sw.js an
   }
   const toml = readFileSync(join(ROOT, 'netlify.toml'), 'utf8');
   assert(!/^\s*\[\[headers\]\]/m.test(toml), 'netlify.toml should not hold [[headers]] blocks (the build writes dist/_headers)');
-  assert(/^\s*\[\[redirects\]\]/m.test(toml), 'netlify.toml should keep the `/` redirect');
+  assert(/^\s*publish = "dist-moved"/m.test(toml) && /^\s*ignore = /m.test(toml), 'netlify.toml should publish only the old address\'s page (ADR 0027)');
 });
 
 // ==============================================================================
@@ -4742,6 +4742,35 @@ await test('first screen (Eugene, 28 Dec 2026): by day nothing darkens the world
     }
     assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   } finally { await ctx.close(); }
+});
+
+await test('night mode wording (Eugene, 30 Dec 2026): a matching pair on the switch, the page and mode.js agree, and each fits on one line on phones and a PC (the narrowest phones may fold it, never cut it)', async () => {
+  const { MODE_LINES } = await import('../js/mode.js');
+  assert(readFileSync(join(ROOT, 'index.html'), 'utf8').includes(`<small class="nm-line">${MODE_LINES.toNight}</small>`), 'index.html and js/mode.js say different things under Night mode');
+  for (const width of [320, 360, 390, 1440]) {
+    const { page, ctx, errors } = await openPage(BASE, { home: true, width });
+    try {
+      await page.click('#btn-menu');
+      for (const [night, line] of [[false, MODE_LINES.toNight], [true, MODE_LINES.toDay]]) {
+        if (night) { await page.click('#btn-night'); await page.waitForFunction(() => document.documentElement.classList.contains('night') && !document.getElementById('mode-fade')); }
+        const r = await page.evaluate(() => { const n = document.querySelector('.nm-line'), g = document.createRange(); g.selectNodeContents(n);
+          const b = n.getBoundingClientRect(), m = document.getElementById('menu').getBoundingClientRect();
+          return { text: n.textContent, lines: new Set([...g.getClientRects()].map(q => Math.round(q.top))).size, over: n.scrollWidth > n.clientWidth + 1 || b.left < m.left || b.right > m.right || m.left < 0 || m.right > innerWidth }; });
+        assert(r.text === line && (r.lines === 1 || (width < 350 && r.lines === 2)) && !r.over, `${width}px ${night ? 'night' : 'day'}: ` + JSON.stringify(r));
+      }
+      assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+    } finally { await ctx.close(); }
+  }
+});
+
+await test('one sky (Eugene, 30 Dec 2026): the tint beside the island lies on the page, not on a box that ends as you scroll; nothing there is as wide as 100vw (a PC\'s scrollbar makes that slide)', () => {
+  const css = readFileSync(join(ROOT, 'css/style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].trim(), body: m[2] }));
+  const tint = rules.filter(r => /background:[^;]*var\(--wide-sky\)/.test(r.body));
+  assert(tint.length === 2 && tint.every(r => r.sel.includes('body.own-sky')), 'the tint belongs to the page alone: ' + tint.map(r => r.sel).join(' | '));
+  const wide = rules.filter(r => /#home-host|\.den-/.test(r.sel) && /(^|[;\s])width:100vw/.test(r.body));
+  assert(!wide.length, '100vw counts the scrollbar: ' + wide.map(r => r.sel).join(' | '));
+  assert(/classList\.toggle\("own-sky"/.test(readFileSync(join(ROOT, 'js/ui.js'), 'utf8')), 'ui.js marks the pages that wear the tint');
 });
 
 await test('night mode with storage blocked (ADR 0026): the game opens on day and the switch still works', async () => {
@@ -7332,65 +7361,60 @@ async function movedContext(seed = null) {
   return { ctx, page, errors };
 }
 
-await test('brief 085: the hand-over page carries a v12 save to the new address (a second port) and the import round-trips it apart from deviceId; the old save stays untouched', async () => {
+await test('ADR 0027: the old address opens the new one by itself with the save; a game nobody has played takes it without asking, once; the old save stays untouched', async () => {
   const v = await v12Page(5150);
   const raw = await v.page.evaluate(() => localStorage.getItem('mft_save'));
   await v.ctx.close();
   const old = await movedServer(movedBuild());
   const { ctx, page, errors } = await movedContext({ port: old.port, raw });
+  const state = () => page.evaluate(async () => { const { S } = await import('/js/state.js'); return { eggs: S.counters.eggsBought, id: S.deviceId, creatures: JSON.parse(JSON.stringify(S.creatures)) }; }).catch(() => null);
   try {
     await page.goto(old.base);
-    await page.waitForSelector('#moved-take:not([disabled])');
-    const shown = await page.textContent('#moved');
-    const want = JSON.parse(raw);
-    assert(/has moved/.test(shown) && shown.includes(`${Object.keys(want.creatures).length} creatures`), 'the hand-over screen should say the game moved and what the save holds: ' + shown);
-    assert(await page.getAttribute('#moved-link', 'href') === BASE, 'the plain link should go to the new address');
-    assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'the hand-over screen overflows at 390 px');
-    if (SHOT_085) await page.screenshot({ path: join(SHOT_085, 'handover-390.png') });
-    assert(!(await page.$('#tabs')), 'no game runs on the old address');
-    await page.click('#moved-take');
     await page.waitForURL(u => u.href.startsWith(BASE));
-    await page.waitForSelector('#imp-summary');
-    assert(await page.evaluate(() => location.hash) === '', 'the #import= fragment should be cleared from the address bar on arrival');
-    const summary = await page.$eval('#modal', m => m.innerText);
-    assert(/Replace your current save\?/.test(summary) && summary.includes(`${Object.keys(want.creatures).length} creatures`) && /version 16/.test(summary), 'the import screen should show what the save holds and ask: ' + summary);
-    assert(!(await page.$('#tut-skip')), 'Cinder\'s tour must not open over the import');
-    assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'the import screen overflows at 390 px');
-    if (SHOT_085) await page.screenshot({ path: join(SHOT_085, 'import-arrival-390.png') });
-    await recordSaveWrites(page);
-    await Promise.all([page.waitForEvent('load'), page.click('#cfm-yes')]);
-    await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(300);
-    const after = await page.evaluate(async () => {
-      const { S } = await import('/js/state.js');
-      return { written: sessionStorage.getItem('test_last_save_write'), eggs: S.counters.eggsBought, id: S.deviceId, creatures: JSON.parse(JSON.stringify(S.creatures)) };
-    });
-    const w = JSON.parse(after.written);
-    assert(canon({ ...w, deviceId: 0 }) === canon({ ...want, deviceId: 0 }) && w.deviceId !== want.deviceId, 'the save written at the new address is the old one exactly, apart from deviceId');
-    assert(after.eggs === 5150 && canon(after.creatures) === canon(want.creatures), 'the new address loaded the carried save');
+    const got = await until(async () => { const s = await state(); return s && s.eggs === 5150 ? s : null; }, 20000, 300);
+    const want = JSON.parse(raw);
+    assert(got && canon(got.creatures) === canon(want.creatures) && got.id !== want.deviceId, 'the new address should load the carried save by itself');
+    assert(await page.evaluate(() => location.hash) === '', 'the #import= fragment should be cleared from the address bar');
+    assert(await page.evaluate(() => JSON.parse(localStorage.getItem('mft_carried')).taken) === true, 'the save brought should be remembered');
     await page.goto(old.base);
-    await page.waitForSelector('#moved-take');
+    await page.waitForURL(u => u.href.startsWith(BASE)); await page.waitForSelector('#tabs .tab'); await page.waitForTimeout(1000);
+    assert(!(await page.$('#imp-summary')), 'the same old save must not be offered twice');
+    await page.goto(old.base + 'sw.js');
     assert(await page.evaluate(() => localStorage.getItem('mft_save')) === raw, 'the old address\'s stored save must stay exactly as it was');
     assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   } finally { await ctx.close(); old.stop(); }
 });
 
-await test('brief 085: with no save the hand-over page just links to the new address; the build carries no game code and ships the kill worker', async () => {
+await test('ADR 0027: a game already played at the new address is asked before the old save replaces it', async () => {
+  const v = await v12Page(5150);
+  const code = await v.page.evaluate(async () => (await import('/js/transfer.js')).exportCode());
+  await v.ctx.close();
+  const { page, ctx, errors } = await v12Page(4242);
+  await page.evaluate(async () => { const { S } = await import('/js/state.js'); S.counters.fusions = 9; (await import('/js/save.js')).saveGame(); });
+  await page.goto(`${BASE}?visit=asked#import=${code}`);
+  await page.waitForSelector('#imp-summary');
+  assert(/Replace your current save\?/.test(await page.$eval('#modal', m => m.innerText)), 'it should ask first');
+  assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'the question overflows');
+  await page.click('#cfm-no');
+  assert(await page.evaluate(async () => (await import('/js/state.js')).S.counters.eggsBought) === 4242, 'Cancel changes nothing');
+  assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+await test('ADR 0027: with no save the old address just opens the new one; its build carries no game code and ships the kill worker', async () => {
   const dir = movedBuild();
   const html = readFileSync(join(dir, 'index.html'), 'utf8');
   const map = JSON.parse(/<script type="importmap">\n([\s\S]*?)\n<\/script>/.exec(html)[1]).imports;
   assert(!('main' in map) && !('ui' in map) && !('ui_transfer' in map) && 'moved' in map, 'the hand-over build must not carry the game: ' + Object.keys(map).join());
   assert(html.includes('data-no-sw') && readFileSync(join(dir, 'sw.js'), 'utf8') === readFileSync(join(ROOT, 'tools', 'sw.kill.js'), 'utf8'), 'the hand-over build ships the kill worker and never registers one');
   assert(readFileSync(join(dir, 'monster-fusion-tycoon.html'), 'utf8') === html, 'the old page path serves the hand-over page too');
-  const committed = readFileSync(join(ROOT, 'dist-moved', 'index.html'), 'utf8');
-  assert(committed.includes('name="mft-moved-to" content="https://monsterfusion.ebontidestudios.com/"'), 'the committed dist-moved/ should point at the new address (spec: plan report 100 E3)');
   const old = await movedServer(dir);
   const { ctx, page, errors } = await movedContext();
   try {
     await page.goto(old.base);
-    await page.waitForSelector('#moved-link');
-    assert(!(await page.$('#moved-take')) && /nothing to bring/.test(await page.textContent('#moved')), 'with no save there is only the link');
-    assert(await page.getAttribute('#moved-link', 'href') === BASE, 'the link goes to the new address');
-    assert(await page.evaluate(() => localStorage.length) === 0, 'the hand-over page writes nothing');
+    await page.waitForURL(u => u.href.startsWith(BASE));
+    await page.goto(old.base + 'sw.js');
+    assert(await page.evaluate(() => localStorage.length) === 0, 'the old address writes nothing');
     assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
   } finally { await ctx.close(); old.stop(); }
 });
@@ -7427,19 +7451,16 @@ await test('shipped build over http (085 moved): a phone holding the game\'s wor
   const o = await shippedInstalled(base);
   const state = () => o.page.evaluate(async () => ({
     reg: !!(await navigator.serviceWorker.getRegistration()), mft: (await caches.keys()).filter(n => n.startsWith('mft-')),
-    moved: !!document.getElementById('moved'), take: !!document.getElementById('moved-take'),
   })).catch(() => null);
   try {
     st.layers = [dir]; // the old site now serves dist-moved/: its monster-fusion-tycoon.html is the hand-over page
     o.errors.length = 0;
-    await o.page.reload();
-    const done = await until(async () => { const s = await state(); return s && !s.reg && s.mft.length === 0 && s.moved ? s : null; }, 20000, 300);
-    assert(done, 'the old worker should go and the hand-over page show: ' + JSON.stringify(await state()));
-    await o.page.waitForSelector('#moved-take', { timeout: 10000 });
-    await o.page.reload();
-    const after = await state();
-    assert(after && !after.reg && after.mft.length === 0 && after.moved && after.take, 'after a second reload: the hand-over page from the network, no worker: ' + JSON.stringify(after));
-    assert(o.errors.length === 0, 'console errors: ' + o.errors.join(' | '));
+    await o.page.reload().catch(() => {}); // it leaves for the new address while loading
+    await o.page.waitForURL(u => u.href.startsWith(BASE), { timeout: 20000 });
+    await o.page.goto(base + 'save.html?old'); await o.page.waitForURL(u => u.href.startsWith(BASE), { timeout: 20000 });
+    await o.page.goto(base + 'sw.js');
+    const done = await until(async () => { const s = await state(); return s && !s.reg && s.mft.length === 0 ? s : null; }, 20000, 300);
+    assert(done, 'the old worker and its caches should go: ' + JSON.stringify(await state()));
   } finally { await o.ctx.close(); stop(); }
 });
 

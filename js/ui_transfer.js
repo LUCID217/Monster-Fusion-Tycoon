@@ -5,8 +5,8 @@
 // ============================================================================
 
 import { newDeviceId } from './state.js';
-import { replaceSave, transferBlocked, saveBackups, noteTransferDone, exportBlocked, lockedSaveText, transferWouldRemove } from './save.js';
-import { exportFileText, exportFileName, exportCode, readTransfer, readBackupText, importSaveText, importCodeFromHash } from './transfer.js';
+import { replaceSave, transferBlocked, saveBackups, noteTransferDone, exportBlocked, lockedSaveText, transferWouldRemove, carriedSave, noteCarried, adoptSettings } from './save.js';
+import { exportFileText, exportFileName, exportCode, readTransfer, readBackupText, importSaveText, importCodeFromHash, saveSum } from './transfer.js';
 import { openModal, closeModal, esc, fmt, toast, downloadText, copyText, COIN, ESS, REL } from './ui.js';
 
 const BLOCKED_TEXT = {
@@ -130,25 +130,72 @@ export function showImportModal(code = '') {
 }
 
 /**
- * Brief 085: a `#import=<code>` address (from the old address's hand-over page) opens the import screen with that code:
- * the same check, summary and "Replace your current save?" as a pasted code. The fragment is cleared from the address
- * bar first, whatever happens next, so a reload or a shared link never carries the save again. True when it handled one.
+ * Brief 085: a `#import=<code>` address (from the old address's hand-over page) carries a save. The fragment is cleared
+ * from the address bar first, whatever happens next, so a reload or a shared link never carries the save again.
+ * `untouched()` (ADR 0027): nobody has played here yet, so the save is loaded without asking; otherwise it asks, and a save
+ * already brought here is not offered again. True when it opened something over the game.
  */
-export function handleImportHash() {
+export async function handleImportHash(untouched = () => false) {
   const code = importCodeFromHash(location.hash);
   if (code === null) return false;
   history.replaceState(null, '', location.pathname + location.search);
+  const r = await readTransfer(code);
+  if (r.ok && carriedSave()?.taken && carriedSave().sum === saveSum(r.save)) return false;
+  if (r.ok && untouched() && bringSave(r)) return true;
   const blocked = transferBlocked();
   if (blocked) { toast('⚠️ ' + BLOCKED_TEXT[blocked], 'bad'); return true; }
   showImportModal(code);
   return true;
 }
 
-/** The import's summary and "Replace your current save?". */
-function askReplace(r) {
+/** ADR 0027: load the save from the old address in place of a game nobody has played, and say so after the reload. */
+function bringSave(r) {
+  const done = replaceSave(importSaveText(r.save, newDeviceId()));
+  if (!done.ok) return false;
+  noteCarried(saveSum(r.save), true);
+  noteTransferDone('moved');
+  location.reload();
+  return true;
+}
+
+/**
+ * ADR 0027: the first visits at the studio's address ask the game's old address for its save. That address is a subdomain
+ * of this one, so a hidden frame there can read what it stored and post it here. Runs behind the title screen and holds
+ * nothing up: no answer (the old address not switched over yet, or offline) means it asks again next visit.
+ * `untouched()` as in handleImportHash; `whenFree` resolves when a question may open.
+ */
+export function askOldHome({ untouched, whenFree }) {
+  const meta = document.querySelector('meta[name="mft-old-home"]');
+  if (!meta || carriedSave() || transferBlocked()) return;
+  const from = new URL(meta.content);
+  const frame = document.createElement('iframe');
+  frame.src = new URL('save.html', from).href;
+  frame.hidden = true;
+  frame.title = '';
+  const stop = () => { window.removeEventListener('message', hear); clearTimeout(timer); frame.remove(); };
+  const timer = setTimeout(stop, OLD_HOME_WAIT_MS);
+  async function hear(e) {
+    if (e.origin !== from.origin || e.source !== frame.contentWindow || !e.data || e.data.mft !== 'save') return;
+    stop();
+    if (typeof e.data.save !== 'string') { noteCarried('none', false); return; }
+    const r = await readTransfer(e.data.save);
+    if (!r.ok || carriedSave()) return; // unreadable: the old address says so to a keeper who opens it
+    adoptSettings(e.data.settings);
+    if (untouched() && bringSave(r)) return;
+    await whenFree();
+    if (transferBlocked() || carriedSave()) return;
+    askReplace(r, true);
+  }
+  window.addEventListener('message', hear);
+  document.body.appendChild(frame);
+}
+const OLD_HOME_WAIT_MS = 30000; // then the frame goes; the next visit asks again
+
+/** The import's summary and "Replace your current save?". `moved`: found at the old address, so a no is remembered. */
+function askReplace(r, moved = false) {
   const s = r.summary;
   const m = openModal(`
-    <h2 style="margin-top:0">📥 This save holds</h2>
+    <h2 style="margin-top:0">${moved ? '🏡 Your save from the game\'s old address' : '📥 This save holds'}</h2>
     <div id="imp-summary" style="margin:10px 0;line-height:1.6">
       🐾 <b>${fmt(s.creatures)}</b> creatures<br>
       ${COIN} <b>${fmt(s.coins)}</b> coins · ${ESS} <b>${fmt(s.essence)}</b> essence · ${REL} <b>${fmt(s.relics)}</b> relics<br>
@@ -160,10 +207,12 @@ function askReplace(r) {
       <button id="cfm-no">Cancel</button>
       <button id="cfm-yes" class="primary">Replace my save</button>
     </div>`);
-  m.querySelector('#cfm-no').addEventListener('click', closeModal);
+  m.querySelector('#cfm-no').addEventListener('click', () => { if (moved) noteCarried(saveSum(r.save), false); closeModal(); });
   m.querySelector('#cfm-yes').addEventListener('click', () => {
     closeModal();
-    finish(replaceSave(importSaveText(r.save, newDeviceId())), 'import');
+    const done = replaceSave(importSaveText(r.save, newDeviceId()));
+    if (done.ok) noteCarried(saveSum(r.save), true);
+    finish(done, 'import');
   });
 }
 
@@ -209,6 +258,7 @@ function finish(result, kind) {
 /** Called at boot after a reload for an import or restore. */
 export function sayTransferDone(kind) {
   toast(kind === 'import' ? '📥 Save imported. Your previous save is kept as a backup.'
+    : kind === 'moved' ? '🏡 Welcome to the game\'s new home. Your creatures came with you.'
     : kind === 'cloud' ? '☁️ Cloud save loaded. Your previous save is kept as a backup.'
       : '🗂️ Backup restored. The save it replaced is kept as a backup.', 'gold');
 }

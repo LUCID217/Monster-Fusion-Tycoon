@@ -35,7 +35,7 @@ fi
 DIST=dist/monster-fusion-tycoon.html
 bash tools/release_guard.sh   # brief 026: no provisional art on main
 bash tools/browser_floor.sh   # briefs 056, 061: nothing newer than Chrome 89 / iOS 16.4 in js/ or the service worker; floor line vs import map
-SOURCES=(js css assets/music index.html moved.html manifest.webmanifest tools/build-single.mjs tools/strip-comments.mjs tools/sw.template.js tools/sw.kill.js assets/creatures assets/app)
+SOURCES=(js css assets/music index.html moved.html manifest.webmanifest tools/build-single.mjs tools/strip-comments.mjs tools/sw.template.js tools/sw.kill.js tools/moved-forward.js tools/moved-save.html assets/creatures assets/app)
 MOVED=dist-moved/index.html   # brief 085: the old address's hand-over build, rebuilt and checked with dist/
 before=$(git hash-object "$DIST" 2>/dev/null || echo none)
 moved_before=$(git hash-object "$MOVED" 2>/dev/null || echo none)
@@ -78,5 +78,6 @@ if [ -n "$big" ]; then
   exit 1
 fi
 echo "budgets: page $((page / 1024)) KiB (max 1024), creature pictures within 60/100/260 KiB" 
+node tests/moved.mjs   # ADR 0027: the old address hands the save over (no browser needed)
 node tests/run.mjs
 echo "CHECK: OK"

@@ -55,6 +55,13 @@ const PORTAL_THUMBS = { crazygames: true, itch: false };
 if (PORTAL !== null && !(PORTAL in PORTAL_SDK)) throw new Error('--portal needs crazygames or itch');
 // `--portal crazygames --no-ads` (22 Dec 2026): the Basic Launch upload. CrazyGames runs no ads then and refuses reward
 // buttons that do nothing, so this copy has no ads module and no reward buttons; the SDK's gameplay events stay.
+// ADR 0027: `--studio --out <ets-site>/play/monster-fusion-tycoon` is the copy players get, a folder of the studio site.
+// The page is index.html, so the folder's own address opens it, and it asks the game's old address for a save
+// (js/ui_transfer.js askOldHome). ets-site's netlify.toml holds the cache rules. ets-site's tools/add-build.sh runs this.
+const STUDIO = process.argv.includes('--studio');
+const OLD_HOME = 'https://monsterfusion.ebontidestudios.com/';
+if (STUDIO && !process.argv.includes('--out')) throw new Error('--studio needs --out <ets-site>/play/monster-fusion-tycoon');
+if (STUDIO && (PORTAL || OFFLINE || KILL_SW || MOVED)) throw new Error('--studio is its own build');
 const NO_ADS = process.argv.includes('--no-ads');
 if (NO_ADS && PORTAL !== 'crazygames') throw new Error('--no-ads is for --portal crazygames only');
 if (PORTAL && (OFFLINE || KILL_SW || MOVED)) throw new Error('--portal is its own build');
@@ -150,13 +157,15 @@ async function buildMoved() {
   if (MOVED_TO_ARG) html = html.replace(META, `<meta name="mft-moved-to" content="${MOVED_TO_ARG.replace(/"/g, '&quot;')}">`);
   const to = META.exec(html)[1];
   const buildId = createHash('sha1').update(JSON.stringify(imports)).update(css).update(html).digest('hex').slice(0, 10);
+  html = html.replace('<script src="tools/moved-forward.js"></script>', () => `<script>\n${readFileSync(join(root, 'tools', 'moved-forward.js'), 'utf8')}</script>`);
   html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta name="mft-build" content="${buildId}" data-no-sw="1" data-moved="1">`)
     .replace('<script type="module" src="js/moved.js"></script>',
       `<script type="importmap">\n${JSON.stringify({ imports }, null, 1)}\n</script>\n<script type="module">import 'moved';</script>`);
-  if (!html.includes("import 'moved'") || !html.includes('data-no-sw')) throw new Error('moved.html is missing its stylesheet, script or meta lines');
+  if (!html.includes("import 'moved'") || !html.includes('data-no-sw') || !html.includes('on(location.hash)')) throw new Error('moved.html is missing its stylesheet, script or meta lines');
   if (existsSync(outDir)) prune(outDir, new Set());
   put(join(outDir, 'index.html'), html);
   put(join(outDir, 'monster-fusion-tycoon.html'), html); // the old worker's page path and old bookmarks
+  put(join(outDir, 'save.html'), readFileSync(join(root, 'tools', 'moved-save.html'))); // ADR 0027: the hidden frame's page
   put(join(outDir, 'sw.js'), readFileSync(join(root, 'tools', 'sw.kill.js'))); // ADR 0012, same /sw.js URL
   put(join(outDir, '_headers'), '/*\n  Cache-Control: no-cache\n');
   put(join(outDir, '_redirects'), '/*  /index.html  200\n'); // any other old path (a picture, ?dev=1 on a path) gets the page
@@ -405,7 +414,8 @@ html = html.replace(
 // offline build has nowhere to fetch them from, so it drops those two links (no 404 in the console).
 const APP_FILES = ['manifest.webmanifest', 'assets/app/icon-192.png', 'assets/app/icon-512.png', 'assets/app/apple-touch-icon.png'];
 if (OFFLINE || PORTAL) html = html.replace(/<link rel="manifest"[^>]*>\n/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n/, '');
-const page = OFFLINE ? 'monster-fusion-tycoon-offline.html' : 'monster-fusion-tycoon.html';
+const page = OFFLINE ? 'monster-fusion-tycoon-offline.html' : STUDIO ? 'index.html' : 'monster-fusion-tycoon.html';
+if (STUDIO) html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta name="mft-old-home" content="${OLD_HOME}">`);
 put(join(outDir, PORTAL ? 'index.html' : page), html); // a portal opens index.html
 
 if (KILL_SW) {
@@ -417,8 +427,8 @@ if (KILL_SW) {
   const versions = Object.fromEntries(Object.entries(CREATURE_ART).map(([k, v]) => [k, v[1]]));
   const sw = readFileSync(join(root, 'tools', 'sw.template.js'), 'utf8')
     .replace('__BUILD__', buildId)
-    .replace('__PAGE__', page)
-    .replace('__PRECACHE__', JSON.stringify(['./', page, ...gameFiles]))
+    .replace('__PAGE__', STUDIO ? './' : page) // the studio copy is only ever opened as its folder
+    .replace('__PRECACHE__', JSON.stringify(STUDIO ? ['./', ...gameFiles] : ['./', page, ...gameFiles]))
     .replace('__ART_VERSIONS__', JSON.stringify(versions))
     .replace('__PICTURE_GIVE_UP_MS__', String(CONFIG.artDelivery.retryMs.at(-1))); // brief 054: the page's give-up
   put(join(outDir, 'sw.js'), sw);
@@ -429,7 +439,7 @@ if (!OFFLINE && !PORTAL) {
   // deploy time whatever its build settings are ([[headers]] in netlify.toml were not applied on the preview).
   // Pictures carry a content hash (?v=...), so they keep a year; the worker and the page are always checked.
   // The kill build writes the same file: its sw.js must never be cached either (ADR 0012).
-  put(join(outDir, '_headers'), HEADERS);
+  if (!STUDIO) put(join(outDir, '_headers'), HEADERS);
   for (const f of APP_FILES) put(join(outDir, f), readFileSync(join(root, f)));
 }
 

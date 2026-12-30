@@ -1,0 +1,8 @@
+# Night mode wording (30 Dec 2026)
+
+1. **Done:** the line under Night mode in the settings menu reads "Nigh-nighs, little monsters" by day and "Wakey wakey, little monsters" by night (it was "Put the monsters down for the night" and "Shh, the little ones are sleeping"). The settings menu grows a little so the line stays on one row (phones under 351 px wide fold it). The words live in `MODE_LINES` (`js/mode.js`). New test `night mode wording`. dist rebuilt; dist-moved unchanged. No save, odds, price or gameplay change.
+   Also: one sky on the Island and in the Fusion Chamber. The hard line across the sky when you scroll was in the live game too. The tint now lies on the page's fixed sky and the paintings melt into it; new colours `--foot`, new class `body.own-sky`, new test `one sky`. The sideways scroll on a PC went with it. Looked at by day and by night, at the top and scrolled, at 3440x1440, 1920x1080, 768x1024, 390x844 and 844x390; the other main screens have no such line.
+   Not solved: a white background behind a new monster, seen once on both the live game and the preview in the slow cloud browser. Nothing in the code paints it and it did not come back in three more fusions.
+2. **Blocked:** the browser half of `tools/check.sh`. This cloud session can't have a browser, so only the 22 tests that need none ran (all pass), with the build, the release guard, the browser floor and the page budget (1,009 KiB of 1,024). The other 320 tests, the new one included, have not run on this commit.
+3. **Needs Eugene:** the merge (one production deploy, 15 credits).
+4. **Playbook:** `100vw` counts the scrollbar on a PC, and headless Chromium draws none, so tests miss it. Check wide layouts in a browser that shows scrollbars.

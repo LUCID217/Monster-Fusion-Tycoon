@@ -8,6 +8,10 @@
 import { CONFIG } from './config.js';
 import { storeGet, storeSet } from './save.js';
 
+// The line under "Night mode" says what a tap brings. A matching pair, one line each on a phone (Eugene, 30 Dec 2026: the old
+// "Put the monsters down" sounded like the vet). Swap the words here; index.html holds a copy of the day one for the first paint.
+export const MODE_LINES = { toNight: 'Nigh-nighs, little monsters', toDay: 'Wakey wakey, little monsters' };
+
 const root = () => document.documentElement;
 const listeners = [];
 export function isNight() { return root().classList.contains('night'); }
@@ -19,7 +23,7 @@ function paint() {
   if (b) {
     b.setAttribute('aria-checked', String(on));
     b.querySelector('.nm-ico use').setAttribute('href', on ? '#i-moon' : '#i-sun');
-    b.querySelector('.nm-line').textContent = on ? 'Shh, the little ones are sleeping' : 'Put the monsters down for the night';
+    b.querySelector('.nm-line').textContent = on ? MODE_LINES.toDay : MODE_LINES.toNight;
   }
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', on ? '#1a1046' : '#256f8b');
 }

@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Monster Fusion Tycoon</title>
+<!-- ADR 0027: opened in a hidden frame by the game at its new address (js/ui_transfer.js askOldHome). Posts the save stored
+     at this address to that address only, and changes nothing here. -->
+<script>
+(function () {
+  if (window.parent === window) { location.replace('/'); return; }
+  var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  var to = /^deploy-preview-\d+--/.test(location.hostname) && /^https:\/\/deploy-preview-\d+--ets-games\.netlify\.app\//.test(document.referrer)
+    ? new URL(document.referrer).origin : 'https://ebontidestudios.com';
+  window.parent.postMessage({ mft: 'save', save: get('mft_save'),
+    settings: { mft_mode: get('mft_mode'), mft_muted: get('mft_muted'), mft_music: get('mft_music') } }, to);
+})();
+</script>

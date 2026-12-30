@@ -1594,12 +1594,12 @@ html:not(.night) :is(.hm-art > img, .hm-art > svg, .hm-hi-box > img) { filter: d
   --card-edge:linear-gradient(180deg, #142d5a, #081c40); --card-locked:linear-gradient(170deg, #3d3760, #221d40); --win-locked:radial-gradient(circle at 50% 40%, #6a6290, #2e2850); --ring-veil:linear-gradient(90deg, #14244b11, #081739eb 80%); --ring-fighter:linear-gradient(#274c81, #102446);
   --ring-fighter-on:linear-gradient(#5c5881, #17386a); --arena:linear-gradient(#041335e8, #04133555 34%, #04133500 52%, #08163333 77%, #081631ed); --ring-won:linear-gradient(#061639bf, #06163955 40%, #08193efa 67%); --move:linear-gradient(#345e91, #183867); --move-answer:linear-gradient(#8a5a2b, #6b3528);
   --alarm:linear-gradient(90deg, #712f41, #8c412c); --page-veil:linear-gradient(#03163688,#15396988 50%,#071838ea); --list-veil:linear-gradient(#051b3beb,#09254888 48%,#071836ac); --reveal-veil:linear-gradient(#06153322,#0b205773 55%,#061d40a8); --reveal-wide:linear-gradient(#0a1e4b55,#0a1e4b22 45%,#071838b0);
-  --wide-sky:linear-gradient(#0a1f63e6 0,#17408ed9 24%,#4f56a8b8 38%,#c08aa8a6 50%,#b587aa9c 62%,#6c62a2b0 80%,#1b2a66e0); --chamber-foot:linear-gradient(#0a1b4e00 60%,#0b1b4c); --chamber-veil:linear-gradient(#102e6440,#06173825); --result:linear-gradient(#143362e8,#0a2147ee); --map-sky:linear-gradient(180deg, #050a2c 0%, #0c1442 40%, #22286a 75%, #4a4692 100%);
+  --wide-sky:linear-gradient(#0a1f63e6 0,#17408ed9 24%,#4f56a8b8 38%,#c08aa8a6 50%,#b587aa9c 62%,#6c62a2b0 80%,#1b2a66e0); --chamber-foot:linear-gradient(#0a1b4e00 50%,#0b1b4c calc(100% - 110px),#0b1b4c00); --chamber-veil:linear-gradient(#102e6440,#06173825); --result:linear-gradient(#143362e8,#0a2147ee); --map-sky:linear-gradient(180deg, #050a2c 0%, #0c1442 40%, #22286a 75%, #4a4692 100%);
   --map-cog:radial-gradient(ellipse at 50% 30%, #4b3c8f 0%, #2a2160 45%, #140f33 100%); --map-label:linear-gradient(180deg, rgba(90, 70, 180, .92), rgba(36, 24, 96, .92)); --ground-glow:radial-gradient(ellipse, #0e1b3eca, #0e254482 56%, #8bffe49c 74%, transparent 76%); --ground-glow-foe:radial-gradient(ellipse, #0e1b3eca, #0e254482 56%, #ffab7d9c 74%, transparent 76%); --ink-on:#fff4db;
   --head:#fff1c6; --gold-ink:#ffe2a0; --ice:#d0e2f8; --ink-pure:#ffffff; --lilac:#f2ecff;
   --warn-ink:#ffb9a6; --nameplate:#0a2147e0; --tray:#0a214799; --rules:#0a2147d0; --ring-btn:#07193bbf;
   --ring-pick:#0817319c; --signal:#0b1f44; --move-off:#132b51; --track:#05122f; --wash:#041333ad;
-  --reveal:#071b42; --slot:#05193891; --slot-on:#0c2952ae; --stage:#1b2a6b; --title-sky:#0a1b4e;
+  --reveal:#071b42; --slot:#05193891; --slot-on:#0c2952ae; --stage:#1b2a6b; --foot:#041d57; --foot-0:#041d5700; --title-sky:#0a1b4e;
   --why:#0a234b99; --option:#241a5c; --well:7, 23, 50; --deep:8, 4, 30; --ink-pill:20, 12, 60;
   --shade:6, 4, 32; --text-shade:6, 10, 38;
   --gold-ink-2:#ffe3a0; --mint-ink:#8dffd2; --sky-ink:#e9f3ff; --rose-ink:#ffc0b2; --amber-ink:#ffb870; --guide:linear-gradient(168deg, rgba(240, 198, 106, .16), rgba(240, 198, 106, .04)), rgba(28, 20, 72, .6); --dex-on:#2a1f6a; --dex-mark:rgba(220, 200, 255, .55); --dim-screen:rgba(8, 4, 30, .62); --dim-spot:rgba(8, 4, 30, .55);
@@ -1624,12 +1624,12 @@ html:not(.night) {
   --card-edge:linear-gradient(#e2b59c,#c98f8a); --card-locked:linear-gradient(170deg,#efe2ea,#d9c4d6); --win-locked:radial-gradient(circle at 50% 40%,#fbf3f7,#dccadb); --ring-veil:linear-gradient(90deg,#fff1e600,#fff1e6f2 62%); --ring-fighter:linear-gradient(#fffaf3,#ffe6da);
   --ring-fighter-on:linear-gradient(#fff3c9,#ffd99a); --arena:linear-gradient(#fff1e6f0,#fff1e699 24%,#fff1e600 40%,#fff1e600 72%,#fff1e6f2 90%); --ring-won:linear-gradient(#fff1e6d0,#fff1e633 40%,#fff1e6fa 67%); --move:linear-gradient(#fffaf3,#ffe2d2); --move-answer:linear-gradient(#ffe9ae,#ffc878);
   --alarm:linear-gradient(90deg,#ffd9d2,#ffe0b8); --page-veil:linear-gradient(#ffffff00,#ffe9e022 50%,#ffe3dc66); --list-veil:linear-gradient(#fff1e6f2,#fff1e688 48%,#fff1e6b8); --reveal-veil:linear-gradient(#ffffff00,#ffffff00); --reveal-wide:linear-gradient(#ffffff00,#ffffff00);
-  --wide-sky:linear-gradient(#4d9fd0e6 0,#8a9fe8d9 24%,#c3a5ecb8 38%,#f3bcb8a6 50%,#e8b4c89c 62%,#eab4ccb0 80%,#e8a8b8e0); --chamber-foot:linear-gradient(#3aa0dd 0 160px,#9a9fee 40%,#eaa9bf 62%); --chamber-veil:linear-gradient(#ffffff00,#ffffff00); --result:linear-gradient(#fff9eff5,#ffe7dbf5); --map-sky:linear-gradient(#4a96c4,#8a8fdc 40%,#c79ad0 75%,#e2a4b4);
+  --wide-sky:linear-gradient(#4d9fd0e6 0,#8a9fe8d9 24%,#c3a5ecb8 38%,#f3bcb8a6 50%,#e8b4c89c 62%,#eab4ccb0 80%,#e8a8b8e0); --chamber-foot:linear-gradient(#3aa0dd 0 160px,#9a9fee 40%,#eaa9bf 62%,#eaa9bf calc(100% - 110px),#eaa9bf00); --chamber-veil:linear-gradient(#ffffff00,#ffffff00); --result:linear-gradient(#fff9eff5,#ffe7dbf5); --map-sky:linear-gradient(#4a96c4,#8a8fdc 40%,#c79ad0 75%,#e2a4b4);
   --map-cog:radial-gradient(ellipse at 50% 30%,#c3a5ec 0%,#8a9fe8 45%,#4a96c4 100%); --map-label:linear-gradient(#fffaf3f5,#ffe6daf5); --ground-glow:radial-gradient(ellipse,#7a4a6a66,#7a4a6a44 56%,#2fb9a49c 74%,transparent 76%); --ground-glow-foe:radial-gradient(ellipse,#7a4a6a66,#7a4a6a44 56%,#f0703a9c 74%,transparent 76%); --ink-on:#3f2a4d;
   --head:#7a3558; --gold-ink:#8a4708; --ice:#5f4668; --ink-pure:#3f2a4d; --lilac:#4c3458;
   --warn-ink:#a3301c; --nameplate:#fff4eaf2; --tray:#fff1e6e0; --rules:#fff1e6ea; --ring-btn:#fffaf3e6;
   --ring-pick:#fff6eccc; --signal:#fff6ec; --move-off:#ecd9de; --track:#d9b7c4; --wash:linear-gradient(#5fa9c4a8,#c493bca8 50%,#ffad8ea8);
-  --reveal:#c9a0cc; --slot:#fff4eacc; --slot-on:#fff4eae0; --stage:#b9a3e6; --title-sky:#5fa9dc;
+  --reveal:#c9a0cc; --slot:#fff4eacc; --slot-on:#fff4eae0; --stage:#b9a3e6; --foot:#efaac0; --foot-0:#efaac000; --title-sky:#5fa9dc;
   --why:#fff6ecb8; --option:#fff1e6; --well:226,184,196; --deep:206,156,176; --ink-pill:255,246,236;
   --shade:122, 74, 106; --text-shade:255, 255, 255;
   --gold-ink-2:#7f4006; --mint-ink:#085a40; --sky-ink:#5a4166; --rose-ink:#a3301c; --amber-ink:#8f3f05; --guide:linear-gradient(168deg,#fff3cf,#ffe6cf); --dex-on:#fff1e6; --dex-mark:#7d5a78; --dim-screen:rgba(58, 74, 128, .5); --dim-spot:rgba(58, 74, 128, .5);
@@ -1846,9 +1846,16 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 /* The painting hangs on the stage, so its rune circle is always under the parents' feet, whatever the screen's shape. */
 #tab-den .den-scene { overflow:hidden; overflow:clip; background:var(--chamber-foot); }
 #tab-den .den-stage::before { content:''; position:absolute; z-index:-1; left:50%; width:calc(var(--h) / 2); height:var(--h); bottom:calc(var(--h) * -.502 + 26px); transform:translateX(-50%);
-  background:var(--tw-zone-fusion) center /cover; -webkit-mask-image:linear-gradient(#000 74%,transparent 98%); mask-image:linear-gradient(#000 74%,transparent 98%); pointer-events:none; }
-@media(min-width:940px) { #tab-den .den-stage::before { -webkit-mask-image:linear-gradient(to right,transparent,#000 14% 86%,transparent); mask-image:linear-gradient(to right,transparent,#000 14% 86%,transparent); } }
-.den-title { margin:0; text-align:center; font-size:1.35rem; color:var(--ink-on); text-shadow:0 2px 8px rgba(var(--text-shade), 1),0 0 2px rgba(var(--text-shade), 1); }
+  background:var(--tw-zone-fusion) center /cover; -webkit-mask-image:var(--sink); mask-image:var(--sink); pointer-events:none; }
+/* Its foot is gone before the chamber's box ends (--ends: px under the parents' feet), so the box never shows as a line. */
+#tab-den .den-stage { --ends:330px; --sink:linear-gradient(#000 calc(49.8% + 26px),transparent calc(49.8% + 26px + var(--ends))); }
+#tab-den .fusing .den-stage { --ends:130px; }
+@media(min-width:900px) {
+  #tab-den .den-scene { background:none; }
+  #tab-den .den-stage::before, #tab-den .den-live { -webkit-mask-image:linear-gradient(to right,transparent 2%,#000 22% 78%,transparent 98%),var(--sink); -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(to right,transparent 2%,#000 22% 78%,transparent 98%),var(--sink); mask-composite:intersect; }
+}
+.den-title { margin:0; background:none; /* no rule under it: on the open sky it is a line */ text-align:center; font-size:1.35rem; color:var(--ink-on); text-shadow:0 2px 8px rgba(var(--text-shade), 1),0 0 2px rgba(var(--text-shade), 1); }
 #tab-den .den-stage { position:relative; flex:1 0 auto; margin-bottom:34px; display:grid; grid-template-columns:1fr clamp(64px,18vw,150px) 1fr; align-items:end; gap:0; padding:0; border-radius:0; background:none; min-height:clamp(210px,36vh,420px); }
 #tab-den .den-stage.ready { margin-bottom:12px; }
 #tab-den .den-slot, #tab-den .den-slot.filled, #tab-den .den-slot:not(.filled) { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:0; min-height:0; align-self:stretch; width:100%; padding:0; border:none; background:none; color:var(--ink-on); cursor:pointer; -webkit-tap-highlight-color:transparent; }
@@ -1988,9 +1995,25 @@ html:not(.faux3d) #tabs .tab.active { transform:none; }
 @media (min-width:900px) and (min-aspect-ratio:1/1) {
   #fusion-reveal::after { content:''; position:absolute; inset:-40px; z-index:-2; background:var(--reveal-wide),var(--tw-zone-fusion) center 46% /cover; filter:blur(12px) saturate(1.1); }
   #fusion-reveal::before { max-width:96vh; -webkit-mask-image:linear-gradient(to right,transparent,#000 30% 70%,transparent); mask-image:linear-gradient(to right,transparent,#000 30% 70%,transparent); }
+}
+@media (min-width:540px) and (min-aspect-ratio:1/1) { #home-host.hm-stage { --side:26%; } } /* sky on both sides: a longer melt */
+/* One sky down the whole Island page, and the Fusion Chamber's (Eugene, 30 Dec 2026: "this horrible line in my beautiful monster domain"). The tint beside
+ * the island used to end with the stage, so scrolling showed its edge from side to side. Now it lies on the page's own sky, which never scrolls
+ * (body.own-sky: js/ui.js), and the painting melts into it at its sides and its foot. */
+@media (min-width:540px) {
+  html body.own-sky::before { background:var(--wide-sky) 0 59px /100% calc(100% - 59px) no-repeat,var(--page-veil),var(--tw-meadow) center 27% /cover no-repeat; }
+  body.own-sky #live-back::after { background:var(--wide-sky) 0 59px /100% calc(100% - 59px) no-repeat,var(--page-veil); }
   #home-host.hm-stage { background-color:transparent; overflow:visible; }
-  #home-host.hm-stage::before { content:''; position:absolute; z-index:-2; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%); background:var(--wide-sky); }
-  #home-host .hm-scenes { -webkit-mask-image:linear-gradient(to right,transparent,#000 26% 74%,transparent); mask-image:linear-gradient(to right,transparent,#000 26% 74%,transparent); }
+  #home-host .hm-scenes { --melt:linear-gradient(to right,transparent,#000 var(--side,10%),#000 calc(100% - var(--side,10%)),transparent),linear-gradient(#000 76%,transparent 99%);
+    -webkit-mask-image:var(--melt); -webkit-mask-composite:source-in; mask-image:var(--melt); mask-composite:intersect; }
+}
+/* An upright phone: the painting fills the width, so no mask (one costs a slow phone every frame). Every island's foot has the same
+ * colour; the page under it starts in that colour and clears to the sky. */
+@media (max-width:539.9px) {
+  #home-host.hm-stage { border-radius:0; margin-bottom:0; }
+  #home-host.hm-stage::after { content:''; position:absolute; z-index:-1; left:0; right:0; bottom:0; height:120px; background:linear-gradient(var(--foot-0),var(--foot)); pointer-events:none; }
+  #home-host + #hab-bottom { position:relative; padding-top:12px; }
+  #home-host + #hab-bottom::before { content:''; position:absolute; z-index:-1; left:-10px; right:-10px; top:-1px; height:75vh; background:linear-gradient(var(--foot),var(--foot-0)); pointer-events:none; }
 }
 /* Computers, tablets and phones on their side: no text under 11 px (CrazyGames checks at 800x450; 27 Dec 2026). Upright phones keep
    their tighter tiles. */
@@ -2004,7 +2027,6 @@ html:not(.night) :is(.section, #menu, #modal, #hatch .hatch-card, #tut-bubble, #
 html:not(.night) :is(.hm-top .hm-name) { justify-self:center; padding:3px 14px 6px; border-radius:16px; background:var(--chip); border:1px solid var(--rim-soft); box-shadow:0 3px 8px rgba(var(--shade),.3); } /* over a light sky the name needs a plate */
 html:not(.night) :is(.hm-top .hm-name b, h2, .hatch-title) { text-shadow:0 1px 0 #ffffffb0; }
 html:not(.night) .logo { color:#fff3cf; text-shadow:0 1px 2px #123a4c; } /* it stands on the dusk bar, not on a card */
-@media (min-width:940px) { html:not(.night) { --chamber-foot:linear-gradient(#eaa9bf00 60%,#eaa9bf); } }
 html:not(.night) #hm-zones { top:calc(3% + 88px); }
 html:not(.night) #hm-goal { top:calc(3% + 139px); }
 html:not(.night) .dex-tab.active { border-color:#e0a04a; background:linear-gradient(#ffe9b8,#ffd08c); }
@@ -2021,7 +2043,7 @@ html:not(.night) :is(.show-card, .creature-card) { --win:radial-gradient(circle 
 #menu { min-width:min(250px, 84vw); }
 #btn-night { display:flex; align-items:center; gap:10px; }
 .nm-ico { flex:none; width:24px; height:24px; fill:var(--brass); }
-.nm-text { flex:1; line-height:1.2; } .nm-text b, .nm-text small { display:block; } .nm-text small { font-size:.76rem; font-weight:600; color:var(--ink-dim); white-space:normal; }
+.nm-text { flex:1; line-height:1.2; } .nm-text b, .nm-text small { display:block; } .nm-text small { font-size:.76rem; font-weight:600; color:var(--ink-dim); white-space:nowrap; } @media (max-width:350px) { .nm-text small { white-space:normal; } } /* the menu grows to keep the line whole; only the narrowest phones fold it */
 .nm-switch { flex:none; position:relative; width:44px; height:26px; border-radius:999px; background:#8a6a86; box-shadow:inset 0 1px 3px #0005; transition:background .3s; }
 .nm-switch::after { content:''; position:absolute; left:3px; top:3px; width:20px; height:20px; border-radius:50%; background:#fff8e6; transition:transform .3s; }
 [aria-checked=true] > .nm-switch { background:#f0a93a; } [aria-checked=true] > .nm-switch::after { transform:translateX(18px); }

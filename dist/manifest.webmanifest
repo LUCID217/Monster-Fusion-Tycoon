@@ -2,7 +2,7 @@
   "name": "Monster Fusion Tycoon",
   "short_name": "Monster Fusion",
   "description": "Fuse and collect vinyl-toy creatures in your own idle zoo.",
-  "id": "./",
+  "id": "/play/monster-fusion-tycoon/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -250,7 +250,9 @@ export function renderActiveTab(opts) {
   }
   ticking = tick;
   try { fn(panel); } finally { ticking = false; }
-  document.getElementById("toasts")?.classList.toggle("above-collect", !!panel.querySelector("#home-host"));
+  const atHome = !!panel.querySelector("#home-host");
+  document.getElementById("toasts")?.classList.toggle("above-collect", atHome);
+  document.body.classList.toggle("own-sky", atHome || activeTab === 'den'); // the page's sky wears the painting's tint (style.css)
   keepImages(panel, imgs);
   const after = panel.querySelectorAll('details');
   for (const i of openIdx) if (after[i]) after[i].open = true;
