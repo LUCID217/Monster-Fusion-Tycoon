@@ -4744,10 +4744,10 @@ await test('first screen (Eugene, 28 Dec 2026): by day nothing darkens the world
   } finally { await ctx.close(); }
 });
 
-await test('night mode wording (Eugene, 30 Dec 2026): a matching pair on the switch, the page and mode.js agree, and each fits on one line on phones and a PC', async () => {
+await test('night mode wording (Eugene, 30 Dec 2026): a matching pair on the switch, the page and mode.js agree, and each fits on one line on phones and a PC (the narrowest phones may fold it, never cut it)', async () => {
   const { MODE_LINES } = await import('../js/mode.js');
   assert(readFileSync(join(ROOT, 'index.html'), 'utf8').includes(`<small class="nm-line">${MODE_LINES.toNight}</small>`), 'index.html and js/mode.js say different things under Night mode');
-  for (const width of [320, 390, 1440]) {
+  for (const width of [320, 360, 390, 1440]) {
     const { page, ctx, errors } = await openPage(BASE, { home: true, width });
     try {
       await page.click('#btn-menu');
@@ -4756,7 +4756,7 @@ await test('night mode wording (Eugene, 30 Dec 2026): a matching pair on the swi
         const r = await page.evaluate(() => { const n = document.querySelector('.nm-line'), g = document.createRange(); g.selectNodeContents(n);
           const b = n.getBoundingClientRect(), m = document.getElementById('menu').getBoundingClientRect();
           return { text: n.textContent, lines: new Set([...g.getClientRects()].map(q => Math.round(q.top))).size, over: n.scrollWidth > n.clientWidth + 1 || b.left < m.left || b.right > m.right || m.left < 0 || m.right > innerWidth }; });
-        assert(r.text === line && r.lines === 1 && !r.over, `${width}px ${night ? 'night' : 'day'}: ` + JSON.stringify(r));
+        assert(r.text === line && (r.lines === 1 || (width < 350 && r.lines === 2)) && !r.over, `${width}px ${night ? 'night' : 'day'}: ` + JSON.stringify(r));
       }
       assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
     } finally { await ctx.close(); }

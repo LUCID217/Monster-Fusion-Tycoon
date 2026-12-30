@@ -4,7 +4,7 @@ What is open and what still holds, newest first. `README.md` is the design refer
 
 
 ## Night mode wording 2026-12-30 (`claude/project-thread-od5fx5`)
-- The line under Night mode is a pair, and says what a tap brings: "Nigh-nighs, little monsters" by day, "Wakey wakey, little monsters" by night. The words are `MODE_LINES` in `js/mode.js`; `index.html` holds the day one. English only, like the rest of the game. No save, odds or gameplay change.
+- The line under Night mode is a pair, and says what a tap brings: "Nigh-nighs, little monsters" by day, "Wakey wakey, little monsters" by night. The menu grows to keep the line whole from 351 px wide up. The words are `MODE_LINES` in `js/mode.js`; `index.html` holds the day one. English only, like the rest of the game. No save, odds or gameplay change.
 - `tools/check.sh` was not run in full: the cloud session had no browser for it. Run it with the next release.
 
 ## Golden Dusk and Night mode 2026-12-28 (`look/bright-twilight`, ADR 0026)
