@@ -3,6 +3,10 @@
 What is open and what still holds, newest first. `README.md` is the design reference; history lives in git and `_reports/` (brief 072 cut this file to open items). Each run updates it.
 
 
+## Night mode wording 2026-12-30 (`claude/project-thread-od5fx5`)
+- The line under Night mode is a pair, and says what a tap brings: "Nigh-nighs, little monsters" by day, "Wakey wakey, little monsters" by night. The words are `MODE_LINES` in `js/mode.js`; `index.html` holds the day one. English only, like the rest of the game. No save, odds or gameplay change.
+- `tools/check.sh` was not run in full: the cloud session had no browser for it. Run it with the next release.
+
 ## Golden Dusk and Night mode 2026-12-28 (`look/bright-twilight`, ADR 0026)
 - Everybody starts on Golden Dusk; today's look is Night mode in Settings (`js/mode.js`, `mft_mode` beside the save). No save, odds, price or gameplay change.
 - Two colour sets under one set of names in `css/style.css`; `day-*` paintings baked by `tools/art/bake_dusk.py`; the build now drops the CSS comments.
