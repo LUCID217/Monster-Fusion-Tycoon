@@ -1,6 +1,6 @@
-<!doctype html><meta charset=utf-8><title>seam</title><style>body{margin:0;font:11px monospace;background:#000;color:#fff}#g{display:grid;gap:4px}.v{overflow:hidden;position:relative}iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}</style><div id=g aria-hidden=true></div><script type=module>
+<!doctype html><meta charset=utf-8><title>seam</title><style>body{margin:0;font:11px monospace;background:#000;color:#fff}#g{display:grid;gap:4px}.v{overflow:hidden;position:relative}#g .big{}iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}</style><div id=g aria-hidden=true></div><script type=module>
 /* temporary: ?w&h&c&n=1&old=1&css=...&s=island~0,island~700,isle2~600,fusion~0,picked~end,fusing~0 */
-const q=new URLSearchParams(location.search),W=+q.get('w')||1920,H=+q.get('h')||1080,cols=+q.get('c')||2,g=document.getElementById('g');g.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+const q=new URLSearchParams(location.search),W=+q.get('w')||1920,H=+q.get('h')||1080,cols=+q.get('c')||2,sh=document.getElementById('g').attachShadow({mode:'closed'}),g=document.createElement('div');sh.innerHTML=document.querySelector('style').outerHTML;g.id='g';sh.append(g);g.style.gridTemplateColumns=`repeat(${cols},1fr)`;
 const zz=ms=>new Promise(r=>setTimeout(r,ms));
 const T=t=>`#tabs .tab[data-tab="${t}"]`;
 const steps={island:[],world:['#hm-world'],list:['#hm-world','#wld-list'],fusion:[T('den')],picked:[T('den'),'#den-roster .creature-card','#den-roster .creature-card:not(.selected)'],fusing:[T('den'),'#den-roster .creature-card','#den-roster .creature-card:not(.selected)','#btn-fuse','!#fusion-reveal'],shop:[T('shop')],ring:[T('ring')],book:[T('collection')],goals:[T('objectives')]};
@@ -19,6 +19,6 @@ async function one(spec){
  [...d.querySelectorAll('button')].find(b=>b.textContent==='Got it')?.click();await zz(500);
  p.textContent=`${spec} ${W}x${H}${q.get('n')?' night':''}${q.get('old')?' OLD':''} y=${Math.round(w.scrollY)}/${D.scrollHeight-H} slides=${slid} cls=${d.body.className}${miss&&' MISSING'+miss}`;
 }
-for(const n of (q.get('s')||'island~0').split(','))await one(n);
+await zz(2500);for(const n of (q.get('s')||'island~0').split(','))await one(n);
 document.body.insertAdjacentHTML('beforeend','<b>ALL DONE</b>');
 </script>
