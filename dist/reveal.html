@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>reveal</title><style>body{margin:0;background:#000}iframe{border:0;width:100vw;height:100vh;display:block}</style><b id=s style="position:fixed;left:4px;top:4px;color:#f0f;z-index:9;font:bold 20px monospace">..</b><div id=g></div><script type=module>
+const q=new URLSearchParams(location.search),sh=document.getElementById('g').attachShadow({mode:'closed'}),f=document.createElement('iframe'),b=document.getElementById('s');f.style.cssText='border:0;width:100vw;height:100vh;display:block';f.src=(q.get('old')?'/fit-old.html':'/fit-game.html')+(q.get('n')?'?night=1':'');sh.append(f);
+const zz=ms=>new Promise(r=>setTimeout(r,ms));await new Promise(r=>f.onload=r);const d=f.contentWindow.document;
+for(let i=0;i<80&&!d.querySelector('#hm-world');i++)await zz(250);await zz(1500);
+for(const s of ['#tabs .tab[data-tab="den"]','#den-roster .creature-card','#den-roster .creature-card:not(.selected)','#btn-fuse','#modal button.primary']){d.querySelector(s)?.click();await zz(1000);}
+b.textContent='FUSING';let t0=0;
+for(;;){await zz(50);const ov=d.querySelector('#fusion-reveal .fr-card');if(ov){t0=performance.now();break;}}
+b.insertAdjacentHTML('afterend','<i>BORN</i>');
+let frames=0,last=performance.now(),worst=0;const tick=n=>{frames++;worst=Math.max(worst,n-last);last=n;b.textContent=`born +${((performance.now()-t0)/1000).toFixed(1)}s frames ${frames} worst ${worst.toFixed(0)}ms`;if(performance.now()-t0<15000)requestAnimationFrame(tick);};requestAnimationFrame(tick);
+</script>

@@ -3,7 +3,7 @@
 const q=new URLSearchParams(location.search),W=+q.get('w')||1920,H=+q.get('h')||1080,cols=+q.get('c')||2,sh=document.getElementById('g').attachShadow({mode:'closed'}),g=document.createElement('div');sh.innerHTML=document.querySelector('style').outerHTML;g.id='g';sh.append(g);g.style.gridTemplateColumns=`repeat(${cols},1fr)`;
 const zz=ms=>new Promise(r=>setTimeout(r,ms));
 const T=t=>`#tabs .tab[data-tab="${t}"]`;
-const steps={island:[],world:['#hm-world'],list:['#hm-world','#wld-list'],fusion:[T('den')],picked:[T('den'),'#den-roster .creature-card','#den-roster .creature-card:not(.selected)'],fusing:[T('den'),'#den-roster .creature-card','#den-roster .creature-card:not(.selected)','#btn-fuse','!#fusion-reveal'],shop:[T('shop')],ring:[T('ring')],book:[T('collection')],goals:[T('objectives')]};
+const steps={island:[],world:['#hm-world'],list:['#hm-world','#wld-list'],fusion:[T('den')],picked:[T('den'),'#den-roster .creature-card','#den-roster .creature-card:not(.selected)'],fusing:[T('den'),'#den-roster .creature-card','#den-roster .creature-card:not(.selected)','#btn-fuse','?#modal button.primary','!#fusion-reveal'],shop:[T('shop')],ring:[T('ring')],book:[T('collection')],goals:[T('objectives')]};
 async function one(spec){
  const [n,sc='0']=spec.split('~');const c=document.createElement('div');c.innerHTML='<div class=v></div><span>'+spec+' ..</span>';g.append(c);
  const v=c.firstChild,p=c.lastChild,k=v.clientWidth/W;v.style.height=H*k+'px';
@@ -13,7 +13,7 @@ async function one(spec){
  for(let i=0;i<80&&!d.querySelector('#hm-world');i++)await zz(250);await zz(800);{const g=[...d.querySelectorAll('button')].find(b=>b.textContent==='Got it');g?.click();}
  const m=/^isle(\d)$/.exec(n);let miss='';
  const list=m?Array(+m[1]).fill('#hm-next'):steps[n];
- for(const s of list){ if(s[0]==='!'){d.querySelector(s.slice(1))?.remove();continue;} const e=d.querySelector(s); if(!e)miss+=' '+s;else e.click(); await zz(1100);}
+ for(const s of list){ if(s[0]==='!'){d.querySelector(s.slice(1))?.remove();continue;} const e=d.querySelector(s[0]==='?'?s.slice(1):s); if(!e&&s[0]==='?')continue; if(!e)miss+=' '+s;else e.click(); await zz(1100);}
  await zz(700);w.scrollTo(0,sc==='end'?1e6:+sc);await zz(900);
  const D=d.documentElement;w.scrollTo(40,w.scrollY);const slid=w.scrollX;w.scrollTo(0,w.scrollY);
  [...d.querySelectorAll('button')].find(b=>b.textContent==='Got it')?.click();await zz(500);
