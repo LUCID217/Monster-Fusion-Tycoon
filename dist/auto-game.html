@@ -6,7 +6,7 @@ const m=new MutationObserver(()=>{if(d.querySelector('#fusion-reveal .fr-card'))
 const s={getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{m.set(k,String(v))},removeItem:k=>{m.delete(k)},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}};
 Object.defineProperty(window,"localStorage",{value:s,configurable:true});window.__mftNoStart=true;})()</script>
 <meta charset="utf-8">
-<meta name="mft-build" content="04ce1d5132">
+<meta name="mft-build" content="610f7a165c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Fusion Tycoon</title>
 <!-- Inline favicon: the app icon (assets/app/icon-192.png at 32 px), inline so no fetch and no favicon.ico 404. -->
@@ -1490,7 +1490,7 @@ h2, .hatch-title { color:var(--head); font-family:var(--font-display); font-size
 #buy-egg, .tw-radiant button { display:flex; align-items:center; justify-content:center; gap:6px; }
 #buy-egg img, #element-eggs img, .tw-radiant img { filter:drop-shadow(0 3px 3px rgba(var(--shade), .4)); }
 .tw-radiant button:disabled { opacity:.86; filter:none; }
-#fusion-reveal { background:var(--reveal); isolation:isolate; right:auto; width:100vw; } 
+#fusion-reveal { background:var(--reveal); isolation:isolate; }
 #fusion-reveal::before { content:''; position:absolute; inset:0; max-width:78vh; margin:auto; z-index:-1;
   background:var(--reveal-veil),var(--tw-zone-fusion) center /cover; }
 #fusion-reveal .fr-hint { color:var(--ink-on); text-shadow:0 1px 3px rgba(var(--text-shade), 1); }

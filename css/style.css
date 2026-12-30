@@ -1688,7 +1688,7 @@ h2, .hatch-title { color:var(--head); font-family:var(--font-display); font-size
 #buy-egg, .tw-radiant button { display:flex; align-items:center; justify-content:center; gap:6px; }
 #buy-egg img, #element-eggs img, .tw-radiant img { filter:drop-shadow(0 3px 3px rgba(var(--shade), .4)); }
 .tw-radiant button:disabled { opacity:.86; filter:none; }
-#fusion-reveal { background:var(--reveal); isolation:isolate; right:auto; width:100vw; } /* 100vw: the page's scrollbar comes back under it when the monster is born, and a narrower layer is painted afresh (it stood white) */
+#fusion-reveal { background:var(--reveal); isolation:isolate; }
 #fusion-reveal::before { content:''; position:absolute; inset:0; max-width:78vh; margin:auto; z-index:-1;
   background:var(--reveal-veil),var(--tw-zone-fusion) center /cover; }
 #fusion-reveal .fr-hint { color:var(--ink-on); text-shadow:0 1px 3px rgba(var(--text-shade), 1); }
