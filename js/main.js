@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { CONFIG, ART_ALLOW_PROVISIONAL } from './config.js';
-import { S } from './state.js';
+import { S, FIRST_RUN_BASE, firstRunWaiting } from './state.js';
 import {
   loadGame, saveGame, wipeSave, storageOk, savingOffReason, savedBackupKey, lockedSaveText, discardLockedSave,
   onSavingSwitchedOff, watchOtherTabs, otherTabSaved, markReloadForOtherTab, takeReloadedForOtherTab, takeTransferDone, storedSaveText,
@@ -44,7 +44,7 @@ import { openStart, startShown } from './ui_start.js'; // the title screen
 import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
 import { startBackdrop } from './live_scene.js';
 import { startEtsao } from './etsao.js';  // ETSAO core: frame-time tiers, idle capping
-import { initPortal, gameplayStart, portalName } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
+import { initPortal, enterPlay, portalName } from './portal.js'; // portal adapter: does nothing without a portal SDK // brief 027: only shows with ?dev=1 in a DEV_KIT_BUILD
 import { startAdsSoon } from './ui_ads.js'; // ADR 0020: ads load after first paint; js/ads.js is the only provider code
 import { isHatchOpen } from './ui_hatch.js';
 import { revealPhase } from './ui_fusion_reveal.js';
@@ -84,6 +84,8 @@ function setupFreshGame() {
   placeCreature(starters[0], homeId);
   placeCreature(starters[1], homeId);
   // starters[2] stays in reserve on purpose.
+  // ADR 0028: a new game opens on a fusion. Only a game made here is marked, so every save from before keeps its own tour.
+  if (!S.tutorial.done) S.tutorial.step = FIRST_RUN_BASE;
 }
 
 /**
@@ -248,7 +250,7 @@ function boot() {
   initDevKit();
   registerOfflineCache();
   renderResources();
-  switchTab('menagerie');
+  switchTab(firstRunWaiting() ? 'den' : 'menagerie'); // ADR 0028: a new game's first screen, ready under the title
   startLoop();
   warmSoon(); // brief 041: decode the keeper's pictures at idle, so a first visit to a screen shows no loading shape
   if (!takeReloadedForOtherTab()) saveGame();
@@ -269,7 +271,7 @@ function boot() {
   initPortal();
   readyMusic();
   warmScreens(); // every screen's painting, eggs and sprites, from the title screen on
-  openStart(() => { enter(); saySaveNews(); if (document.visibilityState !== 'hidden') gameplayStart(); }); // the game is in the player's hands
+  openStart(() => { enter(); saySaveNews(); enterPlay(); }); // the game is in the player's hands
   askOldHome({ untouched, whenFree: () => new Promise(r => { const t = setInterval(() => { if (!keeperBusy()) { clearInterval(t); r(); } }, 1000); }) });
   startAdsSoon({ busy: keeperBusy, pause: pauseForAd, resume: resumeAfterAd });
 }

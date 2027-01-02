@@ -9,6 +9,14 @@ What is open and what still holds, newest first. `README.md` is the design refer
 - Not run: the browser suite and the 14 portal tests (no Chromium in the cloud session). Run both after tester round two's fixes, before the upload.
 - CrazyGames' two preview videos are made by `portal/monster-fusion/make-previews.sh` in ets-manager.
 
+## A new game opens on a fusion 2027-01-02 (`claude/project-thread-8zh26c`, ADR 0028)
+- Title, pick two of the three starters, Fuse: 4 taps to the first fusion (13 before). Then the free egg, hatch, Auto-place, Collect. New games only; older saves and the replay keep the older tour. No save version change, no odds or price change.
+- **Not live, and not to be merged before round one of the testers is done** (they play today's game). Round two and the CrazyGames upload get it.
+- The branch also holds `08ef86cb` (the studio's name in the portal copies' menu), so **the CrazyGames files are built from this branch** until it is merged: `bash tools/build-portals.sh`.
+- ASTRA-011 fixed: hiding and showing the tab on the title screen no longer tells CrazyGames that play started (`enterPlay()` in `js/portal.js`).
+- The cloud session has a browser after all: the `@sparticuz/chromium` package from npm runs the whole suite (Playwright's own download is blocked there). Point `executablePath` at it and add `--no-sandbox`.
+- Report with what was run: `_reports/2027-01-02-fusion-first.md`. Not timed on a person, not tried on a real phone.
+
 ## Moved into the studio site 2026-12-30 (ADR 0027)
 - The game goes live from ets-site (`play/monster-fusion-tycoon`) with every other game, once a week. This repo's Netlify site is only the old address now, and forwards with the save. Holds PR 43's work (night mode words, one sky), so PR 43 is not needed.
 - `tests/moved.mjs` passes. The browser suite was not run (no Chromium in the cloud session), its three rewritten hand-over tests included: run `tools/check.sh` with the next release.

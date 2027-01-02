@@ -14,6 +14,7 @@ let arrive;
 const arrived = new Promise(res => { arrive = res; });
 const SDK_WAIT_MS = 60000; // an SDK script that hasn't answered by then is ignored for this page load
 let playing = false;
+let inHand = false; // the title screen has gone: only then may showing the tab report play (ASTRA-011)
 
 function sdk() {
   try { return window.CrazyGames?.SDK || null; } catch { return null; }
@@ -49,7 +50,7 @@ export function initPortal() {
   } else { arrive(null); return; }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') gameplayStop();
-    else gameplayStart();
+    else if (inHand) gameplayStart();
   });
 }
 
@@ -73,8 +74,15 @@ function attachSdk() {
   arrive(portalSdk());
 }
 
+/** The game is in the keeper's hands (the title screen has gone). In a hidden tab, play starts when the tab is shown. */
+export function enterPlay() {
+  inHand = true; // even in a hidden tab
+  if (document.visibilityState !== 'hidden') gameplayStart();
+}
+
 /** The keeper is on a playable screen. */
 export function gameplayStart() {
+  inHand = true;
   if (playing) return;
   playing = true;
   call('gameplayStart');

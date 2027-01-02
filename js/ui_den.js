@@ -98,6 +98,8 @@ function render(panel) {
 
   const oldTray = panel.querySelector('#den-roster');
   if (oldTray && byTap) trayAt = oldTray.scrollLeft;
+  // A pick never moves the tray under the next tap, whether the redraw is shorter or the stage grows with its first monster.
+  const was = oldTray && byTap ? { page: window.scrollY, tray: oldTray.getBoundingClientRect().top } : null;
   // The tray's cards still on the page: one whose creature and pick are unchanged moves over as it is (25 ms rule, 28 Dec 2026).
   const kept = new Map([...(oldTray?.children || [])].filter(n => n.trayCard).map(n => [n.trayCard.c.id, n]));
   const stand = (id, c, n) => `<div class="den-slot ${c ? 'filled' : ''} ${slotAt === id ? 'active' : ''}" id="den-${id}" role="button" tabindex="0" aria-label="${c ? `Parent ${n}: ${esc(displayName(c))}. Tap to send it back` : `Parent ${n}: empty`}">
@@ -139,26 +141,6 @@ function render(panel) {
 
   keepTime(panel.querySelector('.den-live')); // a redraw never makes the clouds jump
 
-  // The two stands: a monster stands on its side of the rune circle; a tap sends it back to the tray.
-  for (const [id, c] of [['a', a], ['b', b]]) {
-    const el = panel.querySelector(`#den-${id}`);
-    if (c) {
-      const mon = el.querySelector('.den-mon');
-      // Parent 1 looks right and Parent 2 looks left, at the helix, whichever was picked first (Eugene, 23 Dec 2026).
-      mon.classList.toggle('mirror', mirrorInRing(resolveCreatureArt(c)?.key, id === 'a' ? 'you' : 'rival'));
-      mon.classList.toggle('new', standing[id] !== c.id);
-      mon.addEventListener('animationend', () => mon.classList.remove('new'), { once: true });
-      mountArt(mon, c);
-    }
-    standing[id] = c?.id ?? null;
-    const tap = () => {
-      slotAt = id;
-      if (c) { if (id === 'a') pickA = null; else pickB = null; sfx('unpick'); } else sfx('tap');
-      render(panel);
-    };
-    el.addEventListener('click', tap);
-    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } });
-  }
   // The core between them: the helix, in the colours of whoever is standing there.
   turnHelix(panel.querySelector('.den-core'));
 
@@ -186,7 +168,29 @@ function render(panel) {
     card.trayCard = { c, key };
     grid.appendChild(card);
   }
+  // The two stands: a monster stands on its side of the rune circle; a tap sends it back to the tray.
+  // After the tray: a card kept from the last redraw is back on the page by now, so it keeps its picture and the stand gets a copy.
+  for (const [id, c] of [['a', a], ['b', b]]) {
+    const el = panel.querySelector(`#den-${id}`);
+    if (c) {
+      const mon = el.querySelector('.den-mon');
+      // Parent 1 looks right and Parent 2 looks left, at the helix, whichever was picked first (Eugene, 23 Dec 2026).
+      mon.classList.toggle('mirror', mirrorInRing(resolveCreatureArt(c)?.key, id === 'a' ? 'you' : 'rival'));
+      mon.classList.toggle('new', standing[id] !== c.id);
+      mon.addEventListener('animationend', () => mon.classList.remove('new'), { once: true });
+      mountArt(mon, c);
+    }
+    standing[id] = c?.id ?? null;
+    const tap = () => {
+      slotAt = id;
+      if (c) { if (id === 'a') pickA = null; else pickB = null; sfx('unpick'); } else sfx('tap');
+      render(panel);
+    };
+    el.addEventListener('click', tap);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } });
+  }
   if (trayAt) grid.scrollLeft = trayAt;
+  if (was) window.scrollTo(0, a && b ? was.page : window.scrollY + grid.getBoundingClientRect().top - was.tray); // the pair is made: the page stays, and the outcome opens above the tray
   grid.addEventListener('scroll', () => { trayAt = grid.scrollLeft; }, { passive: true });
   grid.addEventListener('wheel', e => { // a mouse wheel moves along the tray
     if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || grid.scrollWidth <= grid.clientWidth) return;
