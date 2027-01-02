@@ -58,6 +58,11 @@ for row in "${LIMITS[@]}"; do
   else
     [ -z "$ext" ] || { echo "FAIL $name: external script: $ext" >&2; fail=1; }
   fi
+  # The studio line: a link on itch.io, the name only on CrazyGames until they agree in writing.
+  outlinks=$(grep -o '<a [^>]*href="https\?://[^"]*"' "$dir/index.html" | grep -o 'href="[^"]*"' || true)
+  want=""; [ "$name" = "itch" ] && want='href="https://ebontidestudios.com/?ref=itch"'
+  [ "$outlinks" = "$want" ] || { echo "FAIL $name: links out of the game are [$outlinks], expected [$want]" >&2; fail=1; }
+  grep -q 'id="studio-line"[^>]*>[^<]*Ebon Tide Studios' "$dir/index.html" || { echo "FAIL $name: no studio line in the Menu" >&2; fail=1; }
 done
 [ "$fail" -eq 0 ] || exit 1
 

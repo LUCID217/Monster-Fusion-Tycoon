@@ -52,6 +52,10 @@ const PORTAL_SDK = { crazygames: 'https://sdk.crazygames.com/crazygames-sdk-v3.j
 // have or can't use: the Add to Home Screen manifest and icons, the offline worker, Netlify's _headers, the lazy
 // account and Store modules (main.js never opens them on a portal), and the second copy of the page.
 const PORTAL_THUMBS = { crazygames: true, itch: false };
+// The studio line at the foot of the Menu (2 Jan 2027). itch.io allows links, so its copy opens the studio's home page
+// with ?ref=itch for the visit counter. CrazyGames' terms want written consent before a game sends players elsewhere,
+// so that copy carries the name only. `--studio-link` makes it a link (?ref=crazygames) once they have agreed in writing.
+const PORTAL_LINK = { crazygames: process.argv.includes('--studio-link'), itch: true };
 if (PORTAL !== null && !(PORTAL in PORTAL_SDK)) throw new Error('--portal needs crazygames or itch');
 // `--portal crazygames --no-ads` (22 Dec 2026): the Basic Launch upload. CrazyGames runs no ads then and refuses reward
 // buttons that do nothing, so this copy has no ads module and no reward buttons; the SDK's gameplay events stay.
@@ -63,6 +67,7 @@ const OLD_HOME = 'https://monsterfusion.ebontidestudios.com/';
 if (STUDIO && !process.argv.includes('--out')) throw new Error('--studio needs --out <ets-site>/play/monster-fusion-tycoon');
 if (STUDIO && (PORTAL || OFFLINE || KILL_SW || MOVED)) throw new Error('--studio is its own build');
 const NO_ADS = process.argv.includes('--no-ads');
+if (process.argv.includes('--studio-link') && PORTAL !== 'crazygames') throw new Error('--studio-link is for --portal crazygames only');
 if (NO_ADS && PORTAL !== 'crazygames') throw new Error('--no-ads is for --portal crazygames only');
 if (PORTAL && (OFFLINE || KILL_SW || MOVED)) throw new Error('--portal is its own build');
 const OUT_ARG = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : null;
@@ -391,6 +396,7 @@ for (const [from, to] of Object.entries(uiUrls)) css = css.split(`url(${from})`)
 if (PORTAL) css += '\nbody { -webkit-user-select: none; user-select: none; }\ninput, textarea, pre, code { -webkit-user-select: text; user-select: text; }\n';
 // CrazyGames' 11 px minimum (28 Dec 2026): the number on a tab was 10.56 px.
 if (PORTAL) css += '.tab .badge { font-size: 11px; }\n';
+if (PORTAL) css += '#studio-line { padding: 11px 12px; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; }\na#studio-line { text-decoration: underline; }\n';
 let html = readFileSync(join(root, 'index.html'), 'utf8');
 
 html = html.replace(
@@ -416,6 +422,13 @@ const APP_FILES = ['manifest.webmanifest', 'assets/app/icon-192.png', 'assets/ap
 if (OFFLINE || PORTAL) html = html.replace(/<link rel="manifest"[^>]*>\n/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n/, '');
 const page = OFFLINE ? 'monster-fusion-tycoon-offline.html' : STUDIO ? 'index.html' : 'monster-fusion-tycoon.html';
 if (STUDIO) html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta name="mft-old-home" content="${OLD_HOME}">`);
+if (PORTAL) {
+  const wipe = /(<button id="btn-wipe"[^\n]*<\/button>)/;
+  if (!wipe.test(html)) throw new Error('index.html has no Start over button to put the studio line under');
+  html = html.replace(wipe, `$1\n        ` + (PORTAL_LINK[PORTAL]
+    ? `<a id="studio-line" role="menuitem" href="https://ebontidestudios.com/?ref=${PORTAL}" target="_blank" rel="noopener">More from Ebon Tide Studios</a>`
+    : '<span id="studio-line">Made by Ebon Tide Studios</span>'));
+}
 put(join(outDir, PORTAL ? 'index.html' : page), html); // a portal opens index.html
 
 if (KILL_SW) {
