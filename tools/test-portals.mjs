@@ -78,7 +78,8 @@ async function run(browser, copy, dir, size) {
   let f = await boot();
   // Nothing a portal must not show: no Store, no sign-in, no install prompt, no link off the site.
   const offsite = await f.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => a.href).filter(h => !h.startsWith(location.href.replace(/[^/]*$/, '')) && !h.startsWith('blob:') && !h.startsWith('data:')));
-  ok(offsite.length === 0, 'links off the site: ' + offsite.join(' '));
+  const studio = name === 'itch' ? 'https://ebontidestudios.com/?ref=itch' : ''; // the one link out: the studio line in itch.io's menu
+  ok(offsite.join(' ') === studio, 'links off the site: ' + offsite.join(' '));
   ok(!(await f.$('#btn-store, #menu-store, [data-store]')), 'a Store entry is showing');
   ok(!(await f.$('link[rel="manifest"]')), 'Add to Home Screen manifest still linked');
   // Accounts, the Store and the dev kit are forced off in a portal copy whatever js/config.js says.

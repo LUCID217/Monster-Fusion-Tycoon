@@ -38,7 +38,7 @@ import './ui_battle.js';  // the Sparring Ring tab (brief 006)
 import { activeSpar, abandonSpar } from './sparring.js';
 import { initDevKit, tickEconomy } from './devkit.js';
 import { wireMode } from './mode.js'; // Golden Dusk and Night mode
-import { wireMusic, readyMusic } from './music.js';   // the soundtrack and the menu sounds
+import { wireMusic, readyMusic, setMusicScene } from './music.js';   // the soundtrack and the menu sounds
 import { warmScreens } from './warm.js';
 import { openStart, startShown } from './ui_start.js'; // the title screen
 import { wireMute } from './sound.js';      // ship item 8: the mute switch on every screen
@@ -251,6 +251,7 @@ function boot() {
   registerOfflineCache();
   renderResources();
   switchTab(firstRunWaiting() ? 'den' : 'menagerie'); // ADR 0028: a new game's first screen, ready under the title
+  if (firstRunWaiting()) setMusicScene('theme'); // the title's tap starts the theme, and it carries through the first fusion
   startLoop();
   warmSoon(); // brief 041: decode the keeper's pictures at idle, so a first visit to a screen shows no loading shape
   if (!takeReloadedForOtherTab()) saveGame();

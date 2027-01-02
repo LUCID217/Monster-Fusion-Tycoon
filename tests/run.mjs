@@ -11283,7 +11283,7 @@ await test('twilight look: no old palette tokens, no parchment or leather, the c
 // adapter) and the ETSAO core. Phone size: 390 x 844 at DPR 3.
 // ============================================================================
 
-await test('ship item 8: one click to play, and a guided first fusion inside 3 minutes from a fresh save (timed)', async () => {
+await test('ship item 8: one click to play, and a guided first fusion inside 30 seconds from a fresh save (timed; 3 minutes before ADR 0028)', async () => {
   const t0 = Date.now();
   const { page, ctx, errors } = await openPage(BASE, { keepTutorial: true, scale: 3 });
   // Nothing stands before play: Cinder is already on the first playable screen, and no window or gate is open.
@@ -11291,24 +11291,17 @@ await test('ship item 8: one click to play, and a guided first fusion inside 3 m
   assert(gate.cinder && gate.tabs && !gate.modal, 'first screen is not straight into play: ' + JSON.stringify(gate));
   const firstPlayMs = Date.now() - t0;
   let taps = 0;
-  const tap = async sel => { taps++; await page.click(sel, { force: sel === '#hatch-egg' }); };
-  const taps0 = await page.evaluate(async () => (await import('/js/config.js')).CONFIG.tutorial.hatchTaps);
-  await tap('#tut-next');                                                  // hello (ship item 16f: six actions)
-  await page.waitForFunction(() => !document.querySelector('#btn-collect')?.disabled, null, { timeout: 5000 });
-  await tap('#btn-collect'); await page.waitForTimeout(300);
-  await tap('#tut-go'); await page.waitForTimeout(300);                    // Follow me → the Shop
-  await tap('#buy-egg'); await page.waitForSelector('#hatch:not(.hidden)');
-  for (let i = 0; i < taps0; i++) { await tap('#hatch-egg'); await page.waitForTimeout(120); }
-  await page.waitForSelector('#hatch-done', { state: 'visible' }); await tap('#hatch-done'); await page.waitForTimeout(300);
-  await tap('#tut-go'); await page.waitForTimeout(300);                    // Follow me → Fusion
+  const tap = async sel => { taps++; await page.click(sel); };
   for (const i of [0, 1]) { taps++; await page.locator('#den-roster .creature-card').nth(i).click(); await page.waitForTimeout(250); }
   await tap('#btn-fuse');
-  await page.waitForFunction(async () => (await import('/js/state.js')).S.counters.fusions >= 1, null, { timeout: 30000, polling: 200 });
+  const born = () => page.evaluate(async () => { const { S } = await import('/js/state.js'); return S.counters.fusions === 1 && !S.pendingFusion; });
+  for (let i = 0; i < 60 && !(await born()); i++) await page.waitForTimeout(200);
+  assert(await born(), 'the first fusion never finished');
   const wallSec = (Date.now() - t0) / 1000;
   // A keeper reads Cinder's line and finds the button: allow 4 s per tap on top of the game's own waits.
   const PER_TAP_S = 4, estimate = wallSec + taps * PER_TAP_S;
   console.log(`    first playable screen ${firstPlayMs} ms; first fusion: ${taps} taps, ${wallSec.toFixed(1)} s of game time, ~${estimate.toFixed(0)} s for a keeper (${PER_TAP_S} s a tap)`);
-  assert(estimate < 180, `the guided first fusion takes ~${estimate.toFixed(0)} s (over 3 minutes)`);
+  assert(estimate < 30, `the guided first fusion takes ~${estimate.toFixed(0)} s (over 30 seconds)`);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 1, 'overflow at 390px: ' + overflow);
   assert(errors.length === 0, 'console errors: ' + errors.join(' | '));
@@ -11516,6 +11509,10 @@ await test('ship item 16b: Cinder never covers or darkens the egg hatch or its r
   // Walk the tour to the egg with its own buttons and the real taps it asks for.
   for (let i = 0; i < 30 && !(await page.$('#hatch:not(.hidden)')); i++) {
     if (await page.$('#btn-collect:not([disabled])') && /Collect/.test(await page.evaluate(() => document.getElementById('tut-text')?.innerText || ''))) { await page.click('#btn-collect'); await page.waitForTimeout(250); continue; }
+    if (await page.$('#tab-den.active') && !(await page.$('#tut-go'))) { // ADR 0028: the fusion comes before the egg
+      if (await page.$('#btn-fuse')) await page.click('#btn-fuse'); else if (await page.$('#den-roster')) await page.locator('#den-roster .creature-card:not(.selected)').first().click();
+      await page.waitForTimeout(500); continue;
+    }
     if (await page.$('#tab-shop.active') && await page.$('#buy-egg')) { await page.click('#buy-egg'); await page.waitForTimeout(300); continue; }
     const b = await page.$('#tut-go') || await page.$('#tut-next'); if (b) { await b.click(); } await page.waitForTimeout(300);
   }
