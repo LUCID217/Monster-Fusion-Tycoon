@@ -13,6 +13,7 @@ What is open and what still holds, newest first. `README.md` is the design refer
 - Title, pick two of the three starters, Fuse: 4 taps to the first fusion (13 before). Then the free egg, hatch, Auto-place, Collect. New games only; older saves and the replay keep the older tour. No save version change, no odds or price change.
 - **Not live, and not to be merged before round one of the testers is done** (they play today's game). Round two and the CrazyGames upload get it.
 - The branch also holds `08ef86cb` (the studio's name in the portal copies' menu), so **the CrazyGames files are built from this branch** until it is merged: `bash tools/build-portals.sh`.
+- Merging rebuilds the old address's forwarding page too (`dist-moved/`), so Netlify counts one deploy for it (15 credits).
 - ASTRA-011 fixed: hiding and showing the tab on the title screen no longer tells CrazyGames that play started (`enterPlay()` in `js/portal.js`).
 - The cloud session has a browser after all: the `@sparticuz/chromium` package from npm runs the whole suite (Playwright's own download is blocked there). Point `executablePath` at it and add `--no-sandbox`.
 - Report with what was run: `_reports/2027-01-02-fusion-first.md`. Not timed on a person, not tried on a real phone.
