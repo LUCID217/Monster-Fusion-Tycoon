@@ -8,10 +8,14 @@
 // First run (no farewell gift paid yet) is interactive: taps outside the
 // spotlight are blocked so nobody gets lost. A replay from ⚙️ is a relaxed
 // tour: every step has a Next button and nothing is blocked or re-rewarded.
+//
+// ADR 0028 (2 Jan 2027): a new game opens on the fusion (FIRST_RUN). The same six actions, with the fusion first and the
+// egg after it. Saves from before keep the tour they were on, and the replay keeps the older order.
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, reserveCreatures, creaturesInHabitat, habitatCapacity, tutorialFreeEgg, tutorialFreeFusion } from './state.js';
+import { S, reserveCreatures, creaturesInHabitat, habitatCapacity, tutorialFreeEgg, tutorialFreeFusion, FIRST_RUN_BASE } from './state.js';
+import { placeReserve } from './economy.js';
 import { payFarewellGift } from './wallet.js';
 import { saveGame } from './save.js';
 import { clearLowToasts, switchTab, renderResources, renderActiveTab, toast, fmt, mountArt, COIN, ESS, REL } from './ui.js';
@@ -24,6 +28,7 @@ import { DEX_TOTAL } from './dex.js';
 const T = () => S.tutorial;
 const $ = sel => document.querySelector(sel);
 const tabBtn = t => $(`#tabs .tab[data-tab="${t}"]`);
+const windowOpen = () => !$('#modal-backdrop')?.classList.contains('hidden');
 const onTab = t => $('#tabs .tab.active')?.dataset.tab === t;
 const hasOpenSlot = () => S.habitatOrder.some(hid => creaturesInHabitat(hid).length < habitatCapacity(S.habitats[hid]));
 
@@ -35,6 +40,7 @@ const hasOpenSlot = () => S.habitatOrder.some(hid => creaturesInHabitat(hid).len
 // next:   a button label: the step advances when it's pressed.
 // go:     a tab Cinder walks the keeper to ("Follow me →"); tapping the tab works too.
 // tour:   false = skip this step in a replay (needs first-run state).
+// under:  the target sits low on the screen, clear of the menu, with Cinder above it: what is above the target stays in view.
 
 // Ship item 16 f (Eugene, 20 Dec 2026): six actions, nothing else. Collect coins, the free egg, hatch it, pick two
 // parents, fuse, place. Everything else (rarity and upkeep, building habitats, the gear menu, the Ring) is taught the
@@ -112,6 +118,31 @@ const STEPS = [
   },
 ];
 
+// ADR 0028: a new game's first run. The player's first tap in the game picks a monster; Cinder says hello on the same card, and
+// says what the fusion costs before the Fuse tap. Everybody is put to work in one go, after the egg.
+const step = (id, over = {}) => ({ ...STEPS.find(s => s.id === id), ...over });
+const FIRST_RUN = [
+  step('pick', {
+    under: true,
+    say: () => `Hi, keeper! I'm <b>Cinder</b>. 🔥 Tap <b>two monsters</b> to fuse them into a new one.
+      There are <b>${DEX_TOTAL}</b> to discover!`,
+  }),
+  step('fuse', {
+    under: true,
+    say: () => 'You give up <b>both</b> of these to make <b>one new monster</b>. Tap <b>Fuse!</b>'
+      + (tutorialFreeFusion() ? ' This one\u2019s free.' : ''),
+  }),
+  step('fusing'),
+  step('shop-tab'),
+  step('buy-egg'),
+  step('hatch'),
+  step('island-tab'),
+  step('place'),
+  step('collect'),
+  step('gift'),
+];
+export const FIRST_RUN_STEPS = FIRST_RUN.map(s => s.id); // for tests
+
 // Ship item 16f: S.tutorial.step keeps no save change. This tour stores its step as STEP_BASE + index; a save from the
 // old 23-step tour (or a fresh save, step 0) holds an old index below STEP_BASE, mapped here to the step that carries on
 // from the same place. Its base (a counter snapshot) is kept only when the old step was the same step.
@@ -174,6 +205,19 @@ const MAIN_TOUR = {
     toast(`🔥 Cinder: "Off you go then! Take <b>${fmt(CONFIG.tutorial.farewellGiftCoins)} coins</b> for the road."`, 'gold');
   },
 };
+// A new game's first run. Skipping it after the fusion can leave nobody at work (both parents may have been the two earners):
+// then whoever waits in the pen is put to work, so the islands always earn. The free egg stays on offer (state.js tutorialFreeEgg).
+const FIRST_TOUR = {
+  ...MAIN_TOUR,
+  steps: FIRST_RUN,
+  getStep: () => Math.max(0, Math.min(S.tutorial.step - FIRST_RUN_BASE, FIRST_RUN.length - 1)),
+  setStep: i => { S.tutorial.step = FIRST_RUN_BASE + i; },
+  onSkip: () => {
+    MAIN_TOUR.onSkip();
+    if (!Object.values(S.creatures).some(c => c.habitatId !== null)) placeReserve();
+    if (onTab('den') && !S.pendingFusion) switchTab('menagerie'); // home, where the monsters are; a fusion under way is watched to its end
+  },
+};
 const RING_TOUR = { steps: RING_STEPS, state: () => S.battle.tour, getStep: () => S.battle.tour.step || 0, setStep: i => { S.battle.tour.step = i; } };
 let tour = MAIN_TOUR;
 
@@ -195,7 +239,7 @@ export function tutorialRunning() { return running; }
 /** Start (or resume, after a reload) the first-run tutorial. */
 export function startTutorial() {
   if (running) return;
-  tour = MAIN_TOUR;
+  tour = S.tutorial.step >= FIRST_RUN_BASE ? FIRST_TOUR : MAIN_TOUR;
   begin(!S.tutorial.giftGiven, { resume: true });
 }
 
@@ -277,14 +321,14 @@ function poll() {
 function finish({ skipped = false } = {}) {
   if (skipped) tour.onSkip?.();
   // Brief 053: the main tour explains coins, so a keeper who goes all the way through it needs no coin hint.
-  if (!skipped && tour === MAIN_TOUR && S.moneyHints) S.moneyHints.coins = true;
+  if (!skipped && tour !== RING_TOUR && S.moneyHints) S.moneyHints.coins = true;
   Object.assign(tour.state(), { done: true, base: null });
   running = false;
   clearInterval(pollId); rafId++;
   document.getElementById('tut')?.remove();
   saveGame();
   renderActiveTab();
-  if (tour === MAIN_TOUR && !skipped) window.scrollTo(0, 0);
+  if (tour !== RING_TOUR && !skipped) window.scrollTo(0, 0);
 }
 
 function payGift() {
@@ -348,6 +392,7 @@ function renderBubble(i) {
     ? `<button id="tut-go" class="primary">Follow me →</button>`
     : label ? `<button id="tut-next" class="primary">${label}</button>` : '';
   const bubble = document.getElementById('tut-bubble');
+  bubble.classList.toggle('no-next', !st.go && !label); // nothing to press here: Skip goes up beside the name, and the card is shorter
   bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
   loadCinder();
 }
@@ -357,6 +402,8 @@ function targetsOf(st) {
   const extra = (st.also || []).map(s => $(s)).filter(Boolean);
   return { main, all: [main, ...extra].filter(Boolean) };
 }
+
+const TOP_PX = 58; // css #tut-bubble.top: just under the top bar
 
 function placeSpotlight() {
   if (!running) return;
@@ -369,7 +416,7 @@ function placeSpotlight() {
   // hatch step, so neither his dim, his spotlight nor his bubble ever covers or darkens the hatch or its reveal card
   // (the hatch screen says "Tap the egg" itself).
   const layer = document.getElementById('tut');
-  const aside = isHatchOpen() || !!document.getElementById('fusion-reveal');
+  const aside = isHatchOpen() || windowOpen() || !!document.getElementById('fusion-reveal');
   layer.classList.toggle('aside', aside);
   if (aside) return;
   const { main } = targetsOf(st);
@@ -384,7 +431,12 @@ function placeSpotlight() {
   if (scrolledFor !== tour.getStep()) {
     scrolledFor = tour.getStep();
     const tabsTop = document.getElementById('tabs').getBoundingClientRect().top;
-    if (r.top < 60 || r.bottom > tabsTop - 4) main.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (st.under) {
+      const top = TOP_PX + bubble.offsetHeight + 8, room = tabsTop - 12;
+      let by = Math.max(0, r.bottom - room);
+      if (r.top - by < top) by = r.top - top; // no room for all of it: its top wins
+      if (by) window.scrollBy({ top: by, behavior: 'smooth' });
+    } else if (r.top < 60 || r.bottom > tabsTop - 4) main.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
   dim.classList.add('hidden');
   spot.classList.remove('hidden');
@@ -394,15 +446,18 @@ function placeSpotlight() {
     width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px`,
   });
   // Keep Cinder out of the way: top of the screen when the target is low, and vice versa.
-  bubble.classList.toggle('top', r.top + r.height / 2 > window.innerHeight * 0.5);
+  bubble.classList.toggle('top', !!st.under || r.top + r.height / 2 > window.innerHeight * 0.5);
 }
 
 function guardClick(e) {
   if (!running || !interactive) return;
   const t = e.target;
   if (isHatchOpen() && t.closest('#hatch')) return; // hatching is never blocked
+  if (windowOpen() && t.closest('#modal-backdrop')) return; // nor is a window the keeper opened (a monster's card): it must close again
   if (t.closest('#fusion-reveal')) return;
   if (t.closest('#tut-bubble') || t.closest('#toasts') || t.closest('#btn-mute')) return; // mute works anywhere
+  // A quick keeper can tap what comes next before the 0.2 s check has moved Cinder on: move him on now, so the tap counts.
+  if (tour.steps[tour.getStep()]?.done?.(tour.state().base)) { advance(); if (!running) return; }
   const st = tour.steps[tour.getStep()];
   if (st && !st.next || (st && st.id === 'build-pick')) {
     const { all } = targetsOf(st);

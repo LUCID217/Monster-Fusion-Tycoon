@@ -78,24 +78,18 @@ async function run(browser, copy, dir, size) {
   let f = await boot();
   // Nothing a portal must not show: no Store, no sign-in, no install prompt, no link off the site.
   const offsite = await f.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => a.href).filter(h => !h.startsWith(location.href.replace(/[^/]*$/, '')) && !h.startsWith('blob:') && !h.startsWith('data:')));
-  ok(offsite.length === 0, 'links off the site: ' + offsite.join(' '));
+  const studio = name === 'itch' ? 'https://ebontidestudios.com/?ref=itch' : ''; // the one link out: the studio line in itch.io's menu
+  ok(offsite.join(' ') === studio, 'links off the site: ' + offsite.join(' '));
   ok(!(await f.$('#btn-store, #menu-store, [data-store]')), 'a Store entry is showing');
   ok(!(await f.$('link[rel="manifest"]')), 'Add to Home Screen manifest still linked');
   // Accounts, the Store and the dev kit are forced off in a portal copy whatever js/config.js says.
   const sw = await f.evaluate(async () => { const m = await import('config'); return [m.CONFIG.accounts.enabled, m.CONFIG.payments.enabled, m.DEV_KIT_BUILD]; });
   ok(sw.every(v => v === false), 'accounts, payments or the dev kit on in a portal copy: ' + sw);
-  // Cinder's six-action first run on the habitat home screen (ship items 16f, 17): collect, free egg, hatch, pick two,
-  // fuse (the guided first fusion), place. The same taps a new keeper makes.
+  // Cinder's first run (ADR 0028): a new game opens in the Fusion Chamber. Pick two, fuse, then the free egg, hatch, place,
+  // collect. The same taps a new keeper makes, with no button to press before the first choice.
   const taps = await f.evaluate(async () => (await import('config')).CONFIG.tutorial.hatchTaps);
   const go = async () => { await f.waitForSelector('#tut-go', { timeout: 8000 }); await f.click('#tut-go'); await f.waitForTimeout(300); };
-  await f.click('#tut-next');
-  await f.waitForFunction(() => !document.querySelector('#btn-collect')?.disabled, null, { timeout: 8000 });
-  await f.click('#btn-collect'); await f.waitForTimeout(300);
-  await go(); // to the Shop
-  await f.click('#buy-egg'); await f.waitForSelector('#hatch:not(.hidden)');
-  for (let i = 0; i < taps; i++) { await f.click('#hatch-egg', { force: true }); await f.waitForTimeout(150); }
-  await f.waitForSelector('#hatch-done', { state: 'visible', timeout: 8000 }); await f.click('#hatch-done'); await f.waitForTimeout(300);
-  await go(); // to Fusion
+  ok(await f.evaluate(() => document.querySelector('#tabs .tab.active').dataset.tab) === 'den' && !(await f.$('#tut-next')), 'a new game does not open on the fusion');
   for (const i of [0, 1]) { await f.locator('#den-roster .creature-card').nth(i).click(); await f.waitForTimeout(250); }
   const fusions0 = await f.evaluate(async () => (await import('state')).S.counters.fusions);
   await f.click('#btn-fuse'); await f.waitForTimeout(300);
@@ -107,10 +101,14 @@ async function run(browser, copy, dir, size) {
   };
   for (let i = 0; i < 60 && !(await f.$('#tut-go')); i++) { await closeReveal(); await f.waitForTimeout(400); }
   for (let i = 0; i < 10 && await f.$('#fusion-reveal'); i++) { await closeReveal(); await f.waitForTimeout(400); }
-  await go(); // back to the island
-  // Either the button to tap, or (nobody left to place) Cinder's last step: looking once, 0.3 s in, missed a late button (28 Dec 2026).
-  await f.waitForSelector('#btn-autoplace, #tut-next', { timeout: 8000 });
-  if (await f.$('#btn-autoplace')) { await f.click('#btn-autoplace'); await f.waitForTimeout(300); }
+  await go(); // to the Shop
+  await f.click('#buy-egg'); await f.waitForSelector('#hatch:not(.hidden)');
+  for (let i = 0; i < taps; i++) { await f.click('#hatch-egg', { force: true }); await f.waitForTimeout(150); }
+  await f.waitForSelector('#hatch-done', { state: 'visible', timeout: 8000 }); await f.click('#hatch-done'); await f.waitForTimeout(300);
+  await go(); // to the island
+  await f.click('#btn-autoplace'); await f.waitForTimeout(300);
+  await f.waitForFunction(() => !document.querySelector('#btn-collect')?.disabled, null, { timeout: 8000 });
+  await f.click('#btn-collect');
   await f.waitForSelector('#tut-next', { timeout: 8000 }); await f.click('#tut-next'); await f.waitForTimeout(300);
   const tour = await f.evaluate(async () => { const { S } = await import('state'); return { done: S.tutorial.done, fusions: S.counters.fusions, overlay: !!document.getElementById('tut') }; });
   ok(tour.done && !tour.overlay && tour.fusions === fusions0 + 1, 'the first run (guided fusion) did not finish: ' + JSON.stringify(tour));

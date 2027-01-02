@@ -133,9 +133,20 @@ export function habitatCapacity(h) {
 
 // Currencies change only in wallet.js (grant / spend, brief 076).
 
-/** True while the first-run tutorial's free egg is still on offer. */
+/** S.tutorial.step from here up is the fusion-first opening (ADR 0028), which only a new game starts (main.js). Below it: the
+ *  tours from before, and the replay (ui_tutorial.js STEP_BASE). */
+export const FIRST_RUN_BASE = CONFIG.tutorial.firstRunStep;
+
+/** A new game whose keeper hasn't picked a pair yet. */
+export function firstRunWaiting() {
+  return !S.tutorial.done && S.tutorial.step === FIRST_RUN_BASE && !S.pendingFusion;
+}
+
+/** True while the first-run tutorial's free egg is still on offer. In the fusion-first opening the egg comes after the
+ *  fusion, so a keeper who fused and then skipped still has it waiting in the Shop (once, like every gift). */
 export function tutorialFreeEgg() {
-  return !!S.tutorial && !S.tutorial.done && !S.tutorial.freeEggUsed;
+  const t = S.tutorial;
+  return !!t && !t.freeEggUsed && (!t.done || (t.freeFusionUsed === true && t.step >= FIRST_RUN_BASE));
 }
 
 /** True while the first-run tutorial's free, quick fusion is still on offer. */

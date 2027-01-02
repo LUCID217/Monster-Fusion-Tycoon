@@ -597,6 +597,9 @@ h3 { font-size: 1rem; }
   box-shadow: 0 8px 24px rgba(var(--shade), .5);
 }
 #tut-bubble.top { bottom: auto; top: 58px; }
+#tut-bubble.no-next .tut-actions { position: absolute; top: 5px; right: 8px; margin: 0; }
+#tut-bubble.no-next #tut-skip { position: relative; min-height: 26px; padding: 2px 8px; }
+#tut-bubble.no-next #tut-skip::after { content: ''; position: absolute; inset: -5px -8px -13px; } /* as easy to hit as before */
 #tut-bubble.pop { animation: reveal .3s ease; }
 #tut-bubble.nudge { animation: nudge .35s ease; }
 @keyframes nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }

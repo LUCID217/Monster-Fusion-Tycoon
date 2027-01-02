@@ -33,22 +33,20 @@ const shot = async (name, wait = 900) => { await page.waitForTimeout(wait); cons
 const says = t => page.waitForFunction(t => document.querySelector('#tut-text')?.textContent.includes(t), t, { timeout: 20000 });
 await page.goto(`http://localhost:${server.address().port}/`);
 await page.waitForSelector('#start.ready'); await shot('title', 1200);
-await page.tap('#start'); await says('Hi, keeper'); await shot('hello', 1600);
-await page.tap('#tut-next'); await says('Tap Collect'); await shot('collect');
-await page.tap('#btn-collect'); await says('first egg'); await shot('to-the-shop');
-await page.tap('#tut-go'); await says('Mystery egg'); await shot('buy-egg', 1200);
-await page.tap('#buy-egg'); await page.waitForSelector('#hatch:not(.hidden)'); await shot('egg');
-for (let i = 0; i < 3; i++) { await page.tap('#hatch-egg', { force: true }); await page.waitForTimeout(450); }
-await shot('hatched', 2200);
-await page.tap('#hatch-done'); await says('fun part'); await shot('to-the-chamber');
-await page.tap('#tut-go'); await says('two monsters'); await shot('pick', 1300);
+await page.tap('#start'); await says('Hi, keeper'); await shot('pick', 1600);
 await page.tap('#den-roster .creature-card >> nth=0'); await shot('one-picked', 700);
 await page.tap('#den-roster .creature-card:not(.selected) >> nth=0'); await page.waitForSelector('#btn-fuse'); await shot('fuse', 1000);
 await page.tap('#btn-fuse'); await shot('fusing', 1200);
 await page.waitForSelector('#fusion-reveal .fr-card', { timeout: 30000 }); await shot('new-monster', 2600);
-await page.tap('#fusion-reveal .fr-ok'); await says('Reserve pen'); await shot('to-the-island');
+await page.tap('#fusion-reveal .fr-ok'); await says('first egg'); await shot('to-the-shop');
+await page.tap('#tut-go'); await says('Mystery egg'); await shot('buy-egg', 1200);
+await page.tap('#buy-egg'); await page.waitForSelector('#hatch:not(.hidden)'); await shot('egg');
+for (let i = 0; i < 3; i++) { await page.tap('#hatch-egg', { force: true }); await page.waitForTimeout(450); }
+await shot('hatched', 2200);
+await page.tap('#hatch-done'); await says('Reserve pen'); await shot('to-the-island');
 await page.tap('#tut-go'); await says('Auto-place'); await shot('place', 1400);
-await page.tap('#btn-autoplace'); await says('natural'); await shot('gift', 1000);
+await page.tap('#btn-autoplace'); await says('Tap Collect'); await shot('collect', 1400);
+await page.tap('#btn-collect'); await says('natural'); await shot('gift', 1000);
 await page.tap('#tut-next'); await shot('island-of-your-own', 2500);
 await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
 await page.tap('#tabs .tab[data-tab=ring]'); await says('wild rival'); await shot('ring-1-rival', 1300);

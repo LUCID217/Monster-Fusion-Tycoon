@@ -8,7 +8,7 @@ import { CONFIG, ELEMENTS } from './config.js';
 import { S, creaturesInHabitat, reserveCreatures, habitatCapacity } from './state.js';
 import {
   totalPerSec, collectRevenue, upgradeCost, upgradeHabitat, addDecoration,
-  placeCreature, buyHabitat, nextHabitatCost,
+  placeCreature, placeReserve, buyHabitat, nextHabitatCost,
   themedExhibitElement, sellValue, sellCreature, rebiomeCost, rebiomeHabitat,
   moneyIssueOf, isSanctuary, perMin, chestsTotal, habitatPerSec, habitatHappiness, chestCap, chestFields,
   keeperNextCost, keeperUnlocked, buyKeeper, canTend, tendHabitat, collectHabitat, BAND_LABEL,
@@ -301,20 +301,9 @@ function trainerLine(zone) {
 
 const biomeLabel = b => ELEMENTS[b]?.label || (b.charAt(0).toUpperCase() + b.slice(1));
 
-/** Auto-place: rarest first (they cost upkeep even in reserve), each into an
- *  element-matching habitat if one has room, otherwise any open slot. */
+/** The Auto-place button. */
 function autoPlace(panel) {
-  let moved = 0;
-  const ord = CONFIG.rarity.order;
-  const queue = reserveCreatures().sort((a, b) => ord.indexOf(b.rarity) - ord.indexOf(a.rarity));
-  for (const c of queue) {
-    const open = S.habitatOrder
-      .map(hid => S.habitats[hid])
-      .filter(h => creaturesInHabitat(h.id).length < habitatCapacity(h));
-    const match = open.find(h => c.element === h.biome);
-    const target = match || open[0];
-    if (target && placeCreature(c, target.id).ok) moved++;
-  }
+  const moved = placeReserve();
   toast(moved ? `🪄 Placed ${moved} creature${moved > 1 ? 's' : ''}.` : 'No open habitat slots.', moved ? '' : 'bad', { low: moved > 0 });
   if (moved) { saveGame(); render(panel); }
 }

@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { CONFIG } from './config.js';
-import { S, session, creaturesInHabitat, habitatCapacity, ownedCreatureCount } from './state.js';
+import { S, session, creaturesInHabitat, reserveCreatures, habitatCapacity, ownedCreatureCount } from './state.js';
 import { earnCoins, grant, spendCost } from './wallet.js';
 import { useAllowance, windowNo, clockBehind, noteClock } from './limits.js';
 import { baseRevenuePerSec, maintenancePerSec, grownStats } from './creature.js';
@@ -199,6 +199,23 @@ export function placeCreature(creature, habitatId) {
   }
   creature.habitatId = habitatId;
   return { ok: true };
+}
+
+/** Auto-place: rarest first (they cost upkeep even in reserve), each into an
+ *  element-matching habitat if one has room, otherwise any open slot. Returns how many moved. */
+export function placeReserve() {
+  let moved = 0;
+  const ord = CONFIG.rarity.order;
+  const queue = reserveCreatures().sort((a, b) => ord.indexOf(b.rarity) - ord.indexOf(a.rarity));
+  for (const c of queue) {
+    const open = S.habitatOrder
+      .map(hid => S.habitats[hid])
+      .filter(h => creaturesInHabitat(h.id).length < habitatCapacity(h));
+    const match = open.find(h => c.element === h.biome);
+    const target = match || open[0];
+    if (target && placeCreature(c, target.id).ok) moved++;
+  }
+  return moved;
 }
 
 // --- Happiness ---------------------------------------------------------------

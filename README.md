@@ -269,17 +269,23 @@ buy nothing here and cost us layout.
 
 ## First run: Cinder's tutorial
 
-A new keeper starts with **500 coins** and meets **Cinder**, an Ember Beast in a
-speech bubble, who walks them through every core action by having them do it:
-Collect → the Den → the Shop → buy an egg (the first is free) → tap the egg to
-hatch it → Auto-place → pick two parents and Fuse (the first fusion is free and
-takes 5 s) → place the newborn → build a habitat → the ⚙️ menu. Each step
-spotlights the real button and blocks other taps so nobody gets lost. After the
-goodbye, Cinder "almost forgets" a parting gift of **800 coins** (peak-end
-effect). Skipping pays the gift too. Progress is saved, so a reload resumes the
-tour. ⚙️ → *Tour with Cinder* replays it as a relaxed tour (Next on every
-step, no rewards repeated). Every egg hatches by tapping it
-(`CONFIG.tutorial.hatchTaps`).
+A new keeper starts with **500 coins** in the **Fusion Chamber**, with three
+monsters to choose from and **Cinder**, an Ember Beast in a speech bubble, beside
+them (ADR 0028). The player's first tap in the game picks a monster: pick two →
+read what it costs (both parents) → Fuse (the first fusion is free and takes 5 s)
+→ the new monster shows by itself → the Shop → the free egg → tap it to hatch →
+Auto-place everybody → Collect. That is title, two monsters, Fuse: four taps to
+the first fusion. Each step spotlights the real button and blocks other taps so
+nobody gets lost. At the end Cinder gives **800 coins**; skipping pays them too.
+Skipping after the fusion keeps the free egg waiting in the Shop (once) and, if
+both earners were fused away, puts whoever is left to work. Progress is saved, so
+a reload resumes the tour, in the middle of a fusion too.
+
+Only a new game opens this way (`S.tutorial.step` from `FIRST_RUN_BASE` up, set in
+`main.js`). A save from before carries on with the tour it was on, and ⚙️ → *Tour
+with Cinder* replays that older order (Collect → egg → hatch → Fusion → island) as
+a relaxed tour: Next on every step, no rewards repeated. Every egg hatches by
+tapping it (`CONFIG.tutorial.hatchTaps`).
 
 **Ring tour (brief 008, shortened with ADR 0021).** The first time a keeper opens
 the 🥊 Ring tab (after the first-run tour is over), Cinder shows three things in

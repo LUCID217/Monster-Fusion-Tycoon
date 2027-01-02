@@ -613,6 +613,7 @@ export const CONFIG = {
     farewellGiftCoins: 800,     // Cinder's "almost forgot!" parting gift (once per save)
     freeFusionSec: 5,           // the tutorial fusion is free and this quick
     hatchTaps: 3,               // taps to crack an egg open (every egg, not just the tutorial)
+    firstRunStep: 200,          // S.tutorial.step of a new game's first step (ADR 0028); never change it: saves hold it
   },
 
   ui: {
